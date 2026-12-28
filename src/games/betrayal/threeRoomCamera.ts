@@ -24,8 +24,8 @@ export function createBetrayalRoomCamera(
         onHoverObject: (point: Vector2 | undefined, target?: EventTarget | null) => void;
         onInspectObject: (point: Vector2, target: EventTarget | null) => boolean;
     },
+    camera = new OrthographicCamera(-1, 1, 1, -1, .1, 8000),
 ) {
-    const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 8000);
     const center = new Vector3();
     const pointers = new Map<number, { start: Vector2; screen: Vector2; point: Vector2 }>();
     let viewport = { width: 0, height: 0 };

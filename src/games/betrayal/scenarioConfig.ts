@@ -618,6 +618,7 @@ export const BETRAYAL_SCENARIO_CARD_CANDIDATES: readonly BetrayalScenarioCardCan
         summary: '怪异的镜子让宅邸变得不可靠。英雄需要寻找正确组合，破解镜中的诅咒。',
         summaryEn: 'The Eerie Mirror makes the house untrustworthy. Heroes must find the right combination and break the mirror curse.',
         implementationStatus: 'runtime-supported',
+        implementedScenarioId: 'first-scenario',
         sourcePath: 'docs/games/betrayal/haunts/07-upon-reflection.md',
     },
 ] as const;
@@ -627,7 +628,9 @@ export const BETRAYAL_SCENARIO_CARD_IDS = BETRAYAL_SCENARIO_CARD_CANDIDATES
 
 export const DEFAULT_BETRAYAL_SCENARIO_CARD_ID: BetrayalScenarioCardId = 'mummy-rampage';
 // Other entries remain available to event-triggered haunts and saved games.
-export const OPENING_SCENARIO_CARDS: readonly BetrayalScenarioCardId[] = [DEFAULT_BETRAYAL_SCENARIO_CARD_ID];
+export const OPENING_SCENARIO_CARDS: readonly BetrayalScenarioCardId[] = BETRAYAL_SCENARIO_CARD_CANDIDATES
+    .filter(card => card.implementedScenarioId && card.implementationStatus !== 'contract-pending')
+    .map(card => card.id);
 
 const BETRAYAL_SCENARIO_CARD_BY_ID = new Map<BetrayalScenarioCardId, BetrayalScenarioCardCandidate>(
     BETRAYAL_SCENARIO_CARD_CANDIDATES.map((candidate) => [candidate.id, candidate]),

@@ -3,10 +3,12 @@ import { landings, type ManorView } from './manor/layout';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SRGBColorSpace, Vector2, WebGLRenderer } from 'three';
+import { scenarioArt } from "./scenarioArt";
 import { OptimizedImage } from '../../components/common/media/OptimizedImage';
 import { buildPossessionAtlasImageStyle, resolvePossessionAtlasVisual } from './possessionAtlas';
 import { BetrayalPixiRoomViewport } from './pixiRoomViewportSurface';
 import { createBetrayalRoomCamera } from './threeRoomCamera';
+import { PreparedStage } from './manor/preparedStage';
 import { createBetrayalThreeScene, type GirlMarkerTransfer, type SceneCombatMotion, type SceneFigureAsset, type SceneMarker, type ScenePath } from './threeRoomScene';
 import type { SceneHighlight } from './threeRoomOutline';
 import './threeRoomInteraction.css';
@@ -60,7 +62,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         if (fallback && girlTransfer) girlTransfer.onComplete(girlTransfer.id);
     }, [fallback, girlTransfer]);
     const hostRef = React.useRef<HTMLDivElement>(null);
-    const canvasRef = React.useRef<HTMLCanvasElement>(null);
+    const slot = React.useContext(PreparedStage);
     const hintRef = React.useRef<HTMLSpanElement>(null);
     const overlayRef = React.useRef<HTMLDivElement>(null);
     const rendererOwner = React.useRef<{
@@ -88,17 +90,25 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
     React.useEffect(() => { setHostMounted(true); }, []);
     React.useLayoutEffect(() => {
         const host = hostRef.current;
-        const canvas = canvasRef.current;
         const overlay = overlayRef.current;
-        if (!hostMounted || fallback || !host || !canvas || !overlay) return;
+        if (!hostMounted || fallback || !host || !overlay) return;
+        const stage = slot?.current ?? undefined;
+        if (slot) slot.current = null;
         let renderer: WebGLRenderer;
         try {
-            renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+            renderer = stage?.renderer ?? new WebGLRenderer({ antialias: true, alpha: true });
         } catch (error) {
             console.warn('Betrayal 3D renderer unavailable', error);
             setFallback(true);
             return;
         }
+        const canvas = renderer.domElement;
+        canvas.dataset.testid = 'betrayal-three-map-canvas';
+        canvas.className = 'pointer-events-none absolute inset-0 h-full w-full';
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', ariaLabel);
+        canvas.style.visibility = 'hidden';
+        host.insertBefore(canvas, hintRef.current);
         renderer.outputColorSpace = SRGBColorSpace;
         const onContextLost = () => {
             console.warn('Betrayal 3D context lost');
@@ -277,7 +287,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
                 }
                 return true;
             },
-        });
+        }, stage?.camera);
         const scene = createBetrayalThreeScene(renderer, camera.camera, (status, models) => {
             host.dataset.mapResourceStatus = status;
             host.dataset.visibleExplorerModels = String(models.explorers);
@@ -285,12 +295,12 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             host.dataset.detailedFigureModels = String(models.detail);
             host.dataset.renderedFigureTriangles = String(models.triangles);
             if (status === 'ready') refreshTargets();
-            if (status === 'ready') setReady(true);
+            if (status === 'ready') { canvas.style.visibility = 'visible'; setReady(true); }
             if (status === 'error') {
                 scene.completePendingGirlTransfer();
                 setFallback(true);
             }
-        }, import.meta.env.VITE_E2E_LOCAL_ASSETS_ONLY === 'true' ? publishHitPoints : undefined, () => { setFigureError(true); refreshTargets(); });
+        }, import.meta.env.VITE_E2E_LOCAL_ASSETS_ONLY === 'true' ? publishHitPoints : undefined, () => { setFigureError(true); refreshTargets(); }, stage);
         const observer = new MutationObserver(refreshTargets);
         observer.observe(overlay, { subtree: true, childList: true, attributes: true,
             attributeFilter: ['data-scene-door', 'data-scene-highlight', 'data-scene-figure-id', 'data-scene-room-id', 'data-visual-transition-anchor-hidden', 'tabindex', 'disabled'] });
@@ -313,6 +323,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             camera.dispose();
             scene.dispose();
             renderer.dispose();
+            canvas.remove();
         };
     }, [hostMounted, fallback, initialZoom, figureRetry]);
 
@@ -482,9 +493,10 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         className="relative h-full min-h-0 w-full overflow-hidden"
         style={{ touchAction: 'none' }}
     >
-        <canvas ref={canvasRef} data-testid="betrayal-three-map-canvas" role="img" aria-label={ariaLabel}
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            style={{ visibility: ready ? 'visible' : 'hidden' }} />
+        {!ready && !figureError && <div className="manor-arrival" role="status"
+            style={{backgroundImage: `linear-gradient(#05131b70,#030b11c9),url("${scenarioArt()}")`}}>
+            <span>{t("common:loading")}</span>
+        </div>}
         <span hidden ref={hintRef} aria-hidden="true" data-testid="betrayal-scene-hint"
             style={{transform:'translate(-50%,-150%)'}}
             className="pointer-events-none absolute z-40 whitespace-nowrap rounded bg-[#090e0bef] px-3 py-1 text-[16px] font-semibold text-[#ffe6ae] shadow-lg" />

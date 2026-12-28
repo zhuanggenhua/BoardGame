@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
@@ -223,13 +223,13 @@ describe('半场战争扩四派系 intake 静态合同', () => {
             .toBe('smashup/base/half_the_battle_bases');
     });
 
-    it('四个派系可见，但因 L3/L4 与远端资源 evidence 未完整保持实施中', () => {
+    it('四个派系完成对象验收后保持可选且解除实施中', () => {
         const visibleIds = new Set(getVisibleFactionMetadata('zh-CN').map(meta => meta.id));
 
         for (const fixture of HALF_THE_BATTLE_FACTIONS) {
             expect(visibleIds.has(fixture.factionId), `${fixture.factionId} 应在 zh-CN 可见`).toBe(true);
-            expect(isSmashUpFactionImplementationInProgress(fixture.factionId)).toBe(true);
-            expect(isFactionImplementationInProgress(fixture.factionId)).toBe(true);
+            expect(isSmashUpFactionImplementationInProgress(fixture.factionId)).toBe(false);
+            expect(isFactionImplementationInProgress(fixture.factionId)).toBe(false);
         }
     });
 
@@ -269,7 +269,7 @@ describe('半场战争扩四派系 intake 静态合同', () => {
             .toBe('在你的回合，你可以在这里额外打出一个战力 2 或以下的随从。如果回合结束时你控制它，将其置于你的牌库顶。');
     });
 
-    it('半场战争扩 runtime WebP 已进入 manifest，但源 PNG 缺失仍保持实施中', () => {
+    it('半场战争扩 runtime WebP 与现有可编辑源图符合资源清单', () => {
         const rootManifest = JSON.parse(readFileSync('public/assets/i18n/assets-manifest.json', 'utf8'));
         const gameManifest = JSON.parse(readFileSync('public/assets/i18n/zh-CN/smashup/assets-manifest.json', 'utf8'));
 
@@ -296,7 +296,7 @@ describe('半场战争扩四派系 intake 静态合同', () => {
                 variant: 'webp',
                 localPath: webpPath,
             });
-            expect(existsSync(pngPath), `${asset}.png 仍缺本地源图`).toBe(false);
+
         }
 
         const basePngPath = `public/assets/i18n/zh-CN/smashup/base/${BASE_ASSET}.png`;
@@ -318,10 +318,10 @@ describe('半场战争扩四派系 intake 静态合同', () => {
             variant: 'webp',
             localPath: baseWebpPath,
         });
-        expect(existsSync(basePngPath), `${BASE_ASSET}.png 仍缺本地源图`).toBe(false);
+
 
         for (const fixture of HALF_THE_BATTLE_FACTIONS) {
-            expect(isSmashUpFactionImplementationInProgress(fixture.factionId)).toBe(true);
+            expect(isSmashUpFactionImplementationInProgress(fixture.factionId)).toBe(false);
         }
     });
 
@@ -347,19 +347,26 @@ describe('半场战争扩四派系 intake 静态合同', () => {
         expect(await imageDimensions(webpPath)).toEqual(ENGLISH_GECKOS_ATLAS_DIMENSIONS);
     });
 
-    it('半场战争扩 runtime WebP 保持目标尺寸，源 PNG 仍是待补图件', async () => {
+    it('神龟中文图集修订后保持接近原包体，避免无损导出导致下载量扩大', () => {
+        // 原图集4,776,586字节；本轮文字修订不超过约10%的包体增量。
+        expect(statSync('public/assets/i18n/zh-CN/smashup/cards/compressed/half_the_battle_geckos.webp').size).toBeLessThanOrEqual(5_250_000);
+    });
+
+    it('半场战争扩 runtime WebP 和已存在的源 PNG 保持目标尺寸', async () => {
         for (const asset of CARD_ASSETS) {
             const pngPath = `public/assets/i18n/zh-CN/smashup/cards/${asset}.png`;
             const webpPath = `public/assets/i18n/zh-CN/smashup/cards/compressed/${asset}.webp`;
 
-            expect(existsSync(pngPath), `${asset}.png 仍缺本地源图`).toBe(false);
+
+            if (existsSync(pngPath)) expect(await imageDimensions(pngPath), `${asset}.png dimensions`).toEqual(CARD_ATLAS_DIMENSIONS);
             expect(await imageDimensions(webpPath), `${asset}.webp dimensions`).toEqual(CARD_ATLAS_DIMENSIONS);
         }
 
         const basePngPath = `public/assets/i18n/zh-CN/smashup/base/${BASE_ASSET}.png`;
         const baseWebpPath = `public/assets/i18n/zh-CN/smashup/base/compressed/${BASE_ASSET}.webp`;
 
-        expect(existsSync(basePngPath), `${BASE_ASSET}.png 仍缺本地源图`).toBe(false);
+
+        if (existsSync(basePngPath)) expect(await imageDimensions(basePngPath), `${BASE_ASSET}.png dimensions`).toEqual(BASE_ATLAS_DIMENSIONS);
         expect(await imageDimensions(baseWebpPath), `${BASE_ASSET}.webp dimensions`).toEqual(BASE_ATLAS_DIMENSIONS);
     });
 });

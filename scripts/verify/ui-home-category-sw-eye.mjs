@@ -1,3 +1,5 @@
+import { registerProcessOutputs } from '../infra/pw-retention.mjs';
+const processOutputs = registerProcessOutputs(import.meta.url);
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -5,8 +7,8 @@ import { join } from 'node:path';
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY ??= '1';
 
 const BASE_URL = process.env.BG_REPRO_URL ?? 'http://127.0.0.1:4273';
-const HOME_DIR = join(process.cwd(), 'test-results', 'evidence-screenshots', 'home', 'category-underline', 'selected-style');
-const SW_DIR = join(process.cwd(), 'test-results', 'evidence-screenshots', 'summonerwars', 'life-toggle-overlay', 'eye-above-mask');
+const HOME_DIR = join(processOutputs.dir, 'home', 'category-underline', 'selected-style');
+const SW_DIR = join(processOutputs.dir, 'summonerwars', 'life-toggle-overlay', 'eye-above-mask');
 const VIEWPORT = { width: 1920, height: 1080 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -301,7 +303,7 @@ try {
     output.home = await captureHome(page);
   }
   output.summonerwars = await captureSummonerWars(page);
-  writeFileSync(join(process.cwd(), 'test-results', 'evidence-screenshots', 'ui-home-sw-verify.json'), JSON.stringify(output, null, 2));
+  writeFileSync(join(processOutputs.dir, 'ui-home-sw-verify.json'), JSON.stringify(output, null, 2));
   console.log(JSON.stringify(output, null, 2));
 } finally {
   await browser.close();

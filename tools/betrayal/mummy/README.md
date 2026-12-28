@@ -17,7 +17,6 @@ $env:PYTHONPATH = "$PWD/pydeps"
 if (Test-Path plates) { throw "请先将旧 plates 移到独立位置" }
 Copy-Item -LiteralPath "$inputs/plates" -Destination . -Recurse
 if (!(Test-Path chamber.wav)) { Copy-Item -LiteralPath "$inputs/chamber.wav" -Destination . }
-python -B "$src/plates.py" scout
 python -B "$src/plates.py" render
 Set-Location bloodshot-dev
 . ./target/win/env.ps1
@@ -27,9 +26,13 @@ Copy-Item -LiteralPath "$src/waking.blood" -Destination src/examples/flagship/wa
 ./target/waking.exe --render target/waking.mp4 --backend ffmpeg --crf 14
 Set-Location ..
 & "$src/export.ps1"
-ffmpeg -n -v error -i takes/threshold.mp4 -frames:v 1 -quality 91 "$repo/public/assets/betrayal/films/waking.webp"
-ffmpeg -n -v error -ss 2.10 -i takes/crypt.mp4 -frames:v 1 -quality 91 "$repo/public/assets/betrayal/films/crypt.webp"
+if (!(Test-Path -LiteralPath "$repo/public/assets/betrayal/films/compressed")) { New-Item -ItemType Directory -Path "$repo/public/assets/betrayal/films/compressed" | Out-Null }
+ffmpeg -n -v error -i "$inputs/plates/wrath.png" -c:v libwebp -quality 93 "$repo/public/assets/betrayal/films/compressed/wrath.webp"
+ffmpeg -n -v error -i takes/threshold.mp4 -frames:v 1 -quality 91 "$repo/public/assets/betrayal/films/compressed/waking.webp"
+ffmpeg -n -v error -ss 2.10 -i takes/crypt.mp4 -frames:v 1 -quality 91 "$repo/public/assets/betrayal/films/compressed/crypt.webp"
 ```
+
+预览取帧时在仓库根目录通过宿主的产物入口运行 `python -B tools/betrayal/mummy/plates.py scout`。脚本从正式底图读取，输出写入分配的临时工作区。完整 render 的五段 takes 是 Bloodshot 输入，待成片核实后按[项目验收产物规范](../../../.spec/knowledge/standards/e2e-verification.md)收尾。
 
 ## 颗粒与闪点检查
 

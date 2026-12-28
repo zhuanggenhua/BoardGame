@@ -120,6 +120,7 @@ export interface BetrayalRoomMapSurfaceProps {
   lowerFloorHasSelectionTarget: boolean;
   hasCrossFloorMoveTargets: boolean;
   hasCrossFloorRoomSelectionTargets: boolean;
+  preparing?: boolean;
   hiddenTableChrome: boolean;
   visibleRooms: readonly BetrayalRoomNode[];
   roomCanvasLayout: RoomCanvasLayout;
@@ -288,6 +289,7 @@ export function BetrayalRoomMapSurface({
   lowerFloorHasSelectionTarget,
   hasCrossFloorMoveTargets,
   hasCrossFloorRoomSelectionTargets,
+  preparing,
   hiddenTableChrome,
   visibleRooms,
   roomCanvasLayout,
@@ -462,9 +464,11 @@ export function BetrayalRoomMapSurface({
         neighbours.set(sprite.id, { sprite, elevation: lower.elevation });
       }
     }
-    return { originId: core.currentExplorer.roomId, rooms, floor: selectedFloor, layout: roomCanvasLayout, passengers, neighbours, trip: sceneMovement.trip,
+    return { preparing, originId: core.currentExplorer.roomId,
+      placement: pendingRoomPlacementPreview ? { id: pendingRoomPlacementPreview.slotId, entrance: resolveOppositeRoomEdge(pendingRoomPlacementPreview.entryEdge) } : undefined,
+      rooms, floor: selectedFloor, layout: roomCanvasLayout, passengers, neighbours, trip: sceneMovement.trip,
       drops: sceneMovement.drops, stairs: sceneMovement.stairs, reduced: reducedSceneMotion };
-  }, [core.currentExplorer.roomId, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
+  }, [preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
   const sceneFigures = React.useMemo(() => {
     const figures = new Map<string, SceneFigureAsset>(
       getAllExplorers(core).map(explorer => [`player:${explorer.playerId}`, { id: explorer.explorerId }]),

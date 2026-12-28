@@ -1,3 +1,4 @@
+import { registerProcessOutputs } from '../infra/pw-retention.mjs';
 import { chromium } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,6 +15,7 @@ const OUT_DIR = join(
   "dog-confirm-real-browser-repro",
   new Date().toISOString().replace(/[:.]/g, "-"),
 );
+registerProcessOutputs(import.meta.url, { roots: [OUT_DIR] });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

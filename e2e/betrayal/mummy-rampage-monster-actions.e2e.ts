@@ -1,5 +1,7 @@
 // e2e-harness-boundary: state-injected-composite
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { applyBetrayalCommand, createBetrayalScriptedRandom } from '../../src/games/betrayal/testing/firstScenarioTestUtils';
+import { BETRAYAL_COMMANDS as commands } from '../../src/games/betrayal/commands';
 import sharp from 'sharp';
 import type { BetrayalCore } from '../../src/games/betrayal/game';
 import {
@@ -23,6 +25,8 @@ import {
 import {
     clickBetrayalSceneFigure,
     createFirstScenarioHauntRuntimeCore,
+    createDogTradeReadyRuntimeCore,
+    createTradeReadyRuntimeCore,
     createExchangeReadyRuntimeCore,
     createMedicalKitUseReadyRuntimeCore,
     createRuntimeCore,
@@ -6286,4 +6290,110 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-mummy-rampage-monster-attack-damage-reward', diagnostics }]);
     });
+});
+
+test('木乃伊分支审图 · 被攻击者防具、胸针与头骨', async ({ page, context }) => {
+    test.setTimeout(360000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const shot = (name: string) => saveScreenshot(page, 'evidence/manor-branches/' + (process.env.MANOR_AUDIT ?? 'current') + '/' + name + '.png', { waitMs: 650 });
+    const target = createMummyArmorDamageReadyCore().heroTargetId;
+    await openBetrayalAsPlayer(page, target);
+    for (const [name, make] of [
+        ['护甲', createMummyArmorDamageReadyCore],
+        ['胸针', createMummyBroochDamageReadyCore],
+        ['头骨生还', createMummySkullDeathPreventionReadyCore],
+        ['头骨失败', createMummySkullRabbitFootDeathPreventionReadyCore],
+    ] as const) await test.step(name, async () => {
+        const { core, traitorId, heroTargetId } = make();
+        expect(heroTargetId).toEqual(target);
+        let state = applyBetrayalCommand(core, commands.MONSTER_ATTACK_HERO, traitorId, {
+            monsterId: core.scenarioRuntime.mummy!.mummyMonsterId, targetPlayerId: target,
+        }, 400, createBetrayalScriptedRandom(3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 1, 1));
+        for (const player of state.recentRoll?.requiredPlayerIds?.length ? state.recentRoll.requiredPlayerIds : [traitorId]) {
+            if (state.recentRoll && !state.recentRoll.acknowledgedPlayerIds?.includes(player)) {
+                state = applyBetrayalCommand(state, commands.ACKNOWLEDGE_RECENT_ROLL, player, {});
+            }
+        }
+        if (name === '护甲') {
+            await injectRawCore(page, state);
+            await expect(page.getByTestId('betrayal-mummy-reward-banner')).toBeVisible({ timeout: 30000 });
+            await shot('等待木乃伊选择');
+        }
+        state = applyBetrayalCommand(state, commands.RESOLVE_MUMMY_ATTACK_REWARD, traitorId, { choice: 'damage' });
+        await injectRawCore(page, state);
+        const panel = page.getByTestId('betrayal-damage-allocation-panel');
+        await expect(panel).toHaveAttribute('data-player-id', target, { timeout: 30000 });
+        await shot(name + '分配');
+        if (name.startsWith('头骨')) {
+            for (const trait of state.pendingDamageAllocation!.forcedTraitSequence!) {
+                await page.getByTestId('betrayal-damage-allocation-trait-' + trait + '-increase').click();
+            }
+            await expect(page.getByTestId('betrayal-damage-allocation-confirm')).toBeEnabled();
+            await shot(name + '待确认');
+            await setHarnessRandomQueue(page, Array(12).fill(name === '头骨生还' ? .99 : .01));
+            await page.getByTestId('betrayal-damage-allocation-confirm').click();
+            const dice = page.getByTestId('betrayal-recent-roll-panel');
+            await expect(dice).toContainText('头骨死亡保护', { timeout: 30000 });
+            await waitForPhysicalDiceSettled(dice);
+            await expect(dice).toContainText(name === '头骨生还' ? '阻止死亡' : '正常死亡');
+            await shot(name);
+        }
+    });
+});
+
+
+test('木乃伊分支审图 · 同房与狗传递的交易拒绝', async ({ page, context }) => {
+    test.setTimeout(180000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openBetrayalAsPlayer(page, '1');
+    for (const useDog of [false, true]) {
+        const core = useDog ? createDogTradeReadyRuntimeCore() : createTradeReadyRuntimeCore();
+        const pending = applyBetrayalCommand(core, commands.TRADE_POSSESSION, '0', {
+            cardIds: useDog ? ['medical-kit'] : ['medical-kit', 'rope'], targetPlayerId: '1', useDog,
+        });
+        await injectRawCore(page, pending);
+        const decline = page.getByTestId('betrayal-trade-agreement-decline');
+        await expect(decline).toBeEnabled({ timeout: 30000 });
+        const label = useDog ? '狗传递' : '同房赠予';
+        await saveScreenshot(page, 'evidence/manor-branches/' + (process.env.MANOR_AUDIT ?? 'current') + '/' + label + '.png', { waitMs: 750 });
+        await decline.click();
+        await expect(decline).toBeHidden();
+        const after = await readInjectedCore(page);
+        expect(after.pendingTradeAgreement).toBeFalsy();
+        expect(after.currentExplorerInventory.map(card => card.id)).toContain('medical-kit');
+    }
+});
+
+
+test('木乃伊分支审图 · 叛徒跳过事件符号及偷取', async ({ page, context }) => {
+    test.setTimeout(210000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const { core, traitorId, targetRoomId } = createTraitorHauntExploreRuntimeCore();
+    await openBetrayalAsPlayer(page, traitorId);
+    const shot = (name: string) => saveScreenshot(page, 'evidence/manor-branches/' + (process.env.MANOR_AUDIT ?? 'current') + '/' + name + '.png', { waitMs: 650 });
+    const discovered = applyBetrayalCommand(core, commands.EXPLORE_ROOM, traitorId, { roomId: targetRoomId });
+    expect(discovered.pendingEventChoice?.eventSymbolSkip?.method).toBe('traitorPower');
+    await injectRawCore(page, discovered);
+    const confirm = page.getByTestId('betrayal-event-choice-confirm');
+    await expect(confirm).toBeEnabled({ timeout: 30000 });
+    await shot('事件符号');
+    await confirm.click();
+    await expect(confirm).toBeHidden();
+    const fixture = createMummyGirlStealReadyCore();
+    const rolled = applyBetrayalCommand(fixture.core, commands.MONSTER_ATTACK_HERO, traitorId, {
+        monsterId: fixture.core.scenarioRuntime.mummy!.mummyMonsterId, targetPlayerId: fixture.heroTargetId,
+    }, 400, createBetrayalScriptedRandom(3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 1, 1));
+    const reward = applyBetrayalCommand(rolled, commands.ACKNOWLEDGE_RECENT_ROLL, traitorId, {});
+    await injectRawCore(page, reward);
+    const steal = page.getByTestId('betrayal-mummy-reward-steal-mummy-girl-token');
+    await expect(steal).toBeEnabled({ timeout: 20000 });
+    await expect(steal.getByRole('img', {name:'女孩'})).toBeVisible();
+    await shot('偷取选择');
+    await steal.click();
+    await expect(steal).toBeHidden();
+    await expect.poll(async () => (await readInjectedCore(page)).scenarioRuntime.mummy?.girlHeldByMummy).toBe(true);
+    await shot('偷取结果');
 });

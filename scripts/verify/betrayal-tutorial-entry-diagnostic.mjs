@@ -1,3 +1,4 @@
+import { registerProcessOutputs } from '../infra/pw-retention.mjs';
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
@@ -12,6 +13,7 @@ const OUT_DIR = join(
   "tutorial-entry-diagnostic",
   new Date().toISOString().replace(/[:.]/g, "-"),
 );
+registerProcessOutputs(import.meta.url, { roots: [OUT_DIR] });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

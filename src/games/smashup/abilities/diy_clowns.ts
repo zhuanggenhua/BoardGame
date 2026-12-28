@@ -1,3 +1,4 @@
+import { withPreparedDeckSearchHandler } from '../domain/deckSearch';
 import type { MatchState, PlayerId } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getCardDef } from '../data/cards';
@@ -30,6 +31,7 @@ import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePe
 import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerDiscardActionPlayProvider } from '../domain/discardActionPlayability';
 import { isRulesStandardAction } from '../domain/standardAction';
+import { isCardActionLike } from '../domain/utils';
 import { collectLegalActionPlayTargets } from '../domain/playLegality';
 import { registerTrigger, type TriggerContext, type TriggerResult } from '../domain/ongoingEffects';
 import type {
@@ -94,7 +96,7 @@ function isStandardAction(card: CardInstance): boolean {
 }
 
 function isAction(card: CardInstance): boolean {
-    return getCardDef(card.defId)?.type === 'action';
+    return isCardActionLike(card);
 }
 
 function controlledMinionSources(core: SmashUpCore, playerId: PlayerId, defId: string) {
@@ -582,29 +584,41 @@ const pieHandler: InteractionHandler = (state, _playerId, value, data, _random, 
 };
 
 function diyClownsClownGirl(ctx: AbilityContext): AbilityResult {
-    const actions = ctx.state.players[ctx.playerId]?.deck.filter(isAction) ?? [];
-    if (actions.length === 0) return { events: [] };
-    const interaction = createSimpleChoice(
-        `diy_clowns_clown_girl_${ctx.cardUid}_${ctx.now}`,
-        ctx.playerId,
-        '选择从牌库丢弃的行动牌',
-        buildCardOptions(actions, 'deck'),
-        {
-            sourceId: 'diy_clowns_clown_girl',
-            targetType: 'deck',
-            autoResolveIfSingle: false,
-            autoRefresh: 'deck',
-            responseValidationMode: 'live',
-            titleKey: 'ui.diy_clowns_clown_girl_title',
-        },
-    );
-    return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
+    const player=ctx.state.players[ctx.playerId];
+    if (!player || !player.deck.length && !player.discard.length) return {events:[]};
+    const interaction=createSimpleChoice(`diy_clowns_clown_girl_search_${ctx.cardUid}_${ctx.now}`,ctx.playerId,
+        '小丑女：是否搜索牌库中的行动牌并弃置？',[
+            {id:'search',label:'搜索行动牌',labelKey:'ui.diy_clowns_clown_girl_search_option',value:{search:true},displayMode:'button' as const},
+            createSkipOption('不搜索','ui.diy_clowns_clown_girl_skip_search_option'),
+        ],{sourceId:'diy_clowns_clown_girl_search',targetType:'button',autoResolveIfSingle:false,titleKey:'ui.diy_clowns_clown_girl_search_title'});
+    return {events:[],matchState:queueInteraction(ctx.matchState,interaction)};
 }
 
-const clownGirlHandler: InteractionHandler = (state, playerId, value, _data, _random, timestamp) => {
-    const selected = value as { cardUid?: string } | undefined;
-    if (!selected?.cardUid) return { state, events: [] };
-    return { state, events: [millFromDeck(playerId, [selected.cardUid], 'diy_clowns_clown_girl', timestamp)] };
+const clownGirlSearchHandler=withPreparedDeckSearchHandler('diy_clowns_clown_girl_search',
+    (state,playerId,value,_data,random,timestamp)=>{
+        if (!(value as {search?:boolean})?.search) return {state,events:[]};
+        const deck=state.core.players[playerId]?.deck ?? [];
+        if (!deck.length) return {state,events:[]};
+        const actions=deck.filter(isAction);
+        const events:SmashUpEvent[]=[inspectDeck(playerId,playerId,deck.length,'diy_clowns_clown_girl',timestamp)];
+        if (!actions.length) return {state,events:[...events,deckReordered(playerId,random.shuffle([...deck]).map(c=>c.uid),timestamp)]};
+        const interaction=createSimpleChoice(`diy_clowns_clown_girl_${timestamp}`,playerId,
+            '选择从牌库丢弃的行动牌',[
+                ...buildCardOptions(actions,'deck'),
+            ],{sourceId:'diy_clowns_clown_girl',targetType:'deck',autoResolveIfSingle:false,
+                autoRefresh:'deck',responseValidationMode:'live',titleKey:'ui.diy_clowns_clown_girl_title'});
+        return {state:queueInteraction(state,interaction),events};
+    },value=>(value as {search?:boolean})?.search===true);
+
+const clownGirlHandler: InteractionHandler=(state,playerId,value,_data,random,timestamp)=>{
+    const selected=value as {cardUid?:string}|undefined;
+    const deck=state.core.players[playerId]?.deck ?? [];
+    const card=deck.find(card=>card.uid===selected?.cardUid && isAction(card));
+    if (!card) return {state,events:[]};
+    return {state,events:[
+        ...(card?[millFromDeck(playerId,[card.uid],'diy_clowns_clown_girl',timestamp)]:[]),
+        deckReordered(playerId,random.shuffle(deck.filter(entry=>entry.uid!==card?.uid)).map(entry=>entry.uid),timestamp),
+    ]};
 };
 
 function diyClownsMcDonaldClown(ctx: AbilityContext): AbilityResult {
@@ -616,11 +630,12 @@ function diyClownsMcDonaldClown(ctx: AbilityContext): AbilityResult {
         if (isAction(card)) actions.push(card);
         if (actions.length >= 2) break;
     }
-    if (actions.length === 0) return { events: [] };
+    if (revealed.length === 0) return { events: [] };
     const revealEvents = [
         inspectDeck(ctx.playerId, ctx.playerId, revealed.length, 'diy_clowns_mcdonald_clown', ctx.now),
         revealDeckTop(ctx.playerId, 'all', revealed.map(card => ({ uid: card.uid, defId: card.defId })), revealed.length, 'diy_clowns_mcdonald_clown', ctx.now, ctx.playerId),
     ];
+    if (actions.length === 0) return { events: [...revealEvents, deckReordered(ctx.playerId, ctx.random.shuffle(deck).map(card => card.uid), ctx.now)] };
     if (!ctx.matchState) return { events: revealEvents };
 
     const interaction = createSimpleChoice(
@@ -1014,6 +1029,7 @@ export function registerDiyClownsAbilities(): void {
     registerAbilityRuntimePrompt('diy_clowns_colorful_scarf', colorfulScarfHandler, 'faction');
     registerAbilityRuntimePrompt('diy_clowns_confetti_bucket', confettiBucketHandler, 'faction');
     registerAbilityRuntimePrompt('diy_clowns_pie_in_the_face', pieHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_clown_girl_search', clownGirlSearchHandler, 'faction');
     registerAbilityRuntimePrompt('diy_clowns_clown_girl', clownGirlHandler, 'faction');
     registerAbilityRuntimePrompt('diy_clowns_mcdonald_clown', mcDonaldHandler, 'faction');
     registerAbilityRuntimePrompt('diy_clowns_dancing_clown', dancingClownHandler, 'faction');

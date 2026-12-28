@@ -362,6 +362,7 @@ let displayedSnapshot = null;
 let initializationError = null;
 let boardLabelUpdates = [];
 let activeCardZoom = null;
+let renderedHandKey = null;
 let cancelPendingCardTouch = null;
 let touchCardZoom = false;
 const t = (key, params) => uiText(key, currentLocale, params);
@@ -460,7 +461,6 @@ function updateBoardProjection(reset = false, scene = playmatScene) {
       queueTutorialEffectLayout();
     } });
 }
-listen('resize', () => { hideCardZoom(); updateBoardProjection(); });
 const sourceHandPosition = { lowered: null, phone: null, combat: false, animation: null };
 function syncSourceHandPosition(animate = true) {
   const dock = els.handList.parentElement;
@@ -749,7 +749,7 @@ function formatCardEffectHtml(card) {
   return lines.join('<br>') || '<span class="muted">' + escapeHtml(t('ui.basicCard')) + '</span>';
 }
 
-function cardElement(card, { extraClass = '', inHand = false, sourceFace = false, clickable = false, selected = false, faceDownDeckId = null } = {}) {
+function cardElement(card, { extraClass = '', inHand = false, sourceFace = false, clickable = false, selected = false, inspected = false, inspectionOrigin = null, faceDownDeckId = null } = {}) {
   const el = document.createElement('div');
   const modeClass = inHand ? 'in-hand' : 'full-card';
   el.className = `u-card ${modeClass}${extraClass ? ` ${extraClass}` : ''}${clickable ? ' clickable' : ''}${selected ? ' selected' : ''}`;
@@ -801,6 +801,8 @@ function cardElement(card, { extraClass = '', inHand = false, sourceFace = false
       </div>
     `);
   }
+  // 战斗翼/已选来源已经是完整原卡承载，不再因入场落到鼠标下而复制旧检视窗。
+  if (sourceFace && !inHand) return el;
   const showZoom = () => {
     if (activeCardZoom?.owner !== el) activeCardZoom?.owner?.classList.remove('is-inspected');
     activeCardZoom = showZoom;
@@ -832,9 +834,13 @@ function cardElement(card, { extraClass = '', inHand = false, sourceFace = false
   };
   showZoom.owner = el;
   el.addEventListener('focusin', () => { if (!touchOrigin) showZoom(); });
-  el.addEventListener('focusout', () => { if (!touchCardZoom) hideCardZoom(); });
+  el.addEventListener('focusout', () => {
+    // 新卡的触控按下先于旧卡失焦；失焦只关闭自身视觉，不终止新手势。
+    if (!touchCardZoom && activeCardZoom === showZoom) hideCardZoom(false);
+  });
   el.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch') return;
+    // 布局变化也会产生鼠标边界事件；不能夺走尚未抬指的触控手势。
+    if (event.pointerType === 'touch' || cancelPendingCardTouch) return;
     touchCardZoom = false;
     showZoom();
     if(inHand && match?.tutorial?.steps.length && match.tutorial.summaryClosed && (card.cardId??card.id)==='Regroup_Alice' && !match.tutorial.seenFTT.includes('tutorial.trigger.regroup')){
@@ -842,26 +848,29 @@ function cardElement(card, { extraClass = '', inHand = false, sourceFace = false
     }
   });
   el.addEventListener('pointerleave', event => {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || cancelPendingCardTouch) return;
     if (!touchCardZoom && activeCardZoom === showZoom) hideCardZoom();
   });
   let touchTimer = null;
-  let touchOrigin = null;
-  let suppressTouchClick = false;
+  let touchOrigin = inspectionOrigin;
+  showZoom.gestureOrigin = () => touchOrigin;
+  let suppressTouchClick = inspected === 'touch';
   const cancelTouchPreview = () => {
     clearTimeout(touchTimer); touchTimer = null; touchOrigin = null;
     if (cancelPendingCardTouch === cancelTouchPreview) cancelPendingCardTouch = null;
   };
+  if (touchOrigin) cancelPendingCardTouch = cancelTouchPreview;
   const cancelInspection = () => {
     cancelTouchPreview();
     if (activeCardZoom === showZoom) hideCardZoom();
   };
   el.addEventListener('pointerdown', event => {
+    // 抑制只属于上一轮长按的合成点击；新鼠标/触摸手势都重新开始。
+    suppressTouchClick = false;
     if (event.pointerType !== 'touch') return;
     cancelPendingCardTouch?.();
     cancelTouchPreview();
     cancelPendingCardTouch = cancelTouchPreview;
-    suppressTouchClick = false;
     touchOrigin = { x: event.clientX, y: event.clientY };
     touchTimer = setTimeout(() => {
       if (!el.isConnected) { cancelTouchPreview(); return; }
@@ -881,15 +890,18 @@ function cardElement(card, { extraClass = '', inHand = false, sourceFace = false
   el.addEventListener('click', event => {
     if (!suppressTouchClick) return;
     suppressTouchClick = false;
+    if (event.detail === 0) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
   el.addEventListener('contextmenu', event => { if (event.pointerType === 'touch') event.preventDefault(); });
+  // 在挂入DOM前续接原卡检视，合法操作更新不能让同一卡面从底部重新抬起。
+  if (inHand && inspected) showZoom();
   return el;
 }
 
-function hideCardZoom() {
-  cancelPendingCardTouch?.();
+function hideCardZoom(cancelPendingTouch = true) {
+  if (cancelPendingTouch) cancelPendingCardTouch?.();
   activeCardZoom?.owner?.classList.remove('is-inspected');
   activeCardZoom = null;
   touchCardZoom = false;
@@ -897,7 +909,7 @@ function hideCardZoom() {
 }
 
 listen('pointermove', event => {
-  if (!touchCardZoom && activeCardZoom && !event.target.closest?.('.u-card')) hideCardZoom();
+  if (!cancelPendingCardTouch && !touchCardZoom && activeCardZoom && !event.target.closest?.('.u-card')) hideCardZoom();
 });
 listen('pointerdown', event => {
   if (event.pointerType === 'touch' && activeCardZoom && !event.target.closest?.('.u-card')) hideCardZoom();
@@ -1139,6 +1151,8 @@ function setupBoardGeometry(boardId) {
 }
 
 function startNewMatch(settings) {
+  hideCardZoom();
+  renderedHandKey = null;
   onlineSnapshot = null;
   onlineViewerId = null;
   handedTo = null;
@@ -2189,6 +2203,7 @@ function requireHandoff(snap) {
   els.selectedCardPreview.replaceChildren();
   els.selectedCardPreview.classList.add('hidden');
   els.handList.replaceChildren();
+  renderedHandKey = null;
   els.combatClash.replaceChildren();
   els.combatResultsBanner.replaceChildren();
   els.logBox.replaceChildren();
@@ -2235,7 +2250,8 @@ function renderTutorialGuide() {
 }
 
 function render(snapshot = null, { preserveBoard = false } = {}) {
-  if (!preserveBoard && activeCardZoom) hideCardZoom();
+  // 手牌检视由手牌模型的变化关闭；棋盘/对手入场更新不能重启抬升。
+  if (!preserveBoard && activeCardZoom && !els.handList.contains(activeCardZoom.owner)) hideCardZoom();
   let snap = snapshot ?? (isOnlineMode() ? onlineSnapshot : getMatchSnapshot(match));
   if (!snap) return;
   // 回放期间权威快照可能已经进入下一次选择；等表现完成再开放该选择。
@@ -2551,8 +2567,6 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   const activeHandPlayer = isOnlineMode() || passAndPlay ? bottomPlayer
     : snap.players.find(p => p.id === (pending?.playerId ?? snap.currentPlayerId)) ?? bottomPlayer;
   els.handList.parentElement?.classList.toggle('lowered', pending?.type === 'PlaceSidekick');
-  if (activeCardZoom?.owner && els.handList.contains(activeCardZoom.owner)) hideCardZoom();
-  els.handList.innerHTML = '';
 
   const attackByCard = new Map();
   const schemeByCard = new Map();
@@ -2566,67 +2580,91 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   const defSet = new Set(pending?.type === 'ChooseDefense' ? pending.options.map(d => d.cardId) : []);
 
   const cards = activeHandPlayer.hand;
-  const mid = (cards.length - 1) / 2;
-  // DBGFanView.getFanTransform: source spacing is capped by maxArea / count.
-  const phoneGap = Math.min(250, 1280 / Math.max(cards.length, 1));
-  const desktopGap = Math.min(240, 1700 / Math.max(cards.length, 1));
-  cards.forEach((card, idx) => {
-    const atkOpt = attackByCard.get(card.id);
-    const schOpt = schemeByCard.get(card.id);
-    const canBoost = boostSet.has(card.id);
-    const canDef = defSet.has(card.id);
-    const canDiscard = pending?.type === 'DiscardExtras';
-    const isClickable = Boolean(atkOpt || schOpt || canBoost || canDef || canDiscard);
-    const isSelected = uiState.selectedAttackOption?.cardId === card.id || uiState.selectedDefenseCardId === card.id || uiState.discardSelectionIds.has(card.id);
-
-    const cardEl = cardElement(card, { inHand: true, clickable: isClickable, selected: isSelected });
-    if (presentationQueue.drawsFor(activeHandPlayer.id).some(change => change.cardId === card.id)) cardEl.style.visibility = 'hidden';
-    const dist = idx - mid;
-    const phonePositionAngle = dist * phoneGap / 9400;
-    const phoneOffset = 9400 * Math.sin(phonePositionAngle);
-    const phoneArc = 9400 * (1 - Math.cos(phonePositionAngle));
-    const desktopPositionAngle = dist * desktopGap / 9400;
-    cardEl.style.setProperty('--phone-fan-x', `${phoneOffset}px`);
-    cardEl.style.setProperty('--phone-fan-y', `${phoneArc}px`);
-    cardEl.style.setProperty('--phone-fan-angle', `${dist / 55 * 180 / Math.PI}deg`);
-    cardEl.style.setProperty('--desktop-fan-x', `${9400 * Math.sin(desktopPositionAngle)}px`);
-    cardEl.style.setProperty('--desktop-fan-y', `${9400 * (1 - Math.cos(desktopPositionAngle))}px`);
-    cardEl.style.setProperty('--desktop-fan-angle', `${dist / 55 * 180 / Math.PI}deg`);
-    cardEl.style.zIndex = String(10 + idx);
-
-    const previewDefense = () => { uiState.selectedDefenseCardId = card.id; hideCardZoom(); render(); };
-    if (canDef) hudMaterials.bindDefense(cardEl, previewDefense);
-    if (isClickable) {
-      cardEl.tabIndex = 0;
-      cardEl.setAttribute('role', 'button');
-      cardEl.onkeydown = event => {
-        if (![' ', 'Enter'].includes(event.key)) return;
-        event.preventDefault();
-        cardEl.click();
-      };
-      cardEl.onclick = () => {
-        if (atkOpt) {
-          uiState.selectedAttackOption = atkOpt;
-          const attackerIds = [...new Set(atkOpt.targets.flatMap(t => t.attackerIds))];
-          uiState.selectedAttackerId = attackerIds.length === 1 ? attackerIds[0] : null;
-          render();
-        } else if (schOpt) {
-          uiState.selectedAttackOption = null;
-          uiState.selectedAttackerId = null;
-          dispatchChoice({ kind: 'scheme', cardId: schOpt.cardId, casterId: schOpt.casterIds[0] });
-        } else if (canBoost) {
-          dispatchChoice({ kind: 'boostCard', cardId: card.id });
-        } else if (canDef) {
-          previewDefense();
-        } else if (canDiscard) {
-          if (uiState.discardSelectionIds.has(card.id)) uiState.discardSelectionIds.delete(card.id);
-          else if (uiState.discardSelectionIds.size < pending.requiredCount) uiState.discardSelectionIds.add(card.id);
-          render();
-        }
-      };
-    }
-    els.handList.appendChild(cardEl);
+  // 仅缓存渲染输入；操作目标也属于输入，变化时重新绑定，避免沿用旧点击闭包。
+  const handKey = JSON.stringify({
+    viewer: onlineViewerId, player: activeHandPlayer.id, locale: currentLocale, cards,
+    lowered: pending?.type === 'PlaceSidekick',
+    actions: cards.map(card => ({
+      attack: attackByCard.get(card.id), scheme: schemeByCard.get(card.id),
+      boost: boostSet.has(card.id), defense: defSet.has(card.id),
+      discard: pending?.type === 'DiscardExtras' ? pending.requiredCount : null,
+      selected: uiState.selectedAttackOption?.cardId === card.id || uiState.selectedDefenseCardId === card.id || uiState.discardSelectionIds.has(card.id),
+      hidden: presentationQueue.drawsFor(activeHandPlayer.id).some(change => change.cardId === card.id),
+    })),
   });
+  if (handKey !== renderedHandKey) {
+    const inspection = activeCardZoom?.owner && els.handList.contains(activeCardZoom.owner)
+      && pending?.type !== 'PlaceSidekick' && !uiState.selectedAttackOption
+      && !uiState.selectedDefenseCardId && !uiState.discardSelectionIds.size
+      ? { id: activeCardZoom.owner.dataset.instanceId, touch: touchCardZoom, origin: activeCardZoom.gestureOrigin() } : null;
+    if (activeCardZoom?.owner && els.handList.contains(activeCardZoom.owner)) hideCardZoom();
+    els.handList.innerHTML = '';
+    const mid = (cards.length - 1) / 2;
+    // DBGFanView.getFanTransform: source spacing is capped by maxArea / count.
+    const phoneGap = Math.min(250, 1280 / Math.max(cards.length, 1));
+    const desktopGap = Math.min(240, 1700 / Math.max(cards.length, 1));
+    cards.forEach((card, idx) => {
+      const atkOpt = attackByCard.get(card.id);
+      const schOpt = schemeByCard.get(card.id);
+      const canBoost = boostSet.has(card.id);
+      const canDef = defSet.has(card.id);
+      const canDiscard = pending?.type === 'DiscardExtras';
+      const isClickable = Boolean(atkOpt || schOpt || canBoost || canDef || canDiscard);
+      const isSelected = uiState.selectedAttackOption?.cardId === card.id || uiState.selectedDefenseCardId === card.id || uiState.discardSelectionIds.has(card.id);
+
+      const inspected = inspection?.id === card.id ? (inspection.touch ? 'touch' : 'pointer') : false;
+      const cardEl = cardElement(card, { inHand: true, clickable: isClickable, selected: isSelected, inspected,
+        inspectionOrigin: inspected === 'touch' ? inspection.origin : null });
+      if (presentationQueue.drawsFor(activeHandPlayer.id).some(change => change.cardId === card.id)) cardEl.style.visibility = 'hidden';
+      const dist = idx - mid;
+      const phonePositionAngle = dist * phoneGap / 9400;
+      const phoneOffset = 9400 * Math.sin(phonePositionAngle);
+      const phoneArc = 9400 * (1 - Math.cos(phonePositionAngle));
+      const desktopPositionAngle = dist * desktopGap / 9400;
+      cardEl.style.setProperty('--phone-fan-x', `${phoneOffset}px`);
+      cardEl.style.setProperty('--phone-fan-y', `${phoneArc}px`);
+      cardEl.style.setProperty('--phone-fan-angle', `${dist / 55 * 180 / Math.PI}deg`);
+      cardEl.style.setProperty('--desktop-fan-x', `${9400 * Math.sin(desktopPositionAngle)}px`);
+      cardEl.style.setProperty('--desktop-fan-y', `${9400 * (1 - Math.cos(desktopPositionAngle))}px`);
+      cardEl.style.setProperty('--desktop-fan-angle', `${dist / 55 * 180 / Math.PI}deg`);
+      cardEl.style.zIndex = String(10 + idx);
+
+      const previewDefense = () => { uiState.selectedDefenseCardId = card.id; hideCardZoom(); render(); };
+      if (canDef) hudMaterials.bindDefense(cardEl, previewDefense);
+      if (isClickable) {
+        cardEl.tabIndex = 0;
+        cardEl.setAttribute('role', 'button');
+        cardEl.onkeydown = event => {
+          if (![' ', 'Enter'].includes(event.key)) return;
+          event.preventDefault();
+          cardEl.click();
+        };
+        cardEl.onclick = () => {
+          if (atkOpt) {
+            uiState.selectedAttackOption = atkOpt;
+            const attackerIds = [...new Set(atkOpt.targets.flatMap(t => t.attackerIds))];
+            uiState.selectedAttackerId = attackerIds.length === 1 ? attackerIds[0] : null;
+            render();
+          } else if (schOpt) {
+            uiState.selectedAttackOption = null;
+            uiState.selectedAttackerId = null;
+            dispatchChoice({ kind: 'scheme', cardId: schOpt.cardId, casterId: schOpt.casterIds[0] });
+          } else if (canBoost) {
+            dispatchChoice({ kind: 'boostCard', cardId: card.id });
+          } else if (canDef) {
+            previewDefense();
+          } else if (canDiscard) {
+            if (uiState.discardSelectionIds.has(card.id)) uiState.discardSelectionIds.delete(card.id);
+            else if (uiState.discardSelectionIds.size < pending.requiredCount) uiState.discardSelectionIds.add(card.id);
+            render();
+          }
+        };
+      }
+      els.handList.appendChild(cardEl);
+    });
+    if (inspection && activeCardZoom?.owner && els.handList.contains(activeCardZoom.owner)) touchCardZoom = inspection.touch;
+    renderedHandKey = handKey;
+  }
 
   const selectedAttackCard = pending?.type === 'ChooseAction' && uiState.selectedAttackOption
     ? activeHandPlayer.hand.find(card => card.id === uiState.selectedAttackOption.cardId) : null;
@@ -2905,6 +2943,7 @@ frontEnd = createFrontEndController({ rootEl: els.frontendRoot, getGameData: () 
 if (callbacks.locale) setLocale(callbacks.locale.startsWith('zh') ? 'zh-CN' : 'en-US');
 if (callbacks.initialScreen) frontEnd.openScreen(callbacks.initialScreen);
 const resize = () => {
+  hideCardZoom();
   root.style.setProperty('--unmatched-width', `${root.clientWidth}px`);
   root.style.setProperty('--unmatched-height', `${root.clientHeight}px`);
   root.style.setProperty('--unmatched-vmin', `${Math.min(root.clientWidth, root.clientHeight)}px`);
@@ -2917,7 +2956,7 @@ rootObserver.observe(root);
 // root's layout box. Measure clipping after the viewport's new layout is applied.
 const pageViewport = root.closest('.game-page-viewport');
 if (pageViewport && pageViewport !== root) rootObserver.observe(pageViewport);
-listen('resize', () => requestAnimationFrame(() => { if (!disposed) resize(); }));
+listen('resize', resize);
 resize();
 return {
   update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames, paused }) {
@@ -3021,7 +3060,11 @@ return {
     onlineSnapshot = snapshot;
     const entryToken = fresh ? entryLoading.begin() : null;
     if (fresh) setupBoardGeometry(snapshot.boardId);
-    if (fresh || viewerChanged) resetUiSelection();
+    if (fresh || viewerChanged) {
+      hideCardZoom();
+      renderedHandKey = null;
+      resetUiSelection();
+    }
     if (phase === 'configure' || phase === null) frontEnd.openScreen('playmat');
     phase = core.phase;
     const deferResults = snapshot.gameOver && (deferGameResults || presentationQueue.hasCombatOrDefeat() || visualChanges.some(change => change.kind === 'combat' || change.kind === 'combatResolution' || change.kind === 'defeat'));

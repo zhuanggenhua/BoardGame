@@ -125,6 +125,7 @@ export function BetrayalTableActionCueSurface({
       ) : null}
       {dustHauntTraitSelector ? (
         <div
+          data-manor-options=""
           data-testid="betrayal-dust-trait-selector"
           data-action-id={dustHauntTraitSelector.actionId}
           className="pointer-events-auto inline-flex flex-wrap items-center gap-1.5 rounded-none border-0 bg-transparent px-0 py-0 shadow-none"
@@ -142,6 +143,7 @@ export function BetrayalTableActionCueSurface({
                   onSelectDustHauntTrait(dustHauntTraitSelector.actionId, trait)
                 }
                 data-testid={`${dustHauntTraitSelector.testIdPrefix}-${trait}`}
+                aria-pressed={isSelected}
                 data-selected={isSelected ? "true" : "false"}
                 className={`min-h-[28px] rounded-none border px-2 text-[12px] font-semibold shadow-none transition ${
                   isSelected
@@ -179,6 +181,7 @@ export function BetrayalTableActionCueSurface({
       ) : null}
       {inventoryTargetRooms.length > 0 ? (
         <div
+          data-manor-options=""
           data-testid="betrayal-inventory-target-room-selector"
           className="inline-flex max-w-[720px] flex-wrap items-center gap-1.5 rounded-none border-0 bg-transparent px-0 py-0 shadow-none"
         >
@@ -190,6 +193,7 @@ export function BetrayalTableActionCueSurface({
             return (
               <span
                 key={room.id}
+                aria-pressed={isSelectedRoom}
                 data-testid={`betrayal-inventory-target-room-${room.id}`}
                 className={`inline-flex min-h-[28px] items-center px-1.5 text-[12px] font-semibold ${
                   isSelectedRoom ? "text-[#eef4a8]" : "text-[#d6c498]"
@@ -203,6 +207,7 @@ export function BetrayalTableActionCueSurface({
       ) : null}
       {rollTotalReplacementOptions.length > 0 ? (
         <div
+          data-manor-options=""
           data-testid="betrayal-inventory-roll-total-selector"
           className="pointer-events-auto inline-grid max-w-[390px] grid-cols-[auto_repeat(9,1.75rem)] items-center justify-center gap-1 rounded-none border-0 bg-transparent px-0 py-0 shadow-none"
         >
@@ -217,6 +222,7 @@ export function BetrayalTableActionCueSurface({
                 type="button"
                 onClick={() => onSelectInventoryReplacementRollTotal(total)}
                 data-testid={`betrayal-inventory-roll-total-${total}`}
+                aria-pressed={isSelected}
                 data-selected={isSelected ? "true" : "false"}
                 className={`flex h-7 w-7 items-center justify-center rounded-none border p-0 text-[12px] font-semibold shadow-none transition ${
                   isSelected
@@ -232,6 +238,7 @@ export function BetrayalTableActionCueSurface({
       ) : null}
       {selectedCorpseLootTarget ? (
         <div
+          data-manor-options=""
           data-testid="betrayal-corpse-loot-card-selector"
           className="pointer-events-auto inline-flex flex-wrap items-center gap-1 rounded-none border-0 bg-transparent px-0 py-0 shadow-none"
         >
@@ -245,6 +252,7 @@ export function BetrayalTableActionCueSurface({
                 key={card.id}
                 type="button"
                 onClick={() => onSelectCorpseLootCard(card.id)}
+                aria-pressed={isSelectedLootCard}
                 data-testid={`betrayal-corpse-loot-card-${card.id}`}
                 className={`min-h-[26px] rounded-none border-0 bg-transparent px-1 text-[11px] font-semibold shadow-none transition ${
                   isSelectedLootCard
@@ -260,6 +268,7 @@ export function BetrayalTableActionCueSurface({
       ) : null}
       {shouldShowMaskTargetSelector ? (
         <div
+          data-manor-options=""
           data-testid="betrayal-mask-target-selector"
           className="inline-flex max-w-[720px] flex-wrap items-center gap-2 rounded-none border-0 bg-transparent px-0 py-0 shadow-none"
         >
@@ -276,6 +285,7 @@ export function BetrayalTableActionCueSurface({
                 {token.name}
               </span>
               <span
+                data-active={activeMaskTargetTokenId === token.id}
                 data-testid={`betrayal-mask-active-target-${token.id}`}
                 className={`inline-flex min-h-[26px] items-center px-1 text-[11px] font-semibold ${
                   activeMaskTargetTokenId === token.id

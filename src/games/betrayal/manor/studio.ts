@@ -97,6 +97,17 @@ export function studio(scene: T.Scene, camera: T.OrthographicCamera, renderer: T
     const output = new OutputPass();
     for (const p of [beauty, ao, grade, output]) composer.addPass(p);
     return {
+        compile() {
+            // RenderPass shades into a linear half-float target. Compiling against
+            // the screen generates different color-space and tone-mapping programs.
+            const previous = renderer.getRenderTarget();
+            try {
+                renderer.setRenderTarget(composer.readBuffer);
+                return renderer.compileAsync(scene, camera);
+            } finally {
+                renderer.setRenderTarget(previous);
+            }
+        },
         render() {
             measure();
             if (width !== size.x || height !== size.y) {
@@ -144,6 +155,7 @@ export function createManorRenderer(scene: T.Scene, camera: T.OrthographicCamera
         }
     }
     return {
+        compile: () => pipeline ? pipeline.compile() : renderer.compileAsync(scene, camera),
         render() {
             if (pipeline) {
                 try {

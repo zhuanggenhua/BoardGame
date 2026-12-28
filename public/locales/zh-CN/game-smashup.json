@@ -403,6 +403,9 @@
     "diy_clowns_confetti_bucket_title": "五彩纸屑桶：选择要弃置的手牌",
     "diy_clowns_juggling_title": "杂耍：选择要弃置的行动牌",
     "diy_clowns_pie_in_the_face_title": "馅饼砸脸：选择获得力量的己方随从",
+    "diy_clowns_clown_girl_search_title": "小丑女：是否搜索牌库中的行动牌并弃置？",
+    "diy_clowns_clown_girl_search_option": "搜索行动牌",
+    "diy_clowns_clown_girl_skip_search_option": "不搜索",
     "diy_clowns_clown_girl_title": "小丑女：选择从牌库弃置的行动牌",
     "diy_clowns_mcdonald_clown_title": "麦当劳小丑：选择一张展示的行动加入手牌",
     "diy_clowns_dancing_clown_title": "跳舞小丑：是否打出随机选择的标准行动？",
@@ -1274,6 +1277,7 @@
     "reveal_hand_title": "{{player}} 的手牌",
     "reveal_deck_top_title": "{{player}} 的牌库顶",
     "reveal_no_cards": "没有可展示的卡牌",
+    "replace_action_with_draw": "改为抓牌",
     "confirm": "确认",
     "prompt_no_options": "暂无可选项",
     "invalid_base_target": "该基地不可选择",
@@ -1994,6 +1998,7 @@
     "discardToLimit": "弃牌至手牌上限（{{count}}张）",
     "advancePhase": "推进阶段：{{phase}}",
     "minionPlayed": "随从登场：",
+    "actionReplacedByDraw": "发动持续能力，以抓牌代替行动",
     "actionPlayed": "战术卡施放：",
     "minionDestroyed": "消灭随从：",
     "minionMoved": "移动随从：",
@@ -3639,7 +3644,7 @@
     },
     "ninja_shinobi": {
       "name": "影舞者",
-      "abilityText": "特殊：在一个基地计分前，你可以将此随从打到那里。每个基地只能使用一次忍者的能力。"
+      "abilityText": "特殊：在一个基地计分前，你可以将此随从打到那里。每个基地只能使用一次影舞者的能力。"
     },
     "ninja_acolyte": {
       "name": "忍者侍从",
@@ -10201,7 +10206,7 @@
     },
     "diy_killers_origin_story": {
       "name": "起源故事",
-      "effectText": "从你的牌库顶抽一个仆从，或如果你没有杀人狂在游戏中，从你的牌库顶抽一个杀人狂。打出一个额外的行动。"
+      "effectText": "逐张揭示你的牌库顶，直到揭示一个仆从；若你没有杀人狂在场，则必须揭示到一个杀人狂。将合格牌抽入手牌，其余揭示牌洗回牌库。打出一个额外的行动。"
     },
     "diy_killers_hell_puzzle_box": {
       "name": "地狱魔盒",

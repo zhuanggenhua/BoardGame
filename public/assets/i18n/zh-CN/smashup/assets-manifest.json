@@ -808,8 +808,8 @@
     "cards/compressed/half_the_battle_geckos": {
       "variants": {
         "webp": {
-          "sha256": "7ee82396fde206817b6c72d26e28b7e440ac3de18a88d52863051e9f425baae4",
-          "bytes": 4776586,
+          "sha256": "422503f74d0d3a7bd62bcc7dce54409f4e79573d6ece957140e35b34904dcef2",
+          "bytes": 4626078,
           "mime": "image/webp"
         }
       }
@@ -1375,8 +1375,8 @@
     "cards/half_the_battle_geckos": {
       "variants": {
         "png": {
-          "sha256": "59e0eb702c9e4ef3501280c3b013ab16a81c84529a565e0e04b6b14653834f36",
-          "bytes": 22800669,
+          "sha256": "1ef5de674ef26a6007c572e916bc77d0aa570b7aa56cb9bf7f3852df7918fde9",
+          "bytes": 31777656,
           "mime": "image/png"
         }
       }

@@ -1,3 +1,4 @@
+import { getMinionOngoingActivationDefId } from '../domain/activationMetadata';
 /**
  * 大杀四方 (Smash Up) - 基地区域 + 随从卡片组件
  */
@@ -1783,7 +1784,7 @@ const MinionCard: React.FC<{
                         if (canUseTalent) {
                             dispatch(SU_COMMANDS.USE_TALENT, { minionUid: minion.uid, baseIndex });
                         } else if (canActivateSpecial) {
-                            dispatch(SU_COMMANDS.ACTIVATE_SPECIAL, { minionUid: minion.uid, baseIndex });
+                            dispatch(getMinionOngoingActivationDefId(core, minion) ? SU_COMMANDS.ACTIVATE_MINION_ONGOING : SU_COMMANDS.ACTIVATE_SPECIAL, { minionUid: minion.uid, baseIndex });
                         }
                     },
                 });
@@ -1800,12 +1801,12 @@ const MinionCard: React.FC<{
             dispatch(SU_COMMANDS.USE_TALENT, { minionUid: minion.uid, baseIndex });
         } else if (canActivateSpecial) {
             clearArmedActivation();
-            dispatch(SU_COMMANDS.ACTIVATE_SPECIAL, { minionUid: minion.uid, baseIndex });
+            dispatch(getMinionOngoingActivationDefId(core, minion) ? SU_COMMANDS.ACTIVATE_MINION_ONGOING : SU_COMMANDS.ACTIVATE_SPECIAL, { minionUid: minion.uid, baseIndex });
         } else {
             clearArmedActivation();
             onView();
         }
-    }, [isSelectableMinion, onMinionSelect, clearArmedActivation, isCoarsePointer, canActivate, canUseTalent, canActivateSpecial, dispatch, minion.uid, baseIndex, shouldBlockMinionClick, armOrActivate, onToggleExpanded, onExpandMinion, hasAttachedActions, minionActivationKey, onView]);
+    }, [isSelectableMinion, onMinionSelect, clearArmedActivation, isCoarsePointer, canActivate, canUseTalent, canActivateSpecial, dispatch, minion.uid, baseIndex, shouldBlockMinionClick, armOrActivate, onToggleExpanded, onExpandMinion, hasAttachedActions, minionActivationKey, onView, minionDef, core]);
 
     const showUsedMinionState = hasTalent && minion.talentUsed && !canActivate;
     const isVisuallySelectedMinion = !!isSelected || !!isMultiSelected;

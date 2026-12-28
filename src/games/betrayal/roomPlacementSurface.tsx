@@ -60,7 +60,7 @@ function resolveRoomEdgeLabel(
 
 export function BetrayalRoomPlacementSurface({
   preview,
-  selectedOrientationOption: _selectedOrientationOption,
+  selectedOrientationOption,
   selectedOrientationTurns,
   adjustmentText,
   tileAdjustmentOptions,
@@ -73,6 +73,7 @@ export function BetrayalRoomPlacementSurface({
 }: BetrayalRoomPlacementSurfaceProps) {
   const { t } = useTranslation("game-betrayal");
   const connectingEdge = resolveOppositeRoomEdge(preview.entryEdge);
+  const exits = selectedOrientationOption.doorways.filter(door => door.edge !== connectingEdge);
   const orientationDegrees = ROOM_ORIENTATION_DEGREES[selectedOrientationTurns];
   const buriedRoomNames = preview.buriedRoomNames ?? [];
   const buriedRoomSeparator = locale.startsWith("zh") ? "、" : ", ";
@@ -114,7 +115,10 @@ export function BetrayalRoomPlacementSurface({
           {t("board.rooms.entryDoor")}: {resolveRoomEdgeLabel(connectingEdge, t)}
         </span>
         <span className="text-[#9f8d68]" aria-hidden="true">·</span>
-        <span className="text-[#d4be86]">
+        <span data-testid="betrayal-room-exits" className="text-[#79f6d0]">
+          {t("board.rooms.exitDoors")} · {exits.map(door => resolveRoomEdgeLabel(door.edge, t)).join(buriedRoomSeparator) || "—"}
+        </span>
+        <span className="sr-only">
           {t("board.rooms.orientation", {
             degrees: orientationDegrees,
           })}

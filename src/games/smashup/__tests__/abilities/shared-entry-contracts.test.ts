@@ -54,6 +54,7 @@ const representatives = [
     ['penguins_emperor_penguin', 'ongoing', 'playCards'],
     ['huluwawa_little_king_kong', 'special', 'playCards'],
     ['dinosaurs_fort_titanosaurus', 'talent', 'playCards'],
+    ['geckos_monet', 'ongoing', 'playCards'],
 ] as const;
 
 it.each(representatives)('%s %s %s 交接合法且拒绝其他席位', (id, kind, timing) => {
@@ -123,7 +124,7 @@ it.each(representatives)('%s %s %s 交接合法且拒绝其他席位', (id, kind
         state.sys.phase = 'scoreBases';
     }
     const type = fromHand ? SU_COMMANDS[kind] : kind === 'talent' ? SU_COMMANDS.USE_TALENT
-        : kind === 'ongoing' ? SU_COMMANDS.ACTIVATE_TITAN_ONGOING : SU_COMMANDS.ACTIVATE_SPECIAL;
+        : kind === 'ongoing' ? (def.type === 'minion' ? SU_COMMANDS.ACTIVATE_MINION_ONGOING : SU_COMMANDS.ACTIVATE_TITAN_ONGOING) : SU_COMMANDS.ACTIVATE_SPECIAL;
     const command = { type, playerId: '0', payload } as SmashUpCommand;
     if (id === 'big_hero_6_yokai') {
         const session = getSmashUpReactionSession(state)!;

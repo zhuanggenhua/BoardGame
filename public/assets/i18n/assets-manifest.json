@@ -21099,8 +21099,8 @@
     "zh-CN/smashup/cards/compressed/half_the_battle_geckos": {
       "variants": {
         "webp": {
-          "sha256": "7ee82396fde206817b6c72d26e28b7e440ac3de18a88d52863051e9f425baae4",
-          "bytes": 4776586,
+          "sha256": "422503f74d0d3a7bd62bcc7dce54409f4e79573d6ece957140e35b34904dcef2",
+          "bytes": 4626078,
           "mime": "image/webp"
         }
       }
@@ -21174,15 +21174,6 @@
           "sha256": "c7a8298d4adae34e726dfd08301959dd214639e8929b8cca0b331fee47b218ad",
           "bytes": 1729742,
           "mime": "image/webp"
-        }
-      }
-    },
-    "zh-CN/smashup/cards/longzu": {
-      "variants": {
-        "png": {
-          "sha256": "090bbb869f292a94906cb7c45db043482b5ec05438450a7daa290105ef71cf13",
-          "bytes": 42040387,
-          "mime": "image/png"
         }
       }
     },
@@ -21639,8 +21630,8 @@
     "zh-CN/smashup/cards/half_the_battle_geckos": {
       "variants": {
         "png": {
-          "sha256": "59e0eb702c9e4ef3501280c3b013ab16a81c84529a565e0e04b6b14653834f36",
-          "bytes": 22800669,
+          "sha256": "1ef5de674ef26a6007c572e916bc77d0aa570b7aa56cb9bf7f3852df7918fde9",
+          "bytes": 31777656,
           "mime": "image/png"
         }
       }
@@ -21677,6 +21668,15 @@
         "png": {
           "sha256": "887f27dde9579b9ba77e1c67653f9f29a2da33f76899cbbc479419ad52c901e3",
           "bytes": 5928968,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/longzu": {
+      "variants": {
+        "png": {
+          "sha256": "090bbb869f292a94906cb7c45db043482b5ec05438450a7daa290105ef71cf13",
+          "bytes": 42040387,
           "mime": "image/png"
         }
       }

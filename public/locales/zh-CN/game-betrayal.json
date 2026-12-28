@@ -1,5 +1,9 @@
 {
   "study": {
+    "results": "他人行动",
+    "catchUp": "全部已读",
+    "nextResult": "下一条",
+    "doneReading": "读完了",
     "soundOn": "开启环境声",
     "soundOff": "关闭环境声",
     "replay": "重播序章",
@@ -7,6 +11,8 @@
     "pause": "暂停",
     "seek": "序章进度",
     "transcript": "阅读完整序章",
+    "pickRoom": "选择房间",
+    "traitThenRoom": "先选属性，再选房间",
     "locate": "地图定位",
     "enter": "进入洋馆",
     "stopEntry": "取消进入",
@@ -49,9 +55,30 @@
     "message": "棋子模型加载失败，红色立体标记仍可操作。",
     "retry": "重新加载"
   },
-  "combatModelError": {"message": "卡牌动效无法显示，行动结果已生效。", "retry": "重试动效", "close": "关闭"},
+  "combatModelError": {
+    "message": "卡牌动效无法显示，行动结果已生效。",
+    "retry": "重试动效",
+    "close": "关闭"
+  },
   "title": "山屋惊魂",
-  "mirrorHint": { "received": "镜中提示", "given": "本回合提示已给出，请继续怪物回合。", "secret": "镜中秘密：{{trait}} / {{omen}} / {{room}}。镜中沉默，只能用事件牌提示。", "event": "事件牌", "eventLabel": "镜中提示事件牌", "target": "目标", "targetLabel": "镜中提示目标", "select": "请选择", "give": "给予镜中提示", "currentRoom": "破咒 · 当前房间：{{room}}", "unknownRoom": "未知房间", "trait": "属性", "traitLabel": "破咒属性", "omen": "预兆", "omenLabel": "破咒预兆", "break": "破咒" },
+  "mirrorHint": {
+    "received": "镜中提示",
+    "given": "本回合提示已给出，请继续怪物回合。",
+    "secret": "镜中秘密：{{trait}} / {{omen}} / {{room}}。镜中沉默，只能用事件牌提示。",
+    "event": "事件牌",
+    "eventLabel": "镜中提示事件牌",
+    "target": "目标",
+    "targetLabel": "镜中提示目标",
+    "select": "请选择",
+    "give": "给予镜中提示",
+    "currentRoom": "破咒 · 当前房间：{{room}}",
+    "unknownRoom": "未知房间",
+    "trait": "属性",
+    "traitLabel": "破咒属性",
+    "omen": "预兆",
+    "omenLabel": "破咒预兆",
+    "break": "破咒"
+  },
   "description": "3-6 人恐怖探索桌游。进入不断扩张的山屋，探索房间、获得物品和预兆，并在作祟开始后按剧本目标求生。",
   "configReview": {
     "back": "返回",
@@ -1017,6 +1044,7 @@
       "targetNotDiscovered": "该板块尚未发现，不能作为目标。",
       "placementTitle": "放置新房间",
       "placementSubtitle": "选择房间朝向",
+      "exitDoors": "其余门",
       "entryDoor": "入口",
       "connectingDoor": "连接入口",
       "orientation": "旋转 {{degrees}}°",
@@ -1086,7 +1114,8 @@
       "tradeTarget": "交易对象",
       "knowledgeOfJack": "掌握杰克线索",
       "corpse": "尸体",
-      "detailsTitle": "探索者详情",
+      "backToExplorer": "返回探索者",
+      "detailsTitle": "探索者属性",
       "detailsAria": "{{player}} 详情",
       "closeDetails": "关闭详情",
       "ability": "特性",
@@ -1174,12 +1203,12 @@
       "failed": "失败",
       "diceFaces": "骰面 {{value}}",
       "cancelModifier": "取消",
-      "confirmModifier": "确认使用{{card}}"
-      ,"modifierAppliedBlessing": "祝福：检定骰子 +{{count}}"
-      ,"modifierAppliedFlashlight": "事件属性检定：加值 +2（手电筒）"
-      ,"modifierAppliedLantern": "事件属性检定：加值 +2（灯笼）"
-      ,"modifierAppliedCamera": "知识检定替代为神志检定（魔法相机）"
-      ,"modifierAppliedBook": "书本已使用：本次非战斗检定改用知识"
+      "confirmModifier": "确认使用{{card}}",
+      "modifierAppliedBlessing": "祝福：检定骰子 +{{count}}",
+      "modifierAppliedFlashlight": "事件属性检定：加值 +2（手电筒）",
+      "modifierAppliedLantern": "事件属性检定：加值 +2（灯笼）",
+      "modifierAppliedCamera": "知识检定替代为神志检定（魔法相机）",
+      "modifierAppliedBook": "书本已使用：本次非战斗检定改用知识"
     },
     "useEffects": {
       "move": "移动 {{value}}",
@@ -1222,15 +1251,18 @@
       "damage": "伤害值 {{value}}",
       "rules": "关键规则",
       "mummyRules": {
-        "traits": "木乃伊属性：力量 8、速度 3、神志 5；默认只用力量攻击。",
-        "attack": "英雄最终胜利要靠驱逐流程，不靠普通攻击打死木乃伊；速度攻击对木乃伊无效，包括手枪和炸药。",
-        "movement": "移动骰为 0 或 1 时，木乃伊可以瞬移到任意已发现房间；普通移动仍按剩余移动力连续移动。",
-        "steal": "木乃伊可以携带物品和预兆；攻击本会造成 2 点或以上损伤时，可偷走目标一件物品、预兆或女孩来代替扣减能力。",
-        "victory": "英雄胜利要按英雄书驱逐步骤：找到真名、学会驱逐法术、让书本与木乃伊同房；同房英雄用神志攻击，木乃伊战败就被驱逐。"
+        "banishTitle": "驱逐之法",
+        "moveTitle": "移动与瞬移",
+        "stealTitle": "夺取",
+        "attack": "英雄获胜靠驱逐，不靠普通攻击打死木乃伊。速度攻击对木乃伊无效，包括手枪和炸药。",
+        "movement": "移动骰为 0 或 1 时，可瞬移至任意已发现的房间。正常移动按剩余移动力逐间进行。",
+        "steal": "可携带物品和预兆。攻击本会造成 2 点或以上损伤时，可改为夺取一件物品、预兆或女孩，目标不扣减能力。",
+        "victory": "找到真名，学会驱逐法术，让书本与木乃伊同房。同房英雄用神志攻击，木乃伊战败就被驱逐。"
       },
       "status": {
         "stunned": "击晕"
-      }
+      },
+      "motion": "移动"
     },
     "turnIntro": {
       "title": "你的回合",

@@ -1,3 +1,4 @@
+import { annualEvidenceRoot } from './annualEvidenceRoot';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -94,6 +95,6 @@ test('qidahen tutorial 真实刷新继续、回退、重开、旧版失效及退
     await assertNoFatalFrontendErrors([{ label: 'tutorial-lifecycle', diagnostics }]);
     const sourceIdentity = await verifySourceIdentity();
     requireCompleteQidahenSourceIdentity(sourceIdentity);
-    const dir = resolve(process.env.QIDAHEN_ANNUAL_EVIDENCE_ROOT ?? 'test-results/qidahen-annual-current', 'lifecycle'); mkdirSync(dir, { recursive: true });
+    const dir = resolve(annualEvidenceRoot('test-results/qidahen-annual-current'), 'lifecycle'); mkdirSync(dir, { recursive: true });
     writeFileSync(resolve(dir, 'lifecycle-verification.json'), JSON.stringify({ gameId: 'qidahen', evidenceCategory: 'tutorial', status: 'PASS', revision: QIDAHEN_ANNUAL_TUTORIAL.revision, sourceIdentity, records }, null, 2));
 });

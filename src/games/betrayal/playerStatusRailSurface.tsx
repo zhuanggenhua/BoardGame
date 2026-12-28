@@ -791,13 +791,13 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
             </div>
             <div className="min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="betrayal-hud-readable-name truncate text-[11px] font-medium tracking-[0.04em] text-[#efe5cf]">
+                <div className="betrayal-hud-readable-name truncate text-[14px] font-medium tracking-[0.04em] text-[#efe5cf]">
                   {playerName}
                 </div>
                 {statusVisible ? (
                   <span
                     data-player-status-tone={statusTone}
-                    className={`betrayal-hud-readable-status shrink-0 rounded-[4px] border px-1.5 py-0.5 text-[9px] ${
+                    className={`betrayal-hud-readable-status shrink-0 rounded-[4px] border px-1.5 py-0.5 text-[11px] ${
                       state.isSelectedTradeTarget
                         ? "border-[#eecc7e] bg-[rgba(238,204,126,0.18)] text-[#ffe4a0]"
                         : state.isPassiveSameRoomCue
@@ -809,7 +809,7 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
                   </span>
                 ) : null}
               </div>
-              <div className="betrayal-hud-readable-room mt-0.5 truncate text-[10px] text-[#b7aa92]">
+              <div className="betrayal-hud-readable-room mt-0.5 truncate text-[12px] text-[#b7aa92]">
                 {roomName}
               </div>
               {props.knowledgeOfJackPlayerIds.includes(explorer.playerId) ? (
@@ -825,7 +825,7 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
                   <span
                     key={`${explorer.playerId}-${key}`}
                     data-trait-value-shape="square"
-                    className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-[rgba(21,18,14,0.84)] px-1 text-[9px] font-semibold ${TRAIT_VALUE_TEXT_CLASS[key]}`}
+                    className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-[4px] bg-[rgba(21,18,14,0.84)] px-1 text-[13px] font-semibold ${TRAIT_VALUE_TEXT_CLASS[key]}`}
                     title={`${TRAIT_LABEL_LOCAL[key]} ${explorer.traits[key]}`}
                   >
                     {explorer.traits[key]}

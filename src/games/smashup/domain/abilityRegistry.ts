@@ -312,6 +312,10 @@ export function requireOnUncover(defId: string, reason?: string): AbilityExecuto
 }
 
 /** 快捷：解析在场主动 ongoing 能力 */
+export function validateOngoingActivationUse(ctx: AbilityContext): ValidationResult {
+    return validateAbilityUseByTag(ctx, 'ongoingActivation');
+}
+
 export function resolveOngoingActivation(defId: string): AbilityExecutor | undefined {
     return resolveAbility(defId, 'ongoingActivation');
 }

@@ -137,7 +137,7 @@ description: "BoardGame 动画 / FX 的真实浏览器 E2E 证据工作流。用
 - PASS 必须拆开“功能链通过”和“来源视觉通过”：`functional-only` 只能证明真实页面里动作、结果和收口可见，不能证明素材视觉已闭合；`source-verified` 还必须有同一运行对应的源对象定位、承载类型和直接接入 / 来源忠实复现证据；
 - 源对象已存在但当前页面使用纯文字、纯数字、CSS 图形、渐变、默认皮肤或其它无来源替代物时，最多判 `functional-only`；`engine-native` 也必须证明直接使用引擎内置对象或已批准的来源忠实复现，不能把数字标签当作骰体或素材本体。若源记录明确没有 `CustomImage` / `CustomMesh` / 外部贴图，且当前页面按源对象的几何、面数、面值 / 旋转映射和材质语义完成 CSS / Canvas / WebGL 复现，可按 `source-verified` 验收，但 manifest 必须同时记录源对象字段证据与复现映射，不得只写“CSS 已显示”；
 - 源素材或承载方式仍无法来源忠实闭合时，结论必须是 `blocked`，不能用 E2E 绿灯、GIF 存在或截图落盘改写成视觉完成；
-- AI 已逐张核对原始媒体；用户要求查看时，再通过 [`show-image-to-user`](../show-image-to-user/SKILL.md) 打开最终媒体。
+- AI 已逐张核对原始媒体；用户要求查看时，再通过 [`show-image-to-user`](../show-image-to-user/SKILL.md) 交付最终媒体。
 
 “测试 passed”“GIF 文件存在”“动画容器存在”“截图已落盘”只能证明链路触发，不能单独证明动态表现合格。
 
@@ -150,4 +150,4 @@ description: "BoardGame 动画 / FX 的真实浏览器 E2E 证据工作流。用
 5. 分别跑本轮要求的远程 / 近战或其它动作语法；
 6. 生成 GIF、原始帧和同次运行 manifest；
 7. AI 逐张核对，失败就回到实现或录制等待条件；
-8. PASS 后再调用 `show-image-to-user` 的查看器入口交付。
+8. PASS 后按 [媒体交付](../../skills/show-image-to-user/SKILL.md#展示通道) 选择展示方式。

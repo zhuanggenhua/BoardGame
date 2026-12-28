@@ -1,3 +1,4 @@
+import { annualEvidenceRoot } from './annualEvidenceRoot';
 import { dragQidahenMap } from './mapPointer';
 import { trackQidahenBlobUrls } from './blobUrlDiagnostics';
 import { createHash } from 'node:crypto';
@@ -20,7 +21,7 @@ import { isQidahenKoreaRuntimeRegionId } from '../../src/games/qidahen/domain/re
 test.use({ channel: process.env.QIDAHEN_DIAGNOSTIC_BROWSER_CHANNEL || 'chromium', launchOptions: { args: [] } });
 
 const runId = process.env.QIDAHEN_ANNUAL_RUN_ID ?? new Date().toISOString().replace(/[:.]/g, '-');
-const root = resolve(process.env.QIDAHEN_ANNUAL_EVIDENCE_ROOT ?? `test-results/evidence-screenshots/_shared/qidahen-连续年度教程/${runId}`);
+const root = resolve(annualEvidenceRoot(`test-results/evidence-screenshots/_shared/qidahen-连续年度教程/${runId}`));
 const captureContractPath = resolve('docs/games/qidahen/records/qidahen-annual-required-ui-states.json');
 const captureContractBytes = readFileSync(captureContractPath);
 const captureContract = JSON.parse(captureContractBytes.toString('utf8')) as {

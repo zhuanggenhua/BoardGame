@@ -1,8 +1,9 @@
 import "./manor/hud.css";
 import "./manor/decisions.css";
 import "./manor/table.css";
+import "./manor/dialogs.css";
 import { prepareTable } from "./manor/prepareTable";
-import { warmRoomProbe } from "./manor/roomProbe";
+import { PreparedStage, usePreparedStage } from "./manor/preparedStage";
 import { DecisionSlip, MapFocusStrip } from "./decisionSlip";
 import { useSceneCombatMotion } from "./useSceneCombatMotion";
 import { BetrayalMirrorHauntSurface } from "./mirrorHauntSurface";
@@ -275,6 +276,7 @@ import {
   BETRAYAL_CONFIRM_BUTTON_CLASS,
 } from "./confirmButtonSurface";
 import { BetrayalDebugPanel } from "./debugPanelSurface";
+import { SettlementReader } from "./settlementReader";
 import { EndgameScreen } from "./endgameScreen";
 import { CharacterSelectScreen } from "./characterSelectSurface";
 import {
@@ -1586,16 +1588,20 @@ export default function BetrayalBoard({
     setScenarioStartOpeningCinematicKey(scenarioStartOpeningKey);
     dispatchCommand(BETRAYAL_COMMANDS.START_SCENARIO, {});
   }, [dispatchCommand, scenarioStartOpeningKey]);
-  React.useEffect(() => {
-    // OffscreenCanvas shares GPU time with the decoder. Stop it before playback.
-    if (baseCore.phase !== "characterSelect") return;
-    return warmRoomProbe();
-  }, [baseCore.phase]);
+  const stage = usePreparedStage(baseCore.phase === "characterSelect", baseCore.rooms);
   React.useEffect(() => {
     if (!shouldShowScenarioStartOpening) return;
     return prepareTable(allExplorers, effectiveLocale);
   }, [allExplorers, effectiveLocale, shouldShowScenarioStartOpening]);
 
+  // Warm the actual viewport once playback is stable. Stagger seats on shared devices.
+  const [preparedOpening, setPreparedOpening] = React.useState<string | null>(null);
+  const prepareDuringPlayback = (seconds: number) => {
+    if (scenarioStartOpeningKey && preparedOpening !== scenarioStartOpeningKey &&
+        seconds >= 4 + Math.max(0, baseCore.playerIds.indexOf(viewerPlayerId)) * 3) {
+      React.startTransition(() => setPreparedOpening(scenarioStartOpeningKey));
+    }
+  };
   const dismissScenarioStartOpening = React.useCallback(() => {
     if (scenarioStartOpeningKey) {
       setDismissedScenarioStartOpeningCinematicKey(scenarioStartOpeningKey);
@@ -2541,7 +2547,7 @@ export default function BetrayalBoard({
       ).length
     : 0;
   const isMummyRewardChooser =
-    mummyPendingReward?.controllerPlayerId === core.currentExplorer.playerId;
+    mummyPendingReward?.controllerPlayerId === viewerPlayerId;
   const hasPendingPlayerAgreement = Boolean(
     pendingTradeAgreement ||
     pendingSicknessExchange ||
@@ -4289,26 +4295,12 @@ export default function BetrayalBoard({
   const handleConfirmExorciseRollReview = React.useCallback(() => {
     setConfirmedExorciseRollId(core.recentRoll?.id ?? null);
   }, [core.recentRoll?.id]);
-  // Let resolved attacks and collapsing floors lead into their physical outcome.
   const collapseCheck = core.recentRoll?.roomEndTurn?.kind === "speedCheckFallToBasement";
   const fallsThroughFloor = collapseCheck && !!core.recentRoll?.roomEndTurn?.previousDestinationRoomId;
   // Turn-end checks use ACKNOWLEDGE_TURN_END_ROLL, outside the shared roll queue.
   const canAdvanceRoll = collapseCheck
     ? core.recentRoll?.playerId === viewerPlayerId && !!core.recentRoll.roomEndTurn?.nextPlayerId
     : canCurrentViewerAcknowledgeRecentRoll;
-  const advanceResolvedRoll = Boolean(
-    (core.recentRoll?.attack || collapseCheck) && shouldShowRecentRollReview && isCoreRecentRollReadable &&
-    canAdvanceRoll && !hasRecentRollModifier && !recentRollRerollSelection &&
-    !isTutorialActive && !isRecentRollDismissed && !isVisualBusy &&
-    (collapseCheck || (!latestDiscoveryEntry && !combatMotion)),
-  );
-  const finishResolvedRoll = React.useRef(handleDismissRecentRoll);
-  React.useLayoutEffect(() => { finishResolvedRoll.current = handleDismissRecentRoll; }, [handleDismissRecentRoll]);
-  React.useEffect(() => {
-    if (!advanceResolvedRoll) return;
-    const timer = window.setTimeout(() => finishResolvedRoll.current(), 2400);
-    return () => window.clearTimeout(timer);
-  }, [advanceResolvedRoll, coreRecentRollDisplayKey, rollbackRevision]);
   const recentRollAcknowledgeLabel = !canAdvanceRoll
     ? t("study.watching")
     : hasRecentRollModifier ? t("study.keepRoll") : fallsThroughFloor && isCoreRecentRollReadable ? t("study.collapse") : t("board.roll.backToBoard");
@@ -4316,7 +4308,6 @@ export default function BetrayalBoard({
     <BetrayalConfirmButton
       type="button"
       data-testid="betrayal-roll-continue"
-      data-auto-return={advanceResolvedRoll || undefined}
       data-recent-roll-confirmed-count={String(recentRollConfirmedCount)}
       data-recent-roll-required-count={String(recentRollTotalCount)}
       className={`pointer-events-auto min-w-[168px] shrink-0 px-5 shadow-[0_10px_22px_rgba(0,0,0,0.34)] ${betrayalConfirmButtonClass}`}
@@ -6638,21 +6629,21 @@ export default function BetrayalBoard({
     );
   }
 
-  // The projection owns this phase. Do not build the whole table behind it.
-  if (shouldShowScenarioStartOpening && scenarioStartOpeningSection) {
-    return (
-      <UndoProvider value={undoProviderValue}>
-        <div data-testid="betrayal-board" className="h-full w-full bg-black">
-          <BetrayalScenarioStartOpeningStageSurface
-            label={t(scenarioStartOpeningSection.labelKey)}
-            text={t(scenarioStartOpeningSection.bodyKey)}
-            continueLabel={t("board.scenario.readerContinue")}
-            egypt={activeHauntDossier.id === "mummyRampage"}
-            onContinue={dismissScenarioStartOpening}
-          />
-        </div>
-      </UndoProvider>
-    );
+  const opening = shouldShowScenarioStartOpening && scenarioStartOpeningSection ? (
+    <BetrayalScenarioStartOpeningStageSurface
+      label={t(scenarioStartOpeningSection.labelKey)}
+      text={t(scenarioStartOpeningSection.bodyKey)}
+      continueLabel={t("board.scenario.readerContinue")}
+      dossierId={activeHauntDossier.id}
+      onPlaybackProgress={prepareDuringPlayback}
+      onContinue={dismissScenarioStartOpening}
+    />
+  ) : null;
+  if (opening && (!preparedOpening || preparedOpening !== scenarioStartOpeningKey)) {
+    return <UndoProvider value={undoProviderValue}>
+      {opening}
+      <div data-testid="betrayal-board" className="h-full w-full bg-black" />
+    </UndoProvider>;
   }
 
   const observedExplorerTemplate = EXPLORER_CATALOG.find(
@@ -6827,7 +6818,12 @@ export default function BetrayalBoard({
 
   return (
     <UndoProvider value={undoProviderValue}>
+      {opening}
+      <PreparedStage.Provider value={stage}>
       <div
+        ref={node => { if (node) node.inert = !!opening; }}
+        aria-hidden={opening ? true : undefined}
+        data-preparing-table={opening ? "true" : undefined}
         data-testid="betrayal-board"
         data-betrayal-visual-busy={isVisualBusy ? "true" : "false"}
         className="relative h-full min-h-full overflow-hidden bg-[#0c1512] text-[#f1e8d4]"
@@ -6855,6 +6851,7 @@ export default function BetrayalBoard({
         ) : null}
         {inspectedExplorer ? (
           <ExplorerDetailsDialog
+            dossierId={core.phase === "haunt" ? activeHauntDossier.id : undefined}
             explorer={inspectedExplorer}
             locale={effectiveLocale}
             playerName={resolvePlayerName(
@@ -7399,6 +7396,7 @@ export default function BetrayalBoard({
                     awaitsMapTargetClick={pendingEventAwaitsMapTargetClick}
                     targetInstructionEffect={pendingEventPreviewEffect}
                     hasMapTargetRooms={pendingEventTargetRooms.length > 0}
+                    targetRoomSelected={Boolean(selectedEventTargetRoomId)}
                     hasResultPanel={pendingEventChoiceHasResultPanel}
                     latestDiscoveryVisual={latestDiscoveryVisual}
                     roll={continuousTraitRoll ? core.recentRoll : pendingEventChoiceRoll}
@@ -7527,7 +7525,8 @@ export default function BetrayalBoard({
                   hasCrossFloorRoomSelectionTargets={
                     hasCrossFloorRoomSelectionTargets
                   }
-                  hiddenTableChrome={shouldHideTableChromeForBlockingOverlay}
+                  preparing={!!opening}
+                  hiddenTableChrome={!!opening || shouldHideTableChromeForBlockingOverlay}
                   visibleRooms={visibleMapRooms}
                   roomCanvasLayout={roomCanvasLayout}
                   roomCanvasTransformStyle={roomCanvasTransformStyle}
@@ -8118,6 +8117,7 @@ export default function BetrayalBoard({
             referenceScenarioReaderProgressLabel={
               referenceScenarioReaderProgressLabel
             }
+            dossierId={activeHauntDossier.id}
             referenceScenarioOpeningSection={referenceScenarioOpeningSection}
             referenceScenarioTurnDirection={referenceScenarioTurnDirection}
             referenceScenarioTurnSnapshot={referenceScenarioTurnSnapshot}
@@ -8149,6 +8149,15 @@ export default function BetrayalBoard({
             onComplete={finishBetrayalVisualTransition}
           />
         ) : null}
+        {!isTutorialMode && !isEndgameSpectator && (
+          <SettlementReader
+            key={viewerPlayerId + ":" + rollbackRevision}
+            viewer={viewerPlayerId}
+            entries={getEventStreamEntries(G)}
+            names={new Map(allExplorers.map(person => [person.playerId, person.displayName]))}
+            quiet={core.currentPlayer === viewerPlayerId || !!pendingDamageAllocation || !!pendingRoomPlacementPreview}
+          />
+        )}
         {core.phase === "endgame" ? (
           <EndgameScreen
             core={core}
@@ -8160,6 +8169,7 @@ export default function BetrayalBoard({
           />
         ) : null}
       </div>
+      </PreparedStage.Provider>
     </UndoProvider>
   );
 }

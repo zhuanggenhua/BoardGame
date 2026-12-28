@@ -705,7 +705,13 @@ export async function mountPlaymatScene(canvas) {
     baseFov = camera.fov;
     if (reset) combatBlend = 0;
     previousBoard = boardId;
-    schedule();
+    if (width !== lastWidth || height !== lastHeight || Math.min(window.devicePixelRatio || 1, 2) !== lastRatio) {
+      // ResizeObserver 在本帧绘制前执行：尺寸、相机、SVG投影和WebGL必须一起提交，
+      // 不能先让新CSS尺寸露出，再等下一次RAF修正棋盘与棋子的位置。
+      if (frame != null) cancelAnimationFrame(frame);
+      frame = undefined;
+      render(performance.now());
+    } else schedule();
   }
 
   return {

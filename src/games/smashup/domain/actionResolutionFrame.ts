@@ -14,6 +14,22 @@ import { resumeAbilityRuntimeContinuationEvent } from './abilityRuntime';
 
 export const ACTION_RESOLUTION_FRAME_KIND = 'smashup-action-resolution';
 
+interface BodyContinuation {
+    id: string; event: SmashUpEvent; cancelOnCounter?: boolean; resumeInBody?: boolean;
+}
+
+/** 当前统一为栈；已保存的旧单槽事务仍可恢复到同一表示。 */
+function bodyContinuations(frame: { id: string; metadata?: Record<string, unknown> } | undefined): BodyContinuation[] {
+    const value = frame?.metadata?.bodyContinuation;
+    if (!value) return [];
+    if (Array.isArray(value)) return value as BodyContinuation[];
+    if (typeof value === 'object' && typeof (value as {type?: unknown}).type === 'string') {
+        return [{id:`${frame!.id}:body:0`,event:value as SmashUpEvent,
+            ...(frame?.metadata?.bodyContinuationCancelOnCounter ? {cancelOnCounter:true} : {})}];
+    }
+    throw new Error('行动正文续接数据无效');
+}
+
 function clearClosedCounterInteraction(state: MatchState<SmashUpCore>, frameIds: readonly string[]): MatchState<SmashUpCore> {
     const data = state.sys.interaction?.current?.data as { continuationContext?: { frameId?: string } } | undefined;
     return data?.continuationContext?.frameId && frameIds.includes(data.continuationContext.frameId)
@@ -25,7 +41,7 @@ export function findActionResolutionBlocker(state: MatchState<SmashUpCore>, inst
     const child = state.sys.resolution?.frames.find(frame => frame.parentFrameId === instanceId);
     if (child) return `子事务 ${child.id}`;
     const frame = state.sys.resolution?.frames.find(item => item.id === instanceId);
-    if (frame?.metadata?.bodyContinuation) return '行动正文续接尚未恢复';
+    if (bodyContinuations(frame).length) return '行动正文续接尚未恢复';
     if (!ignoreHandFacts && Array.isArray(frame?.metadata?.handDestroyFacts) && frame.metadata.handDestroyFacts.length) return '手牌触发事实尚未处理';
     if (frame?.deferredEvents?.length || frame?.deferredActions?.length) return '事务待续事件或动作';
     const response = state.sys.responseWindow?.current;
@@ -49,11 +65,11 @@ export interface ActionHandDestroyFact {
 }
 
 /** 只在该行动正文工作和正文子事务结束后恢复外层，不等待最终弃置。 */
-export function nextActionBodyContinuation(state: MatchState<SmashUpCore>): { instanceId: string; continuation: SmashUpEvent } | undefined {
+export function nextActionBodyContinuation(state: MatchState<SmashUpCore>): { instanceId: string; continuationId: string; continuation: SmashUpEvent; resumeInBody?: boolean } | undefined {
     const frames = state.sys.resolution?.frames ?? [];
     for (let index = frames.length - 1; index >= 0; index--) {
         const frame = frames[index];
-        const continuation = frame.metadata?.bodyContinuation as SmashUpEvent | undefined;
+        const continuation = bodyContinuations(frame).at(-1);
         if (frame.kind !== ACTION_RESOLUTION_FRAME_KIND || frame.step !== 'body' || !continuation
             || !Array.isArray(frame.metadata?.actionWork) || frame.metadata.actionWork.length) continue;
         const childPending = frames.some(child => child.parentFrameId === frame.id);
@@ -61,7 +77,7 @@ export function nextActionBodyContinuation(state: MatchState<SmashUpCore>): { in
         const interactions = [state.sys.interaction?.current, ...(state.sys.interaction?.queue ?? [])];
         if (interactions.some(item => item && (item.resolutionFrameId === frame.id
             || readActionResolutionOrigin(item.data)?.instanceId === frame.id))) continue;
-        return { instanceId: frame.id, continuation };
+        return { instanceId: frame.id, continuationId: continuation.id, continuation: continuation.event, resumeInBody: continuation.resumeInBody };
     }
     return undefined;
 }
@@ -260,25 +276,33 @@ export function reduceSmashUpMatchState(state: MatchState<SmashUpCore>, event: S
     }
     if (event.type === SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED) {
         const frame = next.sys.resolution?.frames.find(item => item.id === event.payload.instanceId);
-        if (!frame || frame.kind !== ACTION_RESOLUTION_FRAME_KIND || frame.metadata?.bodyContinuation) {
+        if (!frame || frame.kind !== ACTION_RESOLUTION_FRAME_KIND) {
             throw new Error(`行动正文续接无法登记: ${event.payload.instanceId}`);
         }
+        const ordinal = Number(frame.metadata?.bodyContinuationOrdinal ?? 0) + 1;
+        const continuation: BodyContinuation = {
+            id: `${frame.id}:body:${ordinal}`, event: structuredClone(event.payload.continuation) as SmashUpEvent,
+            ...(event.payload.cancelOnCounter ? { cancelOnCounter: true } : {}),
+            ...(event.payload.resumeInBody ? { resumeInBody: true } : {}),
+        };
         next = updateResolutionFrame(next, frame.id, current => ({ ...current, metadata: {
-            ...current.metadata, bodyContinuation: structuredClone(event.payload.continuation),
-            ...(event.payload.cancelOnCounter ? { bodyContinuationCancelOnCounter: true } : {}),
+            ...current.metadata, bodyContinuationOrdinal: ordinal, bodyContinuationCancelOnCounter: undefined,
+            bodyContinuation: [...bodyContinuations(current), continuation],
         } }));
     } else if (event.type === SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED) {
         const candidate = nextActionBodyContinuation(state);
         if (!candidate || candidate.instanceId !== event.payload.instanceId
+            || candidate.continuationId !== event.payload.continuationId
             || JSON.stringify(candidate.continuation) !== JSON.stringify(event.payload.continuation)) {
             throw new Error(`行动正文续接尚不能恢复: ${event.payload.instanceId}`);
         }
         next = updateResolutionFrame(next, candidate.instanceId, current => ({ ...current, metadata: {
-            ...current.metadata, bodyContinuation: undefined, bodyContinuationCancelOnCounter: undefined,
+            ...current.metadata, bodyContinuation: bodyContinuations(current).slice(0, -1), bodyContinuationCancelOnCounter: undefined,
+            ...(candidate.resumeInBody ? { actionWork: [{ id: 'body', kind: 'body' }] } : {}),
         } }));
         const resolution = next.sys.resolution;
         const parentFrameId = resolution?.frames.find(frame => frame.id === candidate.instanceId)?.parentFrameId;
-        if (resolution) next = { ...next, sys: { ...next.sys, resolution: { ...resolution, activeFrameId: parentFrameId } } };
+        if (resolution) next = { ...next, sys: { ...next.sys, resolution: { ...resolution, activeFrameId: candidate.resumeInBody ? candidate.instanceId : parentFrameId } } };
     }
     if (event.type === SU_EVENTS.ACTION_INTERACTION_RESOLVED) {
         const current = state.sys.interaction?.current;
@@ -396,7 +420,7 @@ export function reduceSmashUpMatchState(state: MatchState<SmashUpCore>, event: S
             }
             next = updateResolutionFrame(next, frame.id, item => ({
                 ...item, metadata: { ...item.metadata, actionWork: work.filter(entry => entry.id !== 'body'), countered: true,
-                    ...(item.metadata?.bodyContinuationCancelOnCounter ? { bodyContinuation: undefined, bodyContinuationCancelOnCounter: undefined } : {}) },
+                    bodyContinuation: bodyContinuations(item).filter(entry => !entry.cancelOnCounter) },
             }));
         } else if (state.core.resolvingActions?.some(item => item.instanceId === event.payload.actionResolutionInstanceId)) {
             throw new Error(`反制目标行动缺少事务帧: ${event.payload.actionResolutionInstanceId}`);

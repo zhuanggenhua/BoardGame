@@ -1,3 +1,4 @@
+import { openBetrayalOnlineRoom } from './betrayalOnlineEntry';
 import { expect, test, type Page } from "@playwright/test";
 import {
   assertNoFatalFrontendErrors,
@@ -127,6 +128,39 @@ async function readHolySymbolButtonMetrics(page: Page) {
 }
 
 test.describe("山屋惊魂圣符探索前持有物完整链路", () => {
+  test("参考卡翻面和圣符放大不遮挡牌面，关闭后仍在原回合", async ({ page, context }) => {
+    test.setTimeout(120000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await warmBetrayalFrontend(context);
+    await openBetrayalOnlineRoom(page, context);
+    await waitForBetrayalPageReady(page);
+    await injectCore(page, createHolySymbolExploreDeclarationCore());
+    const reference = page.getByTestId("betrayal-open-reference");
+    await reference.click();
+    const image = page.getByTestId("betrayal-reference-card-image");
+    const flip = page.getByTestId("betrayal-reference-toggle");
+    await expect(image).toBeVisible();
+    const front = await image.getAttribute("data-asset-src");
+    await flip.click();
+    await expect(image).not.toHaveAttribute("data-asset-src", front!);
+    await expect.poll(async () => {
+      const button = await flip.boundingBox();
+      const printed = await image.boundingBox();
+      return !!button && !!printed && button.y + button.height <= printed.y && printed.y + printed.height <= 900;
+    }).toBe(true);
+    await saveScreenshot(page, EVIDENCE_DIR + "/参考卡翻面.png");
+    await page.getByTestId("betrayal-reference-close").click();
+    await page.getByTestId("betrayal-inventory-holy-symbol").hover();
+    await page.getByTestId("betrayal-inventory-holy-symbol-magnify").click({ timeout: 6000 });
+    const preview = page.getByTestId("betrayal-inventory-preview-scroll");
+    await expect(preview).toBeVisible();
+    await saveScreenshot(page, EVIDENCE_DIR + "/放大圣符.png");
+    await preview.getByRole("button").first().click();
+    await expect(preview).toBeHidden();
+    await expect(page.getByTestId("betrayal-room-upper-north")).toBeVisible();
+  });
+
   test("真实页面选择圣符、取消、重新选择、探索并收口", async ({
     page,
     context,

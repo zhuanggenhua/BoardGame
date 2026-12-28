@@ -42,8 +42,12 @@ const TROPHY_OUBLIETTE_ATLAS: SpriteAtlasConfig = {
     ],
 };
 
-// @atlas-contract start-triple-room.png 来自 TTS 原始起始三联板，尺寸 2943x969；按左中右三段等宽裁为 Ground Floor Staircase / Hallway / Entrance Hall。
-const START_TRIPLE_ROOM_ATLAS = generateUniformAtlasConfig(2943, 969, 1, 3);
+// @atlas-contract start-triple-room.png 来自 TTS 原始起始三联板，尺寸 2943x969；右侧凸出的入口台阶不属于室内方格，按实际墙缝裁切。
+const START_TRIPLE_ROOM_ATLAS: SpriteAtlasConfig = {
+    imageW: 2943,
+    imageH: 969,
+    frames: [48, 936, 1824].map(x => ({ x, y: 36, width: 888, height: 888 })),
+};
 
 // @atlas-contract start-upper-landing.jpg 来自 TTS 原始 Upper Landing 单图，尺寸 900x900，全图单帧。
 const START_UPPER_LANDING_ATLAS = generateUniformAtlasConfig(900, 900, 1, 1);

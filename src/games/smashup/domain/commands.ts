@@ -1,3 +1,4 @@
+import { getMinionOngoingActivationDefId } from './activationMetadata';
 /**
  * 大杀四方 (Smash Up) - 命令验证
  */
@@ -33,7 +34,7 @@ import {
     validateDiscardMinionPlaySemantics,
     type PlayLegalityValidationContext,
 } from './playLegality';
-import { resolveOngoingActivation, resolveSpecial, resolveTalent, validateSpecialUse, validateTalentUse } from './abilityRegistry';
+import { validateOngoingActivationUse, resolveOngoingActivation, resolveSpecial, resolveTalent, validateSpecialUse, validateTalentUse } from './abilityRegistry';
 import { validateTitanOngoingActivation, validateTitanSpecialActivation, validateTitanTalentUse } from './titanAbilityValidators';
 import { canPlayerActivateBoardTalent, getCardActivatableAbilities, hasCardActivatableAbility, isBoardTalentRepeatable } from './activationMetadata';
 import {
@@ -479,6 +480,15 @@ function isExtraActionPlayAttempt(core: SmashUpCore, playerId: string): boolean 
     const player = core.players[playerId];
     if (!player) return false;
     return player.actionsPlayed >= 1;
+}
+
+export function getActionReplacementRestrictionError(core: SmashUpCore, playerId: string, isExtra: boolean): string | null {
+    const restriction = getActionPlayRestrictionError(core, playerId);
+    if (restriction) return restriction;
+    if (isExtra && hasActiveBearNecessitiesPodRestriction(core, playerId)) return '受黑熊口粮POD限制：你不能打出额外牌';
+    if (isExtra && hasActivePrincessesElizaRestriction(core, playerId) && (core.players[playerId]?.extraCardsPlayedThisTurn ?? 0) >= 1)
+        return '受伊莱莎限制：你本回合不能再打出额外牌';
+    return null;
 }
 
 export function validate(
@@ -1774,6 +1784,19 @@ export function validate(
             return { valid: true };
         }
 
+        case SU_COMMANDS.ACTIVATE_MINION_ONGOING: {
+            if (phase !== 'playCards' || command.playerId !== currentPlayerId) return { valid: false, error: '当前不能发动持续能力' };
+            const { baseIndex, minionUid } = command.payload;
+            const minion = core.bases[baseIndex]?.minions.find(m => m.uid === minionUid);
+            const defId = minion && getMinionOngoingActivationDefId(core, minion);
+            if (!minion || minion.controller !== command.playerId || !defId
+                || !resolveOngoingActivation(defId)) return { valid: false, error: '没有可发动的己方持续能力' };
+            return validateOngoingActivationUse({ state: core, matchState: state, playerId: command.playerId,
+                cardUid: minion.uid, defId, baseIndex,
+                random: { random: () => Math.random(), d: () => 1, range: (min: number) => min, shuffle: <T>(arr: T[]) => [...arr] },
+                now: core.turnNumber,
+            });
+        }
         case SU_COMMANDS.ACTIVATE_TITAN_ONGOING: {
             if (phase !== 'playCards') {
                 return { valid: false, error: '鍙兘鍦ㄥ嚭鐗岄樁娈垫縺娲绘嘲鍧︽寔缁兘鍔?' };

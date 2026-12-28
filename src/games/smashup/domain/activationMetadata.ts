@@ -1,3 +1,5 @@
+import { grantedAbility } from './grantedAbility';
+import type { SmashUpCore, MinionOnBase } from './types';
 import { getCardDef } from '../data/cards';
 import type {
     ActionCardDef,
@@ -162,4 +164,10 @@ export function wasActivationSourcePlayedThisTurn(source: {
     metadata?: Record<string, unknown>;
 }): boolean {
     return source.playedThisTurn === true || source.metadata?.playedThisTurn === true;
+}
+
+/** 场上能力始终绑定实体 UID；复制只改变能力来源，不替换实体定义。 */
+export function getMinionOngoingActivationDefId(core: SmashUpCore, minion: MinionOnBase): string | undefined {
+    return [grantedAbility(core, minion), minion.defId].find(id => id && hasCardActivatableAbility(id,
+        { kind: 'ongoing', zone: 'board', window: 'playCards' }));
 }

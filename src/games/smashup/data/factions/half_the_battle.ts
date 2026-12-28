@@ -15,7 +15,7 @@ const BASE_ATLAS = SMASHUP_ATLAS_IDS.HALF_THE_BATTLE_BASES;
 export const ADOLESCENT_EPIC_GECKOS_MINIONS: MinionCardDef[] = [
     { id: 'geckos_hokusai', type: 'minion', name: '北斋', nameEn: 'Hokusai', faction: GECKOS, power: 4, abilityTags: ['onPlay', 'talent'], count: 1, previewRef: { type: 'atlas', atlasId: GECKOS_ATLAS, index: 0 } },
     { id: 'geckos_kandinsky', type: 'minion', name: '康定斯基', nameEn: 'Kandinsky', faction: GECKOS, power: 4, abilityTags: ['onPlay', 'talent'], count: 1, previewRef: { type: 'atlas', atlasId: GECKOS_ATLAS, index: 1 } },
-    { id: 'geckos_monet', type: 'minion', name: '莫奈', nameEn: 'Monet', faction: GECKOS, power: 4, abilityTags: ['onPlay', 'ongoing'], count: 1, previewRef: { type: 'atlas', atlasId: GECKOS_ATLAS, index: 2 } },
+    { id: 'geckos_monet', type: 'minion', name: '莫奈', nameEn: 'Monet', faction: GECKOS, power: 4, abilityTags: ['onPlay', 'ongoing', 'ongoingActivation'], actionPlayReplacement: true, count: 1, previewRef: { type: 'atlas', atlasId: GECKOS_ATLAS, index: 2 } },
     { id: 'geckos_van_gogh', type: 'minion', name: '梵高', nameEn: 'Van Gogh', faction: GECKOS, power: 4, abilityTags: ['onPlay', 'ongoing'], count: 1, previewRef: { type: 'atlas', atlasId: GECKOS_ATLAS, index: 3 } },
     { id: 'geckos_june', type: 'minion', name: '爱普莉尔·奥尼尔', nameEn: 'June', faction: GECKOS, power: 2, abilityTags: ['onPlay'], count: 4, previewRef: { type: 'atlas', atlasId: GECKOS_ATLAS, index: 4 } },
 ];

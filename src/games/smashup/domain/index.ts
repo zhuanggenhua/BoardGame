@@ -4560,7 +4560,7 @@ export const SmashUpDomain: DomainCore<SmashUpCore, SmashUpCommand, SmashUpEvent
             return [`hand-destroy-fact:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.ACTION_HAND_DESTROY_FACT_CONSUMED }>).payload.factId}`];
         }
         if (event.type === SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED) {
-            return [`action-body-continuation:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED }>).payload.instanceId}`];
+            return [`action-body-continuation:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED }>).payload.continuationId}`];
         }
         if (event.type === SU_EVENTS.ACTION_RESOLUTION_READY || event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED) {
             return [`${event.type}:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.ACTION_RESOLUTION_READY | typeof SU_EVENTS.ACTION_RESOLUTION_FINALIZED }>).payload.instanceId}`];
@@ -4589,7 +4589,7 @@ export const SmashUpDomain: DomainCore<SmashUpCore, SmashUpCommand, SmashUpEvent
     afterEventsIdle: (state, command, random) => {
         const continuation = nextActionBodyContinuation(state);
         if (continuation) return [{ type: SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED,
-            payload: { instanceId: continuation.instanceId, continuation: continuation.continuation }, timestamp: command.timestamp ?? 0 }];
+            payload: { instanceId: continuation.instanceId, continuationId: continuation.continuationId, continuation: continuation.continuation }, timestamp: command.timestamp ?? 0 }];
         const staleReplacement = nextStaleDestroyBatchReplacementEvents(state, command.timestamp ?? 0);
         if (staleReplacement.length) return staleReplacement;
         const handWindow = nextActionHandDestroyFacts(state);

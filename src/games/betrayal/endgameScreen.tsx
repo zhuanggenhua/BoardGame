@@ -1,4 +1,4 @@
-import { getDirectAssetPath } from "../../core/AssetLoader";
+import { scenarioArt } from "./scenarioArt";
 import React from "react";
 import { BookOpen, ChevronRight, Eye, EyeOff, House, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,7 @@ import { resolveLivingHeroExplorers } from "./hauntScenarioReadModel";
 import { resolvePossessionAtlasVisual } from "./possessionAtlas";
 import { DiscoveryCard } from "./discoveryCard";
 import "./manor/flow.css";
+import "./manor/report.css";
 
 const REPORT_ACTION_CLASS =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 py-2 text-[15px] font-semibold tracking-wide transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2cf82]";
@@ -89,7 +90,7 @@ export function EndgameScreen({
   const survivorsTitle = survivorsWon
     ? t("board.endgame.survivorsStatusWin")
     : t("board.endgame.survivorsStatusLose");
-  const antagonistLabel = hauntWon
+  const antagonistLabel = !result?.traitorPlayerId || hauntWon
     ? t("board.endgame.haunt")
     : t("board.endgame.traitor");
   const antagonistTitle = hauntWon
@@ -176,18 +177,6 @@ export function EndgameScreen({
       data-testid="betrayal-endgame-screen"
       data-tutorial-id="betrayal-endgame-screen"
       className="absolute inset-0 z-[240] flex h-full min-h-full flex-col overflow-hidden bg-transparent text-[#f1e8d4]"
-      style={
-        endingNarrationOpen
-          ? undefined
-          : {
-              backgroundImage: [
-                "radial-gradient(circle at 50% 10%, rgba(156,203,77,0.14), transparent 24%)",
-                "repeating-linear-gradient(90deg, rgba(45,61,50,0.04) 0 2px, rgba(0,0,0,0) 2px 22px)",
-                "repeating-linear-gradient(0deg, rgba(37,52,42,0.03) 0 2px, rgba(0,0,0,0) 2px 24px)",
-                "linear-gradient(180deg, #0d1714 0%, #07100e 100%)",
-              ].join(","),
-            }
-      }
     >
       {endingNarrationOpen ? (
         <section
@@ -196,9 +185,7 @@ export function EndgameScreen({
         >
           <CinematicNarrationPanel
             testId="betrayal-endgame-ending-narration"
-            backdrop={endgameDossier.id === "mummyRampage"
-              ? getDirectAssetPath(survivorsWon ? "betrayal/films/waking.webp" : "betrayal/films/crypt.webp")
-              : undefined}
+            backdrop={scenarioArt(endgameDossier.id, survivorsWon)}
             label={t("board.endgame.endingNarrationLabel")}
             text={t(endgameNarrationKey)}
             variant={endgameNarrationVariant}
@@ -231,10 +218,13 @@ export function EndgameScreen({
           />
         </section>
       ) : (
-        <div className="house-report" style={{ backgroundImage: `linear-gradient(90deg,#020a10fa,#071a1bea 48%,#04101588),url("${getDirectAssetPath(survivorsWon ? "betrayal/films/waking.webp" : "betrayal/films/crypt.webp")}")` }} data-testid="betrayal-endgame-result-report">
+        <div className="house-report" data-lost={viewerWon === false}
+          style={{ backgroundImage: `linear-gradient(90deg,#040910fa 0%,#060c14d9 20%,transparent 43% 57%,#040911cb 78%,#060910f7),linear-gradient(0deg,#03070df2,transparent 28%),url("${scenarioArt(endgameDossier.id, survivorsWon)}")` }}
+          data-testid="betrayal-endgame-result-report">
           <header>
-            <div><small>{t("board.endgame.title")}</small><h2>{result?.hauntTitle ?? t(endgameDossier.titleKey)}</h2></div>
+            <p>{t(endgameDossier.titleKey)}</p>
             <h1 data-testid="betrayal-endgame-outcome" data-lost={viewerWon === false}>{outcomeTitle}</h1>
+            {viewerWon !== null && <h2>{outcomeSubtitle}</h2>}
             <div className="house-stats">
               <span>{t("board.endgame.roomsStat")} <b>{roomsExploredCount}</b></span>
               <span>{t("board.endgame.omensStat")} <b>{omensDrawnCount}</b></span>
@@ -260,7 +250,7 @@ export function EndgameScreen({
             </nav>
             <section key={focus.playerId} className="house-dossier" data-equipped={!!held} data-testid="betrayal-final-explorer">
               <div><span className="report-medallion"><ManorImage src={focus.portraitAsset} alt="" locale={effectiveLocale} /></span>
-                <small>{viewerWon !== null ? outcomeSubtitle : t("board.endgame.resultLabel")}</small>
+                <small>{t("study.witness")}</small>
                 <h2>{focus.displayName}</h2>
                 <p>{core.rooms.find(room => room.id === focus.roomId)?.name}</p>
                 <div className="house-traits">{endgameTraitOrder.map(trait =>
@@ -284,7 +274,7 @@ export function EndgameScreen({
               <BookOpen className="ms-[1em]" size={14} /> {result.reward.logs}</span>}
             <span>{antagonistLabel} · {antagonistTitle}</span>
           </div>
-              <footer className="flex w-full max-w-[728px] shrink-0 flex-col items-center gap-2 border-t border-[#7d643a]/40 px-3 pb-2 pt-3">
+              <footer className="flex flex-col items-center gap-2">
                 <div className="flex flex-wrap justify-center gap-2">
                   {rematch !== null ? (
                     <button

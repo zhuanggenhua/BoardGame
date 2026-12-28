@@ -1482,94 +1482,48 @@ export function revealAndPickFromDeck(params: {
  *
  * @returns 牌库顶卡牌 + 展示事件（牌库为空返回 undefined）
  */
+/** 空库检索复用原有牌库重建合同；只生成事件与只读牌序，不提交投影状态。 */
+export function prepareDeckForInspection(state: SmashUpCore, random: RandomFn, playerId: PlayerId, now: number): {
+    cards: CardInstance[]; events: SmashUpEvent[];
+} {
+    const player = state.players[playerId];
+    if (!player) return { cards: [], events: [] };
+    if (player.deck.length || !player.discard.length) return { cards: player.deck, events: [] };
+    const cards: CardInstance[] = [];
+    const borrowedByOwner = new Map<PlayerId, CardInstance[]>();
+    for (const card of random.shuffle([...player.discard])) {
+        if (card.owner !== playerId && state.players[card.owner]) {
+            borrowedByOwner.set(card.owner, [...(borrowedByOwner.get(card.owner) ?? []), card]);
+        } else cards.push(card);
+    }
+    const events: SmashUpEvent[] = Array.from(borrowedByOwner.entries()).map(([ownerId, returned]) => ({
+        type: SU_EVENTS.DECK_REORDERED,
+        payload: { playerId: ownerId, sourcePlayerId: playerId,
+            deckUids: [...state.players[ownerId].deck.map(card => card.uid), ...returned.map(card => card.uid)] },
+        timestamp: now,
+    } as DeckReorderedEvent));
+    if (cards.length) events.push({ type: SU_EVENTS.DECK_REORDERED,
+        payload: { playerId, deckUids: cards.map(card => card.uid) }, timestamp: now } as DeckReorderedEvent);
+    return { cards, events };
+}
+
 export function peekDeckTop(
     state: SmashUpCore,
     random: RandomFn,
     playerId: PlayerId,
-    /** 展示给谁：'all' = 所有玩家，playerId = 仅自己，'none' = 仅记私有查看 */
     revealTo: PlayerId | 'all' | 'none',
     reason: string,
     now: number,
     inspectorPlayerId: PlayerId = playerId,
 ): { card: CardInstance; revealEvent?: RevealDeckTopEvent; events: SmashUpEvent[] } | undefined {
-    const player = state.players[playerId];
-    if (!player) return undefined;
-
-    const splitDiscardByOwnerForDeckRebuild = (
-        discardCards: CardInstance[],
-    ): { sourceCards: CardInstance[]; ownerDeckEvents: DeckReorderedEvent[] } => {
-        const sourceCards: CardInstance[] = [];
-        const borrowedByOwner = new Map<PlayerId, CardInstance[]>();
-
-        for (const card of discardCards) {
-            if (card.owner !== playerId && state.players[card.owner]) {
-                borrowedByOwner.set(card.owner, [...(borrowedByOwner.get(card.owner) ?? []), card]);
-                continue;
-            }
-            sourceCards.push(card);
-        }
-
-        return {
-            sourceCards,
-            ownerDeckEvents: Array.from(borrowedByOwner.entries()).map(([ownerId, cards]) => ({
-                type: SU_EVENTS.DECK_REORDERED,
-                payload: {
-                    playerId: ownerId,
-                    sourcePlayerId: playerId,
-                    deckUids: [...state.players[ownerId].deck.map(card => card.uid), ...cards.map(card => card.uid)],
-                },
-                timestamp: now,
-            }) as DeckReorderedEvent),
-        };
-    };
-
-    // 规则：当需要 look/reveal/search/draw 而牌库为空时，将弃牌堆洗入牌库并继续。
-    // peekDeckTop 不消耗牌库顶，只在必要时重排牌库顺序（DECK_REORDERED）。
-    const events: SmashUpEvent[] = [];
-
-    if (player.deck.length === 0) {
-        if (player.discard.length === 0) return undefined;
-        const shuffled = random.shuffle([...player.discard]);
-        const { sourceCards, ownerDeckEvents } = splitDiscardByOwnerForDeckRebuild(shuffled);
-        events.push(...ownerDeckEvents);
-        if (sourceCards.length === 0) return undefined;
-        events.push({
-            type: SU_EVENTS.DECK_REORDERED,
-            payload: {
-                playerId,
-                deckUids: sourceCards.map(c => c.uid),
-            },
-            timestamp: now,
-        } as DeckReorderedEvent);
-        // 注意：此处不直接修改 state；由 reducer 根据 DECK_REORDERED 更新 deck/discard 后，
-        // 才会在后续流程中体现为“弃牌堆洗回牌库”。
-        // 为了本次 peek 能返回正确的 card，我们用模拟的 sourceCards[0]。
-        const card = sourceCards[0];
-        events.push(inspectDeck(playerId, inspectorPlayerId, 1, reason, now));
-        if (revealTo === 'none') {
-            return { card, events };
-        }
-        const revealEvent = revealDeckTop(
-            playerId, revealTo,
-            [{ uid: card.uid, defId: card.defId }],
-            1, reason, now, inspectorPlayerId,
-        );
-        events.push(revealEvent);
-        return { card, revealEvent, events };
-    }
-
-    const card = player.deck[0];
+    const {cards, events} = prepareDeckForInspection(state, random, playerId, now);
+    const card = cards[0];
+    if (!card) return undefined;
     events.push(inspectDeck(playerId, inspectorPlayerId, 1, reason, now));
-    if (revealTo === 'none') {
-        return { card, events };
-    }
-    const revealEvent = revealDeckTop(
-        playerId, revealTo,
-        [{ uid: card.uid, defId: card.defId }],
-        1, reason, now, inspectorPlayerId,
-    );
+    if (revealTo === 'none') return {card, events};
+    const revealEvent = revealDeckTop(playerId, revealTo, [{uid:card.uid, defId:card.defId}], 1, reason, now, inspectorPlayerId);
     events.push(revealEvent);
-    return { card, revealEvent, events };
+    return {card, events, revealEvent};
 }
 
 // ============================================================================

@@ -8,7 +8,6 @@
 [data-local-entry=true] [data-testid=betrayal-character-confirm],
 [data-testid=betrayal-scenario-select-current]:enabled {
   background:linear-gradient(123deg,#ffeece,#eabe79);color:#2d1d11;
-  outline:1px solid #77532d; outline-offset:-5px;
 }
 [data-testid=betrayal-character-select-screen] header {background:linear-gradient(90deg,transparent,#1323227a,transparent)}
 [data-testid=betrayal-character-select-screen] [data-testid=betrayal-scenario-candidate-list]{flex:1;min-height:0}
@@ -21,47 +20,14 @@
 .house-choice{pointer-events:auto;display:flex;max-width:54%;max-height:128px;overflow:auto;align-items:stretch;box-shadow:0 6px 15px #0004;background:linear-gradient(120deg,#102328f7,#0b1216f5);border:var(--line)}
 .house-choice button,.house-choice span{padding:9px 16px;font-size:17px}
 .house-choice button+button,.house-choice div+button{border-left:var(--line);font-size:23px}
-.house-choice button:hover,.house-report button:hover {background-color:#ac844b49;color:#fff3d4}
+.house-choice button:hover {background-color:#ac844b49;color:#fff3d4}
 .house-choice small {color:#c8b189;margin-inline:8px;font-size:14px}
 .house-offer {display:flex;align-items:center}
 .house-offer strong {white-space:nowrap;border-inline:var(--line);padding-inline:16px}
 .house-trade-cards{overflow:auto;max-width:100%;scrollbar-width:thin}
 [data-testid=betrayal-damage-allocation-panel]{max-width:min(94%,800px);gap:12px;padding:18px 24px;border-radius:2px;border:1px solid #b48366;background:linear-gradient(125deg,#301e1cfa,#11191cfa);box-shadow:0 18px 36px #0009}
-.house-report {container-type:size;height:100%;display:grid;grid-template-rows:auto 1fr auto auto;gap:2vh;padding:4vh 6%;background:radial-gradient(ellipse at 60% 23%,#263b3d,#101c20 50%,#090e12);overflow:auto}
-.house-report h1,.house-report h2,.house-report strong{font-weight:600;color:#f2d099;letter-spacing:.09em}
-.house-report h1{font-size:6cqh;line-height:1.25}
-.house-report h1[data-lost=true]{color:#e89780}
-.house-report h2{font-size:clamp(18px,3.25cqh,40px)}
-.house-report small,.house-report p,.house-verdict{font-size:clamp(13px,1.9cqh,22px);color:#c0b594}
-.house-report header,.house-verdict,.house-stats,.house-verdict span,.house-report footer>div{display:flex;justify-content:space-between;align-items:center;gap:1vw}
-.house-stats span {display:grid;gap:2px;text-align:center;font-size:1.9cqh}
-.house-stats b {font:3.6cqh Georgia;color:#dbbc7e}
-.house-report main{display:grid;grid-template-columns:30% 1fr;min-height:0;border-block:var(--line)}
-.house-report nav{overflow:auto;padding:3cqh 1.5vw 3cqh 0;border-right:var(--line)}
-.house-report nav button{width:100%;display:flex;align-items:center;gap:.7vw;text-align:left;padding:1.5cqh .75vw;font:600 clamp(14px,2.45cqh,26px) SimSun,serif}
-.house-report nav span{flex:1;overflow-wrap:anywhere}
-.house-report small {display:block;letter-spacing:.08em;margin-block:.6cqh}
-.house-report button[aria-pressed=true]{background:linear-gradient(105deg,#b4914d47,#b4914d18);box-shadow:inset 3px 0 #dab57d}
-.house-report nav button:not([aria-pressed=true]) img{filter:grayscale(.62)}
-.house-dossier{display:grid;grid-template-columns:1fr 40%;align-items:center;min-height:0;padding-left:4vw;background:linear-gradient(90deg,#f6e9c405,#c8b1800b)}
-.house-dossier>div{overflow:auto;max-height:100%;padding-block:2cqh}
-.house-dossier h2{font-size:4cqh}
-.house-dossier aside {margin:auto;width:min(84%,25cqh);text-align:center}
-.house-traits{margin:3cqh 0;display:flex;gap:1vw}
-.house-traits span{display:grid;text-align:center;font-size:2.3cqh}
-.house-traits strong{font:4cqh Georgia}
-.house-picks{margin-top:1cqh;display:flex;flex-wrap:wrap;gap:7px}
-.house-picks button{border:var(--line);padding:.55cqh 1vw}
-.house-report footer>div{justify-content:center;flex-wrap:wrap}
 .house-report button:focus-visible,.house-choice button:focus-visible{outline:2px solid #ffe3aa;outline-offset:-2px}
 @media(max-height:530px){
-  .house-report{padding:2vh 3%;gap:1vh}
-  .house-report footer{max-width:100%;padding:0}
-  .house-report footer button{padding:5px 12px}
-  .house-report footer>div{gap:8px}
-  .house-report main{grid-template-columns:35% 1fr}
-  .house-verdict,.house-report small{font-size:12px}
-  .house-dossier aside{width:min(82%,28cqh)}
   [data-testid=betrayal-damage-allocation-panel]{gap:6px;padding:9px 14px}
 }
 

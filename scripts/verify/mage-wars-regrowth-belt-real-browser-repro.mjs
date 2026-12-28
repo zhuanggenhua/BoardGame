@@ -1,3 +1,4 @@
+import { registerProcessOutputs } from '../infra/pw-retention.mjs';
 import { chromium } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +24,7 @@ const OUT_DIR = join(
   'mage-wars-regrowth-belt-real-browser-repro',
   new Date().toISOString().replace(/[:.]/g, '-'),
 );
+registerProcessOutputs(import.meta.url, { roots: [OUT_DIR] });
 
 const CARD_ID = 3707;
 const CARD_SELECTOR = `[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="${CARD_ID}"]`;

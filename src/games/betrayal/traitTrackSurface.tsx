@@ -254,7 +254,7 @@ export function ExplorerTraitTrackRail({
     isDamageInlineActive && damageAllocation?.allowed ? (
       <span
         data-testid={`${damageTestIdPrefix}-${trait}-adjust-controls`}
-        className="pointer-events-auto inline-flex h-[22px] w-[74px] shrink-0 items-center justify-between overflow-hidden rounded-[5px] border border-[rgba(214,181,109,0.42)] bg-[rgba(12,14,13,0.92)]"
+        className="pointer-events-auto inline-flex h-[32px] w-[98px] shrink-0 items-center justify-between overflow-hidden rounded-[5px] border border-[rgba(214,181,109,0.42)] bg-[rgba(12,14,13,0.92)]"
       >
         <button
           type="button"
@@ -265,7 +265,7 @@ export function ExplorerTraitTrackRail({
             event.stopPropagation();
             damageAllocation.onDecrement();
           }}
-          className="grid h-full w-[22px] place-items-center text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.18)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
+          className="grid h-full w-[32px] place-items-center text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.18)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
         >
           <Minus size={11} strokeWidth={2.5} aria-hidden="true" />
         </button>
@@ -286,7 +286,7 @@ export function ExplorerTraitTrackRail({
             event.stopPropagation();
             damageAllocation.onIncrement();
           }}
-          className="grid h-full w-[22px] place-items-center text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.18)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
+          className="grid h-full w-[32px] place-items-center text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.18)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
         >
           <Plus size={11} strokeWidth={2.5} aria-hidden="true" />
         </button>

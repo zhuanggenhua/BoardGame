@@ -93,7 +93,7 @@ export function BetrayalExploreDeclarationSurface({
             </div>
           ) : null}
 
-          <div className="flex min-w-0 max-w-[540px] flex-col gap-3.5">
+          <div className="manor-declaration">
             <div className="grid gap-1 border-b border-[rgba(214,191,129,0.22)] pb-3">
               <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#d9c68f]">
                 {targetFloorLabel}
@@ -106,7 +106,7 @@ export function BetrayalExploreDeclarationSurface({
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5">
+            <div className="manor-options">
               {canDeclareHolySymbolExplore ? (
                 <button
                   type="button"

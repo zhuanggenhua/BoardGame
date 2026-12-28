@@ -1,3 +1,4 @@
+import mummyGirlGlyph from "./mummyGirlGlyph.svg";
 import React from "react";
 import { createPortal } from "react-dom";
 import { Search } from "lucide-react";
@@ -386,7 +387,11 @@ export function BetrayalInventoryCardSurface({
               : {}),
           }}
         >
-          {frontVisual ? (
+          {item.id === "mummy-girl-token" ? (
+            <div className="pointer-events-none absolute inset-1 grid place-items-center border border-[#d6ba7870] bg-[radial-gradient(ellipse,#365b50,#0c191b)] pb-5">
+              <img src={mummyGirlGlyph} alt={item.name} draggable={false} className="w-4/5" />
+            </div>
+          ) : frontVisual ? (
             <>
               <div
                 className={`absolute overflow-hidden ${

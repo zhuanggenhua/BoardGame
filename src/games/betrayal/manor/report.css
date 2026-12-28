@@ -1,0 +1,52 @@
+.house-report{
+  --ink:#ffe0a1;
+  container-type:size;display:grid;height:100%;padding:5vh 5vw 3vh;
+  grid-template-columns:32% 36% 32%;grid-template-rows:auto minmax(0,1fr) auto auto;
+  gap:2vh 0;background-color:#080a0e;background-position:center;background-size:cover;
+  color:#f7ebd9;font-family:"Songti SC",SimSun,serif;text-shadow:0 2px 6px #000;
+}
+.house-report[data-lost=true]{--ink:#f69976}
+.house-report header{grid-area:1/1;text-align:left;padding-top:3cqh}
+.house-report header p{letter-spacing:.28em;font-size:clamp(16px,2.6cqh,26px);color:#ead4ad}
+.house-report h1{font:600 clamp(40px,10cqh,110px)/1.3 "Songti SC",SimSun,serif;letter-spacing:.16em;color:var(--ink);text-shadow:0 0 36px #edac563a}
+.house-report header h2{font-size:clamp(16px,3.1cqh,32px);letter-spacing:.16em}
+.house-stats,.house-traits{display:flex;gap:2cqw;align-items:center;color:#d4c4aa;font-size:clamp(14px,1.9cqh,20px)}
+.house-stats{margin-top:3cqh;padding-block:1.3cqh;border-block:1px solid;border-image:linear-gradient(90deg,#d6aa6480,transparent) 1}
+.house-stats b,.house-traits strong{font:normal clamp(20px,3.6cqh,42px) Georgia;color:#f8dfaf;margin-left:.45em}
+.house-report main{display:contents}
+.house-report nav{grid-area:2/1;align-self:safe center;max-height:100%;overflow:auto;scrollbar-width:thin}
+.house-report nav button{display:flex;align-items:center;gap:1.15cqw;text-align:left;width:100%;padding:1.2cqh .4cqw;min-height:44px;font-size:clamp(16px,2.45cqh,26px)}
+.house-report nav button[aria-pressed=true]{color:#ffdc93;background:linear-gradient(90deg,transparent,#ca91442b 25%,transparent)}
+.house-report nav button:hover,.house-report .house-picks button:hover{color:white}
+.house-report small,.house-dossier p{display:block;font-size:clamp(13px,1.85cqh,21px);color:#d9c199;letter-spacing:.1em}
+.house-report nav button>small{margin-left:auto;margin-right:3cqw;color:var(--ink)}
+.report-medallion{display:block;position:relative;flex:none;overflow:hidden;border-radius:50%;width:7.8cqh;aspect-ratio:1}
+.report-medallion img{position:absolute;top:50%;left:50%;max-width:none;width:245%;height:245%;object-fit:contain;transform:translate(-50%,-49%)}
+.house-report nav button[aria-pressed=true] .report-medallion{outline:2px solid #edc081;outline-offset:1px}
+.house-report nav button[aria-pressed=false] img{filter:grayscale(.65)}
+.house-dossier{grid-area:1/3/3;align-self:safe center;text-align:center;max-height:100%;overflow:auto;scrollbar-width:thin}
+.house-dossier .report-medallion{width:13cqh;margin:1cqh auto;box-shadow:0 0 36px #dfb16924}
+.house-dossier[data-equipped=false] .report-medallion{width:24cqh}
+.house-dossier h2{font-size:clamp(20px,3.5cqh,40px);color:#fff0ce;letter-spacing:.1em}
+.house-traits,.house-picks{justify-content:center;margin:1.6cqh 0;gap:1.4cqw}
+.house-traits strong{display:block;margin:0}
+.house-picks{display:flex;flex-wrap:wrap;font-size:clamp(15px,2cqh,20px)}
+.house-picks button[aria-pressed=true]{color:#ffdb95;text-decoration:underline;text-underline-offset:5px}
+.house-dossier aside{width:min(30cqh,95%);margin:auto}
+.house-dossier[data-equipped=true] .report-medallion,.house-dossier[data-equipped=false] h3{display:none}
+.house-dossier h3{color:#cfb793;font-size:clamp(14px,1.9cqh,20px)}
+.house-verdict{grid-area:3/1/4/4;display:flex;justify-content:space-between;align-items:center;color:#e2cead;font-size:clamp(14px,2cqh,22px)}
+.house-verdict span{display:flex;align-items:center;gap:5px}
+.house-verdict>span:last-child{padding-right:clamp(72px,7cqw,128px)}
+.house-report footer{grid-area:4/1/5/4}
+.house-report footer button:not([data-testid=betrayal-endgame-rematch]){border:none;background:none;box-shadow:none}
+.house-report footer button:hover{color:#fff1c3;text-decoration:underline;text-underline-offset:5px}
+@media(max-height:600px),(max-width:960px){
+  .house-report{padding:2vh 3vw;gap:1vh 0;grid-template-columns:38% 24% 38%}
+  .house-report header{padding:0}
+  .house-report header h1{font-size:8cqh}
+  .house-report nav button{padding:4px;font-size:14px}
+  .house-stats{margin-top:1vh}
+  .house-report footer button{padding:4px 8px}
+  .house-verdict{flex-wrap:wrap;font-size:12px}
+}

@@ -1,6 +1,7 @@
+import { getMinionOngoingActivationDefId } from './activationMetadata';
 import type { MatchState } from '../../../engine/types';
 import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
-import { validate, type SmashUpValidateOptions } from './commands';
+import { validate, getActionReplacementRestrictionError, type SmashUpValidateOptions } from './commands';
 import { execute } from './reducer';
 import { reduceCardTransferredEvent } from './reduce';
 import {
@@ -31,6 +32,8 @@ import {
     type SmashUpEvent,
     type StoredCardInstance,
 } from './types';
+import { resolveOngoingActivation } from './abilityRegistry';
+import { isCardSuppressed } from './ongoingEffects';
 import { isOperationRestricted } from './ongoingEffects';
 import { getActionPlayTargetMode } from './playLegality';
 import { actionInteractionIds, markActionBodyResult, markActionResolutionResult, readActionEffectOrigin, readActionResolutionOrigin } from './actionEffectProvenance';
@@ -408,7 +411,18 @@ function buildImmediateExtraActionCardOptions(
                 _source: source,
             }];
         });
+    const replacements = getActionReplacementRestrictionError(state.core, extra.playerId, true) ? [] : state.core.bases.flatMap((base, baseIndex) => base.minions
+        .filter(minion => {
+            const id = getMinionOngoingActivationDefId(state.core, minion);
+            const def = id ? getCardDef(id) : undefined;
+            return minion.controller === extra.playerId && def?.type === 'minion' && def.actionPlayReplacement
+                && !isCardSuppressed(state.core, minion.uid) && resolveOngoingActivation(def.id);
+        })
+        .map(minion => ({ id: `replace-action-${minion.uid}`, label: '改为抓牌',
+            labelKey: 'ui.replace_action_with_draw', displayMode: 'card' as const,
+            value: { cardUid: minion.uid, defId: minion.defId, replacementMinionUid: minion.uid, baseIndex } })));
     const options = [
+        ...replacements,
         ...buildActionOptions(player.hand, 'hand', 'card'),
         ...(extra.borrowActionFromPlayerId === undefined
             ? buildActionOptions(player.storedCards ?? [], 'stored', 'stored-card')
@@ -968,6 +982,24 @@ const immediateExtraActionPromptProgram = createPromptProgram<ImmediateExtraActi
             return { matchState: state, events: buildStoredCardSkipEvents(playerId, context.extra, timestamp) };
         }
 
+        const replacement = value as { replacementMinionUid?: string; baseIndex?: number };
+        if (replacement.replacementMinionUid && context.extra.playerId === playerId) {
+            const baseIndex = replacement.baseIndex;
+            const minion = baseIndex !== undefined && state.core.bases[baseIndex]?.minions.find(m =>
+                m.uid === replacement.replacementMinionUid && m.controller === playerId);
+            if (!minion || isCardSuppressed(state.core, minion.uid)
+                || getActionReplacementRestrictionError(state.core, playerId, true)) return { events: [] };
+            const defId = getMinionOngoingActivationDefId(state.core, minion);
+            const def = defId ? getCardDef(defId) : undefined;
+            if (def?.type !== 'minion' || !def.actionPlayReplacement) return { events: [] };
+            const executor = resolveOngoingActivation(def.id);
+            if (!executor) return { events: [] };
+            const result = executor({ state: state.core, matchState: state, playerId, cardUid: minion.uid,
+                defId: def.id, baseIndex: baseIndex!, random, now: timestamp });
+            return { ...result, events: [...result.events.map(event => event.type === SU_EVENTS.ACTION_PLAYED
+                ? { ...event, payload: { ...event.payload, consumesNormalLimit: false, isExtraAction: true, replacedSpecificCardUid: undefined } } : event),
+                ...buildStoredCardSkipEvents(playerId, context.extra, timestamp)] };
+        }
         const choice = value as ImmediateActionCardChoice;
         if (!choice.cardUid || context.extra.playerId !== playerId) {
             return { matchState: state, events: [] };

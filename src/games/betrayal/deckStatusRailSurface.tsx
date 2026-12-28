@@ -103,8 +103,8 @@ export function BetrayalDeckStatusRailSurface({
                 : "-rotate-[0.55deg]";
           return (
             <div className="relative pt-2 text-center">
-              <span className="pointer-events-none absolute left-1/2 top-[10px] h-[122px] w-[70%] -translate-x-1/2 translate-x-[2px] bg-[rgba(12,10,8,0.18)]" />
-              <span className="pointer-events-none absolute left-1/2 top-[6px] h-[122px] w-[70%] -translate-x-1/2 -translate-x-[2px] bg-[rgba(18,14,11,0.16)]" />
+              <span className="pointer-events-none absolute left-1/2 top-[10px] h-[86px] w-[70%] -translate-x-1/2 translate-x-[2px] bg-[rgba(12,10,8,0.18)]" />
+              <span className="pointer-events-none absolute left-1/2 top-[6px] h-[86px] w-[70%] -translate-x-1/2 -translate-x-[2px] bg-[rgba(18,14,11,0.16)]" />
               <div
                 className={`relative overflow-hidden bg-[rgba(28,20,15,0.34)] shadow-[0_10px_18px_rgba(0,0,0,0.16)] ${deckTiltClass} ${
                   isHighlighted
@@ -116,11 +116,11 @@ export function BetrayalDeckStatusRailSurface({
                   src={item.asset}
                   locale={locale}
                   alt={item.label}
-                  className="h-[124px] w-full object-cover"
+                  className="h-[88px] w-full object-cover"
                   draggable={false}
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,0.9))] px-2 py-2">
-                  <div className="truncate text-[8px] uppercase tracking-[0.12em] text-[#d8c596]">
+                  <div className="truncate text-[12px] uppercase tracking-[0.12em] text-[#d8c596]">
                     {item.label}
                   </div>
                 </div>

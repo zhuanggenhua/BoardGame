@@ -5,7 +5,10 @@ import {
     attachPageDiagnostics,
 } from '../helpers/common';
 import {
+    getBetrayalSceneFigurePoint,
     createFirstScenarioHauntRuntimeCore,
+    createFirstScenarioSurvivorEndgameCore,
+    createFirstScenarioTraitorEndgameCore,
     initBetrayalContext,
     injectCore,
     saveScreenshot,
@@ -117,7 +120,7 @@ const createMummyHeroActionCore = (stage: 'study-name' | 'learn-banishment' | 'b
         ...core.currentExplorer,
         roomId: sarcophagusRoomId,
         inventory: [
-            ...core.currentExplorer.inventory.filter((card) => card.id !== book.id),
+            ...core.currentExplorer.inventory.filter((card) => card.id !== book.id && !card.id.startsWith(`${book.id}-`)),
             book,
         ],
     };
@@ -388,4 +391,144 @@ test.describe('山屋惊魂木乃伊横行英雄行动真实入口', () => {
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-mummy-rampage-hero-banish', diagnostics }]);
     });
+});
+
+for (const inspect of [true, false]) test('木乃伊分支审图 · ' + (inspect ? '人物与怪物检视' : '英雄检定、重投及两种驱逐结果'), async ({ page, context }) => {
+    test.setTimeout(600000);
+    page.setDefaultTimeout(20000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await warmBetrayalFrontend(context);
+    await openBetrayalAsHero(page);
+    const id = (s: string) => page.getByTestId('betrayal-' + s);
+    const shot = (key: string) => saveScreenshot(page, 'evidence/manor-branches/' + (process.env.MANOR_AUDIT ?? 'current') + '/' + key + '.png', { waitMs: 550 });
+    const visit = async (label: string, fn: () => Promise<void>) => {
+        await test.step(label, async () => {
+            try { await fn() } catch (e) {
+                await shot('诊断-' + label);
+                expect.soft(String(e).slice(0, 500), label).toBe('');
+                await page.reload({ waitUntil: 'domcontentloaded' });
+                await waitForBetrayalPageReady(page);
+            }
+        });
+    };
+    const ready = async (core: BetrayalCore) => {
+        await injectCore(page, core);
+        await expect(id('room-grid')).toHaveAttribute('data-map-resource-status', 'ready', { timeout: 30000 });
+        await page.waitForTimeout(650);
+    };
+    if (inspect) {
+        for (const kind of ['explorer', 'monster'] as const) await visit(kind, async () => {
+            // Use the normal tracks and the tutorial's Book + Rabbit's Foot hand.
+            const core = dismissBlockingOverlays(createFirstScenarioHauntRuntimeCore());
+            const heroId = core.playerIds.find(id => id !== core.scenarioRuntime.traitorPlayerId)!;
+            activateExplorer(core, heroId);
+            core.currentExplorer.roomId = core.scenarioRuntime.mummy!.sarcophagusRoomId;
+            core.currentExplorer.inventory = [
+                { id: 'omen-book', name: '书本', kind: 'omen' },
+                { id: 'rope', name: '兔脚', kind: 'item' },
+            ];
+            syncCurrentExplorerProjection(core);
+            await ready(core);
+            const figure = kind === 'monster' ? 'monster:' + core.scenarioRuntime.mummy!.mummyMonsterId : 'player:' + heroId;
+            const target = page.locator('button[data-scene-figure-id="' + figure + '"]');
+            await expect(target).toBeVisible({ timeout: 30000 });
+            // Wait for the projected point to settle after switching floors.
+            await expect.poll(async () => {
+                const a = await getBetrayalSceneFigurePoint(target);
+                await page.waitForTimeout(450);
+                const b = await getBetrayalSceneFigurePoint(target);
+                return Math.hypot(a.x - b.x, a.y - b.y);
+            }, { timeout: 30000 }).toBeLessThan(1);
+            const pt = await getBetrayalSceneFigurePoint(target);
+            await page.mouse.click(pt.x, pt.y, { button: 'right' });
+            await expect(id(kind + '-detail-close')).toBeVisible();
+            await shot(kind === 'monster' ? '木乃伊情报' : '探索者详情');
+            if (kind === 'explorer') {
+                const items = page.locator('.field-items button');
+                await items.first().click({ timeout: 10000 });
+                await expect(page.locator('.field-reader .discovery-paper')).toHaveAttribute('data-loaded', 'true');
+                await shot('持有物原牌');
+                await items.last().click();
+                await expect(items.last()).toHaveAttribute('aria-pressed', 'true');
+                await expect(page.locator('.field-reader .discovery-paper')).toHaveAttribute('data-loaded', 'true');
+                await page.locator('.field-reader').click();
+                await expect(items.last()).toHaveAttribute('aria-pressed', 'false');
+                await expect(items.first()).toHaveAttribute('aria-pressed', 'false');
+            }
+            await id(kind + '-detail-close').click();
+        });
+        return;
+    }
+    for (const stage of ['study-name', 'learn-banishment', 'banish'] as const) {
+        for (const win of [false, true]) await visit(stage + win, async () => {
+            const fixture = createMummyHeroActionCore(stage);
+            const { core } = fixture;
+            if (!win) {
+                const rabbit = { id: 'rope', name: '兔脚', kind: 'item' as const };
+                core.currentExplorer.inventory.push(rabbit);
+                core.currentExplorerInventory.push({ ...rabbit });
+                core.turnStartInventoryCardIds.push('rope');
+            }
+            await ready(core);
+            const roll = stage === 'banish' ? [...Array(6).fill(win ? .99 : 0), ...Array(5).fill(win ? 0 : .99)] : Array(4).fill(win ? .99 : 0);
+            await setHarnessRandomQueue(page, roll);
+            await id('action-use').click();
+            await waitForPhysicalDiceSettled(id('recent-roll-panel'));
+            const label = ({ 'study-name': '真名', 'learn-banishment': '驱逐法术', 'banish': '驱逐对抗' })[stage];
+            await shot(label + (win ? '成功' : '失败'));
+            if (!win && stage === 'study-name') {
+                await id('inventory-rope').click();
+                await id('house-dice-reroll-target-1').click();
+                await expect(id('roll-modifier-confirm')).toBeVisible();
+                await shot('兔脚重投');
+                await id('roll-modifier-cancel').click();
+            }
+            if (win && stage === 'banish') {
+                await id('exorcise-roll-continue').click();
+                await expect(id('endgame-ending-continue')).toBeVisible();
+                await shot('英雄结局');
+                await id('endgame-ending-continue').click();
+                await expect(id('endgame-result-report')).toBeVisible();
+                await shot('英雄胜利');
+            }
+        });
+    }
+});
+
+test('木乃伊终局审图 · 双方结局与复盘', async ({ page, context }) => {
+    test.setTimeout(240000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openBetrayalAsHero(page);
+    const shot = async (key: string) => {
+        if (!key.endsWith('旁白')) {
+            const card = page.locator('.house-dossier .discovery-paper');
+            await expect(card).toHaveAttribute('data-loaded', 'true');
+            await card.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)).then(() => undefined));
+        }
+        await saveScreenshot(page, 'evidence/manor-branches/' + (process.env.MANOR_AUDIT ?? 'current') + '/' + key + '.png', { waitMs: 800 });
+    };
+    const id = (name: string) => page.getByTestId('betrayal-endgame-' + name);
+    for (const [outcome, make] of [['胜利', createFirstScenarioSurvivorEndgameCore], ['失败', createFirstScenarioTraitorEndgameCore]] as const) {
+        await injectCore(page, make());
+        const review = page.getByTestId('betrayal-exorcise-roll-continue');
+        await expect(review.or(id('ending-continue'))).toBeVisible({ timeout: 45000 });
+        if (await review.isVisible()) await review.click();
+        await expect(id('ending-continue')).toBeVisible({ timeout: 30000 });
+        await shot(outcome + '旁白');
+        await id('ending-continue').click();
+        await expect(id('outcome')).toHaveText(outcome);
+        await shot(outcome);
+        const report = id('result-report');
+        const roster = report.locator('nav button');
+        await roster.last().click();
+        await expect(roster.last()).toHaveAttribute('aria-pressed', 'true');
+        await shot(outcome + '队友');
+        await page.getByTestId('endgame-overlay-collapse').click();
+        await page.getByTestId('endgame-overlay-expand').click();
+        await expect(report).toBeVisible();
+        await id('logs').click();
+        await expect(id('ending-continue')).toBeVisible();
+    }
 });

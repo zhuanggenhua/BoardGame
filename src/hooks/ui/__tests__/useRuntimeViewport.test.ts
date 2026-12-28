@@ -4,6 +4,26 @@ import { applyRuntimeViewportCssVars, useRuntimeViewport } from '../useRuntimeVi
 import { readBoardShellCanvasSizeValue, readBoardShellScaleValue } from '../../../shared/runtimeLayoutUnits';
 
 describe('applyRuntimeViewportCssVars', () => {
+    it.each(['resize', 'orientationchange'])('%s事件返回前发布新尺寸，绘制消费者不等待另一个计时任务', (eventType) => {
+        const width = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+        const nextWidth = window.innerWidth + 37;
+        const { unmount } = renderHook(() => useRuntimeViewport());
+        const writes = vi.spyOn(document.documentElement.style, 'setProperty');
+        try {
+            writes.mockClear();
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: nextWidth });
+            act(() => {
+                window.dispatchEvent(new Event(eventType));
+                expect(writes.mock.calls.some(([name, value]) =>
+                    name === '--runtime-viewport-width' && value === `${nextWidth}px`,
+                )).toBe(true);
+            });
+        } finally {
+            unmount();
+            writes.mockRestore();
+            if (width) Object.defineProperty(window, 'innerWidth', width);
+        }
+    });
     it('相同手机棋盘视口重复同步时不反复改写全局布局变量', () => {
         const gamePage = document.createElement('div');
         gamePage.setAttribute('data-game-page', 'true');

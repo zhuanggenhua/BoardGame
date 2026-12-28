@@ -4,7 +4,7 @@ import { clearRegistry } from '../../domain/abilityRegistry';
 import { clearBaseAbilityRegistry } from '../../domain/baseAbilities';
 import { clearInteractionHandlers } from '../../domain/abilityInteractionHandlers';
 import { clearOngoingEffectRegistry } from '../../domain/ongoingEffects';
-import { SU_COMMANDS } from '../../domain/types';
+import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
 import { makeBase, makeCard, makeMatchState, makeMinion, makePlayer, makeState, respondToPromptOption } from '../helpers';
 import { runCommand } from '../testRunner';
 
@@ -72,4 +72,25 @@ describe('起源故事牌库为空', () => {
         expect(attached.success, attached.error).toBe(true);
         expect(attached.finalState.core.bases[0].minions[0].attachedActions.some(action => action.uid === 'machete')).toBe(true);
     });
+});
+
+it('起源故事按用户裁定逐张揭示，抽取合格牌并洗回其余揭示牌', () => {
+    initAllAbilities();
+    const initial = makeMatchState(makeState({
+        players: {
+            '0': makePlayer('0', { hand: [makeCard('origin', 'diy_killers_origin_story', 'action', '0')],
+                deck: [makeCard('skip', 'wizard_portal', 'action', '0'), makeCard('target', 'diy_killers_jason', 'minion', '0'), makeCard('tail', 'robot_zapbot', 'minion', '0')] }),
+            '1': makePlayer('1'),
+        },
+    }));
+    const played = runCommand(initial, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'origin' } });
+    expect(played.success, played.error).toBe(true);
+    expect(played.finalState.core.players['0'].hand.map(c => c.uid)).toEqual(['target']);
+    const reveal = played.events.find(e => e.type === SU_EVENTS.REVEAL_DECK_TOP);
+    expect(reveal?.payload).toMatchObject({ viewerPlayerId: 'all', count: 2, cards: [
+        { uid: 'skip', defId: 'wizard_portal' }, { uid: 'target', defId: 'diy_killers_jason' },
+    ] });
+    expect(played.finalState.core.players['0'].deck.map(c => c.uid).sort()).toEqual(['skip', 'tail']);
+    expect(played.events.some(e => e.type === SU_EVENTS.DECK_REORDERED)).toBe(true);
+    expect(played.finalState.core.players['0'].actionLimit).toBe(2);
 });

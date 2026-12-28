@@ -10,6 +10,20 @@
   width:36% !important; max-height:96%; font-family:"Songti SC","STSong","SimSun",serif;
   color:#f4e3c8; isolation:isolate;
 }
+.manor-feather-result {
+  display:grid;justify-items:center;gap:14px;width:100%;padding:14px 0;
+  background:radial-gradient(ellipse,#1c4944b8,transparent 72%);
+  color:#f3d69e;font:600 clamp(14px,1.14vw,20px)/1.5 "Songti SC",SimSun,serif;
+}
+.manor-feather-result>div{display:flex;align-items:center;gap:clamp(12px,2vw,34px)}
+.manor-feather-result svg{width:clamp(32px,4.2vw,70px);height:auto;color:#e7c088;transform:scaleX(-1)}
+.manor-feather-result svg:last-child{transform:none}
+.manor-feather-result strong{
+  display:grid;place-items:center;width:1.54em;aspect-ratio:1;
+  font:500 clamp(32px,6vh,68px)/1 Georgia,serif;color:#fff1c4;
+  border:1px solid #e7c088;border-radius:50%;box-shadow:none;
+}
+.manor-feather-result>span{border-top:1px solid #b9946066;padding:10px 1em 0;letter-spacing:.06em}
 .manor-roll-heading span {
   display:flex;align-items:center;justify-content:center;gap:16px;
   letter-spacing:.28em;font-size:clamp(13px,1cqw,18px);color:#cfb483;
@@ -31,7 +45,7 @@
   min-width:15cqw;min-height:clamp(42px,6.6cqh,62px);border:1px solid #c8a770;
   padding:8px 26px; font-size:clamp(16px,1.18cqw,21px);letter-spacing:.13em;font-weight:600;
   color:#ffedc7;background:linear-gradient(110deg,#51423020,#cba46629,#5842251f);
-  outline:1px solid #bf9d6270;outline-offset:-5px;box-shadow:none;
+  box-shadow:none;
 }
 [data-manor-roll] [data-testid="betrayal-roll-continue"]:not(:disabled):hover {background:#c9ac71;color:#120e0b}
 [data-manor-roll] button:disabled {opacity:.62}
@@ -40,12 +54,12 @@
 }
 [data-manor-roll] [data-testid="betrayal-house-dice-3d-group"] {min-height:0;isolation:isolate}
 [data-manor-roll] [data-testid="betrayal-recent-roll-panel"] > div:first-child {grid-template-rows:minmax(0,1fr) auto;gap:10px;min-height:0}
-[data-manor-roll] [data-testid="betrayal-recent-roll-result-stage"] {padding:4px;gap:6px}
+[data-manor-roll] [data-result-layout="split-primary-total"] {padding:4px;gap:6px}
 [data-manor-roll] [data-testid="betrayal-recent-roll-rolling-label"] {visibility:hidden}
 [data-manor-roll] [data-testid="betrayal-recent-roll-actor"],
 [data-manor-roll] [data-testid="betrayal-recent-roll-source-title"],
 [data-manor-roll] [data-testid="betrayal-recent-roll-label"] {display:none}
-[data-manor-roll] [data-testid="betrayal-recent-roll-result-stage"] [data-result-role="outcome-primary"] {font-size:16px}
+[data-manor-roll] [data-result-layout="split-primary-total"] [data-result-role="outcome-primary"] {font-size:16px}
 [data-manor-roll=attack] [data-testid="betrayal-recent-roll-attack-comparison"] {font-size:14px}
 .manor-roll-heading {text-align:center}
 .manor-roll-heading h2 {font-size:clamp(23px,2cqw,38px)}
@@ -81,7 +95,7 @@
 .manor-tray i:nth-of-type(odd){top:14px}.manor-tray i:nth-of-type(even){bottom:14px}
 .manor-tray i:nth-of-type(-n+2){left:14px}.manor-tray i:nth-of-type(n+3){right:14px}
 @keyframes manor-read {from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:none}}
-body:has([data-manor-roll]) :is([data-testid="betrayal-left-status-rail"],[data-testid="betrayal-inventory-section"]) { visibility:hidden; pointer-events:none; }
+body:has([data-manor-roll]:not([data-manor-roll=rite])) :is([data-testid="betrayal-left-status-rail"],[data-testid="betrayal-inventory-section"]) { visibility:hidden; pointer-events:none; }
 /* Reserve the continue row while dice are moving. Its arrival must not
    recenter the whole tray. The total's test id only exists after settlement. */
 [data-manor-roll=attack] > [data-testid] {height:86cqh;justify-content:flex-start}
@@ -98,11 +112,6 @@ body:has([data-manor-roll]) :is([data-testid="betrayal-left-status-rail"],[data-
 [data-manor-roll=attack]:has([data-dice-view=overhead]) > [data-testid]{width:40%!important;text-shadow:0 2px 7px #000}
 [data-manor-roll=attack]:has([data-dice-view=overhead]) [data-testid="betrayal-recent-roll-panel"]{height:61cqh}
 [data-manor-roll=attack]:has([data-dice-view=overhead]) .manor-score{background:linear-gradient(90deg,transparent,#06060699 15%,#06060699 85%,transparent)}
-[data-manor-roll] [data-testid=betrayal-roll-continue][data-auto-return=true]{
-    position:relative;min-height:36px;background:none;border:0;outline:none;font-size:16px;color:#ecd09b}
-[data-auto-return=true]::after{content:"";position:absolute;bottom:0;left:0;width:100%;height:2px;
-    background:#e4bc75;transform-origin:left;animation:manor-return 2.4s linear forwards}
-@keyframes manor-return{to{transform:scaleX(0)}}
 @media(prefers-reduced-motion:no-preference){
     [data-manor-roll=attack] [data-dice-physics-motion=settled] ~ * .manor-score{animation:manor-read .24s ease-out}
 }
@@ -120,3 +129,17 @@ body:has([data-manor-roll]) :is([data-testid="betrayal-left-status-rail"],[data-
 [data-manor-roll=attack] .manor-score div:last-of-type{background:linear-gradient(110deg,#0a2327,#12423e);color:#c4f1df;border-color:#77b4ad}
 [data-manor-roll=attack] .manor-score div[data-winner=true]{box-shadow:inset 0 -3px #ebbf73}
 [data-manor-roll=attack] .manor-score em{padding-inline:14px;color:#ffe8ad;background:#100d0bec;align-self:stretch;display:flex;gap:6px;align-items:center}
+
+[data-manor-roll=rite] {
+  background:linear-gradient(90deg,transparent 41%,#050d13a0 53%,#070f16f5 64%,#050e12 100%)!important;
+  padding:0 5.4% 0 0!important;justify-content:flex-end!important;
+}
+[data-manor-roll=rite]>[data-testid]{width:min(38cqw,69cqh)!important}
+[data-manor-roll=rite] .manor-roll-heading{width:100%;margin-bottom:1.6cqh}
+[data-manor-roll=rite] .manor-roll-heading span{font-size:clamp(15px,2cqh,22px);color:#dbb374}
+[data-manor-roll=rite] .manor-roll-heading h2{font-size:clamp(26px,4.6cqh,50px);letter-spacing:.09em}
+[data-manor-roll=rite] [data-testid=betrayal-recent-roll-panel]{height:clamp(300px,46cqh,490px)}
+[data-manor-roll=rite] [data-result-layout] [data-result-role=outcome-primary]{color:#f9e8c0;font-size:clamp(18px,2.6cqh,27px);line-height:1.5;text-wrap:balance}
+[data-manor-roll=rite] [data-result-role=total-breakdown]{border:none;background:none;padding:0;font-size:clamp(14px,1.9cqh,18px);line-height:1.5}
+[data-manor-roll=rite] [data-result-emphasis=primary-total]{border:none;font-size:clamp(21px,3.3cqh,32px)}
+[data-manor-roll=rite] [data-result-layout=split-primary-total]{align-items:center;min-height:10cqh}

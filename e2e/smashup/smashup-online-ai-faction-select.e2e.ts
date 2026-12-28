@@ -241,6 +241,13 @@ test('SmashUp 四人房真人和三个 AI 选派系后完成一轮交接', async
 
         // 保留蛇形选派系的同一房间，继续验证真人结束回合后多席 AI 的实际出牌。
         const startingState = await getMatchState(matchId, page);
+        const openingChoice = startingState.sys?.interaction?.current;
+        const openingSource = (openingChoice?.data as { sourceId?: string } | undefined)?.sourceId;
+        if (openingSource === 'starting_hand_mulligan' && openingChoice?.playerId === '0') {
+            await page.getByRole('button', { name: '保留手牌', exact: true }).click();
+            await expect.poll(async () => (await getMatchState(matchId, page)).sys?.interaction?.current?.id)
+                .not.toBe(openingChoice.id);
+        }
         const startingTurn = Number(startingState.core?.turnNumber ?? 0);
         const aiActors = new Set<string>();
         const finishTurn = page.getByTestId('su-end-turn-action-button');

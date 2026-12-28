@@ -1,6 +1,6 @@
 """Render independent camera takes for the Bloodshot edit. Run from the media work directory."""
 from pathlib import Path
-import subprocess, sys, math
+import os, subprocess, sys, math
 from PIL import Image
 import moderngl as gl
 
@@ -39,10 +39,16 @@ air,sparks = layer('dust')
 cloth,ribbons = layer('linen')
 ctx.enable(gl.PROGRAM_POINT_SIZE)
 ctx.blend_func = gl.SRC_ALPHA,gl.ONE
-Path('takes').mkdir(exist_ok=True)
+# Scout images are disposable. Rendered takes are still inputs for Bloodshot.
+scratch = os.environ.get('CODEX_ARTIFACT_DIR') or os.environ.get('PW_TASK_ARTIFACT_DIR')
+scout = sys.argv[1] == 'scout'
+plates = Path('plates') if Path('plates').is_dir() else SRC.parents[2] / 'artifacts/betrayal-mummy/source/plates'
+output = Path(scratch) / 'mummy-scout' if scout and scratch else Path('takes')
+output.mkdir(parents=True, exist_ok=True)
+print('Output:', output.resolve(), flush=True)
 for index,(name,base,length) in enumerate(TAKES):
     if len(sys.argv)>2 and name not in sys.argv[2:]: continue
-    with Image.open('plates/'+base+'.png') as im:
+    with Image.open(plates / (base + '.png')) as im:
         tex=ctx.texture(im.size,3,im.convert('RGB').tobytes(),alignment=1)
     tex.build_mipmaps()
     tex.repeat_x=tex.repeat_y=False
@@ -69,12 +75,12 @@ for index,(name,base,length) in enumerate(TAKES):
         full.use(0)
         downsample.render(vertices=3)
         return target.read(components=3,alignment=1)
-    if sys.argv[1]=='scout':
+    if scout:
         for n in [0,1,2,3]:
             frame=render(length*(.06+.28*n))
-            Image.frombytes('RGB',(W,H),frame).save('takes/%s%d.jpg'%(name,n),quality=94)
+            Image.frombytes('RGB',(W,H),frame).save(output / f'{name}{n}.jpg',quality=94)
     else:
-        dest=Path('takes')/(name+'.mp4')
+        dest=output/(name+'.mp4')
         if dest.exists(): raise FileExistsError(dest)
         command=['ffmpeg','-v','error','-n','-f','rawvideo','-pixel_format','rgb24','-video_size',f'{W}x{H}',
                  '-framerate',str(FPS),'-i','pipe:0','-an','-pix_fmt','yuv420p','-c:v','libx264','-preset','veryfast',

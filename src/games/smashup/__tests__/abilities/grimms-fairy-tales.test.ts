@@ -506,10 +506,10 @@ describe('格林童话代表性玩法行为', () => {
             teensAbeFrohmanNames: ['grimms_fairy_tales_big_bad_wolf'],
         };
         expect(getMinionPower(core, core.bases[0].minions[0], 0)).toBe(3);
-        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_the_woodsmans_axe', 'onPlay', {
-            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'axe',
-            defId: 'grimms_fairy_tales_the_woodsmans_axe', baseIndex: 0, random: FIXED_RANDOM, now: 52,
-        });
+        core.players['0'].hand.push(makeCard('axe','grimms_fairy_tales_the_woodsmans_axe','action','0'));
+        const formal = runCommand(makeMatchState(core), {type:SU_COMMANDS.PLAY_ACTION,playerId:'0',payload:{cardUid:'axe'}}, FIXED_RANDOM);
+        expect(formal.success, formal.error).toBe(true);
+        const result = {matchState:formal.finalState};
         const destroyed = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'renamed-wolf', '选择具有大灰狼名字的随从', '0', FIXED_RANDOM);
         expect(destroyed.success, destroyed.error).toBe(true);
         expect(destroyed.finalState.core.bases[0].minions.some(minion => minion.uid === 'renamed-wolf')).toBe(false);
@@ -757,7 +757,8 @@ describe('格林童话代表性玩法行为', () => {
             random: FIXED_RANDOM,
             now: 70,
         });
-        const resolved = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'small', 'choose small minion', '0', FIXED_RANDOM);
+        const started = { ...result.matchState!, core: applyEvents(core, result.events) };
+        const resolved = respondToPromptOption(started, option => option.value?.cardUid === 'small', 'choose small minion', '0', FIXED_RANDOM);
 
         expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['small']);
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['large']);
@@ -923,16 +924,10 @@ describe('格林童话代表性玩法行为', () => {
                 ]),
             ],
         });
-        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_the_woodsmans_axe', 'onPlay', {
-            state: core,
-            matchState: makeMatchState(core),
-            playerId: '0',
-            cardUid: 'axe',
-            defId: 'grimms_fairy_tales_the_woodsmans_axe',
-            baseIndex: 0,
-            random: FIXED_RANDOM,
-            now: 81,
-        });
+        core.players['0'].hand.push(makeCard('axe','grimms_fairy_tales_the_woodsmans_axe','action','0'));
+        const formal = runCommand(makeMatchState(core), {type:SU_COMMANDS.PLAY_ACTION,playerId:'0',payload:{cardUid:'axe'}}, FIXED_RANDOM);
+        expect(formal.success, formal.error).toBe(true);
+        const result = {matchState:formal.finalState};
         const destroyedWolf = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'wolf', 'destroy 大灰狼', '0', FIXED_RANDOM);
         expect(destroyedWolf.finalState.core.bases[0].minions.map(minion => minion.uid)).not.toContain('wolf');
 
@@ -1109,6 +1104,7 @@ describe('格林童话代表性玩法行为', () => {
         ['frozen_kristoff', 'frozen_anna'], ['frozen_kristoff', 'frozen_sven'],
         ['frozen_elsa', 'frozen_olaf'], ['frozen_elsa', 'frozen_snowgie'],
         ['frozen_elsa', 'frozen_marshmallow'],
+        ['ninja_shinobi', 'ninja_shinobi'], ['ninja_shinobi_pod', 'ninja_shinobi'],
         ['dino_war_raptor', 'dino_war_raptor'], ['innsmouth_the_locals', 'innsmouth_the_locals'],
         ['dino_war_raptor_pod', 'dino_war_raptor'], ['innsmouth_the_locals_pod', 'innsmouth_the_locals'],
         ['killer_plant_water_lily', 'killer_plant_water_lily'], ['zombie_tenacious_z', 'zombie_tenacious_z'],

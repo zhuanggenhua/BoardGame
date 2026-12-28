@@ -7,6 +7,7 @@ import { clearRegistry } from '../domain/abilityRegistry';
 import { clearOngoingEffectRegistry } from '../domain/ongoingEffects';
 import { SU_COMMANDS } from '../domain/types';
 import { validate } from '../domain/commands';
+import { runCommand } from './testRunner';
 import { makeBase, makeCard, makeMatchState, makeMinion, makePlayer, makeState } from './helpers';
 
 beforeAll(() => {
@@ -121,4 +122,24 @@ describe('buildSmashUpAiLegalActions borrowed talent parity', () => {
             }),
         ]));
     });
+});
+
+it('AI 枚举莫奈的行动替换，执行后重算候选并在额度耗尽后移除', () => {
+    let state = makeMatchState(makeState({
+        players: {
+            '0': makePlayer('0', { actionLimit: 1, deck: [makeCard('draw', 'robot_zapbot', 'minion', '0')] }),
+            '1': makePlayer('1'),
+        },
+        bases: [makeBase('base_the_jungle', [makeMinion('monet', 'geckos_monet', '0', 4)])],
+    }));
+    const actions = buildSmashUpAiLegalActions({ playerId: '0', state });
+    const command = actions.flatMap(a => a.commands).find(c => c.type === SU_COMMANDS.ACTIVATE_MINION_ONGOING);
+    expect(command).toBeDefined();
+    const result = runCommand(state, { ...command!, playerId: '0' } as any);
+    expect(result.success, result.error).toBe(true);
+    state = result.finalState;
+    expect(state.core.players['0'].hand.map(c => c.uid)).toContain('draw');
+    const next = buildSmashUpAiLegalActions({ playerId: '0', state });
+    expect(next.flatMap(a => a.commands).some(c => c.type === SU_COMMANDS.ACTIVATE_MINION_ONGOING)).toBe(false);
+    expect(next.length).toBeGreaterThan(0);
 });

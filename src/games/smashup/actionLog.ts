@@ -212,8 +212,8 @@ export function formatSmashUpActionEntry({
                 break;
             }
             case SU_EVENTS.ACTION_PLAYED: {
-                const payload = event.payload as { defId: string };
-                const segments = withCardSegments('actionLog.actionPlayed', payload.defId);
+                const payload = event.payload as { defId: string; replacementSourceUid?: string };
+                const segments = withCardSegments(payload.replacementSourceUid ? 'actionLog.actionReplacedByDraw' : 'actionLog.actionPlayed', payload.defId);
                 pushEntry(event.type, segments, actorId, entryTimestamp, index);
                 break;
             }

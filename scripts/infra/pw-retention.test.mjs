@@ -3,7 +3,32 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startRetention } from './pw-retention.mjs';
+import { startRetention, startTaskArtifacts, startExistingOutputs, sweepExistingOutputs } from './pw-retention.mjs';
+
+test('输出归属拒绝共享总目录，独占目录不认领并行产物', () => {
+    const cwd = process.cwd(), clock = Date.now, base = clock();
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'output-ownership-'));
+    try {
+        process.chdir(fs.realpathSync.native(tmp));
+        for (const root of ['test-results', 'artifacts']) {
+            assert.throws(() => startExistingOutputs({ roots: [root] }), /独占/);
+        }
+        const run = startExistingOutputs({ roots: ['artifacts/run-a'] });
+        fs.mkdirSync('artifacts/run-a', { recursive: true });
+        fs.writeFileSync('artifacts/run-a/frame.png', 'owned');
+        fs.mkdirSync('artifacts/run-b', { recursive: true });
+        fs.writeFileSync('artifacts/run-b/frame.png', 'parallel');
+        assert.throws(() => startExistingOutputs({ roots: ['artifacts/run-a'] }), /独占/);
+        assert.throws(() => startExistingOutputs({ roots: ['artifacts/run-a/nested'] }), /独占/);
+        run.finish(0);
+        Date.now = () => base + 2 * 86400000;
+        sweepExistingOutputs();
+        assert.ok(!fs.existsSync('artifacts/run-a/frame.png'));
+        assert.ok(fs.existsSync('artifacts/run-b/frame.png'));
+    } finally {
+        Date.now = clock; process.chdir(cwd); fs.rmSync(tmp, { recursive: true });
+    }
+});
 
 test('respect retention periods, ownership, pins and changes', () => {
     const cwd = process.cwd();
@@ -47,5 +72,100 @@ test('respect retention periods, ownership, pins and changes', () => {
         Date.now = clock;
         process.chdir(cwd);
         fs.rmSync(tmp, { recursive: true });
+    }
+});
+
+test('活动子目录保护重叠的已结束输出根', () => {
+    const cwd = process.cwd(), clock = Date.now, base = clock();
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'overlapping-output-'));
+    try {
+        process.chdir(fs.realpathSync.native(tmp));
+        const prior = startExistingOutputs({ roots: ['artifacts/parent'] });
+        fs.writeFileSync('artifacts/parent/frame.png', 'prior');
+        prior.finish(0);
+        const active = startExistingOutputs({ roots: ['artifacts/parent/next'] });
+        fs.writeFileSync('artifacts/parent/next/frame.png', 'active');
+        Date.now = () => base + 2 * 86400000;
+        sweepExistingOutputs();
+        assert.ok(fs.existsSync('artifacts/parent/frame.png'));
+        assert.ok(fs.existsSync('artifacts/parent/next/frame.png'));
+        active.finish(0);
+        sweepExistingOutputs();
+        assert.ok(!fs.existsSync('artifacts/parent/frame.png'));
+        assert.ok(fs.existsSync('artifacts/parent/next/frame.png'));
+    } finally {
+        Date.now = clock; process.chdir(cwd); fs.rmSync(tmp, { recursive: true });
+    }
+});
+
+test('custom output: sweep finished work, protect active, linked, changed, pinned and source files', () => {
+    const cwd = process.cwd(), clock = Date.now, base = clock();
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'custom-ttl-'));
+    try {
+        process.chdir(fs.realpathSync.native(tmp));
+        function create(name = 'capture.jpg', options) {
+            const run = startTaskArtifacts(options);
+            fs.mkdirSync(run.dir, {recursive:true});
+            const file = path.join(run.dir, name);
+            fs.writeFileSync(file, 'scene');
+            return { ...run, file };
+        }
+        const ok = create(), active = create(), edited = create(), pinned = create(), failed = create('part.mp4');
+        const source = create('draft.ts'), linked = create(), keep = create('用户录制.mp4', {keep:true});
+        keep.finish(0);
+        assert.ok(!fs.existsSync(path.join(keep.dir, '.pw-retention-v1.json')));
+        for (const run of [ok, edited, pinned, linked]) run.finish(0);
+        failed.finish(1);
+        source.finish(0);
+        fs.writeFileSync(edited.file, 'other');
+        fs.writeFileSync(path.join(pinned.dir, '.keep'), '');
+        fs.linkSync(linked.file, path.join(tmp, 'outside'));
+        Date.now = () => base + 2 * 86400000;
+        startTaskArtifacts();
+        assert.ok(!fs.existsSync(ok.dir));
+        assert.ok(fs.existsSync(failed.file));
+        Date.now = () => base + 8 * 86400000;
+        startTaskArtifacts();
+        assert.ok(!fs.existsSync(failed.dir));
+        for (const run of [active, edited, pinned, source, linked, keep]) assert.ok(fs.existsSync(run.file));
+    } finally {
+        Date.now = clock;
+        process.chdir(cwd);
+        fs.rmSync(tmp, {recursive:true});
+    }
+});
+
+test('既有截图目录只回收本轮增量，并保护正式引用、修改、活动与保留标记', () => {
+    const cwd=process.cwd(),clock=Date.now,base=clock();
+    const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'existing-output-'));
+    try {
+        process.chdir(fs.realpathSync.native(tmp));
+        const parent='test-results/evidence-screenshots';
+        const root=path.join(parent,'case');
+        fs.mkdirSync(parent,{recursive:true});
+        fs.writeFileSync(path.join(parent,'input.png'),'input');
+        const run=startExistingOutputs({roots:[root]});
+        fs.writeFileSync(path.join(root,'source.ts'),'source');
+        for(const name of ['expired','changed','pinned','documented'])fs.writeFileSync(path.join(root,name+'.png'),'frame');
+        run.finish(0);
+        fs.writeFileSync(path.join(root,'changed.png'),'changed');
+        fs.writeFileSync('delivery.md',`![交付图](${root.replaceAll('\\','/')}/documented.png)`);
+        fs.mkdirSync(path.join(root,'hold'));fs.writeFileSync(path.join(root,'hold/.keep'),'');
+        const failure=startExistingOutputs({roots:['artifacts/failure']});
+        fs.writeFileSync('artifacts/failure/failed.png','failure');failure.finish(1);
+        const active=startExistingOutputs({roots:['test-results/active']});
+        fs.mkdirSync('test-results/active',{recursive:true});fs.writeFileSync('test-results/active/frame.png','active');
+        Date.now=()=>base+2*86400000;
+        sweepExistingOutputs();
+        assert.ok(!fs.existsSync(path.join(root,'expired.png')));
+        assert.ok(fs.existsSync(path.join(parent,'input.png')));
+        for(const name of ['source.ts','changed.png','documented.png'])assert.ok(fs.existsSync(path.join(root,name)));
+        assert.ok(fs.existsSync('artifacts/failure/failed.png'));
+        assert.ok(fs.existsSync('test-results/active/frame.png'));
+        Date.now=()=>base+8*86400000;sweepExistingOutputs();
+        assert.ok(!fs.existsSync('artifacts/failure/failed.png'));
+        active.finish(1);
+    } finally {
+        Date.now=clock;process.chdir(cwd);fs.rmSync(tmp,{recursive:true});
     }
 });

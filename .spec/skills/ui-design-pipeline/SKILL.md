@@ -15,11 +15,11 @@ description: "玩家可见新 UI 或明确要求改版时的设计生成链路�
 
 ## 固定三段式执行顺序（不可跳过）
 
-### 阶段 1 · 找真实参考并交用户把关
+### 阶段 1 · 找真实参考并核验方向
 1. 按 [`conversation-handoff-target-lock`](../../knowledge/standards/conversation-handoff-target-lock.md) 锁定目标对象、真实入口与素材真相源（**必须先盘点仓内已有正式卡面/立绘/图标素材**，禁止忽略正式素材去画纯文字黑框）。
 2. 按 [`game-reference-selection`](../../knowledge/standards/game-reference-selection.md) 与 [`ui-change-gates · 开工门槛`](../../knowledge/standards/ui-change-gates.md#开工门槛) 采集真实成熟商业产品的操作态截图（来源索引见 `references/reference-sources.md`）。
 3. **只吸收机制与层级，不机械照搬外壳坐标**：记录参考中哪些载体形式可迁移、哪些因本游戏席位/容器结构不同不能照搬。
-4. 通过 [`show-image-to-user`](../show-image-to-user/SKILL.md)（`--source-review --no-open`）把参考原图直接交给用户查看；用户确认方向后再出设计稿。
+4. 按 [游戏 UI 设计](../game-ui-design/SKILL.md) 的授权范围推进。用户要求确认方向时先交参考，指定自行审查并直接交付时完成参考核验后继续。查看器仅按用户主动要求使用。
 
 ### 阶段 2 · 产 PC 端高保真设计稿并过四问自审
 1. **默认只先出 PC 端（`1280×720` 或项目 PC 基线）高保真可视化设计稿**（优先使用真实牌桌底图 + 真实正式卡牌素材制作 Open Design HTML 设计稿或 Stitch 设计稿），**严禁跳过设计稿直接写业务实现代码**。
@@ -34,10 +34,10 @@ description: "玩家可见新 UI 或明确要求改版时的设计生成链路�
    - 有没有把卡面或席位已有信息二次复写？
    - 去掉开发标注条后，像不像成熟商业游戏界面？
    - **任一为“否”，立刻改稿重渲，绝不把半成品交用户。**
-4. 仅交付精简、干净的设计稿看图器链接（不含移动端混装），等待用户明确拍板。
+4. 沿用阶段 1 的交付与批准方式，需用户拍板时只交付精简设计稿。
 
 ### 阶段 3 · 按批准设计稿落地实现与分阶段验收
-1. **先落 PC 端**：严格按用户拍板的 PC 设计稿实现代码，完成单测与 PC 端真实入口 E2E，并只交付 PC 端精简实图给用户验收。
+1. **先落 PC 端**：按已核验的 PC 设计稿实现代码，完成单测与 PC 端真实入口 E2E，并只交付 PC 端精简实图给用户验收。
 2. **PC 通过后再做移动端**：PC 获用户认可后，再按 [`ui-responsive-layout`](../../knowledge/standards/ui-responsive-layout.md) 的**等比缩放原则**完成移动端适配与验收。
 
 ## 多方案与评估回流

@@ -1,3 +1,5 @@
+import type { HauntDossierId } from "./scenarioReader";
+import { scenarioArt } from "./scenarioArt";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { BookOpen, ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react";
@@ -9,9 +11,10 @@ import { MummyProjection } from "./MummyProjection";
 type Props = {
   label: string;
   text: string;
-  egypt: boolean;
+  dossierId: HauntDossierId;
   continueLabel: string;
   onContinue: () => void;
+  onPlaybackProgress?: (seconds: number) => void;
 };
 
 export function narrationCues(text: string) {
@@ -28,16 +31,18 @@ export function narrationCues(text: string) {
 }
 
 type ProjectionProps = {
-  label:string; text:string; egypt:boolean; actionSlot:React.ReactNode; testId:string;
+  onPlaybackProgress?: (seconds: number) => void;
+  label:string; text:string; dossierId: HauntDossierId; actionSlot:React.ReactNode; testId:string;
 };
 
 export function StoryProjection(props: ProjectionProps) {
-  return props.egypt ? <MummyProjection {...props}/> : <ClockProjection {...props}/>;
+  return props.dossierId === "mummyRampage" ? <MummyProjection {...props}/> : <ManorProjection {...props}/>;
 }
 
-function ClockProjection({label,text,egypt,actionSlot,testId}: ProjectionProps) {
+function ManorProjection({label,text,dossierId,actionSlot,testId,onPlaybackProgress}: ProjectionProps) {
   const {t}=useTranslation("game-betrayal");
   const cues=React.useMemo(()=>narrationCues(text),[text]);
+  const illustrated = dossierId === "uponReflection" || dossierId === "bloodFromStone";
   const duration=Math.max(11600,cues.length*4300);
   const canvas=React.useRef<HTMLCanvasElement>(null);
   const playhead=React.useRef(0);
@@ -46,6 +51,7 @@ function ClockProjection({label,text,egypt,actionSlot,testId}: ProjectionProps) 
   const [paused,setPaused]=React.useState(false);
   const [unavailable,setUnavailable]=React.useState(false);
   const [reduced,setReduced]=React.useState(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+  React.useEffect(() => { onPlaybackProgress?.(time * duration / 1000); }, [time, duration, onPlaybackProgress]);
   const run=React.useRef(false);
   const full=reading || reduced || unavailable;
   const ended=time>=1;
@@ -76,7 +82,7 @@ function ClockProjection({label,text,egypt,actionSlot,testId}: ProjectionProps) 
       frame=requestAnimationFrame(render);
     }
     try {
-      scene=createPrologue(node,egypt);
+      scene=createPrologue(node,false,illustrated);
       frame=requestAnimationFrame(render);
     } catch { failed(); }
     node.addEventListener("webglcontextlost",failed);
@@ -89,7 +95,7 @@ function ClockProjection({label,text,egypt,actionSlot,testId}: ProjectionProps) 
       node.removeEventListener("webglcontextlost",failed);
       scene?.dispose();
     };
-  },[duration,egypt,reduced]);
+  },[duration,illustrated,reduced]);
   const seek=(n:number)=>{
     playhead.current=n;
     setTime(n);
@@ -102,7 +108,8 @@ function ClockProjection({label,text,egypt,actionSlot,testId}: ProjectionProps) 
   return (
     <div className="crypt-film" data-testid={testId} data-cinematic-narration="opening"
       data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
-      data-relic={egypt?"scarab":"clock"} data-reading={full}>
+      data-relic={illustrated ? dossierId : "clock"} data-reading={full}>
+      {illustrated && <img className="story-plate" alt="" src={scenarioArt(dossierId)} />}
       <canvas ref={canvas} aria-hidden="true" />
       <div className="crypt-light" aria-hidden="true" />
       <div className="crypt-letter">
@@ -134,28 +141,15 @@ function ClockProjection({label,text,egypt,actionSlot,testId}: ProjectionProps) 
 }
 
 export function BetrayalScenarioStartOpeningStageSurface({
-  label,text,continueLabel,egypt,onContinue,
+  label,text,continueLabel,dossierId,onContinue,onPlaybackProgress,
 }:Props) {
-  const [leaving,setLeaving]=React.useState(false);
-  const ready=React.useRef(onContinue);
-  React.useLayoutEffect(()=>{ready.current=onContinue;});
-  React.useEffect(()=>{
-    if(!leaving) return;
-    const timer=window.setTimeout(()=>ready.current(),520);
-    return ()=>window.clearTimeout(timer);
-  },[leaving]);
-  function enter(){
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ||
-        typeof WebGL2RenderingContext==="undefined") onContinue();
-    else setLeaving(true);
-  }
   return (
     <HudPortal>
-      <div className="crypt-stage" data-testid="betrayal-start-scenario-opening-stage" data-leaving={leaving}
+      <div className="crypt-stage" data-testid="betrayal-start-scenario-opening-stage"
         role="dialog" aria-modal="true" aria-label={label}>
-        <StoryProjection testId="betrayal-start-scenario-opening-cinematic" {...{label,text,egypt}}
+        <StoryProjection testId="betrayal-start-scenario-opening-cinematic" onPlaybackProgress={onPlaybackProgress} {...{label,text,dossierId}}
           actionSlot={<button type="button" data-testid="betrayal-start-scenario-opening-continue"
-            disabled={leaving} onClick={enter}>{continueLabel}<ChevronRight size={16} aria-hidden="true"/></button>}
+            onClick={onContinue}>{continueLabel}<ChevronRight size={16} aria-hidden="true"/></button>}
         />
       </div>
     </HudPortal>

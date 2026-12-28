@@ -1,0 +1,175 @@
+{
+  "files": {
+    "original": {
+      "path": "temp\\smashup-in-progress-20261228\\atlas-before.webp",
+      "bytes": 4776586,
+      "sha256": "7ee82396fde206817b6c72d26e28b7e440ac3de18a88d52863051e9f425baae4"
+    },
+    "master": {
+      "path": "public\\assets\\i18n\\zh-CN\\smashup\\cards\\half_the_battle_geckos.png",
+      "bytes": 31777656,
+      "sha256": "1ef5de674ef26a6007c572e916bc77d0aa570b7aa56cb9bf7f3852df7918fde9"
+    },
+    "candidate": {
+      "path": "temp\\smashup-atlas-compression-20261228\\compressed\\half_the_battle_geckos.webp",
+      "bytes": 4626078,
+      "sha256": "422503f74d0d3a7bd62bcc7dce54409f4e79573d6ece957140e35b34904dcef2"
+    }
+  },
+  "dimensions": [
+    4320,
+    4864
+  ],
+  "correctedSlots": [
+    4,
+    5,
+    6,
+    7
+  ],
+  "sourceUnchangedOtherSlots": 16,
+  "allSlotMetrics": [
+    {
+      "slot": 0,
+      "sourceUnchanged": true,
+      "ssim": 0.9958738088607788,
+      "mae": 0.5280144810676575,
+      "psnrDb": 48.55573338512283
+    },
+    {
+      "slot": 1,
+      "sourceUnchanged": true,
+      "ssim": 0.9958258271217346,
+      "mae": 0.5758932828903198,
+      "psnrDb": 47.92947895161522
+    },
+    {
+      "slot": 2,
+      "sourceUnchanged": true,
+      "ssim": 0.9976034760475159,
+      "mae": 0.5413719415664673,
+      "psnrDb": 47.9056695392996
+    },
+    {
+      "slot": 3,
+      "sourceUnchanged": true,
+      "ssim": 0.996529221534729,
+      "mae": 0.5867769718170166,
+      "psnrDb": 47.67238811411242
+    },
+    {
+      "slot": 4,
+      "sourceUnchanged": false,
+      "ssim": 0.9965822696685791,
+      "mae": 0.64212566614151,
+      "psnrDb": 47.26862131048797
+    },
+    {
+      "slot": 5,
+      "sourceUnchanged": false,
+      "ssim": 0.9965536594390869,
+      "mae": 0.6458590030670166,
+      "psnrDb": 47.19315306234378
+    },
+    {
+      "slot": 6,
+      "sourceUnchanged": false,
+      "ssim": 0.9965394735336304,
+      "mae": 0.6437973976135254,
+      "psnrDb": 47.25768178047638
+    },
+    {
+      "slot": 7,
+      "sourceUnchanged": false,
+      "ssim": 0.9965413212776184,
+      "mae": 0.6472588181495667,
+      "psnrDb": 47.208029171359044
+    },
+    {
+      "slot": 8,
+      "sourceUnchanged": true,
+      "ssim": 0.9968083500862122,
+      "mae": 0.547613263130188,
+      "psnrDb": 48.054271827583236
+    },
+    {
+      "slot": 9,
+      "sourceUnchanged": true,
+      "ssim": 0.9964225888252258,
+      "mae": 0.5193719863891602,
+      "psnrDb": 48.57527280407294
+    },
+    {
+      "slot": 10,
+      "sourceUnchanged": true,
+      "ssim": 0.9966338872909546,
+      "mae": 0.5188113451004028,
+      "psnrDb": 48.3306674244442
+    },
+    {
+      "slot": 11,
+      "sourceUnchanged": true,
+      "ssim": 0.9974045753479004,
+      "mae": 0.5870834589004517,
+      "psnrDb": 47.3540461236449
+    },
+    {
+      "slot": 12,
+      "sourceUnchanged": true,
+      "ssim": 0.9971319437026978,
+      "mae": 0.5343316793441772,
+      "psnrDb": 48.17793863491484
+    },
+    {
+      "slot": 13,
+      "sourceUnchanged": true,
+      "ssim": 0.9974616765975952,
+      "mae": 0.5179934501647949,
+      "psnrDb": 48.296045569247255
+    },
+    {
+      "slot": 14,
+      "sourceUnchanged": true,
+      "ssim": 0.9974578022956848,
+      "mae": 0.5148187875747681,
+      "psnrDb": 48.36740564388583
+    },
+    {
+      "slot": 15,
+      "sourceUnchanged": true,
+      "ssim": 0.9968439936637878,
+      "mae": 0.6103680729866028,
+      "psnrDb": 47.308577737625875
+    },
+    {
+      "slot": 16,
+      "sourceUnchanged": true,
+      "ssim": 0.9965211749076843,
+      "mae": 0.5098668336868286,
+      "psnrDb": 48.646040024462565
+    },
+    {
+      "slot": 17,
+      "sourceUnchanged": true,
+      "ssim": 0.9965124130249023,
+      "mae": 0.5120131969451904,
+      "psnrDb": 48.62070541248524
+    },
+    {
+      "slot": 18,
+      "sourceUnchanged": true,
+      "ssim": 0.9960633516311646,
+      "mae": 0.5609745383262634,
+      "psnrDb": 48.087257815032636
+    },
+    {
+      "slot": 19,
+      "sourceUnchanged": true,
+      "ssim": 0.9960904717445374,
+      "mae": 0.5549263954162598,
+      "psnrDb": 48.15720025334905
+    }
+  ],
+  "minSsim": 0.9958258271217346,
+  "maxMae": 0.6472588181495667,
+  "method": "项目compress_images runtime默认quality95/method6，不降采样；标准8x8亮度SSIM仅辅助，文字与内容另核图。"
+}

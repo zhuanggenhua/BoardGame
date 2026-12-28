@@ -12,7 +12,7 @@ vi.mock('../recentRollSurface', () => ({ RecentRollPanel: () => <div>roll result
 const props = (): React.ComponentProps<typeof BetrayalEventChoiceSurface> => ({
     choice: { sourceTitle: '吊死鬼', effect: { mode: 'chosenTrait', allowedTraits: ['might', 'speed', 'knowledge', 'sanity'], amount: 1 } } as any,
     isMobileViewport: false, isEventSymbolSkip: false, awaitsMapTargetClick: false,
-    hasMapTargetRooms: false, hasResultPanel: true, latestDiscoveryVisual: null,
+    hasMapTargetRooms: false, targetRoomSelected: false, hasResultPanel: true, latestDiscoveryVisual: null,
     roll: null, resultReadable: true, rollActorLabel: null, allTraitCheck: null,
     traitChoices: ['might', 'speed', 'knowledge', 'sanity'], selectedTrait: null,
     hasItemChoice: false, itemChoiceCards: [], selectedCardId: null,
@@ -33,6 +33,21 @@ describe('event choice behavior', () => {
         input.targetInstructionEffect = { mode: 'placeExplorerInAdjacentRoom', recommendedAction: 'explore' };
         render(<BetrayalEventChoiceSurface {...input} />);
         expect(screen.getByTestId('betrayal-event-target-instruction').textContent).toBe('board.discovery.targetAdjacentRoom');
+    });
+    it('returns to the card without losing a selected trait, then lets the player change it', () => {
+        const input = props();
+        input.hasMapTargetRooms = true;
+        input.traitChoices = ['sanity', 'speed'];
+        const view = render(<BetrayalEventChoiceSurface {...input} />);
+        expect(screen.queryByTestId('betrayal-event-read')).toBeNull();
+        fireEvent.click(screen.getByTestId('betrayal-event-choice-trait-speed'));
+        view.rerender(<BetrayalEventChoiceSurface {...input} selectedTrait="speed" awaitsMapTargetClick />);
+        fireEvent.click(screen.getByTestId('betrayal-event-read'));
+        expect(screen.getByTestId('betrayal-event-choice-trait-speed').getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByTestId('betrayal-event-choice-trait-sanity'));
+        expect(input.onSelectTrait).toHaveBeenLastCalledWith('sanity');
+        expect(screen.getByTestId('betrayal-event-read')).toBeTruthy();
+        expect(input.onResolve).not.toHaveBeenCalled();
     });
     it('offers the decline path when no item qualifies', () => {
         const input = props();

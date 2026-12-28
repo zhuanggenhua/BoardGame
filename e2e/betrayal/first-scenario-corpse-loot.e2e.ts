@@ -48,8 +48,8 @@ test.describe('山屋惊魂第一剧本搜尸边界', () => {
             return core?.currentPlayer === '1' && core?.currentExplorer?.playerId === '1';
         });
         await expect(page.getByTestId('betrayal-board')).toBeVisible({ timeout: 30000 });
-        await expect(page.getByTestId('betrayal-runtime-header-grid')).toContainText(/恶兆后|Haunt/i);
-        await expect(page.getByTestId('betrayal-status-chip')).toContainText('丽贝卡·艾伦博士');
+        await expect(page.getByTestId('betrayal-runtime-header-grid')).toContainText(/作祟中|Haunt/i);
+        await expect(page.getByTestId('betrayal-status-chip')).toContainText('安妮塔·赫南德兹');
         await expect(page.getByTestId('betrayal-action-trade')).toContainText('搜尸');
         await expect(page.getByTestId('betrayal-trade-status')).toContainText(/可搜刮|尸体/i);
         await expect(page.getByTestId('betrayal-room-occupant-target-outline-hallway-0')).toHaveAttribute('data-highlight-shape', 'pentagon');
@@ -60,14 +60,15 @@ test.describe('山屋惊魂第一剧本搜尸边界', () => {
         await clickBetrayalSceneFigure(page.getByTestId('betrayal-room-occupant-hallway-0'));
         await expect(page.getByTestId('betrayal-corpse-loot-card-selector')).toBeVisible();
         await page.getByTestId('betrayal-corpse-loot-card-corpse-omen-1').click();
-        await expect(page.getByTestId('betrayal-corpse-loot-card-corpse-omen-1')).toHaveClass(/underline/);
+        await expect(page.getByTestId('betrayal-corpse-loot-card-corpse-omen-1')).toHaveAttribute('aria-pressed', 'true');
         await saveScreenshot(page, SELECTED_SCREENSHOT);
 
         await page.getByTestId('betrayal-action-trade').click();
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText(/尸体|拿走|黑暗预兆/i);
-        await expect(page.getByTestId('betrayal-action-trade')).toContainText('交易');
-        await expect(page.getByTestId('betrayal-action-trade')).toBeDisabled();
-        await expect(page.getByTestId('betrayal-trade-status')).toContainText(/当前没有同房间队友|没有/);
+        await expect(page.getByTestId('betrayal-inventory-corpse-omen-1')).toBeVisible();
+        await expect(page.getByTestId('betrayal-corpse-loot-card-selector')).toHaveCount(0);
+        await expect(page.getByTestId('betrayal-action-trade')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: '搜尸' })).toHaveCount(0);
         await saveScreenshot(page, LOOTED_SCREENSHOT);
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-first-scenario-corpse-loot', diagnostics }]);

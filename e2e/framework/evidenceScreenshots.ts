@@ -145,6 +145,12 @@ export function getEvidenceScreenshotCaseSubdir(
     return `${fileSubdir}/${caseSubdir}`;
 }
 
+function evidenceScreenshotRoot(): string {
+    return process.env.PW_TASK_ARTIFACT_DIR
+        ? join(process.env.PW_TASK_ARTIFACT_DIR, 'evidence-screenshots')
+        : join(process.cwd(), 'test-results', 'evidence-screenshots');
+}
+
 export function getEvidenceScreenshotDir(
     testInfo: TestInfo,
     subdir?: string,
@@ -160,7 +166,7 @@ export function getEvidenceScreenshotDir(
 
     // 证据截图统一锚定到仓库工作目录，避免混用 rootDir / cwd 导致输出目录漂移。
     const session = process.env.PW_E2E_SESSION_ID;
-    return join(process.cwd(), 'test-results', 'evidence-screenshots', evidenceSubdir,
+    return join(evidenceScreenshotRoot(), evidenceSubdir,
         ...(session ? ['_runs', sanitizeEvidencePathSegment(session)] : []));
 }
 
@@ -204,18 +210,14 @@ export async function createEvidenceScreenshotRun(
     const caseSubdir = sanitizeEvidencePathSegment(testInfo.title || 'unnamed-test') || 'unnamed-test';
     const runId = `${Date.now()}-${process.pid}-${randomUUID()}`;
     const stagingDir = join(
-        process.cwd(),
-        'test-results',
-        'evidence-screenshots',
+        evidenceScreenshotRoot(),
         '_temporary',
         getEvidenceScreenshotFileSubdir(testInfo),
         caseSubdir,
         runId,
     );
     const historyDir = join(
-        process.cwd(),
-        'test-results',
-        'evidence-screenshots',
+        evidenceScreenshotRoot(),
         '_history',
         getEvidenceScreenshotCaseSubdir(testInfo),
         runId,
@@ -304,9 +306,7 @@ export function withJpegEvidenceScreenshotOptions<T extends Record<string, unkno
 export async function clearEvidenceScreenshotsForTest(testInfo: TestInfo): Promise<void> {
     const caseDir = getEvidenceScreenshotDir(testInfo);
     const historyCaseDir = join(
-        process.cwd(),
-        'test-results',
-        'evidence-screenshots',
+        evidenceScreenshotRoot(),
         '_history',
         getEvidenceScreenshotCaseSubdir(testInfo),
         `${Date.now()}-${process.pid}-${randomUUID()}`,
@@ -318,6 +318,8 @@ export async function clearEvidenceScreenshotsForTest(testInfo: TestInfo): Promi
         const code = (error as NodeJS.ErrnoException | undefined)?.code;
         if (code !== 'ENOENT') throw error;
     }
+
+    if (process.env.PW_TASK_ARTIFACT_DIR) return;
 
     // 兼容旧目录：首次截图前清掉当前用例在 legacy 路径下的历史遗留（含“平铺文件”和“用例子目录”两种结构）。
     const legacyFileSubdir =

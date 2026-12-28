@@ -1,3 +1,4 @@
+import type { HauntDossierId } from "./scenarioReader";
 import React from "react";
 import { ChevronRight, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +31,7 @@ type BetrayalReferenceOverlaySurfaceProps = {
   effectiveLocale: string;
   scenarioReaderScope: ScenarioReaderScope;
   scenarioReaderScopeLabel: string;
+  dossierId: HauntDossierId;
   activeHauntCaseLabel: string;
   activeHauntTitle: string;
   referenceScenarioBookSpreadCount: number;
@@ -57,6 +59,7 @@ export function BetrayalReferenceOverlaySurface({
   effectiveLocale,
   scenarioReaderScope,
   scenarioReaderScopeLabel,
+  dossierId,
   activeHauntCaseLabel,
   activeHauntTitle,
   referenceScenarioBookSpreadCount,
@@ -104,6 +107,7 @@ export function BetrayalReferenceOverlaySurface({
       }
     >
       <div
+        data-reference-sheet={scenarioReaderOpen ? undefined : currentReferencePage?.id ?? "front"}
         className="pointer-events-auto relative"
         style={
           scenarioReaderOpen
@@ -123,7 +127,8 @@ export function BetrayalReferenceOverlaySurface({
         }
       >
         {!scenarioReaderOpen ? (
-          <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
+          <div className="manor-sheet-tools">
+            <strong>{t(`board.reference.${currentReferencePage?.id ?? "front"}`)}</strong>
             <button
               type="button"
               onClick={onToggleReferenceSide}
@@ -201,7 +206,7 @@ export function BetrayalReferenceOverlaySurface({
                     testId="betrayal-scenario-opening-cinematic"
                     label={t(referenceScenarioOpeningSection.labelKey)}
                     text={t(referenceScenarioOpeningSection.bodyKey)}
-                    egypt={referenceScenarioOpeningSection.bodyKey.includes(".mummyRampage.")}
+                    dossierId={dossierId}
                     actionSlot={
                       <>
                         <span

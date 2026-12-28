@@ -104,17 +104,66 @@
   }
 }
 
+/* Keep the room and the affected pieces in daylight between the two reading areas. */
+[data-read-roll=true], [data-read-effect=true], [data-paper-choice=true] {
+  --event-light:linear-gradient(90deg,#050b11aa,transparent 30% 55%,#070d12eb 69%,#070d12fa);
+}
+[data-read-effect=true][data-reveal-placement=card]{background:var(--event-light)}
+@media (min-width:1100px) and (min-aspect-ratio: 7/5) {
+  [data-read-roll=true][data-reveal-placement=center] {
+    container-type:size;
+    background:var(--event-light);
+    padding:0;
+  }
+  [data-read-roll=true] [data-testid=betrayal-discovery-panel-content] {
+    width:92cqw;
+    align-items:flex-end;
+    --roll-width:min(34cqw,560px);
+  }
+  [data-read-roll=true] [data-testid=betrayal-discovery-panel-main] {
+    max-width:none;
+    justify-content:space-between;
+  }
+  [data-read-roll=true] [data-testid=betrayal-discovery-card-bounds] {width:min(38cqh,32cqw)}
+  [data-read-roll=true] :is([data-testid=betrayal-recent-roll-panel],[data-ui-role=shared-decision-action-dock]) {width:var(--roll-width)}
+  [data-read-roll=true] [data-result-role=outcome-primary] {text-wrap:balance}
+}
+/* Let short clauses wrap together while long ones still fit the available measure. */
+:is([data-paper-choice=true],[data-read-roll=true]) [data-result-role=outcome-primary] > span {
+  display:inline-block;
+  max-width:100%;
+  vertical-align:top;
+}
+/* Keep the printed card in the same column when the choice resolves. */
+@container (aspect-ratio >= 1/1) {
+  [data-read-effect=true] [data-testid=betrayal-discovery-panel-content] {
+    width:94cqw;display:grid;justify-content:space-between;grid-template-columns:min(44cqh,34cqw) minmax(0,min(32cqw,560px));
+    grid-template-rows:1fr auto 1fr;column-gap:4cqw;row-gap:3cqh;justify-items:center;
+  }
+  [data-read-effect=true] [data-testid=betrayal-discovery-panel-main] {grid-area:1/1/4/2;width:100%}
+  [data-read-effect=true][data-reveal-placement] [data-testid=betrayal-discovery-panel-main]>div {width:100%}
+  [data-read-effect=true] .discovery-caption {grid-area:1/2;align-self:end}
+  [data-read-effect=true] [data-ui-role=visible-effect-description] {
+    grid-area:2/2;max-height:55cqh;padding:0;box-shadow:none;line-height:1.7;
+    font-size:clamp(18px,2.65cqh,28px);text-wrap:balance;color:#f5e7ce;
+  }
+  [data-read-effect=true] [data-ui-role=shared-decision-action-dock] {grid-area:3/2;align-self:start}
+}
+[data-read-effect=true] h2{font-size:clamp(24px,4.3cqh,48px);color:#ffdfac;letter-spacing:.12em;margin-bottom:2cqh}
+@container (aspect-ratio < 1/1) {
+  [data-read-effect=true] h2{display:none}
+}
 /* Choices sit next to the original card. Map-target events keep the map interactive. */
-[data-paper-choice=true] {
-  container-type: size;
-  background: radial-gradient(ellipse, #100e0bb8, #090b0de0 72%, #030508ee);
+[data-paper-choice=true] { container-type: size }
+[data-paper-choice=true][data-scene-visibility=receded] {
+  background: var(--event-light);
 }
 [data-paper-choice=true] [data-testid="betrayal-event-choice-panel"] {
-  inset: 4% 7% !important;
+  inset: 4% 4.6% 4% 2% !important;
 }
 [data-paper-choice=true] [data-testid="betrayal-event-choice-content"] {
-  grid-template-columns: min(38cqh, 35cqw) minmax(0, min(40cqw, 560px));
-  justify-content: center;
+  grid-template-columns: min(44cqh, 34cqw) minmax(0,min(32cqw,560px));
+  justify-content: space-between;
   gap: 4cqw;
 }
 [data-paper-choice=true] [data-testid="betrayal-event-choice-content"] > :first-child {

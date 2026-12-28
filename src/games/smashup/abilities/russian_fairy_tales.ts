@@ -1,3 +1,4 @@
+import { isCardActionLike } from '../domain/utils';
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { createSimpleChoiceFromChoiceRequest } from '../../../engine/systems/ChoiceRequestSimpleChoiceAdapter';
@@ -151,7 +152,7 @@ function isMinionCard(card: CardInstance): boolean {
 }
 
 function isActionCard(card: CardInstance): boolean {
-    return getCardDef(card.defId)?.type === 'action';
+    return isCardActionLike(card);
 }
 
 function getTurnOrderPlayers(core: SmashUpCore): PlayerId[] {

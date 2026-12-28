@@ -1,3 +1,4 @@
+import { getMinionOngoingActivationDefId } from './activationMetadata';
 /**
  * 大杀四方 (Smash Up) - 命令执行与事件归约
  *
@@ -84,7 +85,7 @@ import { resolveOnPlay, resolveSpecial, resolveTalent, resolveOnDestroy, resolve
 import type { AbilityContext } from './abilityRegistry';
 import { getActiveBaseAbilitySources, triggerActiveBaseAbilities } from './baseAbilities';
 import { collectExtendedBaseAbilityTriggers } from './baseAbilityQueue';
-import { actionInteractionIds, markActionEffectResult, markActionTriggerQueue, readActionAffectedMinion, readActionEffectOrigin, readActionResolutionOrigin } from './actionEffectProvenance';
+import { actionInteractionIds, markActionEffectResult, markActionResolutionResult, markActionTriggerQueue, readActionAffectedMinion, readActionEffectOrigin, readActionResolutionOrigin } from './actionEffectProvenance';
 import { fireTriggers, collectTriggers, isBaseAbilitySuppressed } from './ongoingEffects';
 import { getEffectivePower } from './ongoingModifiers';
 import { maybeResolveReactionQueue } from './reactionQueue';
@@ -1107,6 +1108,16 @@ function executeCommand(
             return { events: result.events };
         }
 
+        case SU_COMMANDS.ACTIVATE_MINION_ONGOING: {
+            const { baseIndex, minionUid } = command.payload;
+            const source = core.bases[baseIndex]?.minions.find(m => m.uid === minionUid);
+            const defId = source && getMinionOngoingActivationDefId(core, source);
+            const executor = defId && resolveOngoingActivation(defId);
+            if (!source || !defId || !executor) return { events: [] };
+            const result = executor({ state: core, matchState: state, playerId: command.playerId,
+                cardUid: source.uid, defId, baseIndex, random, now });
+            return { events: result.events, ...(result.matchState ? { updatedState: result.matchState } : {}) };
+        }
         case SU_COMMANDS.ACTIVATE_TITAN_ONGOING: {
             const { titanUid, baseIndex } = command.payload;
             const titan = findTitanByUid(core, titanUid);
@@ -1543,8 +1554,15 @@ export function processDestroyTriggers(
                 random,
             now,
         }, { phase: 'replacement', stopOnInteraction: true, excludedSources: de.payload.declinedReplacementSources });
-        saveEvents.push(...ongoingDestroyEvents.events);
-        if (ongoingDestroyEvents.matchState) ms = ongoingDestroyEvents.matchState;
+        if (destroyOrigin) {
+            const marked = markActionResolutionResult(actionInteractionIds(currentMS_save),
+                ongoingDestroyEvents.matchState ?? currentMS_save, ongoingDestroyEvents.events, destroyOrigin);
+            saveEvents.push(...marked.events);
+            ms = marked.state;
+        } else {
+            saveEvents.push(...ongoingDestroyEvents.events);
+            if (ongoingDestroyEvents.matchState) ms = ongoingDestroyEvents.matchState;
+        }
 
         // 检测"待拯救"模式：baseTrigger/ongoing 创建了新交互但未产生 MINION_RETURNED/MINION_MOVED
         // 典型场景：九命之屋创建玩家选择交互，暂缓消灭等待玩家决定

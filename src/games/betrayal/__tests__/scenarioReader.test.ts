@@ -1,7 +1,10 @@
+import { scenarioArt } from "../scenarioArt";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { BetrayalCore } from "../game";
-import { resolveScenarioReaderOpenPlan } from "../scenarioReader";
+import { resolveActiveHauntDossier, resolveEndgameHauntDossier, resolveScenarioReaderOpenPlan } from "../scenarioReader";
 
 const createHauntCore = (
   overrides: Partial<BetrayalCore> = {},
@@ -79,5 +82,26 @@ describe("Betrayal scenario reader open plan", () => {
       initialBookSpreadIndex: 0,
       bookSpreadCount: 1,
     });
+  });
+});
+
+describe("剧本画面隔离", () => {
+  it.each([
+    ["mummy-rampage", "mummyRampage", "crypt"],
+    ["blood-from-a-stone", "bloodFromStone", "cherubs"],
+    ["upon-reflection", "uponReflection", "mirror"],
+  ] as const)("开场和终局分别读取提议和实际结果 %s", (proposedScenarioCardId, id, plate) => {
+    const core = createHauntCore({ phase: "preHaunt", proposedScenarioCardId });
+    expect(resolveActiveHauntDossier(core).id).toBe(id);
+    expect(scenarioArt(id)).toContain("/" + plate + ".webp");
+    const result = { hauntId: proposedScenarioCardId } as BetrayalCore["endgameResult"];
+    expect(resolveEndgameHauntDossier({ ...core, proposedScenarioCardId: "mummy-rampage", endgameResult: result }).id).toBe(id);
+  });
+  it("未揭晓或缺少专属图时用庄园，公共界面不得引用影片文件", () => {
+    expect(scenarioArt()).toContain("/hall.webp");
+    expect(scenarioArt("dust")).toBe(scenarioArt());
+    for (const name of ["characterSelectSurface", "entityDetailsSurface", "threeRoomViewportSurface", "endgameScreen", "referenceOverlaySurface", "scenarioStartOpeningStageSurface"]) {
+      expect(readFileSync(resolve("src/games/betrayal", name + ".tsx"), "utf8"), name).not.toContain("betrayal/films/");
+    }
   });
 });

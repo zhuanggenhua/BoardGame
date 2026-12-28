@@ -1,3 +1,5 @@
+import { registerProcessOutputs } from './pw-retention.mjs';
+const processOutputs = registerProcessOutputs(import.meta.url);
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -5,7 +7,7 @@ import { chromium } from 'playwright';
 import { loadDevRuntimePorts } from './dev-port-runtime.js';
 
 const DEFAULT_CDP_URL = 'http://127.0.0.1:9222';
-const DEFAULT_OUTPUT_DIR = path.resolve(process.cwd(), 'test-results', 'evidence-screenshots', 'manual');
+const DEFAULT_OUTPUT_DIR = processOutputs?.dir;
 const DEV_RUNTIME_PORTS_FILE = path.resolve(process.cwd(), '.tmp', 'dev-runtime-ports.json');
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost']);
 

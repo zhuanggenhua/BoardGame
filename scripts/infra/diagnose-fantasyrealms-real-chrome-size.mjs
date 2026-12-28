@@ -1,3 +1,5 @@
+import { registerProcessOutputs } from './pw-retention.mjs';
+const processOutputs = registerProcessOutputs(import.meta.url);
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -6,7 +8,7 @@ import { loadDevRuntimePorts } from './dev-port-runtime.js';
 
 const GAME_NAME = 'fantasyrealms';
 const DEFAULT_CDP_URL = 'http://127.0.0.1:9222';
-const DEFAULT_OUTPUT_DIR = path.resolve(process.cwd(), 'test-results', 'evidence-screenshots', 'manual');
+const DEFAULT_OUTPUT_DIR = processOutputs?.dir;
 const TEST_API_TOKEN_FILE = path.resolve(process.cwd(), 'temp', 'e2e', 'shared-test-api-token.txt');
 
 function parseArgs() {

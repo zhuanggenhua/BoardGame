@@ -34,10 +34,10 @@
 [data-testid="betrayal-action-rail"] button[data-tutorial-id^="betrayal-action-"]{
  background:linear-gradient(#253638,#101e21)!important;color:#efdcb3!important;
  border:1px solid #c4a16c!important;border-radius:3px!important;min-height:48px;
- letter-spacing:.08em;font-weight:600;box-shadow:inset 0 0 0 3px #111b1db8,0 4px 12px #0007;
+ letter-spacing:.08em;font-weight:600;box-shadow:0 4px 12px #0007;
 }
 [data-testid="betrayal-action-rail"] button[data-tutorial-id="betrayal-action-endTurn"]{
- background:linear-gradient(130deg,#efd5a0,#c5a06b)!important;color:#2b2118!important;min-width:130px;box-shadow:inset 0 0 0 2px #e0c490,inset 0 0 0 3px #62472e,0 5px 15px #0009}
+ background:linear-gradient(130deg,#efd5a0,#c5a06b)!important;color:#2b2118!important;min-width:130px;box-shadow:0 5px 15px #0009}
 [data-testid="betrayal-action-rail"] button[data-tutorial-id*="attack" i]{background:linear-gradient(#803b31,#431f20)!important}
 [data-testid="betrayal-action-rail"] button[data-tutorial-id]:enabled:hover{filter:brightness(1.3);transform:translateY(-2px)}
 [data-testid="betrayal-action-rail"] button[data-tutorial-id]:disabled{opacity:.48}
@@ -61,3 +61,12 @@
 .manor-discard summary{cursor:pointer;padding:10px 5px 3px;font-size:13px;color:#dfc390;letter-spacing:.1em}
 .manor-discard summary span{float:right;font:bold 17px Georgia;color:#f3dfb5}
 .manor-discard summary:hover,.manor-discard summary:focus-visible{color:#fff4d4;background:#ffffff09}
+
+.manor-arrival{position:absolute;inset:0;background-size:cover;background-position:center;display:grid;place-items:center;pointer-events:none}
+.manor-arrival span{color:#ffe2ab;text-shadow:0 1px 6px #000;font:600 22px Georgia,SimSun,serif;letter-spacing:.22em;text-align:center}
+.manor-arrival span:after{content:"";display:block;width:180px;height:2px;margin-top:15px;background:linear-gradient(90deg,transparent,#edbf78,transparent)}
+@media(prefers-reduced-motion:no-preference){
+  .manor-arrival span:after{animation:arrival-glow 1.3s ease-in-out infinite alternate}
+  @keyframes arrival-glow{from{transform:scaleX(.3);opacity:.5}to{transform:scaleX(1)}}
+}
+[data-preparing-table=true]{opacity:0;pointer-events:none}

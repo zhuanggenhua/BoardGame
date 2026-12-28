@@ -324,12 +324,14 @@ describe('FactionSelection POD/旧版派系统一占用', () => {
         expect(screen.queryByTestId('faction-diy-badge-diy_clowns')).not.toBeInTheDocument();
     });
 
-    it('DIY 木叶可以搜索、进入详情并明确确认，保留实施中状态', () => {
+    it('DIY 木叶验收后可搜索、进入详情并确认，列表和详情均不再标实施中', () => {
         const dispatch = renderSelection();
         searchFaction('diy_konoha');
         fireEvent.click(screen.getByTestId('faction-option-diy_konoha'));
         expect(screen.getByTestId('faction-detail-panel')).toBeInTheDocument();
-        expect(isFactionImplementationInProgress('diy_konoha')).toBe(true);
+        expect(isFactionImplementationInProgress('diy_konoha')).toBe(false);
+        expect(screen.queryByTestId('faction-implementation-banner-diy_konoha')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('faction-detail-implementation-banner')).not.toBeInTheDocument();
         fireEvent.click(screen.getByTestId('faction-confirm-button'));
         expect(dispatch).toHaveBeenCalledWith('su:select_faction', { factionId: 'diy_konoha' });
     });
@@ -349,18 +351,7 @@ describe('FactionSelection POD/旧版派系统一占用', () => {
             ...inProgressIds,
         ];
 
-        expect(inProgressIds).toEqual(expect.arrayContaining([
-            SMASHUP_FACTION_IDS.ANANSI_TALES,
-            SMASHUP_FACTION_IDS.GRIMMS_FAIRY_TALES,
-            SMASHUP_FACTION_IDS.RUSSIAN_FAIRY_TALES,
-            SMASHUP_FACTION_IDS.ANCIENT_INCAS,
-        ]));
-        expect(inProgressIds).not.toEqual(expect.arrayContaining([
-            SMASHUP_FACTION_IDS.KUNG_FU_FIGHTERS,
-            SMASHUP_FACTION_IDS.VIGILANTES,
-            SMASHUP_FACTION_IDS.TRUCKERS,
-            SMASHUP_FACTION_IDS.DISCO_DANCERS,
-        ]));
+        expect(inProgressIds).toEqual([]);
         const virtualWindow = screen.getByTestId('faction-virtual-window');
         expect(Number(virtualWindow.dataset.totalFactions)).toBe(expectedOrderedIds.length);
         expect(Number(virtualWindow.dataset.totalOptions)).toBe(expectedOrderedIds.length + 1);

@@ -1,0 +1,16 @@
+{
+  "oldDigest": "0d9fd7928490c7aeacbd2003bb5b9685fab8d5cb51ba1a6b6ee02c159560614b",
+  "currentDigest": "9c1b13c2c4175fe4ed4eef5bb06e3da9e9e413e86316335b3ef29bbe970bc757",
+  "onlyDelta": [
+    "截图路径改为独立暂存",
+    "第一例等待实际img解码，从currentSrc核对响应SHA",
+    "真实开局随机无随从时先点保留手牌，再建立代表态"
+  ],
+  "unchangedCases": [
+    "即时额外行动",
+    "起源故事",
+    "沉默小丑",
+    "小丑女"
+  ],
+  "reverseKnownDeltaMatchesPreviouslyAcceptedDigest": true
+}

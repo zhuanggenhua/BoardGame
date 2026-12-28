@@ -1,0 +1,20 @@
+.mirror-ritual {
+  pointer-events:auto;display:flex;align-items:stretch;position:relative;isolation:isolate;
+  max-width:min(780px,93vw);color:#f6e9cd;background:linear-gradient(90deg,#071219eb,#10202afa,#071218f5);
+  font:clamp(14px,1vw,18px)/1.5 Georgia,"Songti SC",SimSun,serif;
+}
+.mirror-ritual>img{position:absolute;height:100%;width:110px;object-fit:cover;mask-image:linear-gradient(90deg,#000 65%,transparent);z-index:-1}
+.mirror-controls{padding:12px 20px 14px 114px;max-height:38vh;overflow:auto}
+.mirror-options{display:flex;flex-wrap:wrap;align-items:end;gap:8px 20px}
+.mirror-options label{display:grid;flex:1;color:#aac8d5;font-size:.92em}
+.mirror-choice{min-height:40px;min-width:7em;max-width:14em;border-bottom:1px solid #81a8b1;background:transparent;color:#fff0c8;font-size:1.15em;cursor:pointer}
+.mirror-choice option{background:#10222c;color:#fff}
+.mirror-options button{min-height:42px;padding:6px 22px;background:#ecd09b;color:#231807;font-weight:bold}
+.mirror-options button:disabled{opacity:.48}
+.mirror-event,.mirror-room{flex-basis:100%}
+.mirror-event{max-height:12vh;overflow:auto;color:#d8eaf3}
+@media(max-height:510px),(max-width:690px){
+  .mirror-controls{padding:6px 12px}
+  .mirror-ritual>img{display:none}
+  .mirror-options{gap:4px 8px}
+}

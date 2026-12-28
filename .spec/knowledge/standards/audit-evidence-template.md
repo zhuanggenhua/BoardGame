@@ -58,7 +58,7 @@ Evidence 只记录证据和结论，不创建新的规则来源。若记录过�
 - `passed` 必须来自当前 worktree、当前入口和同一次真实运行；截图应为整屏 / 整牌桌主证据，局部图只能作辅证。
 - `not-applicable` 只能用于没有玩家可见入口的自动结算 / 后台消费，并写清不适用理由和对应证据。
 - 共享流程引用不能替代新增交互的直接证据；只要动作、权限、目标、响应窗口、状态生命周期或结果承载有差异，就填 `current-scope-gap` 并补直接 E2E。
-- 所有 `passed` 行收口后，必须用 `open-verified-image.mjs --dir "<最终截图目录>" --no-open` 注册并记录脚本返回的 `VIEWER_URL`；默认不打开查看器。`VIEWER_URL` 是用户截图链接，最终回复不输出完整图片路径。
+- 所有 passed 行收口后，按 [媒体交付](../../skills/show-image-to-user/SKILL.md#展示通道) 选择展示方式。
 
 ## 3. 结论等级
 

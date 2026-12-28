@@ -1,6 +1,6 @@
 import "./manor/flow.css";
 import "./manor/dossiers.css";
-import { getDirectAssetPath } from "../../core/AssetLoader";
+import { scenarioArt } from "./scenarioArt";
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -405,7 +405,7 @@ export function CharacterSelectScreen({
       data-local-entry={quickStart || undefined}
       data-tutorial-id="betrayal-character-select-screen"
       className="relative flex h-full min-h-full flex-col overflow-hidden bg-[#09110f] text-[#f1e8d4]"
-      style={{ backgroundImage: `linear-gradient(100deg,#091017df,#0e161f88 53%,#070c12df),url("${getDirectAssetPath('betrayal/films/waking.webp')}")` }}
+      style={{ backgroundImage: `linear-gradient(100deg,#091017df,#0e161f88 53%,#070c12df),url("${scenarioArt()}")` }}
     >
       <div className="mx-auto flex h-full w-full max-w-none p-3">
         <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[18px] bg-[rgba(8,15,13,0.94)] shadow-[0_24px_60px_rgba(0,0,0,0.42)] ring-1 ring-[rgba(216,191,129,0.16)]">
@@ -793,11 +793,11 @@ export function CharacterSelectScreen({
               className="pointer-events-auto relative flex h-[calc(100vh-24px)] max-h-[calc(100vh-24px)] w-[min(640px,calc(100vw-24px))] max-w-none min-h-0 flex-col overflow-hidden border border-[#7b633d] bg-[linear-gradient(135deg,rgba(48,37,22,0.98),rgba(20,17,12,0.98)_46%,rgba(7,10,8,0.98))] p-5 text-[#f3e0b4] shadow-[0_26px_70px_rgba(0,0,0,0.58)]"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="pointer-events-none absolute inset-2 border border-[rgba(214,191,129,0.16)]" />
-              <div className="pointer-events-none absolute left-0 top-0 h-full w-2 bg-[linear-gradient(180deg,rgba(198,152,71,0.5),rgba(58,31,18,0.34))]" />
               <aside className="dossier-case" style={{
-                backgroundImage: `linear-gradient(0deg,#05090e80,transparent 32%),url("${getDirectAssetPath(scenarioReaderDossier.id === "mummyRampage" ? "betrayal/films/crypt.webp" : "betrayal/films/waking.webp")}")`,
+                backgroundImage: `linear-gradient(0deg,#040a11fa 2%,#040b12b0 24%,transparent 60%),url("${scenarioArt(scenarioReaderDossier.id)}")`,
               }}>
+                <strong>{proposedScenarioCardTitle}</strong>
+                <p>{formatScenarioCardSummary(proposedScenarioCard, effectiveLocale)}</p>
               </aside>
               <div className="case-file relative flex min-h-0 flex-1 flex-col">
                 <div className="flex items-start justify-between gap-3">
@@ -842,9 +842,6 @@ export function CharacterSelectScreen({
                         onClick={() => { if (!isProposed) handleScenarioCardPropose(candidate.id); }}>
                         <span>{t("board.characterSelect.scenarioHauntNumber", { number: candidate.hauntNumber })}</span>
                         <strong>{formatScenarioCardTitle(candidate, effectiveLocale)}</strong>
-                        <span>{t("board.characterSelect.scenarioCardMeta", {
-                          card: candidate.scenarioCardLabel, omen: candidate.triggerOmenLabel,
-                        })}</span>
                         <span className="case-synopsis">{formatScenarioCardSummary(candidate, effectiveLocale)}</span>
                         {isProposed && <small>{t(isConfirmed ? "board.characterSelect.scenarioConfirmed" : "board.characterSelect.scenarioProposed")}</small>}
                       </button>
@@ -919,6 +916,7 @@ export function CharacterSelectScreen({
                 activeHauntTitle={scenarioReaderTitle}
                 referenceScenarioReaderProgressLabel={`${scenarioReaderBookSpreadIndex + 1}/${scenarioReaderBookSpreadCount}`}
                 referenceScenarioBookSpreadCount={scenarioReaderBookSpreadCount}
+                dossierId={scenarioReaderDossier.id}
                 referenceScenarioOpeningSection={scenarioReaderOpeningSection}
                 referenceScenarioTurnDirection={scenarioReaderTurnDirection}
                 referenceScenarioTurnSnapshot={scenarioReaderTurnSnapshot}

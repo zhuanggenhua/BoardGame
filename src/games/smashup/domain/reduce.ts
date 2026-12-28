@@ -2271,12 +2271,12 @@ export function reduceActionPlayedEvent(
     const isOngoing = actionSubtype === 'ongoing';
     const isSpecial = actionSubtype === 'special';
     const wasExtraActionPlay = isExtraAction === true || player.actionsPlayed >= 1;
-    const specificExtraActionPlay = findSpecificExtraActionPlay(player, {
-        cardUid,
-        defId,
-        targetBaseIndex: event.payload.targetBaseIndex,
-        targetMinionUid: event.payload.targetMinionUid,
-    });
+    const replacementIndex = event.payload.replacementSourceUid && event.payload.replacedSpecificCardUid
+        ? player.specificExtraActionPlays?.findIndex(entry => entry.cardUid === event.payload.replacedSpecificCardUid) : undefined;
+    const specificExtraActionPlay = replacementIndex !== undefined && replacementIndex >= 0
+        ? { index: replacementIndex } : findSpecificExtraActionPlay(player, {
+            cardUid, defId, targetBaseIndex: event.payload.targetBaseIndex, targetMinionUid: event.payload.targetMinionUid,
+        });
     const usesFlexibleExtraCardQuota = !isSpecial
         && !isExtraAction
         && consumesNormalLimit !== false
@@ -2347,7 +2347,7 @@ export function reduceActionPlayedEvent(
             actionCardPlayCountsThisTurn: player.actionCardPlayCountsThisTurn || (player.actionCardsPlayedThisTurn ?? 0) === 0
                 ? { ...player.actionCardPlayCountsThisTurn, [cardUid]: (player.actionCardPlayCountsThisTurn?.[cardUid] ?? 0) + 1 }
                 : undefined,
-            firstStandardActionThisTurn: isRulesStandardAction(def) && player.firstStandardActionThisTurn?.turnNumber !== state.turnNumber
+            firstStandardActionThisTurn: (event.payload.replacementSourceUid || isRulesStandardAction(def)) && player.firstStandardActionThisTurn?.turnNumber !== state.turnNumber
                 ? { turnNumber: state.turnNumber, cardUid, timestamp: event.timestamp, actionOrdinal: (player.actionCardsPlayedThisTurn ?? 0) + 1 }
                 : player.firstStandardActionThisTurn,
             extraCardsPlayedThisTurn: wasExtraActionPlay

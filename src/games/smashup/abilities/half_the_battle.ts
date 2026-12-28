@@ -1,3 +1,4 @@
+import { registerGeckosMonetActivation } from './geckosMonet';
 import { isRulesStandardAction } from '../domain/standardAction';
 import { createSimpleChoiceFromChoiceRequest } from '../../../engine/systems/ChoiceRequestSimpleChoiceAdapter';
 import type {
@@ -3784,6 +3785,7 @@ function powerSwordProtection(ctx: ProtectionCheckContext): boolean {
 }
 
 export function registerHalfTheBattleAbilities(): void {
+    registerGeckosMonetActivation();
     registerSimpleAbility('geckos_hokusai', 'onPlay', geckosHokusai);
     registerSimpleAbility('geckos_hokusai', 'talent', { execute: geckosHokusaiTalent, validateUse: validateGeckoTwoActionTalent });
     registerSimpleAbility('geckos_kandinsky', 'onPlay', geckosKandinsky);

@@ -9,7 +9,8 @@ import { getDirectAssetPath } from "../../core/AssetLoader";
 
 const base = "betrayal/films/waking";
 
-export function MummyProjection({ label, text, actionSlot, testId }: {
+export function MummyProjection({ label, text, actionSlot, testId, onPlaybackProgress }: {
+  onPlaybackProgress?: (seconds: number) => void;
   label: string; text: string; actionSlot: React.ReactNode; testId: string;
 }) {
   const { t } = useTranslation("game-betrayal");
@@ -90,9 +91,9 @@ export function MummyProjection({ label, text, actionSlot, testId }: {
       data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
       data-relic="scarab" data-reading={full} data-vow={!full && cue.vow}>
       <video ref={screen} playsInline preload={reduced ? "none" : "auto"} aria-hidden="true"
-        poster={getDirectAssetPath(base + ".webp")} src={getDirectAssetPath(base + ".mp4")}
+        poster={getDirectAssetPath("betrayal/films/compressed/waking.webp")} src={getDirectAssetPath(base + ".mp4")}
         onPlay={() => pause(false)} onPause={e => { pause(true); sync(e.currentTarget); }}
-        onTimeUpdate={e => sync(e.currentTarget)} onSeeking={e => sync(e.currentTarget)}
+        onTimeUpdate={e => { sync(e.currentTarget); onPlaybackProgress?.(e.currentTarget.currentTime); }} onSeeking={e => sync(e.currentTarget)}
         onVolumeChange={e => mute(e.currentTarget.muted)}
         onEnded={e => sync(e.currentTarget)} onError={() => fail(true)} />
       <div className="crypt-rule"><i/><b>{label}</b></div>

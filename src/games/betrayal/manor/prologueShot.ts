@@ -5,13 +5,14 @@ const ease = (low:number, high:number, t:number) => T.MathUtils.smootherstep(t, 
 
 // Render from normalized story time, not wall-clock deltas. Seeking, pausing
 // and replaying must land on exactly the same pose and field of dust.
-export function createPrologue(canvas: HTMLCanvasElement, egypt: boolean) {
+export function createPrologue(canvas: HTMLCanvasElement, egypt: boolean, illustrated = false) {
   const gl = new T.WebGLRenderer({canvas, alpha:true, antialias:true, powerPreference:"low-power"});
   gl.toneMapping = T.ACESFilmicToneMapping;
   gl.toneMappingExposure = .84;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(38,1,.05,60);
   const {root,disc,bezel,hands,fans,crystal,enamel} = makeRelic(egypt);
+  root.visible = !illustrated;
   scene.add(root,new T.HemisphereLight(0xbacde4,0x634531,1.22));
   const rim = new T.DirectionalLight(egypt?0x99e6ff:0x9bb9ed,2.2);
   rim.position.set(-5,3,-.5);

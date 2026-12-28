@@ -1,0 +1,50 @@
+{
+  "scope": "神龟中文牌图压缩回归，不改变规则、卡面源内容、图集尺寸或frame配置",
+  "beforeBytes": 15628582,
+  "originalBytes": 4776586,
+  "afterBytes": 4626078,
+  "sha256": "422503f74d0d3a7bd62bcc7dce54409f4e79573d6ece957140e35b34904dcef2",
+  "dimensions": [
+    4320,
+    4864
+  ],
+  "sourceUnchangedOtherSlots": 16,
+  "visualSourceReview": {
+    "reviewer": "/root/review_international",
+    "cards": [
+      "爱普莉尔",
+      "北斋",
+      "凯西"
+    ],
+    "result": "通过；字体清楚、内容与裁切未变。最终有损压缩含微小像素差异，不声称最终像素完全相同。"
+  },
+  "metrics": {
+    "minSlotSsim": 0.9958258271217346,
+    "maxRgbMae": 0.6472588181495667
+  },
+  "resourceIntake": {
+    "passed": 15,
+    "failed": 0
+  },
+  "manifest": "当前root与game目标条目哈希、大小、MIME一致，增量validate通过",
+  "pageVerification": {
+    "status": "passed",
+    "command": "node scripts/infra/run-e2e-single.mjs default e2e/smashup/smashup-in-progress-closeout.e2e.ts --grep=点击莫奈替代行动抓牌",
+    "testSourceLfSha256": "9c1b13c2c4175fe4ed4eef5bb06e3da9e9e413e86316335b3ef29bbe970bc757",
+    "request": {
+      "url": "http://127.0.0.1:6174/assets/i18n/zh-CN/smashup/cards/compressed/half_the_battle_geckos.webp",
+      "bytes": 4626078,
+      "sha256": "422503f74d0d3a7bd62bcc7dce54409f4e79573d6ece957140e35b34904dcef2"
+    },
+    "visualReviewer": "/root",
+    "observation": "实际在线检视显示完整爱普莉尔，正文最后抽一张牌清楚可辨，标题、插画与边框完整；图片解码完成后采集。",
+    "scope": "正式双席房间的代表态，从场上莫奈抓牌后点击真实手牌检视；不是随机完整对局。",
+    "evidenceRun": "e2e-1798460118476-5v6s37",
+    "screenshot": "爱普莉尔-压缩后.png"
+  },
+  "notClaimed": [
+    "远端已发布",
+    "移动设备网络下载性能",
+    "全游戏视觉复验"
+  ]
+}

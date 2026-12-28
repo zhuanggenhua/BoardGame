@@ -17,16 +17,16 @@ describe('木叶忍者录入合同', () => {
         ]);
     });
 
-    it('实施中仅可显式纳入 DIY 房间，不混入默认池', () => {
+    it('验收后在启用 DIY 的房间进入默认池，未启用 DIY 仍不可选', () => {
         expect(getAllBaseDefs().filter(base => base.faction === faction).map(base => [base.breakpoint, base.vpAwards])).toEqual([
             [20, [3, 1, 1]], [23, [4, 2, 1]],
         ]);
         expect(isSmashUpFactionAvailableForParticipation(faction, ['diy'])).toBe(true);
         expect(isSmashUpFactionAvailableForParticipation(faction, [])).toBe(false);
-        expect(getSmashUpDefaultIncludedFactionIds(['diy'])).not.toContain(faction);
+        expect(getSmashUpDefaultIncludedFactionIds(['diy'])).toContain(faction);
         expect(getVisibleFactionMetadata('zh-CN', ['diy']).some(meta => meta.id === faction)).toBe(true);
         expect(getBaseDefIdsForFactions([faction], ['diy'])).toEqual(expect.arrayContaining(['base_diy_konoha_final_valley', 'base_diy_konoha_village']));
-        expect(getBaseDefIdsForFactions([faction], ['diy'], { includeInProgress: false }).some(id => id.startsWith('base_diy_konoha_'))).toBe(false);
+        expect(getBaseDefIdsForFactions([faction], ['diy'], { includeInProgress: false })).toEqual(expect.arrayContaining(['base_diy_konoha_final_valley', 'base_diy_konoha_village']));
     });
 });
 

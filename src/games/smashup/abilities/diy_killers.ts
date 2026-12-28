@@ -1,3 +1,4 @@
+import { isCardMinionLike } from '../domain/utils';
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { createSimpleChoiceFromChoiceRequest } from '../../../engine/systems/ChoiceRequestSimpleChoiceAdapter';
@@ -22,6 +23,7 @@ import {
     findMinionByAttachedCard,
     grantContextualExtraAction,
     peekDeckTop,
+    revealDeckTop,
     recoverCardsFromDiscard,
 } from '../domain/abilityHelpers';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
@@ -189,6 +191,7 @@ function buildCardOptions(cards: CardInstance[]) {
 function getPlayOnMinionActions(cards: CardInstance[]): CardInstance[] {
     return cards.filter(card => {
         const def = getCardDef(card.defId);
+        if (def?.type === 'fusion') return def.actionSubtype === 'ongoing' && def.actionOngoingTarget === 'minion' && def.actionPlayNeedsMinion === true;
         return def?.type === 'action'
             && def.subtype === 'ongoing'
             && def.ongoingTarget === 'minion'
@@ -373,7 +376,7 @@ const chachaFollowup: InteractionHandler = (state, playerId, value, data, _rando
 };
 
 function diyKillersGoodBoy(ctx: AbilityContext): AbilityResult {
-    const minions = ctx.state.players[ctx.playerId]?.discard.filter(card => getCardDef(card.defId)?.type === 'minion') ?? [];
+    const minions = ctx.state.players[ctx.playerId]?.discard.filter(isCardMinionLike) ?? [];
     const extra = grantContextualExtraAction({ playerId: ctx.playerId, now: ctx.now, matchState: ctx.matchState }, 'diy_killers_good_boy');
     if (minions.length === 0) return { events: [extra] };
     if (!ctx.matchState) return { events: [extra] };
@@ -513,6 +516,7 @@ function drawFirstMatchingDeckCard(
     reason: string,
     now: number,
     random: RandomFn,
+    revealUntilMatch = false,
 ): { events: SmashUpEvent[]; card?: CardInstance } {
     const player = core.players[playerId];
     if (!player) return { events: [] };
@@ -532,8 +536,14 @@ function drawFirstMatchingDeckCard(
         });
     }
     const target = deck.find(predicate);
+    if (revealUntilMatch && deck.length) {
+        const count = target ? deck.indexOf(target) + 1 : deck.length;
+        preparation.push(revealDeckTop(playerId, 'all', deck.slice(0, count).map(({ uid, defId }) => ({ uid, defId })), count, reason, now, playerId));
+        if (!target) return { events: [...preparation, deckReordered(playerId, random.shuffle(deck).map(card => card.uid), now)] };
+    }
     if (!target) return { events: preparation };
-    const rest = deck.filter(card => card.uid !== target.uid);
+    const remaining = deck.filter(card => card.uid !== target.uid);
+    const rest = revealUntilMatch ? random.shuffle(remaining) : remaining;
     return { card: target, events: [
         ...preparation,
         deckReordered(playerId, [target.uid, ...rest.map(card => card.uid)], now),
@@ -625,11 +635,12 @@ function diyKillersOriginStory(ctx: AbilityContext): AbilityResult {
         ctx.playerId,
         card => {
             const def = getCardDef(card.defId);
-            return def?.type === 'minion' && (!mustDrawKiller || def.faction === FACTION);
+            return isCardMinionLike(card) && (!mustDrawKiller || def?.faction === FACTION);
         },
         'diy_killers_origin_story',
         ctx.now,
         ctx.random,
+        true,
     );
     return {
         events: [

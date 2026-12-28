@@ -849,6 +849,60 @@
           "mime": "image/webp"
         }
       }
+    },
+    "films/compressed/cherubs": {
+      "variants": {
+        "webp": {
+          "sha256": "b4f658f7578d14dd8a1ead717da8c49f0bdf0f67193f5454f1a2ae84b06a5dbb",
+          "bytes": 237832,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/crypt": {
+      "variants": {
+        "webp": {
+          "sha256": "6eac557b66d5074d4fa2a2f23f63fde5e7f7cafeadce96498405f0c90cd46e3e",
+          "bytes": 70884,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/hall": {
+      "variants": {
+        "webp": {
+          "sha256": "3484f415b42a5fa91998f65167b75d5c0274de44f5ab5dbb1e07fc0ca7b2d396",
+          "bytes": 339338,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/mirror": {
+      "variants": {
+        "webp": {
+          "sha256": "73c9f619f381baf5da6533bb2e01b86ef263d2eceac764b696812dbdf2f41583",
+          "bytes": 229550,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/waking": {
+      "variants": {
+        "webp": {
+          "sha256": "3673d8ed48da771edfd9a0927bcf7f04d49fa1deed0fcb31083b8d344cedab4c",
+          "bytes": 43838,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/wrath": {
+      "variants": {
+        "webp": {
+          "sha256": "26927dc9026cff1d54ca43b23735648f586eadc13041e0beae951eac33324e0e",
+          "bytes": 202162,
+          "mime": "image/webp"
+        }
+      }
     }
   }
 }

@@ -148,6 +148,8 @@ export interface MinionCardDef {
     beforeScoringPlayable?: boolean;
     /** 计分前特殊打出前，目标基地必须已有一名由打出者控制的角色。 */
     beforeScoringPlayableRequiresOwnMinion?: boolean;
+    /** 可在行动打出机会内发动持续能力替代该次行动。 */
+    actionPlayReplacement?: boolean;
     /** 是否可以替代本回合的普通行动额度打出这张随从牌。 */
     playAsAction?: boolean;
     /**
@@ -1305,6 +1307,7 @@ export const SU_COMMANDS = {
     ACTIVATE_SPECIAL: 'su:activate_special',
     /** 激活在场泰坦的主动 ongoing 能力 */
     ACTIVATE_TITAN_ONGOING: 'su:activate_titan_ongoing',
+    ACTIVATE_MINION_ONGOING: 'su:activate_minion_ongoing',
     /** 手动点击并击败 Munchkin 公共怪物。 */
     DEFEAT_MUNCHKIN_MONSTER: 'su:defeat_munchkin_monster',
 } as const;
@@ -1445,6 +1448,10 @@ export interface ActivateSpecialCommand extends Command<typeof SU_COMMANDS.ACTIV
 }
 
 /** 激活在场泰坦的主动 ongoing 能力 */
+export interface ActivateMinionOngoingCommand extends Command<typeof SU_COMMANDS.ACTIVATE_MINION_ONGOING> {
+    payload: { minionUid: string; baseIndex: number };
+}
+
 export interface ActivateTitanOngoingCommand extends Command<typeof SU_COMMANDS.ACTIVATE_TITAN_ONGOING> {
     payload: {
         titanUid: string;
@@ -1474,6 +1481,7 @@ export type SmashUpCommand =
     | UseBaseAbilityCommand
     | UseTalentCommand
     | ActivateSpecialCommand
+    | ActivateMinionOngoingCommand
     | ActivateTitanOngoingCommand
     | DefeatMunchkinMonsterCommand;
 
@@ -1538,6 +1546,9 @@ export interface MinionPlayedEvent extends GameEvent<'su:minion_played'> {
 
 export interface ActionPlayedEvent extends GameEvent<'su:action_played'> {
     payload: {
+        /** 持续能力替代行动时只发布行动事实，没有实体行动牌。 */
+        replacementSourceUid?: string;
+        replacedSpecificCardUid?: string;
         playerId: PlayerId;
         cardUid: string;
         defId: string;
@@ -1620,10 +1631,10 @@ export interface ActionHandDestroyFactConsumedEvent extends GameEvent<'su:action
 }
 /** 外层规则在行动正文结束后恢复；续接随事务保存和回放。 */
 export interface ActionBodyContinuationRegisteredEvent extends GameEvent<'su:action_body_continuation_registered'> {
-    payload: { instanceId: string; continuation: GameEvent; cancelOnCounter?: boolean };
+    payload: { instanceId: string; continuation: GameEvent; cancelOnCounter?: boolean; resumeInBody?: boolean };
 }
 export interface ActionBodyContinuationReleasedEvent extends GameEvent<'su:action_body_continuation_released'> {
-    payload: { instanceId: string; continuation: GameEvent };
+    payload: { instanceId: string; continuationId: string; continuation: GameEvent };
 }
 export interface SleepMarkAppliedEvent extends GameEvent<'su:sleep_mark_applied'> {
     payload: { targetPlayerId: PlayerId };

@@ -45,11 +45,13 @@ describe('Betrayal room scene projection', () => {
         for (const [index, room] of rooms.entries()) {
             const visual = resolveBetrayalRoomNodeTileVisual(room, true);
             if (visual.image.endsWith('start-triple-room')) {
-                expect(sprites[index].frame?.width).toBeCloseTo(1 / 3);
-                expect(sprites[index].frame?.x).toBeCloseTo(visual.frameIndex / 3);
-                expect(sprites[index].frame?.height).toBe(1);
+                const frame = sprites[index].frame!;
+                expect(frame.width * 2943).toBeCloseTo(888);
+                expect(frame.height * 969).toBeCloseTo(888);
+                expect(frame.x * 2943).toBeCloseTo([48, 936, 1824][visual.frameIndex]);
+                expect(frame.y * 969).toBeCloseTo(36);
             }
         }
-        expect(sprites.filter(sprite => sprite.frame?.width === 1 / 3)).toHaveLength(3);
+        expect(sprites.filter(sprite => sprite.frame?.width === 888 / 2943)).toHaveLength(3);
     });
 });

@@ -1,6 +1,4 @@
 .crypt-stage{position:fixed;inset:0;z-index:240;isolation:isolate;pointer-events:auto}
-.crypt-stage[data-leaving=true]{transition:opacity .52s ease;opacity:0}
-.crypt-stage[data-leaving=true] .crypt-film{transform:scale(1.12);transition:transform .52s ease-in}
 .crypt-film{
   --gold:#e0bd80;
   --haze:#174040;
@@ -21,9 +19,9 @@
   content:"";background:linear-gradient(122deg,transparent 38%,#ebbe7815 43%,transparent 43.4%,#ffcea013 46%,transparent 52%,#ffe3ae14 57%,transparent 72%);
   mask-image:linear-gradient(to top,transparent,#000);mix-blend-mode:screen;
 }
-.crypt-light:after{
-  content:"";background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 144 144' width='144' height='144' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.79' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.092' d='M0 0h144v144H0z'/%3E%3C/svg%3E");
-}
+.story-plate{position:absolute;inset:0 0 0 auto;width:75%;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 36%)}
+.crypt-film[data-relic=bloodFromStone]{--haze:#59221a;--tint:#863323}
+.crypt-film[data-reading=true] .story-plate{opacity:.54}
 .crypt-film:after {content:"";position:absolute;top:0;bottom:0;left:0;right:0;pointer-events:none;border-block:4.2cqh solid #030606}
 .crypt-letter {position:absolute;left:8.4%;width:36%;top:27%;height:50%;display:flex;flex-direction:column}
 .crypt-rule {display:flex;align-items:center;gap:1.15em;color:var(--gold);letter-spacing:.2em;font-size:clamp(21px,2.6cqw,48px);text-shadow:0 2px 12px #160e07}

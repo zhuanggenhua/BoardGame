@@ -318,22 +318,8 @@ export function buildFactionSelectionIdentitySet(factionIds: Iterable<string>): 
     return identities;
 }
 
+// 2026-12-28：原15个实施中派系已完成对象验收；固定范围见本轮审计矩阵。
 export const SMASHUP_FACTION_IMPLEMENTATION_STATUS = {
-    [SMASHUP_FACTION_IDS.DIY_KONOHA]: 'in_progress',
-    [SMASHUP_FACTION_IDS.DIY_KILLERS]: 'in_progress',
-    [SMASHUP_FACTION_IDS.DIY_CLOWNS]: 'in_progress',
-    [SMASHUP_FACTION_IDS.SUMO_WRESTLERS]: 'in_progress',
-    [SMASHUP_FACTION_IDS.MUSKETEERS]: 'in_progress',
-    [SMASHUP_FACTION_IDS.MOUNTIES]: 'in_progress',
-    [SMASHUP_FACTION_IDS.LUCHADORS]: 'in_progress',
-    [SMASHUP_FACTION_IDS.ANANSI_TALES]: 'in_progress',
-    [SMASHUP_FACTION_IDS.GRIMMS_FAIRY_TALES]: 'in_progress',
-    [SMASHUP_FACTION_IDS.RUSSIAN_FAIRY_TALES]: 'in_progress',
-    [SMASHUP_FACTION_IDS.ANCIENT_INCAS]: 'in_progress',
-    [SMASHUP_FACTION_IDS.ADOLESCENT_EPIC_GECKOS]: 'in_progress',
-    [SMASHUP_FACTION_IDS.GI_GERALD]: 'in_progress',
-    [SMASHUP_FACTION_IDS.RULERS_OF_THE_COSMOS]: 'in_progress',
-    [SMASHUP_FACTION_IDS.PEARL_AND_THE_IMAGES]: 'in_progress',
 } as const satisfies Partial<Record<SmashUpFactionId, SmashUpFactionImplementationStatus>>;
 
 export const SMASHUP_IN_PROGRESS_FACTION_IDS = new Set<string>(

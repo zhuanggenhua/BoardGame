@@ -29,7 +29,7 @@ import {
     warmBetrayalFrontend,
 } from './betrayalTestHelpers';
 
-const EVIDENCE_DIR = 'evidence/山屋惊魂-石像小天使怪物定义真实入口';
+const EVIDENCE_DIR = 'evidence/manor-branches/stone';
 const SETUP_PLACEMENT_SCREENSHOT = `${EVIDENCE_DIR}/00a-顽石之血setup一层石像小天使.jpg`;
 const SETUP_UPPER_FLOOR_SCREENSHOT = `${EVIDENCE_DIR}/00b-顽石之血setup上层石像小天使.jpg`;
 const LINE_OF_SIGHT_SCREENSHOT = `${EVIDENCE_DIR}/01-石像小天使视线内不开移动骰.jpg`;
@@ -766,17 +766,17 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
                 { id: 'stone-cherub-explorer-2', name: '石像小天使', roomId: 'entrance-hall' },
                 { id: 'stone-cherub-extra-1', name: '石像小天使', roomId: 'ground-north' },
                 { id: 'stone-cherub-extra-2', name: '石像小天使', roomId: 'ground-south' },
-                { id: 'stone-cherub-extra-3', name: '石像小天使', roomId: 'upper-west' },
+                { id: 'stone-cherub-extra-3', name: '石像小天使', roomId: 'upper-landing' },
             ]),
         });
 
-        for (const placement of (setupState.monsterPlacements ?? []).filter((item) => item.roomId !== 'upper-west')) {
+        for (const placement of (setupState.monsterPlacements ?? []).filter((item) => item.roomId !== 'upper-landing')) {
             await expect(page.getByTestId(`betrayal-room-monster-${placement.roomId}-${placement.id}`)).toBeVisible();
         }
         await expect(page.getByTestId('betrayal-action-monsterMovementRoll')).toHaveCount(0);
         await saveScreenshot(page, SETUP_PLACEMENT_SCREENSHOT);
         await page.getByRole('button', { name: '切到上一层' }).click();
-        await expect(page.getByTestId('betrayal-room-monster-upper-west-stone-cherub-extra-3')).toBeVisible();
+        await expect(page.getByTestId('betrayal-room-monster-upper-landing-stone-cherub-extra-3')).toBeVisible();
         await saveScreenshot(page, SETUP_UPPER_FLOOR_SCREENSHOT);
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-stone-cherub-setup-placement', diagnostics }]);

@@ -2101,7 +2101,7 @@ describe('Betrayal Board foundation', () => {
         expect(discoveryPanel.closest('section')?.className ?? '').toContain('z-[130]');
     });
 
-    it('角色选择阶段只展示木乃伊横行', () => {
+    it('角色选择阶段展示三个可运行剧本', () => {
         render(
             <HarnessBoard
                 initialCore={createBetrayalCharacterSelectCore(['0', '1', '2'])}
@@ -2115,11 +2115,11 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-scenario-confirmation-count')).toHaveTextContent('先选探索者');
 
         fireEvent.click(screen.getByTestId('betrayal-character-scenario-button'));
-        expect(screen.getByTestId('betrayal-scenario-candidate-count')).toHaveTextContent('1 张候选');
+        expect(screen.getByTestId('betrayal-scenario-candidate-count')).toHaveTextContent('3 张候选');
         expect(screen.getByTestId('betrayal-scenario-dialog-confirmation-count')).toHaveTextContent('先选探索者');
         const candidateListElement = screen.getByTestId('betrayal-scenario-candidate-list');
         const candidateList = within(candidateListElement);
-        expect(candidateList.getAllByRole('button')).toHaveLength(1);
+        expect(candidateList.getAllByRole('button')).toHaveLength(3);
         expect(candidateList.getByTestId('betrayal-scenario-option-mummy-rampage')).toHaveTextContent('木乃伊横行');
         expect(candidateList.getByTestId('betrayal-scenario-option-mummy-rampage')).toHaveTextContent('当前提议');
         expect(candidateList.getByTestId('betrayal-scenario-option-mummy-rampage')).toHaveAttribute('data-scenario-card-status', 'implemented');
@@ -7539,7 +7539,7 @@ describe('Betrayal Board foundation', () => {
         expect(screen.queryByTestId('betrayal-recent-roll-panel')).not.toBeInTheDocument();
     });
 
-    it.each(['手动继续', '自动衔接'])('倒塌房间投骰后%s进入坠落伤害分配', async (playback) => {
+    it('倒塌房间投骰后手动继续进入坠落伤害分配', async () => {
         const core = createBetrayalFoundationCore(['0', '1', '2', '3']);
         core.currentExplorer = {
             ...core.currentExplorer,
@@ -7592,11 +7592,8 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-recent-roll-panel')).toHaveTextContent('倒塌房间');
         expect(screen.queryByTestId('betrayal-current-panel-token-0')).not.toBeInTheDocument();
 
-        if (playback === '手动继续') {
-            fireEvent.click(screen.getByTestId('betrayal-roll-continue'));
-        } else {
-            expect(screen.getByTestId('betrayal-roll-continue')).toHaveAttribute('data-auto-return', 'true');
-        }
+        expect(screen.getByTestId('betrayal-roll-continue')).not.toHaveAttribute('data-auto-return', 'true');
+        fireEvent.click(screen.getByTestId('betrayal-roll-continue'));
         await waitFor(() => {
             expect(screen.queryByTestId('betrayal-recent-roll-panel')).not.toBeInTheDocument();
         }, { timeout: 6000 });

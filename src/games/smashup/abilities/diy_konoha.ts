@@ -1,3 +1,5 @@
+import { withPreparedDeckSearch } from '../domain/deckSearch';
+import { inspectDeck } from '../domain/abilityHelpers';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import type { MatchState } from '../../../engine/types';
 import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
@@ -65,7 +67,7 @@ function narutoClone(ctx: AbilityContext) {
     if (!source) return { events: [] };
     const names = getMinionEffectiveNames(ctx.state, source);
     const clone = deck.find(card => names.some(name => isSameNameDefId(card.defId, name)) && getMinionLikePower(card.defId) !== undefined);
-    const events: SmashUpEvent[] = [];
+    const events: SmashUpEvent[] = deck.length ? [inspectDeck(ctx.playerId, ctx.playerId, deck.length, NARUTO, ctx.now)] : [];
     if (clone) events.push({
         type: SU_EVENTS.MINION_PLAYED,
         payload: { playerId: ctx.playerId, cardUid: clone.uid, defId: clone.defId, baseIndex: ctx.baseIndex,
@@ -148,7 +150,7 @@ const houndsPrompt = createPromptProgram<AbilityContext>({
 });
 
 function registerKonohaPlayAbilities() {
-    registerSimpleAbility(NARUTO, 'onPlay', narutoClone);
+    registerSimpleAbility(NARUTO, 'onPlay', withPreparedDeckSearch(NARUTO, narutoClone));
     registerTargetAction(FIREBALL, '豪火球术：选择要消灭的随从');
     registerTargetAction(RESOLVE, '小樱的决心：选择一个随从');
     registerTargetAction(NINE_TAILS, '九尾之力：选择获得力量指示物的随从');

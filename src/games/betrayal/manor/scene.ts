@@ -23,7 +23,7 @@ import {
     type ManorView,
 } from './layout';
 
-type RoomSection = ReturnType<typeof buildRoom> & { key: string; room: BetrayalRoomNode };
+type RoomSection = ReturnType<typeof buildRoom> & { turning?: { started: number; angle: number }; key: string; room: BetrayalRoomNode };
 export function resources(root: T.Object3D) {
     const assets = new Set<T.Material | T.Texture | T.BufferGeometry>();
     root.traverse((obj) => {
@@ -68,7 +68,7 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
         const occupied = new Map(rooms.map((room) => [[room.floor, room.x, room.y].join(), room]));
         // Build a shared wall only once. A starting tile owns its perimeter; the lift owns no wall.
         const priority = (room: BetrayalRoomNode) =>
-            room.visualId === 'mysticElevator'
+            room.id === next.placement?.id ? 3 : room.visualId === 'mysticElevator'
                 ? 0
                 : room.startingTile ||
                     room.id === landings[room.floor] ||
@@ -106,8 +106,9 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
                     );
                 })
                 .map(([edge]) => edge);
+            const placement = next.placement?.id === room.id ? next.placement : undefined;
             const key = JSON.stringify([
-                Boolean(triptych),
+                placement?.entrance, Boolean(triptych),
                 omitted,
                 room.floor,
                 room.visualId,
@@ -116,8 +117,15 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
             ]);
             let section = sections.get(room.id);
             if (!section || section.key !== key) {
+                const previous = section?.room.orientationTurns;
                 if (section) retired.add(section.root);
                 section = { ...buildRoom(room, kit, connected, omitted, triptych), room, key };
+                if (placement) {
+                    if (!next.reduced && previous !== undefined && previous !== room.orientationTurns) {
+                        const turns = (room.orientationTurns - previous + 4) % 4;
+                        section.turning = { started: performance.now(), angle: (turns === 3 ? -1 : turns) * Math.PI / 2 };
+                    }
+                }
                 sections.set(room.id, section);
                 house.add(section.root);
                 shadowKey = '';
@@ -157,8 +165,16 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
             roomSphere.center.copy(section.root.position).multiplyScalar(unit).add(house.position);
             roomSphere.center.y += (H * unit) / 2;
             if (!drive && !frustum.intersectsSphere(roomSphere)) section.root.visible = false;
+            if (section.turning) {
+                const t = clamp((now - section.turning.started) / 230);
+                section.root.rotation.y = section.turning.angle * (1 - smooth(t));
+                section.root.position.y = levels[room.floor] * H + Math.sin(t * Math.PI) * .55;
+                if (t < 1) riding = true;
+                else section.turning = undefined;
+            }
             section.walls?.reset();
-            section.cut(direction.x, direction.z, room.floor === floor || !upper, direction.y);
+            const localView = section.turning ? direction.clone().applyQuaternion(section.root.quaternion.clone().invert()) : direction;
+            section.cut(localView.x, localView.z, room.floor === floor || !upper, localView.y);
             if (upper && floor === 'ground') section.root.visible = false;
             if (room.id === landings.basement && floor === 'basement') section.cutaway.visible = false;
             for (const blocker of section.blockers) blocker.piece.visible = true;

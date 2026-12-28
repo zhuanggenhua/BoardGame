@@ -119,7 +119,7 @@ export function makePlayerWithFactions(
 export function makeCard(
     uid: string,
     defId: string,
-    type: 'minion' | 'action',
+    type: CardInstance['type'],
     owner: string,
 ): CardInstance;
 /** 创建卡牌实例（3 参数签名：uid, defId, owner，默认 type='minion'） */
@@ -140,7 +140,7 @@ export function makeCard(
         return { uid, defId, owner: typeOrOwner, type: 'minion' };
     }
     // 4 参数：uid, defId, type, owner
-    return { uid, defId, owner, type: typeOrOwner as 'minion' | 'action' };
+    return { uid, defId, owner, type: typeOrOwner as CardInstance['type'] };
 }
 
 // ============================================================================

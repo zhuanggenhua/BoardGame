@@ -105,8 +105,8 @@ export function BetrayalPreviewOverlaySurface({
             className="pointer-events-auto block max-h-[92vh] max-w-[92vw] cursor-zoom-out border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[#f4cf77] focus-visible:ring-offset-2 focus-visible:ring-offset-[#030605]"
             onClick={onCloseRoomPreview}
           >
-            <span className="sr-only">
-              {t("board.rooms.preview")} {previewRoom.name}
+            <span className="manor-object-caption">
+              <strong>{previewRoom.name}</strong><span>{t("board.reference.close")}</span>
             </span>
             <RoomTileSprite
               visual={previewRoomVisual}
@@ -136,6 +136,9 @@ export function BetrayalPreviewOverlaySurface({
               width: inventoryPreviewFrameWidth,
             }}
           >
+            <button type="button" className="manor-object-caption" onClick={event => { event.stopPropagation(); onCloseInventoryPreview(); }}>
+              <strong>{previewInventoryCard.name}</strong><span>{t("board.reference.close")}</span>
+            </button>
             <div
               className="pointer-events-none"
               style={{

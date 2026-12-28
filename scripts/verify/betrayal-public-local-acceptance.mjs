@@ -1,3 +1,4 @@
+import { registerProcessOutputs } from '../infra/pw-retention.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -35,6 +36,7 @@ const chromiumLaunchArgs = process.platform === 'win32' ? ['--disable-gpu'] : []
 const evidenceRoot = path.join(projectRoot, 'test-results/evidence-screenshots/betrayal/public-local-acceptance');
 const runId = new Date().toISOString().replace(/[:.]/g, '-');
 const runDir = path.join(evidenceRoot, `run-${runId}-${randomBytes(2).toString('hex')}`);
+registerProcessOutputs(import.meta.url, { roots: [runDir] });
 const videoTempDir = path.join(runDir, '.video-tmp');
 const commandLine = process.argv.join(' ');
 const taskGuard = acquireTaskGuard({

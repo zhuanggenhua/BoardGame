@@ -1,0 +1,68 @@
+[data-decision-revealed] { transition: opacity .16s ease-out; }
+[data-decision-revealed="false"] { visibility: hidden; opacity: 0; pointer-events: none; }
+
+/* Printed sheets keep their full image area. Put all controls on the binding. */
+[data-reference-sheet], [data-testid=betrayal-room-preview-card], [data-testid=betrayal-inventory-preview-scroll] {
+  background:#171811; color:#f1dbab;
+  box-shadow:0 22px 72px #000c;
+}
+[data-reference-sheet] { max-width:min(90vw,calc((100dvh - 108px) * .70)); }
+[data-reference-sheet] [data-testid=betrayal-reference-card-image]{height:auto;max-height:calc(100dvh - 110px);object-fit:contain}
+.manor-sheet-tools,.manor-object-caption {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;min-height:48px;padding:0 15px;
+  border-bottom:1px solid #80613a;background:linear-gradient(100deg,#2f2a1e,#141711);
+  color:#f7e5be;font:600 16px/1.4 "Songti SC",SimSun,serif;letter-spacing:.08em;
+}
+.manor-sheet-tools {padding-right:80px}
+.manor-sheet-tools button,[data-reference-sheet] [data-testid=betrayal-reference-close],.manor-object-caption>span{
+  background:none;box-shadow:none;color:#e9bd77;font:500 14px/1.5 system-ui;min-height:40px;display:inline-flex;align-items:center;
+}
+[data-reference-sheet] [data-testid=betrayal-reference-close]{top:4px;right:0;border-left:1px solid #a589555e;border-radius:0}
+.manor-sheet-tools button:hover,.manor-object-caption:hover>span{color:#fff4cd}
+[data-testid=betrayal-room-preview-card]>:last-child{width:min(calc(92dvh - 48px),92vw);height:min(calc(92dvh - 48px),92vw)}
+[data-testid=betrayal-inventory-preview-scroll] .manor-object-caption{position:sticky;top:0;z-index:2;cursor:zoom-out}
+[data-testid=betrayal-explore-options]>div{justify-content:center;grid-template-columns:minmax(0,540px)}
+[data-testid=betrayal-explore-options]>div:has(>div:nth-child(2)){grid-template-columns:minmax(118px,248px) minmax(0,540px)}
+.manor-declaration {
+  display:flex;flex-direction:column;gap:16px;min-height:0;max-height:100%;
+  padding:clamp(14px,2vw,32px);background:linear-gradient(115deg,#24231bf7,#0f1411fa);
+  border-block:1px solid #ae8d55;box-shadow:inset 5px 0 #67452a,0 16px 42px #0008;
+}
+.manor-declaration h2{font:700 26px/1.35 "Songti SC",SimSun,serif;letter-spacing:.08em}
+.manor-options{display:grid;gap:6px;overflow:auto;min-height:0}
+.manor-options button{border-radius:0;border:1px solid #ab945b44;border-left:3px solid #746044;gap:12px;justify-content:start}
+.manor-options button::before{content:"";width:10px;height:10px;flex:none;transform:rotate(45deg);border:1px solid #c6a465}
+.manor-options button[aria-pressed=true]{border-left-color:#e2be76;background:linear-gradient(90deg,#574128,#322a1d);box-shadow:none}
+.manor-options button[aria-pressed=true]::before{background:#f3d291;box-shadow:inset 0 0 0 2px #493618}
+[data-manor-options]{padding:6px 10px;gap:6px;background:#131710f5;border-block:1px solid #9c814c88;max-width:min(740px,90vw);font-variant-numeric:tabular-nums}
+[data-manor-options]>span:first-child{font-size:14px;letter-spacing:.06em;padding-right:8px}
+[data-manor-options] button,[data-manor-options] [data-active]{min-width:36px;min-height:36px;border:1px solid #89724877;background:#292820;color:#e7d8b7;font-size:14px;padding:4px 9px}
+[data-manor-options] button:is(:hover,:focus-visible){border-color:#f2cd80}
+[data-manor-options] button[aria-pressed=true],[data-manor-options] [data-active=true]{background:#ecd09a;color:#241b0f;border-color:#fff1bf}
+[data-testid=betrayal-room-floor-switcher]{border:1px solid #aa8952;border-radius:2px;background:#181912f2;box-shadow:0 6px 16px #0008}
+[data-testid=betrayal-room-floor-switcher]>div{background:linear-gradient(#dfc496,#b39161);color:#261c0f;font:bold 16px/1.2 SimSun,serif;box-shadow:none!important}
+[data-testid=betrayal-room-floor-switcher] button{height:36px}
+[data-testid=betrayal-room-floor-switcher] button:enabled:hover{background:#544125}
+[data-testid=betrayal-event-choice-all-trait-check]{font-variant-numeric:tabular-nums;border-block:1px solid #b89153;background:#141510;padding:10px}
+[data-testid=betrayal-event-target-instruction],[data-testid=betrayal-damage-allocation-brooch]{border:0;border-left:3px solid #b79555;border-radius:0;background:linear-gradient(90deg,#413624,#1b1d15);padding:10px 16px}
+@media(max-width:740px),(max-height:530px){
+  [data-testid=betrayal-explore-options]>div:has(>div:nth-child(2)){grid-template-columns:1fr}
+  [data-testid=betrayal-explore-options]>div>div:first-child:not(.manor-declaration){display:none}
+  .manor-declaration{overflow:auto;gap:8px}
+  .manor-options{overflow:visible;min-height:auto}
+  .manor-sheet-tools strong{display:none}
+}
+@media(prefers-reduced-motion:reduce){[data-decision-revealed]{transition:none}}
+
+.manor-reward-status,.manor-trade-status,[data-testid=betrayal-room-trade-status-cue]{
+  display:flex;align-items:center;justify-content:center;gap:12px;width:fit-content;max-width:100%;
+  padding:9px 20px;border-block:1px solid #bb9456aa;box-shadow:0 8px 22px #0007;
+  background:linear-gradient(100deg,#17251ff5,#101715fa);color:#eedab3;
+  text-align:center;text-decoration:none;font-size:15px;line-height:1.45;letter-spacing:.035em;
+}
+.manor-reward-status{flex-wrap:wrap;background:linear-gradient(100deg,#472222,#211818f5);gap:4px 14px;padding:12px 22px}
+.manor-reward-status svg{color:#e5ab74}
+.manor-reward-status>span:first-of-type{font:700 20px/1.4 "Songti SC",SimSun,serif;border-right:1px solid #b8946680;padding-right:14px}
+.manor-trade-status svg{color:#88c6a1}
+[data-testid=betrayal-room-trade-status-cue]{padding:6px 14px;border-left:3px solid #88c6a1}

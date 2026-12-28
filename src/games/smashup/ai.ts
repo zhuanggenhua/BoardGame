@@ -1904,21 +1904,23 @@ const buildTalentActions = (state: SmashUpState, playerId: PlayerId): AiLegalAct
     state.core.bases.forEach((base, baseIndex) => {
         for (const minion of base.minions) {
             if (minion.controller !== playerId) continue;
-            appendAction(actions, state, playerId, {
-                actionId: createAiLegalActionId('use-talent', 'minion', minion.uid, baseIndex),
-                kind: 'use-talent',
-                label: `发动随从天赋 ${minion.defId}`,
-                commands: [{
-                    type: SU_COMMANDS.USE_TALENT,
-                    payload: { minionUid: minion.uid, baseIndex },
-                }],
-                metadata: {
-                    baseIndex,
-                    minionUid: minion.uid,
-                    defId: minion.defId,
-                    sourceType: 'minion',
-                },
-            });
+            for (const type of [SU_COMMANDS.USE_TALENT, SU_COMMANDS.ACTIVATE_MINION_ONGOING]) {
+                appendAction(actions, state, playerId, {
+                    actionId: createAiLegalActionId(type === SU_COMMANDS.USE_TALENT ? 'use-talent' : type, 'minion', minion.uid, baseIndex),
+                    kind: 'use-talent',
+                    label: `发动随从能力 ${minion.defId}`,
+                    commands: [{
+                        type,
+                        payload: { minionUid: minion.uid, baseIndex },
+                    }],
+                    metadata: {
+                        baseIndex,
+                        minionUid: minion.uid,
+                        defId: minion.defId,
+                        sourceType: 'minion',
+                    },
+                });
+            }
         }
 
         for (const ongoing of base.ongoingActions) {

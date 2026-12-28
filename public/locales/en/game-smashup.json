@@ -453,6 +453,9 @@
     "diy_clowns_confetti_bucket_title": "Confetti Bucket: choose cards to discard",
     "diy_clowns_juggling_title": "Juggling: choose an action to discard",
     "diy_clowns_pie_in_the_face_title": "Pie in the Face: choose one of your minions to gain power",
+    "diy_clowns_clown_girl_search_title": "Clown Girl: search your deck for an action to discard?",
+    "diy_clowns_clown_girl_search_option": "Search for an action",
+    "diy_clowns_clown_girl_skip_search_option": "Do not search",
     "diy_clowns_clown_girl_title": "Clown Girl: choose an action to discard from your deck",
     "diy_clowns_mcdonald_clown_title": "McDonald Clown: choose a revealed action to put into your hand",
     "diy_clowns_dancing_clown_title": "Dancing Clown: play the randomly chosen standard action?",
@@ -1338,6 +1341,7 @@
     "reveal_hand_title": "{{player}}'s Hand",
     "reveal_deck_top_title": "{{player}}'s Deck Top",
     "reveal_no_cards": "No cards to reveal",
+    "replace_action_with_draw": "Draw instead of playing this action",
     "confirm": "Confirm",
     "prompt_no_options": "No options available",
     "invalid_base_target": "This base cannot be selected",
@@ -2037,6 +2041,7 @@
     "discardToLimit": "Discard to hand limit ({{count}})",
     "advancePhase": "Advance phase: {{phase}}",
     "minionPlayed": "Minion played:",
+    "actionReplacedByDraw": "Replaced playing an action with a draw using",
     "actionPlayed": "Action played:",
     "minionDestroyed": "Minion destroyed:",
     "minionMoved": "Minion moved:",
@@ -10244,7 +10249,7 @@
     },
     "diy_killers_origin_story": {
       "name": "Origin Story",
-      "effectText": "Draw a minion from the top of your deck, or if you have no Killer in play, draw a Killer from the top of your deck. Play an extra action."
+      "effectText": "Reveal cards from the top of your deck until you reveal a minion, or a killer if you have no killer in play. Draw that card and shuffle the other revealed cards back into your deck. Play an extra action."
     },
     "diy_killers_hell_puzzle_box": {
       "name": "Hell Puzzle Box",

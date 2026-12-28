@@ -1,6 +1,7 @@
 import React from "react";
 
 type BetrayalDecisionActionDockProps = {
+  revealed?: boolean;
   children: React.ReactNode;
   className?: string;
   testId?: string;
@@ -9,6 +10,7 @@ type BetrayalDecisionActionDockProps = {
 
 /** Shared action group for blocking player decisions. */
 export function BetrayalDecisionActionDock({
+  revealed = true,
   children,
   className = "",
   testId = "betrayal-decision-action-dock",
@@ -20,6 +22,9 @@ export function BetrayalDecisionActionDock({
   return (
     <div
       data-testid={testId}
+      ref={node => { if (node) node.inert = !revealed; }}
+      aria-hidden={!revealed}
+      data-decision-revealed={revealed}
       data-ui-role="shared-decision-action-dock"
       data-action-position={layout}
       className={`pointer-events-auto flex w-full shrink-0 ${layoutClassName} ${className}`.trim()}

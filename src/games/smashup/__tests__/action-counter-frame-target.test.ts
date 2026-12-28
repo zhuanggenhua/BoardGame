@@ -91,7 +91,7 @@ describe('行动反制的目标事务', () => {
         const state = makeMatchState(makeState());
         const secret = 'private-action-continuation-sentinel';
         state.sys.resolution = { activeFrameId: 'action', frames: [{ id: 'action', kind: 'smashup-action-resolution',
-            metadata: { cardUid: 'public-action', bodyContinuation: { secret } } }] } as any;
+            metadata: { cardUid: 'public-action', bodyContinuation: [{id:'private-id',event:{secret}}], bodyContinuationOrdinal:1 } }] } as any;
         state.sys.eventStream = { nextId: 9, maxEntries: 200, entries: [
             { id: 1, event: { type: SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED, timestamp: 1, payload: { secret } } },
             { id: 2, event: { type: SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED, timestamp: 2, payload: { secret } } },

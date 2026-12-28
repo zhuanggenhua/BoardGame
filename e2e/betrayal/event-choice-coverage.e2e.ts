@@ -1,3 +1,4 @@
+import { openBetrayalOnlineRoom } from './betrayalOnlineEntry';
 // e2e-harness-boundary: representative-state
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -3999,9 +4000,7 @@ async function completeBetrayalScenarioFromRealEntry(page: Page) {
 
   const characterConfirm = page.getByTestId("betrayal-character-confirm");
   await characterConfirm.click();
-  await page.getByTestId("betrayal-character-scenario-button").click();
-  await page.getByTestId("betrayal-scenario-option-mummy-rampage").click();
-  await page.getByTestId("betrayal-scenario-select-current").click();
+  // 快速开始使用当前提议的剧本。
 
   const openingStage = page.getByTestId(
     "betrayal-start-scenario-opening-stage",
@@ -4091,19 +4090,99 @@ async function injectCore(
   await injectRawCore(page, core);
 }
 
+// Independent presentation fixtures. No assertion about how the player drew a card.
+for (const spatial of [true, false]) test("木乃伊分支审图 · " + (spatial ? "读牌与地图选择" : "逐张复核事件选择"), async ({page, context}) => {
+  test.setTimeout(420000);
+  await initBetrayalContext(context);
+  await page.setViewportSize({width:1600,height:900});
+  await warmBetrayalFrontend(context);
+  await openBetrayalOnlineRoom(page, context);
+  await waitForBetrayalPageReady(page);
+  const output = "evidence/manor-branches/" + (process.env.MANOR_AUDIT ?? "current");
+  const panel = page.getByTestId("betrayal-event-choice-panel");
+  for (const item of cases) {
+    if (spatial !== ["蜘蛛！", "一条秘密通道"].includes(item.title)) continue;
+    await test.step(item.screenshotSlug, async () => {
+      const core = item.buildCore();
+      await injectRawCore(page, core);
+      await expect(panel).toHaveAttribute("aria-label", item.title, {timeout:15000});
+      await expect(panel).toBeVisible();
+      if (item.expectedRecentRollBeforeChoice) await waitForPhysicalDiceSettled(page.getByTestId("betrayal-recent-roll-panel"));
+      const first = item.actions[0];
+      const button = page.getByTestId(first);
+      if (item.title === "蜘蛛！") {
+        const outcome = panel.getByTestId("betrayal-recent-roll-outcome");
+        await expect(outcome).toContainText("获得 1 点神志或速度");
+        const card = panel.getByTestId("betrayal-event-choice-card-front-atlas");
+        const bounds = await card.boundingBox();
+        expect.soft(bounds?.width ?? 0).toBeGreaterThan(340);
+        const resultBox = await outcome.boundingBox();
+        expect.soft(bounds && resultBox && resultBox.x - bounds.x - bounds.width).toBeGreaterThan(480);
+        const legible = await outcome.evaluate(node => {
+          const rect = node.getBoundingClientRect();
+          if (parseFloat(getComputedStyle(node).fontSize) < 18) return false;
+          for (let el: HTMLElement | null = node; el; el = el.parentElement) {
+            if (getComputedStyle(el).overflowY === "visible") continue;
+            const area = el.getBoundingClientRect();
+            if (rect.top < area.top - 1 || rect.bottom > area.bottom + 1 || el === node && el.scrollHeight > el.clientHeight + 1) return false;
+          }
+          return true;
+        });
+        expect.soft(legible).toBe(true);
+        const lineCount = await outcome.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild!);
+          return range.getClientRects().length;
+        });
+        expect.soft(lineCount, "属性奖励保持整句").toBe(1);
+        await saveScreenshot(page, output + "/蜘蛛读牌.png", {waitMs:550});
+        await button.click({timeout:25000});
+        await panel.getByTestId("betrayal-event-read").click();
+        await expect(outcome).toBeVisible();
+        await button.click();
+        await expect(panel.getByTestId("betrayal-event-read")).toBeVisible();
+      } else if (first.includes("-trait-") && await button.isVisible() && await button.isEnabled()) {
+        await button.click({timeout:25000});
+      }
+      await saveScreenshot(page, output + "/" + item.screenshotSlug + ".png", {waitMs:550});
+      const clipped = await panel.evaluate(node => [...node.querySelectorAll('button')].filter(el =>
+        el.offsetWidth && el.scrollWidth > el.clientWidth + 2
+      ).map(el => el.textContent));
+      expect.soft(clipped,item.title).toEqual([]);
+      const box = await panel.boundingBox();
+      expect.soft(box && box.x >= -1 && box.y >= -1 && box.x+box.width <= 1601 && box.y+box.height <= 901,item.title).toBeTruthy();
+      if (item.title === "蜘蛛！") {
+        await page.getByTestId("betrayal-room-hallway").click({timeout:15000});
+        const result = page.getByTestId("betrayal-discovery-panel");
+        await expect(result).toContainText("速度 +1");
+        await expect(result).toContainText("放置到门厅");
+        const face = await result.getByTestId("betrayal-discovery-card-front-atlas").boundingBox();
+        const text = await result.getByTestId("betrayal-discovery-visible-detail").boundingBox();
+        expect.soft(face && text && face.width > 340 && face.x + face.width + 480 < text.x).toBeTruthy();
+        await saveScreenshot(page,output+"/蜘蛛结算.png",{waitMs:500});
+        await page.getByTestId("betrayal-discovery-continue").click();
+      }
+      if (item.title === "一条秘密通道") {
+        await button.click({timeout:15000});
+        await expect(page.getByTestId("betrayal-discovery-panel")).toContainText("在门厅放置秘密通道标志物",{timeout:15000});
+        await saveScreenshot(page,output+"/密道已选.png",{waitMs:500});
+        await page.getByTestId("betrayal-discovery-continue").click();
+      }
+    });
+  }
+});
+
 test.describe("山屋惊魂事件牌真实页面选择承接", () => {
   test.beforeEach(async ({ page, context }, testInfo) => {
     test.setTimeout(180000);
     await initBetrayalContext(context);
     await page.setViewportSize({ width: 1600, height: 900 });
     await warmBetrayalFrontend(context);
-    await startBetrayalScenarioFromRealEntry(page, testInfo.title.startsWith("镜中英雄") ? "1" : "0");
+    await startBetrayalScenarioFromRealEntry(page, /^(镜中英雄|镜中正确破咒)/.test(testInfo.title) ? "1" : "0");
   });
 
-  test("镜中正确破咒使用天使之羽后可进入胜利终局", async ({ context }) => {
-    const page = await context.newPage();
+  test("镜中正确破咒使用天使之羽后可进入胜利终局", async ({ page }) => {
     page.setDefaultTimeout(15000);
-    await startBetrayalScenarioFromRealEntry(page, '1');
     const { core, trait, omen } = prepareMirrorCurseState(createMirrorCurseRepresentativeCore(), true);
     core.currentExplorer.inventory.push({ id: 'angel-feather', name: '天使之羽', kind: 'item' });
     core.currentExplorerInventory = [...core.currentExplorer.inventory];
@@ -4119,14 +4198,21 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
     const panel = page.getByTestId('betrayal-mirror-haunt');
     await panel.getByLabel('破咒属性').selectOption(trait);
     await panel.getByLabel('破咒预兆').selectOption(omen.id);
+    await saveScreenshot(page, 'evidence/manor-branches/current/镜中破咒.png');
     await panel.getByRole('button', { name: '破咒' }).click();
     const roll = page.getByTestId('betrayal-recent-roll-panel');
     await expect(roll.getByTestId('betrayal-replaced-roll-notice')).toContainText('天使之羽');
     await expect(roll.getByTestId('betrayal-house-dice-3d-group')).toHaveCount(0);
     await expect(roll).toContainText('破咒成功');
-    await saveScreenshot(page, 'temp/betrayal-p3-mirror-feather-win.jpg');
+    await saveScreenshot(page, 'evidence/manor-branches/current/破咒成功.png');
     await page.getByTestId('betrayal-exorcise-roll-continue').click();
     await expect(page.getByTestId('betrayal-endgame-screen')).toBeVisible();
+    await page.getByTestId('betrayal-endgame-ending-continue').click();
+    const report = page.getByTestId('betrayal-endgame-result-report');
+    await expect(report).toHaveCSS('background-image', /mirror[.]webp/);
+    await expect(report).toContainText('镜中回望');
+    await expect(report.locator('.house-verdict')).not.toContainText('叛徒');
+    await saveScreenshot(page, 'evidence/manor-branches/current/镜中终局.png');
   });
 
   test("镜中破咒使用天使之羽后不显示或重投假骰", async ({ context }) => {
@@ -8136,6 +8222,32 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
     assertNoFatalFrontendErrors([
       { label: "betrayal-event-choice-吊死鬼-完整链路", diagnostics },
     ]);
+  });
+
+  test("木乃伊审图 · 直接检定保留房间视野", async ({ page }) => {
+    const core = createRuntimeCore();
+    core.drawOrder = ["event"];
+    core.eventOrder = [eventByName("外星几何")];
+    pinGroundNorthToEventRoom(core);
+    core.deckCounts.event = 1;
+    core.currentExplorer.traits.knowledge = 3;
+    core.currentExplorerTraits = { ...core.currentExplorer.traits };
+    await injectCore(page, core);
+    await page.getByTestId("betrayal-room-hallway").click();
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0.99]);
+    await confirmGroundNorthRoomPlacement(page);
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0.99]);
+    await page.getByTestId("betrayal-event-roll-start").click();
+    const panel = page.getByTestId("betrayal-discovery-panel");
+    const roll = panel.getByTestId("betrayal-recent-roll-panel");
+    await waitForPhysicalDiceSettled(roll);
+    await expect(roll.getByTestId("betrayal-recent-roll-outcome")).toBeVisible();
+    const face = await panel.getByTestId("betrayal-discovery-card-front-atlas").boundingBox();
+    const dice = await roll.boundingBox();
+    expect.soft(face && dice && face.width >= 320 && dice.x - face.x - face.width > 480).toBeTruthy();
+    await saveScreenshot(page, "evidence/manor-branches/" + (process.env.MANOR_AUDIT ?? "current") + "/外星几何.png", {waitMs:500});
+    await page.getByTestId("betrayal-discovery-continue").click();
+    await expect(panel).toHaveCount(0);
   });
 
   test("外星几何真实链路从探索翻牌到投掷事件结算关闭", async ({ page }) => {

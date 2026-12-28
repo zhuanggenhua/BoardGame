@@ -190,8 +190,8 @@ export function BetrayalLatestDiscoverySurface({
   const hasRollModifierActionSlot = Boolean(rollModifierActionSlot);
   const shouldHideExternalActionDock =
     suppressExternalActionDock ||
-    hasRollModifierActionSlot ||
-    Boolean(shouldShowRoll && recentRoll && continueButton.eventRollReadable === false);
+    hasRollModifierActionSlot;
+  const waitingForRoll = Boolean(shouldShowRoll && recentRoll && continueButton.eventRollReadable === false);
   const shouldRenderCardFace = Boolean(
     shouldShowCardFace ||
       (discovery.kind === "event" && panelVisual),
@@ -233,6 +233,8 @@ export function BetrayalLatestDiscoverySurface({
       onClick={canDismissByBackdrop ? onDismiss : undefined}
       data-reveal-placement={soloCard ? "card" : "center"}
       data-card-deck={cardDeck}
+      data-read-roll={Boolean(shouldRenderCardFace && panelVisual && shouldShowRoll && recentRoll) || undefined}
+      data-read-effect={soloCard && shouldShowVisibleDiscoveryDetail || undefined}
       data-outcome={visibleProcessCard?.outcome}
       className="pointer-events-auto absolute inset-0 z-[120] flex cursor-default items-center justify-center bg-[rgba(3,7,6,0.76)] px-4 py-16"
     >
@@ -292,6 +294,7 @@ export function BetrayalLatestDiscoverySurface({
             data-ui-role="visible-effect-description"
             className="pointer-events-none z-10 max-w-[680px] rounded-[10px] border border-[rgba(214,181,109,0.42)] bg-[rgba(14,12,8,0.78)] px-4 py-2 text-center text-[16px] font-bold leading-snug tracking-[0.04em] text-[#f4e3b5] shadow-[0_10px_24px_rgba(0,0,0,0.30)]"
           >
+            {soloCard && <h2>{displayedTitle}</h2>}
             {displayedDiscoveryDetail}
           </div>
         ) : null}
@@ -410,7 +413,7 @@ export function BetrayalLatestDiscoverySurface({
           </div>
         ) : null}
         {shouldHideExternalActionDock ? null : (
-          <BetrayalDecisionActionDock
+          <BetrayalDecisionActionDock revealed={!waitingForRoll}
             testId="betrayal-discovery-card-external-action-dock"
             className="pointer-events-none relative mt-3 border-t-0 bg-transparent"
           >

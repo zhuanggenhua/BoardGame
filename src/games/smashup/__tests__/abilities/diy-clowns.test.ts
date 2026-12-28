@@ -853,8 +853,9 @@ describe('DIY 小丑 abilities', () => {
             payload: { cardUid: 'girl1', baseIndex: 0 },
         });
         expect(girl.success, girl.error).toBe(true);
-        const girlPrompt = getSimpleChoicePrompt(girl.finalState, 'diy_clowns_clown_girl');
-        expect(girlPrompt.options.map(option => option.value?.cardUid)).toEqual(['only-deck-action']);
+        const girlSearch = respondToPromptOption(girl.finalState,o=>o.value?.search===true,'搜索牌库');
+        const girlPrompt = getSimpleChoicePrompt(girlSearch.finalState, 'diy_clowns_clown_girl');
+        expect(girlPrompt.options.filter(option => option.value?.cardUid).map(option => option.value?.cardUid)).toEqual(['only-deck-action']);
         expect(girlPrompt.autoResolveIfSingle).toBe(false);
         expect(girl.finalState.core.players['0'].discard.some(card => card.uid === 'only-deck-action')).toBe(false);
     });
@@ -1047,4 +1048,86 @@ describe('DIY 小丑 abilities', () => {
         expect(accepted.finalState.core.players['0'].hand.some(card => card.uid === 'mrs-draw')).toBe(true);
         expect(accepted.finalState.core.bases[0].minions.find(minion => minion.uid === 'mrs1')?.metadata?.diyClownsMrsClownUsedTurn).toBe(1);
     });
+    it.each(['diy_clowns_clown_girl', 'diy_clowns_mcdonald_clown', 'diy_clowns_juggling', 'base_diy_clowns_circus_tent'])('%s 在隐藏牌区把融合卡当作行动候选', sourceId => {
+        const base = sourceId.startsWith('base_');
+        const action = sourceId === 'diy_clowns_juggling';
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('played', base ? 'dino_king_rex' : sourceId, action ? 'action' : 'minion', '0')],
+                    deck: [makeCard('fusion', 'diy_konoha_ninken', 'fusion', '0')],
+                }), '1': makePlayer('1'),
+            },
+            bases: [makeBase(base ? sourceId : 'base_the_factory')],
+        }));
+        let result = runCommand(state, { type: action ? SU_COMMANDS.PLAY_ACTION : SU_COMMANDS.PLAY_MINION,
+            playerId:'0', payload: {cardUid:'played',baseIndex:0} } as any);
+        expect(result.success,result.error).toBe(true);
+        if (sourceId === 'diy_clowns_clown_girl') result = respondToPromptOption(result.finalState,o=>o.value?.search===true,'搜索融合牌');
+        const prompt = getSimpleChoicePrompt(result.finalState, sourceId === 'diy_clowns_juggling' ? sourceId+'_pick_action' : sourceId);
+        expect(prompt.options.some((o: {value?: {cardUid?: string}}) => o.value?.cardUid === 'fusion')).toBe(true);
+    });
+
+    it('小丑女允许放弃搜索弃牌，保留全部牌库', () => {
+        const state = makeMatchState(makeState({
+            players: {'0':makePlayer('0',{ hand:[makeCard('girl','diy_clowns_clown_girl','minion','0')],
+                deck:[makeCard('action','diy_clowns_juggling','action','0')]}),'1':makePlayer('1')},
+            bases:[makeBase('base_the_factory')],
+        }));
+        const result = runCommand(state,{type:SU_COMMANDS.PLAY_MINION,playerId:'0',payload:{cardUid:'girl',baseIndex:0}});
+        const passed = respondToPromptOption(result.finalState,o=>o.value?.skip===true,'放弃小丑女搜索');
+        expect(passed.success,passed.error).toBe(true);
+        expect(passed.finalState.core.players['0'].deck.map(c=>c.uid)).toEqual(['action']);
+        expect(passed.finalState.core.players['0'].discard).toHaveLength(0);
+    });
+
+    it('麦当劳在没有行动时仍揭示全部牌库并洗回', () => {
+        const state = makeMatchState(makeState({
+            players:{'0':makePlayer('0',{hand:[makeCard('mc','diy_clowns_mcdonald_clown','minion','0')],
+                deck:[makeCard('a','dino_king_rex','minion','0'),makeCard('b','robot_zapbot','minion','0')]}),'1':makePlayer('1')},
+            bases:[makeBase('base_the_factory')],
+        }));
+        const result=runCommand(state,{type:SU_COMMANDS.PLAY_MINION,playerId:'0',payload:{cardUid:'mc',baseIndex:0}});
+        expect(result.success,result.error).toBe(true);
+        expect(result.events.find(e=>e.type===SU_EVENTS.REVEAL_DECK_TOP)?.payload).toMatchObject({count:2});
+        expect(result.events.some(e=>e.type===SU_EVENTS.DECK_REORDERED)).toBe(true);
+        expect(result.finalState.core.players['0'].deck.map(c=>c.uid).sort()).toEqual(['a','b']);
+        expect(getFirstPrompt(result.finalState)).toBeFalsy();
+    });
+
+    it.each([false,true])('小丑女搜索无合格行动=%s，记录检索并洗切剩余牌', skip=>{
+        const state=makeMatchState(makeState({players:{'0':makePlayer('0',{
+            hand:[makeCard('girl','diy_clowns_clown_girl','minion','0')],
+            deck:[makeCard('a',skip?'robot_zapbot':'diy_clowns_juggling',skip?'minion':'action','0'),makeCard('b','robot_zapbot','minion','0'),makeCard('c','dino_king_rex','minion','0')]}),'1':makePlayer('1')},bases:[makeBase('base_the_factory')]}));
+        const random={...defaultTestRandom,shuffle:<T>(cards:T[])=>[...cards].reverse()};
+        const played=runCommand(state,{type:SU_COMMANDS.PLAY_MINION,playerId:'0',payload:{cardUid:'girl',baseIndex:0}},random);
+        const searched=respondToPromptOption(played.finalState,o=>o.value?.search===true,'开始搜索','0',random);
+        expect(searched.success,searched.error).toBe(true);
+        expect(searched.events.filter(e=>e.type===SU_EVENTS.DECK_INSPECTED)).toHaveLength(1);
+        const result=skip?searched:respondToPromptOption(searched.finalState,o=>o.value?.cardUid==='a','完成搜索','0',random);
+        expect(result.success,result.error).toBe(true);
+        expect(result.finalState.core.players['0'].deck.map(c=>c.uid)).toEqual(skip?['c','b','a']:['c','b']);
+        expect(result.finalState.core.players['0'].discard.map(c=>c.uid)).toEqual(skip?[]:['a']);
+        expect(result.events.some(e=>e.type===SU_EVENTS.DECK_REORDERED)).toBe(true);
+    });
+    it('小丑女搜索空牌库时先洗入弃牌，实际搜索仍有候选',()=>{
+        const state=makeMatchState(makeState({players:{'0':makePlayer('0',{
+            hand:[makeCard('girl','diy_clowns_clown_girl','minion','0')],deck:[],discard:[makeCard('a','diy_clowns_juggling','action','0')]}),'1':makePlayer('1')},bases:[makeBase('base_the_factory')]}));
+        const played=runCommand(state,{type:SU_COMMANDS.PLAY_MINION,playerId:'0',payload:{cardUid:'girl',baseIndex:0}});
+        const searched=respondToPromptOption(played.finalState,o=>o.value?.search===true,'搜索空库');
+        expect(searched.success,searched.error).toBe(true);
+        expect(getSimpleChoicePrompt(searched.finalState,'diy_clowns_clown_girl').options.some((o:{value?:{cardUid?:string}})=>o.value?.cardUid==='a')).toBe(true);
+        expect(searched.finalState.core.players['0'].discard).toHaveLength(0);
+    });
+    it('小丑女空库搜索正确归还借来的弃牌，不将它混入自己的牌库',()=>{
+        const state=makeMatchState(makeState({players:{'0':makePlayer('0',{
+            hand:[makeCard('girl','diy_clowns_clown_girl','minion','0')],deck:[],discard:[makeCard('borrowed','diy_clowns_juggling','action','1')]}),'1':makePlayer('1')},bases:[makeBase('base_the_factory')]}));
+        const played=runCommand(state,{type:SU_COMMANDS.PLAY_MINION,playerId:'0',payload:{cardUid:'girl',baseIndex:0}});
+        const searched=respondToPromptOption(played.finalState,o=>o.value?.search===true,'搜索并归还借牌');
+        expect(searched.success,searched.error).toBe(true);
+        expect(searched.finalState.core.players['0'].discard).toHaveLength(0);
+        expect(searched.finalState.core.players['0'].deck).toHaveLength(0);
+        expect(searched.finalState.core.players['1'].deck.map(c=>c.uid)).toContain('borrowed');
+    });
+
 });

@@ -442,6 +442,9 @@ export const useRuntimeViewport = (
 
         const visualViewport = window.visualViewport;
         const flushViewportUpdate = () => {
+            if (pendingViewportUpdateTimerRef.current != null) {
+                window.clearTimeout(pendingViewportUpdateTimerRef.current);
+            }
             pendingViewportUpdateTimerRef.current = null;
             const next = readRuntimeViewportMetrics(viewportRef.current);
             const layoutChanged = pendingLayoutRefreshRef.current;
@@ -459,7 +462,7 @@ export const useRuntimeViewport = (
             pendingViewportUpdateTimerRef.current = window.setTimeout(flushViewportUpdate, 0);
         };
         const scheduleDelayedViewportUpdate = () => {
-            scheduleViewportUpdate();
+            flushViewportUpdate();
             [80, 240, 600].forEach((delay) => {
                 const timer = window.setTimeout(flushViewportUpdate, delay);
                 delayedViewportUpdateTimerRefs.current.push(timer);
@@ -467,9 +470,10 @@ export const useRuntimeViewport = (
         };
 
         scheduleViewportUpdate();
-        window.addEventListener('resize', scheduleViewportUpdate);
+        // CSS媒体查询在本帧生效；先同步壳层尺寸，绘制者才能在同帧使用正确画布。
+        window.addEventListener('resize', flushViewportUpdate);
         window.addEventListener('orientationchange', scheduleDelayedViewportUpdate);
-        visualViewport?.addEventListener('resize', scheduleViewportUpdate);
+        visualViewport?.addEventListener('resize', flushViewportUpdate);
 
         const attributeObserver = typeof MutationObserver === 'function'
             ? new MutationObserver((mutations) => {
@@ -529,9 +533,9 @@ export const useRuntimeViewport = (
             }
             delayedViewportUpdateTimerRefs.current.forEach((timer) => window.clearTimeout(timer));
             delayedViewportUpdateTimerRefs.current = [];
-            window.removeEventListener('resize', scheduleViewportUpdate);
+            window.removeEventListener('resize', flushViewportUpdate);
             window.removeEventListener('orientationchange', scheduleDelayedViewportUpdate);
-            visualViewport?.removeEventListener('resize', scheduleViewportUpdate);
+            visualViewport?.removeEventListener('resize', flushViewportUpdate);
             attributeObserver?.disconnect();
             pendingLayoutRefreshRef.current = true;
         };

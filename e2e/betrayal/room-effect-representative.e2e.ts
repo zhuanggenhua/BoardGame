@@ -14,6 +14,9 @@ import {
     attachPageDiagnostics,
 } from '../helpers/common';
 import {
+    createRuntimeCore,
+    createMaskMoveReadyRuntimeCore,
+    clickBetrayalSceneFigure,
     clickDiscoveryBackdropAndExpectStillVisible,
     expectPhysicalDiceSeparated,
     expectVisiblePhysicalDiceBox,
@@ -1306,5 +1309,87 @@ test.describe('山屋惊魂房间效果代表链', () => {
         await saveScreenshot(page, MYSTIC_ELEVATOR_SETTLED_SCREENSHOT);
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-room-effect-mystic-elevator-move-roll', diagnostics }]);
+    });
+});
+
+test('木乃伊分支审图 · 起始房间检视', async ({ page, context }) => {
+    test.setTimeout(150000);
+    await openBetrayalPage(page, context, 'mummy-inspect-room');
+    await injectCore(page, createRuntimeCore());
+    await dismissDiscoveryPanelIfVisible(page);
+    const grid = page.getByTestId('betrayal-room-grid');
+    await expect(grid).toHaveAttribute('data-map-resource-status', 'ready', { timeout: 45000 });
+    const box = await page.getByTestId('betrayal-room-hallway').boundingBox();
+    if (!box) throw Error('门厅不在视口');
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, -350);
+    await page.waitForTimeout(1000);
+    await page.mouse.click(x, y, { button: 'right' });
+    const preview = page.getByTestId('betrayal-room-preview-card');
+    await expect(preview).toBeVisible();
+    await expect(grid).toHaveAttribute('data-last-scene-pick', 'hallway');
+    await saveScreenshot(page, 'evidence/manor-branches/' + (process.env.MANOR_AUDIT ?? 'current') + '/房间检视.png', { waitMs: 600 });
+    await preview.click();
+    await expect(preview).toBeHidden();
+});
+
+test('木乃伊分支审图 · 面具、神秘电梯、倒塌房间及天使之羽', async ({ page, context }) => {
+    test.setTimeout(420000);
+    await openBetrayalPage(page, context, 'mummy-branch-rooms');
+    const id = (s: string) => page.getByTestId('betrayal-' + s);
+    const shot = (name: string) => saveScreenshot(page, 'evidence/manor-branches/' + (process.env.MANOR_AUDIT ?? 'current') + '/' + name + '.png', { waitMs: 600 });
+    const show = async (core: BetrayalCore) => {
+        await injectCore(page, core);
+        await dismissDiscoveryPanelIfVisible(page);
+        await expect(id('room-grid')).toHaveAttribute('data-map-resource-status', 'ready', { timeout: 45000 });
+    };
+    for (const branch of ['面具', '神秘电梯', '天使之羽', '倒塌房间']) await test.step(branch, async () => {
+        try {
+            if (branch === '面具') {
+                await show(createMaskMoveReadyRuntimeCore());
+                await id('inventory-mask').click({ timeout: 20000 });
+                await shot('面具选人');
+                await clickBetrayalSceneFigure(id('room-occupant-hallway-1'));
+                await shot('面具选房');
+                return;
+            }
+            if (branch === '神秘电梯') {
+                await show(createMysticElevatorMoveCore());
+                await setHarnessRandomQueue(page, [.5, .5, .5]);
+                await id('action-roomEffect').click({ timeout: 20000 });
+            } else {
+                const core = createCollapsedRoomSpeedCheckCore();
+                if (branch === '天使之羽') {
+                    core.currentExplorer.inventory.push({ id: 'angel-feather', name: '天使之羽', kind: 'item' });
+                    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+                    core.turnStartInventoryCardIds.push('angel-feather');
+                }
+                await show(core);
+                if (branch === '天使之羽') {
+                    await id('inventory-angel-feather').click({ timeout: 20000 });
+                    await id('inventory-roll-total-8').click({ timeout: 12000 });
+                    await shot('羽毛选点');
+                    await id('action-use').click();
+                    await expect.poll(async () => (await readCurrentCore(page)).nextNonCombatTraitRollTotalReplacement?.selectedTotal).toBe(8);
+                }
+                await setHarnessRandomQueue(page, Array(10).fill(0));
+                await id('action-endTurn').click({ timeout: 20000 });
+            }
+            if (branch === '天使之羽') await expect(id('replaced-roll-notice')).toContainText(branch);
+            else await waitForPhysicalDiceSettled(id('recent-roll-panel'));
+            if (branch !== '神秘电梯') {
+                await page.waitForTimeout(2700); // Longer than the previous automatic handoff.
+                await expect(id('roll-continue')).toBeEnabled();
+                await shot(branch);
+                await id('roll-continue').click();
+                await expect(id('recent-roll-panel')).toBeHidden();
+            } else await shot(branch);
+        } catch (error) {
+            await shot('诊断-' + branch);
+            expect.soft(String(error).slice(0, 450), branch).toBe('');
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await waitForBetrayalPageReady(page);
+        }
     });
 });

@@ -257,10 +257,11 @@ export function createBetrayalThreeScene(
     onStateChange: (status: 'ready' | 'error', models: FigureCounts) => void,
     onGirlTransferFrame?: () => void,
     onFigureError?: (id: string) => void,
+    stage?: import('./manor/preparedStage').Stage,
 ) {
-    const scene = new THREE.Scene();
+    const scene = stage?.scene ?? new THREE.Scene();
     const thresholds = createThresholds(scene);
-    const impact = createImpact(scene);
+    const impact = stage?.impact ?? createImpact(scene);
     let exits = new Set<string>();
     const nodes = new Map<string, SceneNode>();
     const outlines = createThreeRoomOutline(renderer);
@@ -305,13 +306,14 @@ export function createBetrayalThreeScene(
     scene.add(bolt);
     const revealGlow = createRevealGlow();
     scene.add(revealGlow);
-    const manor = createManor(scene, renderer);
-    const lighting = createManorRenderer(scene, camera, renderer, preparedRoomProbe());
+    const manor = stage?.manor ?? createManor(scene, renderer);
+    const lighting = stage?.lighting ?? createManorRenderer(scene, camera, renderer, preparedRoomProbe());
 
     const textureLoader = new THREE.TextureLoader();
     let presentation: ScenePresentation | undefined;
     let disposed = false;
     let ready = false;
+    let compilation: Promise<unknown> | undefined;
     let generation = 0;
     let animation = 0;
     let combatAnimation: { motion: SceneCombatMotion; startedAt?: number; loading?: boolean; failed?: boolean } | undefined;
@@ -881,7 +883,7 @@ export function createBetrayalThreeScene(
             afterDraw.push(() => finished.onPresentationComplete?.(finished.id));
         }
         afterDraw.forEach(callback => callback());
-        if (moving) renderSoon();
+        if (moving && !presentation.manor.preparing) renderSoon();
     }
 
     function renderSoon() {
@@ -923,7 +925,14 @@ export function createBetrayalThreeScene(
             if (previousGirlPosition) nextNode.root.position.copy(previousGirlPosition);
             nodes.set(sprite.id, nextNode);
         }
-        void Promise.all([...nodes.values()].map(node => node.artwork)).then(() => {
+        // During the film, build the first frame once with all figures. Do not redraw
+        // a full shadow/AO pass for each model arriving in the background.
+        if (next.manor.preparing && !compilation) {
+            compilation = Promise.allSettled([...models.values()]).then(() => {
+                if (!disposed) return lighting.compile();
+            });
+        }
+        void Promise.all([compilation, ...Array.from(nodes.values(), node => node.artwork)]).then(() => {
             if (disposed || currentGeneration !== generation) return;
             ready = true;
             reportReady();

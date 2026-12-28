@@ -74,7 +74,7 @@ export function BetrayalDamageAllocationSurface({
         data-player-id={allocation.playerId}
         className="pointer-events-auto flex max-w-[780px] flex-col items-center gap-1.5 rounded-[8px] border border-[rgba(229,115,104,0.48)] bg-[rgba(22,12,12,0.88)] px-4 py-2 text-[#f3e0a6] shadow-[0_14px_32px_rgba(0,0,0,0.48)] backdrop-blur-sm"
       >
-        <div className="flex flex-wrap items-center justify-center gap-2 text-[13px] font-semibold">
+        <div className="manor-wound-summary">
           <span className="font-bold text-[#ffb4a8]">
             {t("board.status.damageAllocationTitle")}
           </span>
@@ -92,7 +92,6 @@ export function BetrayalDamageAllocationSurface({
               </span>
             </>
           ) : null}
-          <span className="text-[#8f6c66]" aria-hidden="true">·</span>
           <span
             data-testid="betrayal-damage-allocation-amount"
             className="text-[#ffd8d1]"
@@ -102,7 +101,6 @@ export function BetrayalDamageAllocationSurface({
               kind: damageKindLabel,
             })}
           </span>
-          <span className="text-[#8f6c66]" aria-hidden="true">·</span>
           <span aria-hidden="true" className="manor-wounds">
             {Array.from({length: allocation.amount}, (_, i) => (
               <i key={i} data-assigned={i < selectedTraitsCount} />

@@ -1,3 +1,4 @@
+import { getMinionOngoingActivationDefId } from './domain/activationMetadata';
 /**
  * 大杀四方 (Smash Up) - "Paper Chaos" Aesthetic
  * 
@@ -1889,7 +1890,8 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             for (const minion of coreBases[baseIndex].minions) {
                 if (minion.controller !== playerID) continue;
                 const validation = validate(G, {
-                    type: SU_COMMANDS.ACTIVATE_SPECIAL,
+                    type: getMinionOngoingActivationDefId(core, minion)
+                        ? SU_COMMANDS.ACTIVATE_MINION_ONGOING : SU_COMMANDS.ACTIVATE_SPECIAL,
                     playerId: playerID,
                     payload: { minionUid: minion.uid, baseIndex },
                 });

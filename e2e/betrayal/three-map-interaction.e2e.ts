@@ -23,15 +23,18 @@ async function openMatch(page: Page, context: BrowserContext, native = true, exp
     await page.goto('/play/betrayal?players=3&seat0=human&seat1=local-ai&seat2=local-ai&playerID=0');
     await waitForBetrayalPageReady(page);
     const confirm = page.getByTestId('betrayal-character-confirm');
-    await confirm.click();
-    await page.getByTestId('betrayal-character-scenario-button').click();
-    await page.getByTestId('betrayal-scenario-option-mummy-rampage').click();
-    await page.getByTestId('betrayal-scenario-select-current').click();
+    const quickStart = await page.getByTestId('betrayal-character-select-screen').getAttribute('data-local-entry') === 'true';
     const opening = page.getByTestId('betrayal-start-scenario-opening-stage');
-    for (const label of [/确认此剧本卡/, /开始剧本/]) {
-        await expect.poll(async () => await opening.isVisible() || ((await confirm.isVisible()) && await confirm.isEnabled())).toBe(true);
-        if (await opening.isVisible()) break;
-        if (label.test(await confirm.textContent() ?? '')) await confirm.click();
+    await confirm.click({timeout: 10000});
+    if (!quickStart) {
+        await page.getByTestId('betrayal-character-scenario-button').click({ timeout: 10000 });
+        await page.getByTestId('betrayal-scenario-option-mummy-rampage').click();
+        await page.getByTestId('betrayal-scenario-select-current').click();
+        for (const label of [/确认此剧本卡/, /开始剧本/]) {
+            await expect.poll(async () => await opening.isVisible() || ((await confirm.isVisible()) && await confirm.isEnabled())).toBe(true);
+            if (await opening.isVisible()) break;
+            if (label.test(await confirm.textContent() ?? '')) await confirm.click();
+        }
     }
     await expect(opening).toBeVisible({ timeout: 30000 });
     await page.getByTestId('betrayal-start-scenario-opening-continue').click();

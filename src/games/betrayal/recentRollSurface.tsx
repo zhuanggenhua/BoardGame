@@ -1,3 +1,4 @@
+import { Feather } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { HudPortal, UI_Z_INDEX } from "../../core";
@@ -42,7 +43,6 @@ export function RecentRollPanel({
   diceStyleProfile = BETRAYAL_HOUSE_DICE_STYLE_PROFILE,
   diceVisualScale = 1,
   floatingResultClassName = "",
-  openTableResultDocked = false,
   resultStageClassName = "",
   compactRowsClassName = "",
   actorLabel = null,
@@ -73,7 +73,6 @@ export function RecentRollPanel({
   diceStyleProfile?: DiceBoxStyleProfile;
   diceVisualScale?: number;
   floatingResultClassName?: string;
-  openTableResultDocked?: boolean;
   resultStageClassName?: string;
   compactRowsClassName?: string;
   actorLabel?: string | null;
@@ -259,7 +258,14 @@ export function RecentRollPanel({
 
   const diceStage = showsReplacement ? (
     <div data-testid="betrayal-replaced-roll-notice" className="flex h-full w-full items-center justify-center text-center text-[#f3e0a6]">
-      {t("board.roll.replacementNotice", { value: diceSubtotal })}
+      <div className="manor-feather-result">
+        <div aria-hidden="true">
+          <Feather strokeWidth={1} />
+          <strong>{diceSubtotal}</strong>
+          <Feather strokeWidth={1} />
+        </div>
+        <span>{t("board.roll.replacementNotice", { value: diceSubtotal })}</span>
+      </div>
     </div>
   ) : (
     <BetrayalHouseDice3DGroup
@@ -419,9 +425,7 @@ export function RecentRollPanel({
         isRollStillRolling ? "invisible pointer-events-none select-none" : ""
       } ${
         denseResult
-          ? openTableResultDocked
-            ? "h-[92px] max-h-[92px] w-[220px] max-w-full justify-self-end gap-1.5 px-2 py-1 text-right"
-            : openTable
+          ? openTable
               ? "min-h-[72px] gap-2 px-2.5 py-1.5"
               : "min-h-[72px] gap-2 rounded-[10px] border border-[rgba(211,179,109,0.24)] bg-[rgba(5,9,8,0.86)] px-2.5 py-1.5 shadow-[0_10px_24px_rgba(0,0,0,0.36)]"
           : compactResult
@@ -496,9 +500,7 @@ export function RecentRollPanel({
             data-result-role="event-damage-description"
             className={`max-w-full font-bold tracking-[0.03em] text-[#fff7c8] drop-shadow-[0_2px_8px_rgba(0,0,0,0.62)] ${
               denseResult
-                ? openTableResultDocked
-                  ? "max-h-[34px] overflow-hidden whitespace-normal break-words text-[12px] leading-[17px]"
-                  : "whitespace-normal break-words text-[13px] leading-[18px]"
+                ? "whitespace-normal break-words text-[13px] leading-[18px]"
                 : "truncate text-[18px]"
             }`}
           >
@@ -537,13 +539,13 @@ export function RecentRollPanel({
             data-result-role="outcome-primary"
             className={`max-w-full font-bold tracking-[0.03em] text-[#fff7c8] drop-shadow-[0_2px_8px_rgba(0,0,0,0.62)] ${
               denseResult
-                ? openTableResultDocked
-                  ? "mt-0.5 max-h-[34px] overflow-hidden whitespace-normal break-words text-[12px] leading-[17px]"
-                  : "mt-1 whitespace-normal break-words text-[13px] leading-[18px]"
+                ? "mt-1 whitespace-normal break-words text-[13px] leading-[18px]"
                 : "mt-2 whitespace-normal break-words text-[18px] leading-[1.5]"
             }`}
           >
-            {primaryOutcomeLabel}
+            {primaryOutcomeLabel?.split(/(?<=[，；])/u).map((clause, index) => (
+              <span key={index}>{clause}</span>
+            ))}
           </div>
         ) : null}
         {modifierEffectLabel ? (
@@ -556,7 +558,7 @@ export function RecentRollPanel({
             {modifierEffectLabel}
           </div>
         ) : null}
-        {showBreakdown && attackComparisonText ? (
+        {showBreakdown && attackComparisonText && !(roll.kind === "hauntActionTraitCheck" && roll.opponentRollTotal !== undefined && !roll.phantomDefense) ? (
           <div
             data-extra-defense={(roll.attack?.defenderDefenseExtraDice ?? 0) > 0 || undefined} data-testid="betrayal-recent-roll-attack-comparison"
             className="mt-1 truncate text-[11px] font-semibold text-[#cdb783]"
@@ -597,9 +599,7 @@ export function RecentRollPanel({
           showResultCopy ? "border-l border-[rgba(211,179,109,0.20)]" : ""
         } ${
           denseResult
-            ? openTableResultDocked
-              ? "pl-1.5 text-[16px]"
-              : "pl-2 text-[16px]"
+            ? "pl-2 text-[16px]"
           : "pl-4 text-[28px]"
         }`}
       >
@@ -608,17 +608,16 @@ export function RecentRollPanel({
       </div>
       {actionSlot ? (
         <div
+          ref={node => { if (node) node.inert = isRollStillRolling; }}
+          aria-hidden={isRollStillRolling}
+          data-decision-revealed={!isRollStillRolling}
           className={`${isRollStillRolling ? "pointer-events-none" : "pointer-events-auto"} flex ${
             actionSlotBelowResult
               ? "col-span-full justify-center border-t border-[rgba(211,179,109,0.16)] pt-2"
               : "justify-end pl-1"
           }`}
         >
-          {isRollStillRolling ? (
-            <div aria-hidden="true" className="min-h-[42px] min-w-[168px]" />
-          ) : (
-            actionSlot
-          )}
+          {actionSlot}
         </div>
       ) : null}
     </div>
@@ -691,25 +690,11 @@ export function RecentRollPanel({
             </div>
           </div>
         ) : openTable ? (
-          <div
-            className={`relative z-10 grid h-full min-h-[236px] grid-rows-[minmax(156px,1fr)_auto] gap-1 ${
-              openTableResultDocked ? "overflow-hidden" : "overflow-visible"
-            }`}
-          >
-            <div
-              className={`relative min-h-[156px] min-w-0 ${
-                openTableResultDocked ? "overflow-hidden" : "overflow-visible"
-              }`}
-              >
-                {diceStageWithPrompt}
-              </div>
-            <div
-              className={`pointer-events-none relative z-10 ${
-                openTableResultDocked
-                  ? "max-h-[88px] min-w-0 overflow-hidden"
-                  : ""
-              }`}
-            >
+          <div className="relative z-10 grid h-full min-h-[236px] grid-rows-[minmax(156px,1fr)_auto] gap-1 overflow-visible">
+            <div className="relative min-h-[156px] min-w-0 overflow-visible">
+              {diceStageWithPrompt}
+            </div>
+            <div className="pointer-events-none relative z-10">
               {resultStage}
             </div>
           </div>
@@ -818,7 +803,7 @@ export function StandardRecentRollOverlay({
                 ? t("board.roll.modifierAppliedBlessing", { count: roll.roomBlessingExtraDice })
                 : null}
               resultReadable={resultReadable}
-              actionSlot={resultReadable ? dockedActionSlot : null}
+              actionSlot={dockedActionSlot}
               onDiceSettledChange={onDiceSettledChange}
             />
           </div>
@@ -826,10 +811,11 @@ export function StandardRecentRollOverlay({
       </HudPortal>
     );
   }
+  const ritual = roll.kind === "hauntActionTraitCheck";
   const overlay = (
     <div
       data-testid={backdropTestId}
-      data-manor-roll={roll.attack ? "attack" : roll.roomEndTurn ? "check" : undefined}
+      data-manor-roll={roll.attack ? "attack" : roll.roomEndTurn ? "check" : ritual ? "rite" : undefined}
       data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
       data-render-layer="board-stage"
       className={`pointer-events-auto absolute inset-0 ${zIndexClass} flex items-center px-4 py-12 ${roll.attack || roll.roomEndTurn
@@ -843,6 +829,10 @@ export function StandardRecentRollOverlay({
         className="pointer-events-auto flex w-[min(680px,calc(100%-32px))] flex-col items-center gap-3"
         onClick={(event) => event.stopPropagation()}
       >
+        {ritual && <header className="manor-roll-heading">
+          <span>{[actorLabel, roll.rollLabel].filter(Boolean).join(" · ")}</span>
+          <h2>{roll.sourceTitle}</h2>
+        </header>}
         {(roll.attack || roll.roomEndTurn) && <header className="manor-roll-heading">
           <span>{actorLabel || roll.sourceTitle}</span>
           <h2>{roll.attack ? t(resultReadable ? 'study.duel' : 'study.rollHint') : roll.roomEndTurn?.kind === 'speedCheckFallToBasement' ? t('study.speedGate') : roll.rollLabel ?? roll.sourceTitle}</h2>
@@ -858,21 +848,21 @@ export function StandardRecentRollOverlay({
           denseResultPlacement="stacked"
           diceStyleProfile={BETRAYAL_HOUSE_DICE_STYLE_PROFILE}
           effectiveLocale={effectiveLocale}
-          actorLabel={actorLabel}
+          showSource={!ritual}
+          showRollLabel={!ritual}
+          actorLabel={ritual ? undefined : actorLabel}
           modifierEffectLabel={roll.roomBlessingExtraDice
             ? t("board.roll.modifierAppliedBlessing", { count: roll.roomBlessingExtraDice })
             : null}
           resultReadable={resultReadable}
           onDiceSettledChange={onDiceSettledChange}
         />
-        {resultReadable ? (
-          <BetrayalDecisionActionDock
+          <BetrayalDecisionActionDock revealed={resultReadable}
             testId="betrayal-roll-continue-dock"
             className="pointer-events-auto mt-1 min-h-0 w-[min(640px,100%)] border-t-0 bg-transparent pt-0"
           >
             {dockedActionSlot}
           </BetrayalDecisionActionDock>
-        ) : null}
       </div>
     </div>
   );

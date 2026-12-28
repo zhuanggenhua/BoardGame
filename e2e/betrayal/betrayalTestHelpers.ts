@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "fs";
 import { dirname, relative, resolve, sep } from "path";
+import { getMatchState, injectMatchState } from '../helpers/state-injection';
 import {
   expect,
   type BrowserContext,
@@ -298,6 +299,12 @@ export type SaveScreenshotOptions = {
 
 export const resolveBetrayalEvidencePath = (path: string): string => {
   const stagingRoot = process.env.BG_E2E_EVIDENCE_STAGE_ROOT?.trim();
+  const workspace = process.env.PW_TASK_ARTIFACT_DIR;
+  if (!stagingRoot && workspace && path.startsWith('evidence/manor-branches/')) {
+    const destination = resolve(workspace, 'betrayal', ...path.split('/').slice(2));
+    if (!destination.startsWith(resolve(workspace, 'betrayal') + sep)) throw new Error('Unsafe audit destination');
+    return destination;
+  }
   if (!stagingRoot) return path;
   const pathFromWorkspace = relative(process.cwd(), path);
   const pathParts = pathFromWorkspace.split(sep);
@@ -4478,6 +4485,15 @@ export function createHelpingHandsNoAmuletRuntimeCore(): BetrayalCore {
 }
 
 export const injectCore = async (page: Page, core: BetrayalCore) => {
+  const matchId = new URL(page.url()).pathname.match(/^\/play\/betrayal\/match\/([^/]+)$/)?.[1];
+  if (matchId) {
+    const snapshot = await getMatchState(matchId, page);
+    await injectMatchState(matchId, { ...snapshot, core, sys: {
+      ...snapshot.sys, turnOrder: core.playerIds,
+      currentPlayerIndex: core.playerIds.indexOf(core.currentPlayer),
+    } }, page);
+    return;
+  }
   await page.evaluate((nextCore) => {
     const harness = (window as BetrayalHarnessWindow).__BG_TEST_HARNESS__;
     const state = harness?.state;

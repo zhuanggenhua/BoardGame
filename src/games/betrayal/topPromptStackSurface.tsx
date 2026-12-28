@@ -50,7 +50,7 @@ function resolveDustProgressClassName(
 }
 
 function resolveRewardBannerClassName() {
-  return "pointer-events-none flex min-h-[78px] w-[960px] flex-wrap items-center justify-center gap-3.5 rounded-[12px] border border-[rgba(238,204,126,0.56)] bg-[rgba(18,17,13,0.90)] px-6 py-4 text-[17px] font-bold tracking-[0.05em] text-[#f3e0a6] shadow-[0_22px_46px_rgba(0,0,0,0.40),0_0_34px_rgba(238,204,126,0.24)] backdrop-blur-sm";
+  return "manor-reward-status pointer-events-none";
 }
 
 function resolveRewardTextShadow() {
@@ -79,14 +79,10 @@ function TradeFlowBanner({
       data-trade-summary-role="status-summary"
       data-trade-progress-visible="status-only"
       data-prompt-placement="top"
-      className="pointer-events-none inline-flex min-h-[30px] max-w-full items-center justify-center gap-1.5 rounded-[5px] border border-[rgba(238,204,126,0.22)] bg-[rgba(18,17,13,0.52)] px-3 py-1 text-center text-[12px] font-semibold tracking-[0.02em] text-[#f3e0a6] shadow-[0_6px_14px_rgba(0,0,0,0.22)] backdrop-blur-sm"
-      style={{
-        border: "1px solid rgba(238,204,126,0.22)",
-        boxShadow: "0 6px 14px rgba(0,0,0,0.22)",
-        textShadow: "0 1px 2px rgba(0,0,0,0.78)",
-      }}
+      role="status"
+      className="manor-trade-status pointer-events-none"
     >
-      <Handshake size={14} strokeWidth={2.3} />
+      <Handshake size={19} strokeWidth={2.3} />
       <span
         data-testid="betrayal-trade-banner-status"
         className={`min-w-0 truncate leading-snug ${
@@ -125,6 +121,7 @@ function RewardBanner({
           ? "betrayal-mummy-reward-banner"
           : "betrayal-helping-hands-reward-banner"
       }
+      role="status"
       data-mummy-reward-state={
         isMummy ? (reward.isChooser ? "choose" : "waiting") : undefined
       }

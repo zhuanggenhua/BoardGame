@@ -3,6 +3,8 @@ import type { ActionPlayedEvent } from './types';
 import { SU_EVENTS } from './types';
 
 type BuildActionPlayedEventParams = {
+    replacementSourceUid?: string;
+    replacedSpecificCardUid?: string;
     playerId: PlayerId;
     cardUid: string;
     defId: string;
@@ -51,6 +53,8 @@ export function buildActionPlayedEvent(params: BuildActionPlayedEventParams): Ac
         type: SU_EVENTS.ACTION_PLAYED,
         payload: {
             playerId,
+            ...(params.replacementSourceUid ? { replacementSourceUid: params.replacementSourceUid } : {}),
+            ...(params.replacedSpecificCardUid ? { replacedSpecificCardUid: params.replacedSpecificCardUid } : {}),
             cardUid,
             defId,
             ...(actionPlayOrdinal !== undefined ? { actionPlayOrdinal } : {}),

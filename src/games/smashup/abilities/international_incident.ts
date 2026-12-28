@@ -659,6 +659,7 @@ function isActionThatDirectlyAffectsMinion(defId?: string): boolean {
     if (!defId) return false;
     if (DIRECT_MINION_AFFECTING_ACTION_IDS.has(defId)) return true;
     const def = getCardDef(defId);
+    if (def?.type === 'fusion') return def.actionPlayNeedsMinion === true || def.actionOngoingTarget === 'minion';
     if (!def || def.type !== 'action') return false;
     return def.playNeedsMinion === true
         || def.ongoingTarget === 'minion'
@@ -2638,7 +2639,7 @@ const muchoslamRecoverActionPrompt = createPromptProgram<MuchoslamRecoverActionC
         if (!selected.cardUid) return { events: [] };
         const selectedAction = state.core.players[context.playerId]?.discard.find(card =>
             card.uid === selected.cardUid
-            && getCardDef(card.defId)?.type === 'action');
+            && isCardActionLike(card));
         if (!selectedAction) return { events: [] };
         return {
             events: [recoverCardsFromDiscard(context.playerId, [selectedAction.uid], 'luchadors_senor_muchoslam', timestamp)],
@@ -2647,7 +2648,7 @@ const muchoslamRecoverActionPrompt = createPromptProgram<MuchoslamRecoverActionC
 });
 
 function luchadorsSenorMuchoslamOnPlay(ctx: AbilityContext): AbilityResult {
-    const discardActions = ctx.state.players[ctx.playerId]?.discard.filter(card => getCardDef(card.defId)?.type === 'action') ?? [];
+    const discardActions = ctx.state.players[ctx.playerId]?.discard.filter(card => isCardActionLike(card)) ?? [];
     if (discardActions.length === 0) {
         return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_targets', ctx.now)] };
     }
@@ -2732,18 +2733,19 @@ const reversalTargetPrompt = createPromptProgram<ReversalTargetContext>({
     onResolve: ({ state, context, value, timestamp }) => {
         const choice = value as MinionChoice;
         const target = state.core.bases[context.baseIndex]?.minions.find(minion => minion.uid === choice.minionUid);
-        if (!target || target.controller === context.playerId || !minionHasSetUpAction(target)) return { events: [] };
+        if (!target || !minionHasSetUpAction(target)) return { events: [] };
         const controlEvents = buildMinionControlChangedEvents(state.core, {
             minionUid: target.uid, minionDefId: target.defId, baseIndex: context.baseIndex,
             toControllerId: context.playerId, sourcePlayerId: context.playerId,
             sourceDefId: 'luchadors_reversal', reason: 'luchadors_reversal', now: timestamp,
         });
-        if (!controlEvents.some(event => event.type === SU_EVENTS.MINION_CONTROL_CHANGED)) return { events: controlEvents };
-        const events = [...controlEvents, buildMinionMetadataUpdatedEvent(target.uid, context.baseIndex, {
+        const changed = controlEvents.some(event => event.type === SU_EVENTS.MINION_CONTROL_CHANGED);
+        if (!changed && target.controller !== context.playerId) return { events: controlEvents };
+        const events = [...controlEvents, ...(changed ? [buildMinionMetadataUpdatedEvent(target.uid, context.baseIndex, {
             [LUCHADORS_REVERSAL_CONTROL_META]: {
                 sourcePlayerId: context.playerId, originalControllerId: target.controller, turnNumber: state.core.turnNumber,
             },
-        }, 'luchadors_reversal_mark', timestamp)];
+        }, 'luchadors_reversal_mark', timestamp)] : [])];
         const candidates = target.attachedActions
             .filter(action => getActionControllerId(action) === context.playerId)
             .map(action => ({ uid: action.uid, defId: action.defId, ownerId: action.ownerId, baseIndex: context.baseIndex }));
@@ -2765,10 +2767,7 @@ function luchadorsReversal(ctx: AbilityContext): AbilityResult {
     if (ownPower >= bestPower) {
         return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.condition_not_met', ctx.now)] };
     }
-    const candidates = base.minions.filter(minion =>
-        minion.controller !== ctx.playerId
-        && minionHasSetUpAction(minion),
-    ).map(minion => ({ uid: minion.uid, defId: minion.defId, baseIndex: ctx.baseIndex, label: getCardDef(minion.defId)?.name ?? minion.defId }));
+    const candidates = base.minions.filter(minion => minionHasSetUpAction(minion)).map(minion => ({ uid: minion.uid, defId: minion.defId, baseIndex: ctx.baseIndex, label: getCardDef(minion.defId)?.name ?? minion.defId }));
     if (candidates.length === 0) {
         return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_targets', ctx.now)] };
     }
@@ -3544,7 +3543,7 @@ function baseTheSquaredCircleMinionPlayed(ctx: TriggerContext): SmashUpEvent[] {
     if (ctx.sourceBaseIndex === undefined || ctx.baseIndex !== ctx.sourceBaseIndex) return [];
     const playedCount = ctx.state.players[ctx.playerId]?.minionsPlayedPerBase?.[ctx.sourceBaseIndex] ?? 1;
     if (playedCount !== 1) return [];
-    const discardActions = ctx.state.players[ctx.playerId]?.discard.filter(card => getCardDef(card.defId)?.type === 'action') ?? [];
+    const discardActions = ctx.state.players[ctx.playerId]?.discard.filter(card => isCardActionLike(card)) ?? [];
     if (discardActions.length === 0) return [];
     const [picked] = ctx.random.shuffle(discardActions);
     if (!picked) return [];

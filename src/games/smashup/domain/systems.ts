@@ -320,7 +320,7 @@ export function createSmashUpEventSystem(): EngineSystem<SmashUpCore> {
                     frames: resolution.frames.map(frame => {
                         if (frame.kind === ACTION_COUNTER_FRAME_KIND && !visibleCounterFrames.has(frame.id)) return { ...frame, metadata: undefined };
                         if (!frame.metadata || !('bodyContinuation' in frame.metadata)) return frame;
-                        const { bodyContinuation: _continuation, bodyContinuationCancelOnCounter: _cancelOnCounter, ...metadata } = frame.metadata;
+                        const { bodyContinuation: _continuation, bodyContinuationOrdinal: _ordinal, bodyContinuationCancelOnCounter: _cancelOnCounter, ...metadata } = frame.metadata;
                         return { ...frame, metadata };
                     }),
                 } } : {}),

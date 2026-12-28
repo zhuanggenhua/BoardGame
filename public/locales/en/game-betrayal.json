@@ -1,5 +1,9 @@
 {
   "study": {
+    "results": "Other players",
+    "catchUp": "Mark all read",
+    "nextResult": "Next",
+    "doneReading": "Done",
     "soundOn": "Unmute ambience",
     "soundOff": "Mute ambience",
     "replay": "Replay prologue",
@@ -7,6 +11,8 @@
     "pause": "Pause",
     "seek": "Prologue position",
     "transcript": "Read full prologue",
+    "pickRoom": "Choose room",
+    "traitThenRoom": "Choose a trait, then a room",
     "locate": "Locate on map",
     "enter": "Enter house",
     "stopEntry": "Cancel",
@@ -49,9 +55,30 @@
     "message": "Figure model failed to load; the red markers are still usable.",
     "retry": "Reload"
   },
-  "combatModelError": {"message": "The card animation could not be displayed. The action has resolved.", "retry": "Retry animation", "close": "Close"},
+  "combatModelError": {
+    "message": "The card animation could not be displayed. The action has resolved.",
+    "retry": "Retry animation",
+    "close": "Close"
+  },
   "title": "Betrayal at House on the Hill",
-  "mirrorHint": { "received": "Mirror hint", "given": "The hint has been given. Continue with the monsters' turn.", "secret": "Mirror secret: {{trait}} / {{omen}} / {{room}}. You can only give hints using event cards.", "event": "Event card", "eventLabel": "Mirror hint event card", "target": "Target", "targetLabel": "Mirror hint target", "select": "Choose", "give": "Give mirror hint", "currentRoom": "Break the curse · Current room: {{room}}", "unknownRoom": "Unknown room", "trait": "Trait", "traitLabel": "Curse trait", "omen": "Omen", "omenLabel": "Curse omen", "break": "Break the curse" },
+  "mirrorHint": {
+    "received": "Mirror hint",
+    "given": "The hint has been given. Continue with the monsters' turn.",
+    "secret": "Mirror secret: {{trait}} / {{omen}} / {{room}}. You can only give hints using event cards.",
+    "event": "Event card",
+    "eventLabel": "Mirror hint event card",
+    "target": "Target",
+    "targetLabel": "Mirror hint target",
+    "select": "Choose",
+    "give": "Give mirror hint",
+    "currentRoom": "Break the curse · Current room: {{room}}",
+    "unknownRoom": "Unknown room",
+    "trait": "Trait",
+    "traitLabel": "Curse trait",
+    "omen": "Omen",
+    "omenLabel": "Curse omen",
+    "break": "Break the curse"
+  },
   "description": "A 3-6 player horror exploration board game. Enter a growing haunted house, explore rooms, find items and omens, then survive the haunt by following the scenario goals.",
   "configReview": {
     "back": "Back",
@@ -1016,6 +1043,7 @@
       "targetNotDiscovered": "This tile has not been discovered and cannot be targeted.",
       "placementTitle": "Place New Room",
       "placementSubtitle": "Choose room orientation",
+      "exitDoors": "Other doors",
       "entryDoor": "Entry",
       "connectingDoor": "Connects to entry",
       "orientation": "Rotate {{degrees}}deg",
@@ -1085,7 +1113,8 @@
       "tradeTarget": "Trade target",
       "knowledgeOfJack": "Knows Jack",
       "corpse": "Corpse",
-      "detailsTitle": "Explorer Details",
+      "backToExplorer": "Back to explorer",
+      "detailsTitle": "Explorer traits",
       "detailsAria": "{{player}} details",
       "closeDetails": "Close details",
       "ability": "Ability",
@@ -1173,12 +1202,12 @@
       "failed": "Failed",
       "diceFaces": "Dice faces {{value}}",
       "cancelModifier": "Cancel",
-      "confirmModifier": "Use {{card}}"
-      ,"modifierAppliedBlessing": "Blessing: +{{count}} check die"
-      ,"modifierAppliedFlashlight": "Flashlight applied: +2 dice to this event trait check"
-      ,"modifierAppliedLantern": "Lantern applied: +2 dice to this event trait check"
-      ,"modifierAppliedCamera": "Magic Camera applied: this Knowledge check uses Sanity"
-      ,"modifierAppliedBook": "Book used: this non-combat check uses Knowledge"
+      "confirmModifier": "Use {{card}}",
+      "modifierAppliedBlessing": "Blessing: +{{count}} check die",
+      "modifierAppliedFlashlight": "Flashlight applied: +2 dice to this event trait check",
+      "modifierAppliedLantern": "Lantern applied: +2 dice to this event trait check",
+      "modifierAppliedCamera": "Magic Camera applied: this Knowledge check uses Sanity",
+      "modifierAppliedBook": "Book used: this non-combat check uses Knowledge"
     },
     "useEffects": {
       "move": "Move {{value}}",
@@ -1221,15 +1250,18 @@
       "damage": "Damage {{value}}",
       "rules": "Key Rules",
       "mummyRules": {
-        "traits": "Mummy traits: Might 8, Speed 3, Sanity 5; it attacks with Might by default.",
-        "attack": "Hero victory uses the banishment steps, not killing the Mummy with normal attacks; Speed attacks against it are ineffective, including Revolver and Dynamite.",
-        "movement": "When its movement roll is 0 or 1, the Mummy may teleport to any discovered room; normal movement still spends remaining movement one room at a time.",
-        "steal": "The Mummy can carry Items and Omens; when an attack would deal 2 or more damage, it may steal one Item, Omen, or the Girl instead of making the defender reduce traits.",
-        "victory": "Hero victory follows the hero book steps: find the true name, learn the banishment spell, bring the Book and Mummy into the same room, then attack with Sanity. If the Mummy is defeated, it is banished."
+        "banishTitle": "Banishment",
+        "moveTitle": "Movement",
+        "stealTitle": "Theft",
+        "attack": "Speed attacks have no effect, including the Revolver and Dynamite.",
+        "movement": "On a movement roll of 0 or 1, teleport to any discovered room. Otherwise move one room at a time using the remaining movement.",
+        "steal": "May carry Items and Omens. Instead of dealing 2 or more damage, take one Item, Omen, or the Girl. The target loses no traits.",
+        "victory": "Find the true name, learn the spell and bring the Book to the Mummy. A hero there must defeat it with Sanity to banish it. Normal attacks cannot win the haunt."
       },
       "status": {
         "stunned": "Stunned"
-      }
+      },
+      "motion": "Movement"
     },
     "turnIntro": {
       "title": "Your turn",

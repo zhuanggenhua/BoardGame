@@ -1,6 +1,6 @@
 import type { BetrayalCore } from "./game";
 import { isHauntScenarioOpeningDiscovery } from "./latestDiscoveryPresentation";
-import type { BetrayalScenarioCardCandidate } from "./scenarioConfig";
+import { getBetrayalScenarioCardCandidate, type BetrayalScenarioCardCandidate } from "./scenarioConfig";
 
 export type ScenarioReaderAudience = "all" | "heroes" | "traitor";
 export type ScenarioReaderScope = "all" | "heroes" | "traitor";
@@ -285,7 +285,7 @@ export function resolveActiveHauntDossier(core: BetrayalCore): HauntDossier {
       "crimsonJack";
     return HAUNT_DOSSIERS[dossierId];
   }
-  return HAUNT_DOSSIERS.mummyRampage;
+  return resolveScenarioCardDossier(getBetrayalScenarioCardCandidate(core.proposedScenarioCardId));
 }
 
 export function resolveEndgameHauntDossier(core: BetrayalCore): HauntDossier {

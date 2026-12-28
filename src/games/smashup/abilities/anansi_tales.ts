@@ -1,3 +1,4 @@
+import { withPreparedDeckSearch } from '../domain/deckSearch';
 import { isRulesStandardAction } from '../domain/standardAction';
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import type { PromptOption } from '../../../engine/systems/InteractionSystem';
@@ -970,6 +971,7 @@ const deckActionSearchPromptProgram = createPromptProgram<DeckActionSearchContex
         }) as ActionPlayedEvent;
         const playEvents: SmashUpEvent[] = [
             inspectDeck(context.playerId, context.playerId, state.core.players[context.playerId]?.deck.length ?? 0, context.sourceId, timestamp),
+            {type:SU_EVENTS.DECK_REORDERED,payload:{playerId:context.playerId,deckUids:[card.uid,...random.shuffle(state.core.players[context.playerId].deck.filter(c=>c.uid!==card.uid)).map(c=>c.uid)]},timestamp},
             createCardTransferEvent({
                 card: createCardObjectRefFromInstance(card, { sourceControllerId: context.playerId }),
                 fromPlayerId: context.playerId,
@@ -1249,7 +1251,7 @@ const discardActionRecyclePromptProgram = createPromptProgram<DiscardActionRecyc
     sourceId: 'anansi_tales_ear_of_corn',
     buildInteraction: (context) => {
         const actions = (context.matchState.core.players[context.playerId]?.discard ?? [])
-            .filter(card => card.type === 'action');
+            .filter(isCardActionLike);
         return createAbilityRuntimeSimpleChoice(
             `anansi_tales_ear_of_corn_${context.now}`,
             context.playerId,
@@ -1276,7 +1278,7 @@ const discardActionRecyclePromptProgram = createPromptProgram<DiscardActionRecyc
         const selectedUids = new Set(choices.map(choice => choice.cardUid).filter((uid): uid is string => !!uid));
         const player = state.core.players[context.playerId];
         const selected = (player?.discard ?? [])
-            .filter(card => card.type === 'action' && selectedUids.has(card.uid))
+            .filter(card => isCardActionLike(card) && selectedUids.has(card.uid))
             .slice(0, 3);
         const events: SmashUpEvent[] = [];
         if (player && selected.length > 0) {
@@ -1541,11 +1543,20 @@ function earOfCorn(ctx: AbilityContext): AbilityResult {
 }
 
 function deckActionGift(ctx: AbilityContext, sourceId: DeckActionSearchContext['sourceId']): AbilityResult {
+    return withPreparedDeckSearch(sourceId, (current: AbilityContext) => deckActionGiftPrepared(current, sourceId))(ctx);
+}
+
+function deckActionGiftPrepared(ctx: AbilityContext, sourceId: DeckActionSearchContext['sourceId']): AbilityResult {
     const hasAction = (ctx.state.players[ctx.playerId]?.deck ?? []).some(card => {
         const def = getCardDef(card.defId) as ActionCardDef | undefined;
         return isRulesStandardAction(def);
     });
-    if (!hasAction || getOtherPlayers(ctx.state, ctx.playerId).length === 0) return { events: [] };
+    if (getOtherPlayers(ctx.state, ctx.playerId).length === 0) return { events: [] };
+    if (!hasAction) {
+        const deck = ctx.state.players[ctx.playerId]?.deck ?? [];
+        return {events: deck.length ? [inspectDeck(ctx.playerId, ctx.playerId, deck.length, sourceId, ctx.now),
+            {type: SU_EVENTS.DECK_REORDERED, payload:{playerId:ctx.playerId,deckUids:ctx.random.shuffle([...deck]).map(c=>c.uid)},timestamp:ctx.now}] : []};
+    }
     return runtimeToAbilityResult(executeAbilityProgram(deckActionSearchPromptProgram, {
         matchState: ctx.matchState,
         playerId: ctx.playerId,

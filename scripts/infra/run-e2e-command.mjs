@@ -1,4 +1,4 @@
-import { startRetention } from './pw-retention.mjs';
+import { startRetention, startTaskArtifacts } from './pw-retention.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -858,8 +858,20 @@ export async function runE2ECommand({ mode, extraArgs = [], envOverrides = {}, e
 
         if (globalBudgetHandle) await globalBudgetHandle.waitForResources();
         const finishRetention = startRetention(modeEnv, ownsOutput);
-        const exitCode = await run(runtimeNode, [playwrightCli, ...playwrightArgs], modeEnv);
-        finishRetention?.(exitCode);
+        const keep = modeEnv.PW_KEEP_ARTIFACTS === 'true' || modeEnv.PW_RECORD_VIDEO === 'true';
+        const managed = !keep && ownsOutput && process.env.CODEX_ARTIFACT_DIR;
+        const task = managed || modeEnv.PW_E2E_LIST_ONLY === 'true' ? undefined : startTaskArtifacts({keep});
+        if (task || managed) {
+            modeEnv.PW_TASK_ARTIFACT_DIR = managed ? path.join(managed, modeEnv.PW_E2E_SESSION_ID) : task.dir;
+            console.log('[task-artifacts]', modeEnv.PW_TASK_ARTIFACT_DIR);
+        }
+        let exitCode = 1;
+        try {
+            exitCode = await run(runtimeNode, [playwrightCli, ...playwrightArgs], modeEnv);
+        } finally {
+            finishRetention?.(exitCode);
+            task?.finish(exitCode);
+        }
         if (exitCode !== 0) {
             process.exitCode = exitCode;
         }

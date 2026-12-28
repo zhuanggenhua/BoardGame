@@ -9,6 +9,7 @@ import { collectPromptAudit } from '../../src/games/smashup/__tests__/helpers/pr
 import { getOngoingRuntimeRegistrationShape } from '../../src/games/smashup/domain/ongoingEffects';
 import { getRegisteredActionCounter } from '../../src/games/smashup/domain/actionCounter';
 import { initAllAbilities } from '../../src/games/smashup/abilities';
+import { isSmashUpFactionImplementationInProgress } from '../../src/games/smashup/domain/ids';
 import { getRegisteredAbilityKeys } from '../../src/games/smashup/domain/abilityRegistry';
 import { getRegisteredInteractionHandlerIds } from '../../src/games/smashup/domain/abilityInteractionHandlers';
 
@@ -21,7 +22,8 @@ const revision = (paths: string[]) => {
     for (const path of paths) hash.update(path).update(readFileSync('src/games/smashup/' + path, 'utf8').replace(/\r\n/g, '\n'));
     return hash.digest('hex');
 };
-const shared = ['Board.tsx', 'domain/commands.ts', 'ui/interactionMode.ts'];
+const shared = ['Board.tsx', 'domain/commands.ts', 'ui/interactionMode.ts',
+    'domain/actionResolutionFrame.ts', 'domain/systems.ts', 'domain/reducer.ts', 'domain/index.ts'];
 const revisions = {
     hand: revision([...shared, 'ui/HandArea.tsx', 'domain/utils.ts', 'domain/playLegality.ts']),
     prompt: revision([...shared, 'ui/PromptOverlay.tsx', 'ui/promptVariant.ts', 'domain/abilityRuntime.ts', '../../engine/systems/InteractionSystem.ts']),
@@ -54,6 +56,12 @@ const accepted = new Map<string, string>();
 }
 const ledgerPath = 'evidence/smashup/smashup-supplemental-audit-coverage-2026-11-22.md';
 const remaining = new Set<string>();
+const matrixFlag = process.argv.indexOf('--object-matrix');
+const matrixPath = matrixFlag < 0 ? undefined : process.argv[matrixFlag + 1];
+if (matrixFlag >= 0 && (!matrixPath || matrixPath.startsWith('--'))) throw new Error('--object-matrix 需要矩阵路径');
+const matrixScope = new Set<string>();
+const matrixIssues: Record<string, string[]> = {};
+const matrixReleasePending: string[] = [];
 // 台账是对象进度的唯一来源。按内容核对历史行，行号只用于人工定位。
 const reused: string[] = [];
 const outdated: string[] = [];
@@ -92,7 +100,60 @@ function currentChecks(fields: string[], rule: string) {
 // 只复用同规则、同入口、同运行时绑定的领域结论。基地池和图集不参与卡牌判等。
 const sharedCards = new Map<string, string>();
 const sharedReused: string[] = [];
-if (process.argv.includes('--remaining') || process.argv.includes('--check')) {
+if (matrixPath) {
+    const matrixText = evidenceText(matrixPath);
+    const scope = /^审计派系：(.+)$/m.exec(matrixText)?.[1].split(',').map(id => id.trim());
+    if (!scope?.length || new Set(scope).size !== scope.length) throw new Error('矩阵缺少固定派系范围');
+    const en = JSON.parse(evidenceText('public/locales/en/game-smashup.json'));
+    const zh = JSON.parse(evidenceText('public/locales/zh-CN/game-smashup.json'));
+    const rules = { ...en.cards, ...en.bases };
+    const chinese = { ...zh.cards, ...zh.bases };
+    const definitions = new Map([...cards, ...bases].map(def => [def.id, def]));
+    for (const line of matrixText.split('\n')) {
+        const fields = line.split('|').map(value => value.trim());
+        if (!definitions.has(fields[2])) continue;
+        const id = fields[2];
+        if (matrixScope.has(id)) throw new Error('对象矩阵重复：' + id);
+        matrixScope.add(id);
+        const digest = createHash('sha256').update(JSON.stringify([rules[id], chinese[id], definitions.get(id)])).digest('hex').slice(0, 16);
+        const history = /^`([\w./-]+\.md):(\d+)` ([a-f0-9]{16})$/.exec(fields[10] ?? '');
+        const historyRow = history && evidenceText(history[1]).split('\n')[Number(history[2]) - 1];
+        const normalize = (name: string) => name.replace(/[^a-zA-Z0-9\u4e00-\u9fff]/g, '').toLowerCase();
+        const label = normalize(historyRow?.split('|')[1] ?? '');
+        const namedContract = label.length >= 2 && [chinese[id]?.name, rules[id]?.name, definitions.get(id)?.name]
+            .filter((name): name is string => typeof name === 'string').map(normalize)
+            .some(name => name === label || name.endsWith(label) || label.endsWith(name) || label.includes(name));
+        const historyValid = !!history && !!historyRow && (historyRow.includes(id) || namedContract)
+            && createHash('sha256').update(historyRow).digest('hex').slice(0, 16) === history[3];
+        const testFields = [...fields];
+        // 使用同一个测试摘要校验器，旧表与实施中矩阵不维护第二套检查逻辑。
+        const rule = rules[id]?.effectText ?? rules[id]?.abilityText;
+        testFields[9] = rule?.replace(/\s+/g, ' ').trim();
+        const issues = [
+            ...(fields.length !== 14 ? ['列数异常'] : []),
+            ...(fields[9] !== '已验收' ? ['待验收'] : []),
+            ...(fields[12] !== digest ? ['规则或正式数据变化'] : []),
+            ...(fields[8] !== (chinese[id]?.effectText ?? chinese[id]?.abilityText ?? '').replace(/\s+/g, ' ').replaceAll('|', '／').trim() ? ['当前中文文案变化'] : []),
+            ...(!historyValid ? ['原合同引用失效'] : []),
+            ...(!currentChecks(testFields, rule) ? ['当前行为用例失效'] : []),
+        ];
+        if (issues.length) {
+            matrixIssues[id] = issues;
+            remaining.add(id);
+            outdated.push(id);
+        } else reused.push(id);
+    }
+    if (!matrixScope.size) throw new Error('未读取到对象矩阵');
+    const expected = [...definitions.values()].filter(def => def.faction && scope.includes(def.faction)).map(def => def.id);
+    if (expected.length !== matrixScope.size || expected.some(id => !matrixScope.has(id))) throw new Error('矩阵未完整覆盖固定派系范围');
+    for (const faction of scope) {
+        const members = [...definitions.values()].filter(def => def.faction === faction);
+        if (members.length && members.every(def => !remaining.has(def.id)) && isSmashUpFactionImplementationInProgress(faction)) {
+            matrixReleasePending.push(faction);
+        }
+    }
+}
+if (!matrixPath && (process.argv.includes('--remaining') || process.argv.includes('--check'))) {
     const locale = JSON.parse(readFileSync('public/locales/en/game-smashup.json', 'utf8'));
     const rules = { ...locale.cards, ...locale.bases };
     const zh = JSON.parse(evidenceText('public/locales/zh-CN/game-smashup.json')).cards;
@@ -228,7 +289,9 @@ const objectQueue = [...remaining].map(id => ({
     id, history: candidates.get(id) ?? [], mentions: mentions.get(id) ?? [],
     sharedWith: sharedCards.get(id),
 }));
-const selected = (id: string) => !process.argv.includes('--remaining') || remaining.has(id);
+const selected = (id: string) => matrixPath
+    ? matrixScope.has(id) && (!process.argv.includes('--remaining') || remaining.has(id))
+    : !process.argv.includes('--remaining') || remaining.has(id);
 const plan = planHandAudit(cards, accepted);
 const activations = groupOperations(cards, activationOperations, accepted);
 const current = new Set([...plan.operations, ...activations.operations].map(op => op.key));
@@ -267,6 +330,7 @@ const otherEntries = outside.map(id => ({
 }));
 const unclassified = otherEntries.filter(entry => !entry.triggers.length && !entry.counter && !entry.prompt);
 const summary = {
+    ...(matrixPath ? { objectMatrix: { path: matrixPath, total: matrixScope.size, issues: matrixIssues, releasePending: matrixReleasePending } } : {}),
     revisions, stale, history: { reused: reused.length, outdated, withTableRows: candidates.size, mentionsOnly: mentions.size - candidates.size, noExactId: remaining.size - mentions.size },
     sharedReused: sharedReused.length,
     cards: cards.filter(c => selected(c.id)).length, bases: bases.filter(b => selected(b.id)).length,
@@ -294,4 +358,4 @@ console.log(JSON.stringify(process.argv.includes('--json')
     }, promptSources: [...ids].sort(), chains, abilityKeys }
     : summary, null, 2));
 if (missing.length || unclassified.length || prompts.unresolved.length || prompts.unmapped.length
-    || (process.argv.includes('--check') && (pending.length || stale.length || obsolete.length || outdated.length || remaining.size))) process.exitCode = 1;
+    || (process.argv.includes('--check') && (pending.length || stale.length || obsolete.length || outdated.length || remaining.size || matrixReleasePending.length))) process.exitCode = 1;

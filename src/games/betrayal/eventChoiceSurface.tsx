@@ -52,6 +52,7 @@ export function BetrayalEventChoiceSurface({
   awaitsMapTargetClick,
   targetInstructionEffect = null,
   hasMapTargetRooms,
+  targetRoomSelected,
   latestDiscoveryVisual,
   roll,
   resultReadable,
@@ -78,7 +79,7 @@ export function BetrayalEventChoiceSurface({
   canIncrementDamageTrait,
   onResolve,
 }: {
-  choice: Pick<BetrayalPendingEventChoice, "sourceTitle" | "effect" | "eventSymbolSkip" | "declineLabel" | "acceptLabel" | "allTraitCheckProgress">;
+  choice: Pick<BetrayalPendingEventChoice, "sourceTitle" | "effect" | "eventSymbolSkip" | "declineLabel" | "acceptLabel" | "allTraitCheckProgress"> & Partial<Pick<BetrayalPendingEventChoice, "id">>;
   isMobileViewport: boolean;
   isResolvingTraitRoll?: boolean;
   disableTraitChoices?: boolean;
@@ -87,6 +88,7 @@ export function BetrayalEventChoiceSurface({
   awaitsMapTargetClick: boolean;
   targetInstructionEffect?: UseEffectProfile | null;
   hasMapTargetRooms: boolean;
+  targetRoomSelected: boolean;
   hasResultPanel: boolean;
   latestDiscoveryVisual: BetrayalDiscoveryAtlasVisual | BetrayalPossessionAtlasVisual | null;
   roll: BetrayalRecentRollState | null;
@@ -115,6 +117,11 @@ export function BetrayalEventChoiceSurface({
   onResolve: (accept: boolean) => void;
 }) {
   const { t } = useTranslation(["game-betrayal", "common"]);
+  const [mapView, setMapView] = React.useState<{ id: typeof choice.id; open: boolean } | null>(null);
+  const needsRoom = hasMapTargetRooms && !targetRoomSelected;
+  const selectingRoom = needsRoom && (mapView && mapView.id === choice.id ? mapView.open : awaitsMapTargetClick);
+  const traitLeadsToMap = needsRoom && traitChoices.length > 0 && !choice.declineLabel;
+  const revealAccept = showAcceptButton && !needsRoom;
   const targetInstructionKey = resolveEventTargetInstructionKey(targetInstructionEffect);
   const isTraitCheckSelection = choice.effect.mode === "allTraitChecks";
   const visibleTraitChoices = isTraitCheckSelection
@@ -140,9 +147,9 @@ export function BetrayalEventChoiceSurface({
   return (
     <div
       data-testid="betrayal-event-choice-backdrop"
-      data-paper-choice={eventChoiceCardVisual && !hasMapTargetRooms ? "true" : undefined}
-      data-scene-visibility={hasMapTargetRooms ? "interactive-map" : "receded"}
-      className={`absolute inset-0 ${hasMapTargetRooms ? "pointer-events-none" : "pointer-events-auto bg-[rgba(3,7,6,0.88)]"}`}
+      data-paper-choice={!isEventSymbolSkip ? "true" : undefined}
+      data-scene-visibility={selectingRoom ? "interactive-map" : "receded"}
+      className={`absolute inset-0 ${selectingRoom ? "pointer-events-none" : "pointer-events-auto bg-[rgba(3,7,6,0.88)]"}`}
       style={{ zIndex: UI_Z_INDEX.overlayRaised + 160 }}
     >
       <div
@@ -150,10 +157,21 @@ export function BetrayalEventChoiceSurface({
         data-layout="main-stage"
         data-surface="open-table"
         aria-label={choice.sourceTitle}
-        className={`${awaitsMapTargetClick ? "pointer-events-none [&_*]:pointer-events-none" : "pointer-events-auto"} absolute flex min-h-0 flex-col gap-4 overflow-hidden text-[#f3e0a6]`}
+        className={`${selectingRoom ? "pointer-events-none" : "pointer-events-auto"} absolute flex min-h-0 flex-col gap-4 overflow-hidden text-[#f3e0a6]`}
         style={{ top: isMobileViewport ? 104 : 120, bottom: isMobileViewport ? 16 : 96, left: isMobileViewport ? 16 : 288, right: isMobileViewport ? 16 : 232 }}
       >
+        {selectingRoom && (
+          <div className="manor-event-map">
+            <button type="button" data-testid="betrayal-event-read" onClick={() => setMapView({ id: choice.id, open: false })}>
+              {choice.sourceTitle} · {t("study.inspect")}
+            </button>
+            {selectedTrait && <strong>{TRAIT_LABEL_LOCAL[selectedTrait]}</strong>}
+            {targetInstructionKey && <span data-testid="betrayal-event-target-instruction">{t(targetInstructionKey)}</span>}
+          </div>
+        )}
         <div
+          inert={selectingRoom}
+          aria-hidden={selectingRoom}
           data-testid="betrayal-event-choice-content"
           className={`custom-scrollbar grid min-h-0 flex-1 items-center gap-6 overflow-y-auto ${isEventSymbolSkip || isMobileViewport ? "grid-cols-1" : "grid-cols-[minmax(180px,280px)_minmax(0,1fr)] max-[1300px]:grid-cols-1"}`}
         >
@@ -182,9 +200,15 @@ export function BetrayalEventChoiceSurface({
             data-testid="betrayal-event-choice-action-group"
             className={`flex min-h-0 min-w-0 w-full flex-col gap-3 ${isMobileViewport ? "" : "max-w-[680px] justify-self-start justify-center [&_button]:self-start"}`}
           >
-            {targetInstructionKey && (awaitsMapTargetClick || !hasMapTargetRooms) ? (
+            {!isEventSymbolSkip && (
+              <header className="manor-event-heading">
+                <span>{t("board.discovery.eventCard")}</span>
+                <h2>{choice.sourceTitle}</h2>
+              </header>
+            )}
+            {targetInstructionKey && !hasMapTargetRooms ? (
               <p data-testid="betrayal-event-target-instruction" className="rounded border border-[#b8a47d] bg-[#101915] px-3 py-2 text-sm font-semibold text-[#fff4d8]">
-                {t(hasMapTargetRooms ? targetInstructionKey : "board.discovery.noEligibleTargetRoom")}
+                {t("board.discovery.noEligibleTargetRoom")}
               </p>
             ) : null}
             {allTraitCheck && !(roll && (isTraitCheckSelection || isResolvingTraitRoll)) ? (
@@ -233,8 +257,8 @@ export function BetrayalEventChoiceSurface({
             ) : roll ? (
               <RecentRollPanel
                 roll={roll}
-                className="h-[260px] min-h-[260px] w-full min-w-0"
-                diceClassName="min-h-[210px]"
+                className="h-[324px] min-h-[324px] w-full min-w-0"
+                diceClassName="h-full min-h-0"
                 effectiveLocale={locale}
                 actorLabel={rollActorLabel}
                 showSource={false}
@@ -243,13 +267,18 @@ export function BetrayalEventChoiceSurface({
                 compactResult={false}
                 denseResult
                 denseResultPlacement="stacked"
-                openTableResultDocked
+                showThresholds={false}
                 diceVisualScale={isMobileViewport ? 2.85 : 1}
                 resultReadable={resultReadable}
                 onDiceSettledChange={onDiceSettledChange}
                 actionSlot={rollActionSlot}
               />
             ) : null}
+            {needsRoom && !selectingRoom && !traitLeadsToMap && (
+              <BetrayalConfirmButton type="button" data-testid="betrayal-event-pick-room" onClick={() => setMapView({ id: choice.id, open: true })}>
+                {t("study.pickRoom")}
+              </BetrayalConfirmButton>
+            )}
             <BetrayalDecisionActionDock
               layout="inline"
               className="!items-center !justify-start !gap-3 !px-0 !pt-0 !pb-0 max-[700px]:flex-wrap"
@@ -258,15 +287,15 @@ export function BetrayalEventChoiceSurface({
                 {isEventSymbolSkip ? (
                   <div
                     data-testid="betrayal-event-choice-symbol-summary"
-                    className="rounded-[14px] border-2 border-[#4ade80] bg-[rgba(9,24,15,0.90)] px-5 py-4 text-center text-[#d9ffcf] shadow-[0_0_0_1px_rgba(5,46,22,0.92),0_14px_28px_rgba(0,0,0,0.34)]"
+                    className="border-r border-[#c99c5a77] px-4 py-2 text-center"
                   >
-                    <div className="text-[12px] font-black uppercase tracking-[0.18em] text-[#86efac]">
+                    <div className="text-[12px] font-black uppercase tracking-[0.18em] text-[#dfb67c]">
                       {t("board.discovery.eventSymbol")}
                     </div>
-                    <div className="mt-1 text-[22px] font-black leading-tight text-[#ecfdf5]">
+                    <div className="mt-1 text-[22px] font-black leading-tight text-[#f7e5c4]">
                       {choice.eventSymbolSkip?.roomName ?? choice.sourceTitle}
                     </div>
-                    <p className="mt-2 text-[14px] font-semibold leading-snug text-[#bbf7d0]">
+                    <p className="mt-2 text-[14px] font-semibold leading-snug text-[#e1d9bd]">
                       {t("board.discovery.eventSymbolSkipPrompt")}
                     </p>
                   </div>
@@ -286,9 +315,9 @@ export function BetrayalEventChoiceSurface({
                           ? t("board.status.chooseCheckTrait")
                           : choice.allTraitCheckProgress?.results.length
                             ? t("board.discovery.chooseRewardTrait")
-                            : t("board.status.chooseTrait")}
+                            : t(traitLeadsToMap ? "study.traitThenRoom" : "board.status.chooseTrait")}
                       </span>
-                      <div className="grid grid-cols-4 gap-3 max-[700px]:grid-cols-2">
+                      <div className="grid grid-cols-4 gap-3 max-[700px]:grid-cols-2" style={visibleTraitChoices.length === 2 ? { gridTemplateColumns: "1fr 1fr" } : undefined}>
                         {visibleTraitChoices.map((trait) => {
                           const isSelectedTrait = selectedTrait === trait;
                           const completedCheck = isTraitCheckSelection
@@ -298,7 +327,7 @@ export function BetrayalEventChoiceSurface({
                             <BetrayalChoiceOptionButton
                               key={trait}
                               type="button"
-                              onClick={() => onSelectTrait(trait)}
+                              onClick={() => { setMapView(null); onSelectTrait(trait); }}
                               data-testid={`betrayal-event-choice-trait-${trait}`}
                               selected={isSelectedTrait}
                               disabled={disableTraitChoices || !traitChoices.includes(trait)}
@@ -403,7 +432,6 @@ export function BetrayalEventChoiceSurface({
                   ) : null}
                 </div>
               </div>
-              {choice.declineLabel || showAcceptButton ? (
                 <div className="flex shrink-0 items-center justify-center gap-3 max-[700px]:w-full">
                   {choice.declineLabel ? (
                     <BetrayalSecondaryButton
@@ -416,7 +444,7 @@ export function BetrayalEventChoiceSurface({
                       {choice.declineLabel}
                     </BetrayalSecondaryButton>
                   ) : null}
-                  {showAcceptButton ? (
+                  <div data-decision-revealed={revealAccept} aria-hidden={!revealAccept} inert={!revealAccept}>
                     <BetrayalConfirmButton
                       type="button"
                       onClick={() => onResolve(true)}
@@ -426,9 +454,8 @@ export function BetrayalEventChoiceSurface({
                     >
                       {choice.acceptLabel ?? t("common:button.confirm")}
                     </BetrayalConfirmButton>
-                  ) : null}
+                  </div>
                 </div>
-              ) : null}
             </BetrayalDecisionActionDock>
           </div>
         </div>

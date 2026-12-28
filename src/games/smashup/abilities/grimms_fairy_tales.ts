@@ -1,7 +1,10 @@
+import { withPreparedDeckSearch, withPreparedDeckSearchHandler, shuffleSearchedDeck } from '../domain/deckSearch';
+import { readActionResolutionOrigin, markActionEffectEvents } from '../domain/actionEffectProvenance';
+import type { ActionHandDestroyFact } from '../domain/actionResolutionFrame';
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
-import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
+import { registerAbilityRuntimePrompt, createAbilityRuntimeContinuation, createEffectProgram } from '../domain/abilityRuntime';
 import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
@@ -18,12 +21,13 @@ import {
     grantContextualExtraAction,
     grantContextualExtraMinion,
     inspectDeck,
+    revealDeckTop,
 } from '../domain/abilityHelpers';
 import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbilities';
 import { registerTrigger, type TriggerContext } from '../domain/ongoingEffects';
 import { registerPowerModifier } from '../domain/ongoingModifiers';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
-import { isSameNameDefId } from '../domain/utils';
+import { isCardMinionLike, isCardActionLike, isSameNameDefId } from '../domain/utils';
 import { blessingHasMinionName } from '../domain/cardNameTraits';
 import type {
     BaseMetadataUpdatedEvent,
@@ -98,6 +102,8 @@ const NAMED_MINION_REFERENCES: Record<string, string[]> = {
     russian_fairy_tales_the_birch: ['russian_fairy_tales_the_birch_woman'],
     russian_fairy_tales_the_birch_woman_pod: ['russian_fairy_tales_the_birch'],
     russian_fairy_tales_the_birch_pod: ['russian_fairy_tales_the_birch_woman'],
+    ninja_shinobi: ['ninja_shinobi'],
+    ninja_shinobi_pod: ['ninja_shinobi'],
     dino_war_raptor: ['dino_war_raptor'],
     dino_war_raptor_pod: ['dino_war_raptor'],
     innsmouth_the_locals: ['innsmouth_the_locals'],
@@ -261,11 +267,11 @@ function baseMetadataUpdated(
 }
 
 function isMinionCard(card: CardInstance): boolean {
-    return getCardDef(card.defId)?.type === 'minion';
+    return isCardMinionLike(card);
 }
 
 function isActionCard(card: CardInstance): boolean {
-    return getCardDef(card.defId)?.type === 'action';
+    return isCardActionLike(card);
 }
 
 function deckSearchToTop(
@@ -278,7 +284,7 @@ function deckSearchToTop(
     const player = ctx.state.players[ctx.playerId];
     if (!player) return { events: [] };
     const candidates = player.deck.filter(predicate);
-    if (candidates.length === 0) return { events: [] };
+    if (candidates.length === 0) return { events: player.deck.length ? [inspectDeck(ctx.playerId,ctx.playerId,player.deck.length,sourceId,ctx.now),shuffleSearchedDeck(ctx.state,ctx.playerId,ctx.random,ctx.now)] : [] };
     const interaction = createSimpleChoice<CardChoice>(
         `${sourceId}_${ctx.now}`,
         ctx.playerId,
@@ -468,8 +474,7 @@ function collectBigBadWolfTargets(core: SmashUpCore): WoodsmanChoice[] {
 
 function theWoodsmansAxe(ctx: AbilityContext): AbilityResult {
     const actionTargets = collectBaseOngoingActionTargets(ctx.state);
-    const wolfTargets = collectBigBadWolfTargets(ctx.state)
-        .filter(() => ctx.state.players[ctx.playerId]?.deck.some(isMinionCard));
+    const wolfTargets = collectBigBadWolfTargets(ctx.state);
     const options = [
         ...actionTargets.map((target, index) => ({
             id: `action-${index}`,
@@ -814,19 +819,21 @@ function woodlandCottage(ctx: BaseAbilityContext): AbilityResult {
     const player = ctx.state.players[ctx.playerId];
     const base = ctx.state.bases[ctx.baseIndex];
     if (!player || !base || !ctx.matchState) return { events: [] };
+    if (!ctx.random) throw new Error('林中小屋牌库检索缺少正式随机源');
     const usedKey = `woodlandCottageUsedTurn_${ctx.playerId}`;
     if (base.metadata?.[usedKey] === ctx.state.turnNumber) return { events: [] };
     const candidates = player.deck.filter(card => {
         const power = getMinionLikePower(card.defId);
         return power !== undefined && power <= 3;
     });
-    if (candidates.length === 0) return { events: [] };
+    const started:SmashUpEvent[]=[baseMetadataUpdated(ctx.state,ctx.baseIndex,{[usedKey]:ctx.state.turnNumber},'base_woodland_cottage',ctx.now),
+        ...(player.deck.length ? [inspectDeck(ctx.playerId, ctx.playerId, player.deck.length, 'base_woodland_cottage', ctx.now)] : [])];
+    if (candidates.length === 0) return {events:[...started,shuffleSearchedDeck(ctx.state,ctx.playerId,ctx.random,ctx.now)]};
     const interaction = createSimpleChoice<CardChoice>(
         `base_woodland_cottage_${ctx.playerId}_${ctx.now}`,
         ctx.playerId,
         '林中小屋：可以从牌库将一个力量 3 或以下随从加入手牌',
         [
-            createSkipOption('不检索随从', 'ui.grimms_fairy_tales_skip_search_minion_option'),
             ...candidates.map((card, index) => ({
                 id: `deck-minion-${index}`,
                 label: cardLabel(card.defId),
@@ -846,21 +853,70 @@ function woodlandCottage(ctx: BaseAbilityContext): AbilityResult {
         baseInstanceId: base.instanceId,
     };
     return {
-        events: [inspectDeck(ctx.playerId, ctx.playerId, player.deck.length, 'base_woodland_cottage', ctx.now)],
+        events: started,
         matchState: queueInteraction(ctx.matchState, interaction),
     };
 }
 
+
+const woodsmanDeckSearch = withPreparedDeckSearchHandler('grimms_fairy_tales_the_woodsmans_axe_deck',
+    (state,playerId,value,_data,random,timestamp) => {
+        const selected=value as WoodsmanChoice;
+        if(selected.baseIndex===undefined) return {state,events:[]};
+        const player = state.core.players[playerId];
+        const candidates = player?.deck.filter(isMinionCard) ?? [];
+        if (!player) return {state,events:[]};
+        if (!candidates.length) return {state,events:player.deck.length ? [inspectDeck(playerId, playerId, player.deck.length, 'grimms_fairy_tales_the_woodsmans_axe', timestamp), {type:SU_EVENTS.DECK_REORDERED,payload:{playerId,deckUids:random.shuffle([...player.deck]).map(c=>c.uid)},timestamp}] : []};
+        const interaction = createSimpleChoice<CardChoice>(
+            `grimms_fairy_tales_the_woodsmans_axe_deck_${timestamp}`,
+            playerId,
+            '樵夫的斧子：从牌库选择一个随从额外打到大灰狼所在基地',
+            candidates.map((card, index) => ({
+                id: `deck-minion-${index}`,
+                label: cardLabel(card.defId),
+                value: { cardUid: card.uid, defId: card.defId, ownerId: card.owner, zone: 'deck' as const, mode: 'play' as const },
+                displayMode: 'card' as const,
+            })),
+            {
+                sourceId: 'grimms_fairy_tales_the_woodsmans_axe_deck',
+                targetType: 'deck',
+                autoResolveIfSingle: false,
+                responseValidationMode: 'live',
+            },
+        );
+        (interaction.data as typeof interaction.data & { continuationContext?: PlayDeckMinionContext }).continuationContext = {
+            baseIndex: selected.baseIndex,
+            sourceDefId: 'grimms_fairy_tales_the_woodsmans_axe',
+        };
+        return {
+            state: queueInteraction(state, interaction),
+            events: [
+                inspectDeck(playerId, playerId, player.deck.length, 'grimms_fairy_tales_the_woodsmans_axe', timestamp),
+            ],
+        };
+    });
+
+const woodsmanAfterDestroyProgram = createEffectProgram<{
+    matchState: AbilityContext['matchState']; playerId: PlayerId;
+    selection: WoodsmanChoice; random: AbilityContext['random']; now:number; instanceId:string;
+},SmashUpCore,SmashUpEvent>(ctx=>{
+    const state=ctx.matchState;
+    const facts = state.sys.resolution?.frames.find(frame => frame.id === ctx.instanceId)?.metadata?.handDestroyFacts as ActionHandDestroyFact[] | undefined;
+    if (!facts?.some(fact => fact.timing === 'onMinionDestroyed' && fact.event.payload.minionUid === ctx.selection.minionUid)) return [];
+    const result=woodsmanDeckSearch(state,ctx.playerId,ctx.selection,undefined,ctx.random,ctx.now);
+    return result ? {events:result.events,matchState:result.state} : [];
+},{stableId:'smashup:woodsmans-axe-after-destroy'});
+
 export function registerGrimmsFairyTalesAbilities(): void {
-    registerSimpleAbility('grimms_fairy_tales_fairy_godmothers_blessing', 'onPlay', fairyGodmothersBlessing);
+    registerSimpleAbility('grimms_fairy_tales_fairy_godmothers_blessing', 'onPlay', withPreparedDeckSearch('grimms_fairy_tales_fairy_godmothers_blessing', fairyGodmothersBlessing));
     registerSimpleAbility('grimms_fairy_tales_another_story', 'onPlay', anotherStory);
     registerSimpleAbility('grimms_fairy_tales_breadcrumbs', 'onPlay', breadcrumbs);
     registerSimpleAbility('grimms_fairy_tales_mouse_bird_and_sausage', 'onPlay', mouseBirdAndSausage);
     registerSimpleAbility('grimms_fairy_tales_the_woodsmans_axe', 'onPlay', theWoodsmansAxe);
     registerSimpleAbility('grimms_fairy_tales_teamwork', 'onPlay', teamwork);
-    registerSimpleAbility('grimms_fairy_tales_basket_of_goodies', 'onPlay', basketOfGoodies);
+    registerSimpleAbility('grimms_fairy_tales_basket_of_goodies', 'onPlay', withPreparedDeckSearch('grimms_fairy_tales_basket_of_goodies', basketOfGoodies));
     registerSimpleAbility('grimms_fairy_tales_big_bad_wolf', 'onPlay', bigBadWolf);
-    registerSimpleAbility('grimms_fairy_tales_rumpelstiltskin', 'onPlay', rumpelstiltskin);
+    registerSimpleAbility('grimms_fairy_tales_rumpelstiltskin', 'onPlay', withPreparedDeckSearch('grimms_fairy_tales_rumpelstiltskin', rumpelstiltskin));
     registerSimpleAbility('grimms_fairy_tales_prince_charming', 'talent', princeCharming);
     registerSimpleAbility('grimms_fairy_tales_charming_princess', 'talent', charmingPrincess);
 
@@ -899,7 +955,7 @@ export function registerGrimmsFairyTalesAbilities(): void {
                 && getMinionPower(ctx.state, left, ctx.baseIndex) === getMinionPower(ctx.state, right, ctx.baseIndex)));
         },
     });
-    registerBaseAbility('base_woodland_cottage', 'onMinionPlayed', woodlandCottage, {
+    registerBaseAbility('base_woodland_cottage', 'onMinionPlayed', withPreparedDeckSearch('base_woodland_cottage', woodlandCottage), {
         mandatory: false,
         canTrigger: ctx => {
             const base = ctx.state.bases[ctx.baseIndex];
@@ -909,10 +965,7 @@ export function registerGrimmsFairyTalesAbilities(): void {
                 player
                 && base
                 && base.metadata?.[usedKey] !== ctx.state.turnNumber
-                && player.deck.some(card => {
-                    const power = getMinionLikePower(card.defId);
-                    return power !== undefined && power <= 3;
-                }),
+                && (player.deck.length > 0 || player.discard.length > 0),
             );
         },
     });
@@ -956,18 +1009,19 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
     ]);
 
     for (const sourceId of topDeckSources) {
-        registerAbilityRuntimePrompt(sourceId, (state, playerId, value, _data, _random, timestamp) => {
+        registerAbilityRuntimePrompt(sourceId, (state, playerId, value, _data, random, timestamp) => {
             const selected = value as CardChoice | undefined;
             if (!selected?.cardUid || !selected.defId) return { state, events: [] };
             const card = state.core.players[playerId]?.deck.find(candidate =>
                 candidate.uid === selected.cardUid && candidate.defId === selected.defId);
             if (!card) return { state, events: [] };
-            return { state, events: [cardToDeckTop(card, card.owner, sourceId, timestamp, playerId)] };
+            return {state,events:[revealDeckTop(playerId,'all',[{uid:card.uid,defId:card.defId}],1,sourceId,timestamp,playerId),
+                shuffleSearchedDeck(state.core,playerId,random,timestamp,{keepOnTopUid:card.uid})]};
         }, 'faction');
     }
 
 
-    registerAbilityRuntimePrompt('grimms_fairy_tales_the_woodsmans_axe', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_the_woodsmans_axe', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as WoodsmanChoice | undefined;
         if (!selected?.mode || selected.baseIndex === undefined || !selected.defId) return { state, events: [] };
         if (selected.mode === 'destroyAction') {
@@ -1011,40 +1065,16 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             sourceKind: 'action',
         });
         if (destroyEvents.length === 0) return { state, events: [] };
-        const player = state.core.players[playerId];
-        const candidates = player?.deck.filter(isMinionCard) ?? [];
-        if (!player || candidates.length === 0) return { state, events: destroyEvents };
-        const interaction = createSimpleChoice<CardChoice>(
-            `grimms_fairy_tales_the_woodsmans_axe_deck_${timestamp}`,
-            playerId,
-            '樵夫的斧子：从牌库选择一个随从额外打到大灰狼所在基地',
-            candidates.map((card, index) => ({
-                id: `deck-minion-${index}`,
-                label: cardLabel(card.defId),
-                value: { cardUid: card.uid, defId: card.defId, ownerId: card.owner, zone: 'deck' as const, mode: 'play' as const },
-                displayMode: 'card' as const,
-            })),
-            {
-                sourceId: 'grimms_fairy_tales_the_woodsmans_axe_deck',
-                targetType: 'deck',
-                autoResolveIfSingle: false,
-                responseValidationMode: 'live',
-            },
-        );
-        (interaction.data as typeof interaction.data & { continuationContext?: PlayDeckMinionContext }).continuationContext = {
-            baseIndex: selected.baseIndex,
-            sourceDefId: 'grimms_fairy_tales_the_woodsmans_axe',
-        };
-        return {
-            state: queueInteraction(state, interaction),
-            events: [
-                ...destroyEvents,
-                inspectDeck(playerId, playerId, player.deck.length, 'grimms_fairy_tales_the_woodsmans_axe', timestamp),
-            ],
-        };
+        const origin = readActionResolutionOrigin(data);
+        if (!origin) throw new Error('樵夫斧头摧毁后检索缺少正式行动事务');
+        const continuation = createAbilityRuntimeContinuation({
+            matchState:state,playerId,selection:selected,random:_random,now:timestamp,instanceId:origin.instanceId,
+        },woodsmanAfterDestroyProgram).createEvent(timestamp) as SmashUpEvent;
+        return {state, events:[...destroyEvents, {type:SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED,
+            payload:{instanceId:origin.instanceId,continuation:markActionEffectEvents([continuation],origin,state.core)[0],resumeInBody:true},timestamp}]};
     }, 'faction');
 
-    registerAbilityRuntimePrompt('grimms_fairy_tales_the_woodsmans_axe_deck', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_the_woodsmans_axe_deck', (state, playerId, value, data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const context = (data as { continuationContext?: PlayDeckMinionContext } | undefined)?.continuationContext;
         if (!context) return { state, events: [] };
@@ -1054,7 +1084,7 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
         }
         return {
             state,
-            events: [playMinionFromZoneEvent(state.core, playerId, card, context.baseIndex, context.sourceDefId, timestamp, 'deck')],
+            events: [shuffleSearchedDeck(state.core,playerId,random,timestamp,{keepOnTopUid:card.uid}),playMinionFromZoneEvent(state.core, playerId, card, context.baseIndex, context.sourceDefId, timestamp, 'deck')],
         };
     }, 'faction');
 
@@ -1081,7 +1111,7 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
         return { state: queueInteraction(state, interaction), events: [] };
     }, 'faction');
 
-    registerAbilityRuntimePrompt('grimms_fairy_tales_teamwork_zones', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_teamwork_zones', withPreparedDeckSearchHandler('grimms_fairy_tales_teamwork_zones', (state, playerId, value, _data, random, timestamp) => {
         const choice = value as TeamworkZonesChoice | undefined;
         if (!choice || !Array.isArray(choice.zones)) return { state, events: [] };
         const cards = collectTeamworkSearchCards(state.core, playerId, choice.selectedDefId, choice.zones);
@@ -1109,7 +1139,7 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             },
         );
         return { state: queueInteraction(state, interaction), events: inspection };
-    }, 'faction');
+    }, value => (value as TeamworkZonesChoice | undefined)?.zones?.includes('deck') === true), 'faction');
 
     registerAbilityRuntimePrompt('grimms_fairy_tales_teamwork_card', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
@@ -1258,29 +1288,19 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
         };
     }, 'faction');
 
-    registerAbilityRuntimePrompt('base_woodland_cottage', (state, playerId, value, data, _random, timestamp) => {
-        const selected = value as CardChoice | undefined;
-        if (selected?.skip || !selected?.cardUid || !selected.defId) return { state, events: [] };
-        const context = (data as { continuationContext?: BaseCardContext } | undefined)?.continuationContext;
-        const player = state.core.players[playerId];
-        const card = player?.deck.find(candidate => candidate.uid === selected.cardUid && candidate.defId === selected.defId);
-        const power = selected.defId ? getMinionLikePower(selected.defId) : undefined;
-        if (!player || !card || power === undefined || power > 3 || context?.baseIndex === undefined) {
-            return { state, events: [] };
-        }
-        return {
-            state,
-            events: [
-                cardTransferredToSelf(card, playerId, 'base_woodland_cottage', timestamp),
-                baseMetadataUpdated(
-                    state.core,
-                    context.baseIndex,
-                    { [`woodlandCottageUsedTurn_${playerId}`]: state.core.turnNumber },
-                    'base_woodland_cottage',
-                    timestamp,
-                ),
-            ],
-        };
+    registerAbilityRuntimePrompt('base_woodland_cottage', (state,playerId,value,data,random,timestamp)=>{
+        const selected=value as CardChoice|undefined;
+        const player=state.core.players[playerId];
+        const context=(data as {continuationContext?:BaseCardContext}|undefined)?.continuationContext;
+        if(!player || context?.baseIndex===undefined) return {state,events:[]};
+        const card=player.deck.find(card=>card.uid===selected?.cardUid&&card.defId===selected?.defId);
+        const power=card&&getMinionLikePower(card.defId);
+        if(!card||power===undefined||power>3) return {state,events:[]};
+        return {state,events:[
+            revealDeckTop(playerId,'all',[{uid:card.uid,defId:card.defId}],1,'base_woodland_cottage',timestamp,playerId),
+            cardTransferredToSelf(card,playerId,'base_woodland_cottage',timestamp),
+            shuffleSearchedDeck(state.core,playerId,random,timestamp,{excludedUids:[card.uid]}),
+        ]};
     }, 'faction');
 
     registerAbilityRuntimePrompt('grimms_fairy_tales_big_bad_wolf', (state, playerId, value, _data, _random, timestamp) => {
