@@ -606,7 +606,7 @@ const mermaidsMermaidQueenModePromptProgram = createPromptProgram<MermaidsMermai
             { id: 'move', label: '把一个其他玩家的随从移到这里', labelKey: 'ui.mermaids_mermaid_queen_mode_move_option', value: { mode: 'move' }, displayMode: 'button' as const },
             { id: 'control', label: '直到回合结束获得这里一个力量 3 或以下随从的控制权', labelKey: 'ui.mermaids_mermaid_queen_mode_control_option', value: { mode: 'control' }, displayMode: 'button' as const },
         ],
-        { sourceId: 'mermaids_mermaid_queen_mode', targetType: 'static', titleKey: 'ui.mermaids_mermaid_queen_mode_title' },
+        { sourceId: 'mermaids_mermaid_queen_mode', targetType: 'button', buttonIntent: 'mode', titleKey: 'ui.mermaids_mermaid_queen_mode_title' },
     ),
     onResolve: ({ context, state, value, timestamp }) => {
         const selected = value as ModeChoice;

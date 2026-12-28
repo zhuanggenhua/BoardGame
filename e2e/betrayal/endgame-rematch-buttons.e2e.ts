@@ -57,10 +57,16 @@ for (const { name, viewport, hasTouch, path } of VIEWPORTS) {
 
             const rematchButton = endgameScreen.getByRole('button', { name: /重赛|再来一局/ });
             await expect(rematchButton, '终局页必须提供重赛入口').toBeVisible();
-            await expect(rematchButton).toBeInViewport({ ratio: 1 });
+            // Chromium rounds intersection ratios for scaled mobile shells. Check all four
+            // physical edges, retaining full containment and the independent hit size check.
+            await expect(rematchButton).toBeInViewport();
+            const bounds = (await rematchButton.boundingBox())!;
+            expect(bounds.x).toBeGreaterThanOrEqual(0);
+            expect(bounds.y).toBeGreaterThanOrEqual(0);
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+            expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
             if (hasTouch) {
-                const hitArea = await rematchButton.boundingBox();
-                expect(hitArea?.height, '重赛按钮缩放后的实际触控高度').toBeGreaterThanOrEqual(43.9);
+                expect(bounds.height, '重赛按钮缩放后的实际触控高度').toBeGreaterThanOrEqual(43.9);
             }
             await expect(rematchButton, '重赛按钮不能是 disabled 装饰').toBeEnabled();
             await expect(endgameScreen.getByRole('button', { name: /大厅|返回大厅/ }), '终局页必须提供返回大厅').toBeVisible();

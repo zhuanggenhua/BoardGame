@@ -1,5 +1,5 @@
 /* Table, overlays and menus share the same ink and brass palette. */
-.house-filter,.house-choice,.house-wounds,.house-report,.house-turn {
+.house-choice,.house-wounds,.house-report,.house-turn {
   font-family: "Songti SC",SimSun,Georgia,serif;
   color:#f2dfbb;
   --ink:#0e1c20;
@@ -12,8 +12,6 @@
 }
 [data-testid=betrayal-character-select-screen] header {background:linear-gradient(90deg,transparent,#1323227a,transparent)}
 [data-testid=betrayal-character-select-screen] [data-testid=betrayal-scenario-candidate-list]{flex:1;min-height:0}
-.house-filter {align-self:flex-start;padding:5px 16px;margin-top:8px;border-bottom:var(--line);color:#e3c498;font-size:14px}
-.house-filter:hover{background:#b694502b}
 .house-turn {top:12%;left:50%;transform:translateX(-50%);width:max-content;max-width:68vw;border-block:var(--line);box-shadow:0 8px 20px #0004}
 .house-turn [data-testid=betrayal-turn-intro-banner]{display:grid;grid-template-columns:60px auto;align-items:center;width:auto;height:auto;padding:12px 3rem;gap:2px 12px}
 .house-turn [aria-hidden] > span:first-child,.house-turn [aria-hidden]>span:last-child{display:none}
@@ -69,7 +67,10 @@
 .house-report button:focus-visible,.house-choice button:focus-visible,.house-wounds button:focus-visible{outline:2px solid #ffe3aa;outline-offset:-2px}
 @media(max-height:530px){
   .house-report{padding:2vh 3%;gap:1vh}
-  .house-report footer button{font-size:13px!important;padding:5px 10px;min-height:35px!important}
+  .house-report footer{max-width:100%;padding:0}
+  .house-report footer button{padding:5px 12px}
+  .house-report footer>div{gap:8px}
+  .house-report main{grid-template-columns:35% 1fr}
   .house-verdict,.house-report small{font-size:12px}
   .house-report nav img{width:42px;height:42px}
   .house-dossier aside{width:min(82%,28cqh)}

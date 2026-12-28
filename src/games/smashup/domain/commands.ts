@@ -1118,18 +1118,6 @@ export function validate(
             const player = core.players[command.playerId];
             if (!player) return { valid: false, error: '玩家不存在' };
             const useStasisAction = command.payload.useStasisAction === true;
-            if (!useStasisAction && hasActiveBearNecessitiesPodRestriction(core, command.playerId) && isExtraActionPlayAttempt(core, command.playerId)) {
-                return { valid: false, error: '受黑熊口粮POD限制：你不能打出额外牌' };
-            }
-            if (
-                !useStasisAction
-                &&
-                hasActivePrincessesElizaRestriction(core, command.playerId)
-                && (player.extraCardsPlayedThisTurn ?? 0) >= 1
-                && isExtraActionPlayAttempt(core, command.playerId)
-            ) {
-                return { valid: false, error: '受伊莱莎限制：你本回合不能再打出额外牌' };
-            }
             const fromDiscard = command.payload.fromDiscard === true;
             const fromStored = command.payload.fromStored === true;
             if (fromDiscard && fromStored) {
@@ -1224,6 +1212,21 @@ export function validate(
                     targetMinionUid: command.payload.targetMinionUid,
                 })
                 : undefined;
+            // 指定卡牌的额外额度可以先于通常行动消费，不能只按第几张行动判断。
+            const usingExtraAction = !!specificExtraActionPlay || hasImmediateExtraActionQuota
+                || isExtraActionPlayAttempt(core, command.playerId);
+            if (!useStasisAction && hasActiveBearNecessitiesPodRestriction(core, command.playerId) && usingExtraAction) {
+                return { valid: false, error: '受黑熊口粮POD限制：你不能打出额外牌' };
+            }
+            if (
+                !useStasisAction
+                &&
+                hasActivePrincessesElizaRestriction(core, command.playerId)
+                && (player.extraCardsPlayedThisTurn ?? 0) >= 1
+                && usingExtraAction
+            ) {
+                return { valid: false, error: '受伊莱莎限制：你本回合不能再打出额外牌' };
+            }
             const consumesNormalActionLimit = actionSubtype !== 'special'
                 && (!fromDiscard || discardActionPlay?.consumesNormalLimit !== false);
             const nonSpecificActionLimit = player.actionLimit - pendingSpecificExtraActionCount;

@@ -24,6 +24,7 @@ import { ALIEN_POD_ACTIONS } from '../data/factions/aliens_pod';
 import { actionLikeNeedsPlayBase, actionLikeNeedsPlayMinion, buildDeck } from '../domain/utils';
 import {
   expectNoPrompt,
+  getSimpleChoicePrompt,
   getFirstPrompt,
   getPromptOption,
   getPromptSourceId,
@@ -482,10 +483,37 @@ describe('Aliens 审计修复回归（新 ID）', () => {
     expect(result.events.find(event => event.type === SU_EVENTS.LIMIT_MODIFIED)).toBeDefined();
   });
 
-  it('alien_invasion: 直点目标后进入选基地并移动随从', () => {
+  it('入侵两版对保护目标使用相同入口，并在后续候选中移除受保护随从', () => {
+    for (const defId of ['alien_invasion', 'alien_invasion_pod']) {
+      const core = makeState({
+        players: {
+          '0': makePlayer('0', { hand: [makeCard('inv1', defId, 'action', '0')] }),
+          '1': makePlayer('1'),
+        },
+        bases: [
+          makeBase('base_a', [
+            makeMinion('protected', 'robot_zapbot', '1', 2, {
+              attachedActions: [{ uid: 'incorporeal-1', defId: 'ghost_incorporeal', ownerId: '1' }],
+            }),
+            makeMinion('other', 'robot_zapbot', '0', 2),
+          ]),
+          makeBase('base_b', []),
+        ],
+      });
+      const played = runCommand(makeMatchState(core), {
+        type: SU_COMMANDS.PLAY_ACTION, playerId: '0',
+        payload: { cardUid: 'inv1', targetBaseIndex: 0, targetMinionUid: 'protected' },
+      }, dummyRandom);
+      expect(played.success, defId + ' ' + played.error).toBe(true);
+      const prompt = getSimpleChoicePrompt(played.finalState, 'alien_invasion_choose_minion');
+      expect(prompt.options.map((option: any) => option.value.minionUid)).toEqual(['other']);
+    }
+  });
+
+  it.each(['alien_invasion', 'alien_invasion_pod'])('%s: 直点目标后进入选基地并移动随从', defId => {
     const core = makeState({
       players: {
-        '0': makePlayer('0', { hand: [makeCard('inv1', 'alien_invasion', 'action', '0')] }),
+        '0': makePlayer('0', { hand: [makeCard('inv1', defId, 'action', '0')] }),
         '1': makePlayer('1'),
       },
       bases: [

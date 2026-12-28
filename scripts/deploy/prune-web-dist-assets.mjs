@@ -198,6 +198,41 @@ export const isRetainedDistCommonFile = (relativePath) => DIST_COMMON_JSON_RETAI
 export const isRetainedDistLogoFile = (relativePath) => DIST_LOGOS_RETAIN_RELATIVE_PATH_SET.has(relativePath);
 export const isCloudflarePagesFileSizeAllowed = (bytes) => bytes <= CLOUDFLARE_PAGES_MAX_FILE_BYTES;
 export const isRemovedWebLegacyGameAssetDir = (dirName) => WEB_LEGACY_GAME_ASSET_DIR_NAMES_TO_REMOVE.includes(dirName);
+
+// 在复制前使用同一份网页裁剪清单，避免把随后要删除的本地素材整包复制进 dist。
+export function copyWebPublicFiles(publicDir, outDir) {
+  const plan = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const source = path.join(directory, entry.name);
+      if (entry.isDirectory()) { walk(source); continue; }
+      if (!entry.isFile()) continue;
+      const relative = path.relative(publicDir, source).replace(/\\/g, '/');
+      const bytes = fs.statSync(source).size;
+      if (relative.startsWith('logos/') && !isRetainedDistLogoFile(relative.slice(6))) continue;
+      if (relative.startsWith('assets/')) {
+        if (!isCloudflarePagesFileSizeAllowed(bytes)) continue;
+        const asset = relative.slice(7);
+        if (isRemovedWebLegacyGameAssetDir(asset.split('/')[0])) continue;
+        if (asset.startsWith('i18n/') && !isRetainedDistI18nFile(asset.slice(5))) continue;
+        if (COMMON_ASSET_DIR_NAMES_TO_REMOVE.some(name => asset.startsWith(`common/${name}/`))
+          && !isRetainedDistCommonFile(asset.slice(7))) continue;
+      }
+      plan.push({ source, relative, bytes });
+    }
+  };
+  walk(publicDir);
+  fs.mkdirSync(outDir, { recursive: true });
+  const bytes = plan.reduce((sum, file) => sum + file.bytes, 0);
+  const free = fs.statfsSync(outDir);
+  if (bytes > free.bavail * free.bsize) throw new Error(`网页公共文件需要 ${bytes} 字节，输出磁盘空间不足`);
+  for (const file of plan) {
+    const target = path.join(outDir, file.relative);
+    ensureParentDir(target);
+    fs.copyFileSync(file.source, target);
+  }
+  return { files: plan.length, bytes };
+}
 export const isRemovedAndroidEmbeddedPublicAssetDir = (dirName) => (
   getEmbeddedPublicAssetMirrorDirNamesToRemove().includes(dirName)
 );

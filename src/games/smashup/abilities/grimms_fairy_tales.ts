@@ -1075,8 +1075,8 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
         const interaction = createSimpleChoice<TeamworkZonesChoice>(
             `grimms_fairy_tales_teamwork_zones_${timestamp}`, playerId, '团队合作：选择要搜索的牌区',
             zones.map((zone, index) => ({ id: `zone-${index}`, label: zone.label, labelKey: `ui.teamwork_zone_${zone.key}`,
-                value: { selectedDefId: selected.minion.defId, zones: zone.value } })),
-            { sourceId: 'grimms_fairy_tales_teamwork_zones', autoResolveIfSingle: false, titleKey: 'ui.teamwork_zones_title' },
+                displayMode: 'button' as const, value: { selectedDefId: selected.minion.defId, zones: zone.value } })),
+            { sourceId: 'grimms_fairy_tales_teamwork_zones', targetType: 'button', buttonIntent: 'known-card-action', autoResolveIfSingle: false, titleKey: 'ui.teamwork_zones_title' },
         );
         return { state: queueInteraction(state, interaction), events: [] };
     }, 'faction');

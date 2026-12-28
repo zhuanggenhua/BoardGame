@@ -964,6 +964,10 @@ describe('格林童话代表性玩法行为', () => {
         }, FIXED_RANDOM);
         expect(played.success, played.error).toBe(true);
         const selected = respondToPromptOption(played.finalState, option => option.value?.minionUid === 'hansel', '选择汉瑟', '0', FIXED_RANDOM);
+        expect(getSimpleChoicePrompt(selected.finalState)).toMatchObject({
+            sourceId: 'grimms_fairy_tales_teamwork_zones', targetType: 'button', buttonIntent: 'known-card-action',
+            options: expect.arrayContaining([expect.objectContaining({ displayMode: 'button' })]),
+        });
         const result = respondToPromptOption(selected.finalState, option => option.value?.zones?.includes('discard'), '选择弃牌堆', '0', FIXED_RANDOM);
         expect(result.success, result.error).toBe(true);
         expect(result.events.some(event => event.type === SU_EVENTS.ABILITY_FEEDBACK && event.payload.messageKey === 'feedback.teamwork_no_matching_minion')).toBe(true);

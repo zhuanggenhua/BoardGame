@@ -1973,9 +1973,8 @@ describe('Betrayal Board foundation', () => {
         expect(selectionCharacters.getByTestId('betrayal-character-card-isa-valencia')).toHaveAttribute('aria-label', expect.stringContaining('已选择'));
         expect(selectionCharacters.getByTestId('betrayal-character-card-isa-valencia')).toHaveTextContent('P1');
         const isaPlayerLabel = selectionCharacters.getByTestId('betrayal-character-card-isa-valencia-player-label');
-        expect(isaPlayerLabel).toHaveClass('right-2', 'top-2');
-        expect(isaPlayerLabel).toHaveClass('text-[#dfff8f]');
-        expect(selectionCharacters.getByTestId('betrayal-character-card-isa-valencia-state-outline')).toHaveAttribute('data-highlight-shape', 'pentagon');
+        expect(isaPlayerLabel).toHaveTextContent('P1');
+        expect(selectionCharacters.getByTestId('betrayal-character-card-isa-valencia')).toHaveAttribute('aria-pressed', 'true');
         [
             'isa-valencia',
             'anita-hernandez',
@@ -2102,7 +2101,7 @@ describe('Betrayal Board foundation', () => {
         expect(discoveryPanel.closest('section')?.className ?? '').toContain('z-[130]');
     });
 
-    it('角色选择阶段展示七张剧本卡候选，默认首剧本是木乃伊横行', () => {
+    it('角色选择阶段只展示木乃伊横行', () => {
         render(
             <HarnessBoard
                 initialCore={createBetrayalCharacterSelectCore(['0', '1', '2'])}
@@ -2116,28 +2115,14 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-scenario-confirmation-count')).toHaveTextContent('先选探索者');
 
         fireEvent.click(screen.getByTestId('betrayal-character-scenario-button'));
-        expect(screen.getByTestId('betrayal-scenario-candidate-count')).toHaveTextContent('7 张候选');
+        expect(screen.getByTestId('betrayal-scenario-candidate-count')).toHaveTextContent('1 张候选');
         expect(screen.getByTestId('betrayal-scenario-dialog-confirmation-count')).toHaveTextContent('先选探索者');
         const candidateListElement = screen.getByTestId('betrayal-scenario-candidate-list');
         const candidateList = within(candidateListElement);
-        expect(candidateList.getAllByRole('button')).toHaveLength(7);
+        expect(candidateList.getAllByRole('button')).toHaveLength(1);
         expect(candidateList.getByTestId('betrayal-scenario-option-mummy-rampage')).toHaveTextContent('木乃伊横行');
         expect(candidateList.getByTestId('betrayal-scenario-option-mummy-rampage')).toHaveTextContent('当前提议');
         expect(candidateList.getByTestId('betrayal-scenario-option-mummy-rampage')).toHaveAttribute('data-scenario-card-status', 'implemented');
-        expect(candidateList.getByTestId('betrayal-scenario-option-crimson-jack-returns')).toHaveTextContent('赤红杰克归来');
-        expect(candidateList.getByTestId('betrayal-scenario-option-crimson-jack-returns')).toHaveTextContent('暂不可选');
-        expect(candidateList.getByTestId('betrayal-scenario-option-crimson-jack-returns')).toHaveAttribute('data-scenario-card-status', 'contract-pending');
-        expect(candidateList.getByTestId('betrayal-scenario-option-friends-forever')).toHaveTextContent('永远的朋友');
-        expect(candidateList.getByTestId('betrayal-scenario-option-friends-forever')).toHaveTextContent('暂不可选');
-        expect(candidateList.getByTestId('betrayal-scenario-option-friends-forever')).toHaveAttribute('data-scenario-card-status', 'contract-pending');
-        expect(candidateList.getByTestId('betrayal-scenario-option-blood-from-a-stone')).toHaveTextContent('顽石之血');
-        expect(candidateList.getByTestId('betrayal-scenario-option-blood-from-a-stone')).toHaveTextContent('可开局');
-        expect(candidateList.getByTestId('betrayal-scenario-option-blood-from-a-stone')).toHaveAttribute('data-scenario-card-status', 'runtime-supported');
-        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveTextContent('镜中回望');
-        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveTextContent('事件触发');
-        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveAttribute('data-scenario-card-status', 'runtime-supported');
-        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toBeDisabled();
-        expect(candidateList.getByTestId('betrayal-scenario-option-friends-forever')).toBeDisabled();
         expect(candidateListElement).not.toHaveTextContent(/待接入|运行时|合同|runtime|contract/i);
         expect(screen.getByTestId('betrayal-scenario-select-current')).toBeDisabled();
         fireEvent.click(screen.getByTestId('betrayal-scenario-dialog-close'));
@@ -2151,28 +2136,10 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-scenario-confirmation-count')).toHaveTextContent('剧本确认 0/1');
 
         fireEvent.click(screen.getByTestId('betrayal-character-scenario-button'));
-        fireEvent.click(screen.getByTestId('betrayal-scenario-option-friends-forever'));
         fireEvent.click(screen.getByTestId('betrayal-scenario-select-current'));
         expect(screen.getByTestId('betrayal-character-scenario-button')).toHaveTextContent('木乃伊横行');
         expect(screen.getByTestId('betrayal-character-scenario-button')).toHaveTextContent('已确认');
         expect(screen.getByTestId('betrayal-scenario-confirmation-count')).toHaveTextContent('剧本确认 1/1');
-        expect(screen.getByTestId('betrayal-character-confirm')).toBeDisabled();
-        expect(screen.getByTestId('betrayal-character-confirm')).toHaveTextContent('已确认');
-
-        fireEvent.click(screen.getByTestId('betrayal-character-scenario-button'));
-        fireEvent.click(screen.getByTestId('betrayal-scenario-option-blood-from-a-stone'));
-        expect(screen.getByTestId('betrayal-scenario-detail-toggle')).not.toBeDisabled();
-        fireEvent.click(screen.getByTestId('betrayal-scenario-detail-toggle'));
-        expect(screen.queryByTestId('betrayal-scenario-opening-cinematic')).not.toBeInTheDocument();
-        expect(screen.getByTestId('betrayal-scenario-reader-dialog')).not.toHaveTextContent('赤红杰克');
-        const bloodFromStoneBook = screen.getByTestId('betrayal-scenario-book');
-        expect(bloodFromStoneBook).not.toHaveTextContent('顽石之血');
-        expect(bloodFromStoneBook).toHaveTextContent('石像小天使');
-        expect(bloodFromStoneBook).not.toHaveTextContent(/运行时|合同|补齐清单|赤红杰克/);
-        expect(screen.queryByTestId('betrayal-scenario-book-section-setup')).not.toBeInTheDocument();
-        fireEvent.click(screen.getByTestId('betrayal-scenario-reader-close'));
-        fireEvent.click(screen.getByTestId('betrayal-scenario-select-current'));
-        expect(screen.getByTestId('betrayal-character-scenario-button')).toHaveTextContent('顽石之血');
         expect(screen.getByTestId('betrayal-character-confirm')).toBeDisabled();
         expect(screen.getByTestId('betrayal-character-confirm')).toHaveTextContent('已确认');
 

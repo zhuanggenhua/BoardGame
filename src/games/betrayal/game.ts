@@ -288,7 +288,7 @@ import {
     resolveRoomBlessingExtraDice,
 } from './traitRollModel';
 import {
-    BETRAYAL_SCENARIO_CARD_IDS,
+    OPENING_SCENARIO_CARDS,
     BETRAYAL_DISCOVERY_POOLS,
     BETRAYAL_EXPLORER_CATALOG,
     BETRAYAL_SCENARIO_CONFIGS,
@@ -1609,7 +1609,7 @@ function makeBaseCore(
 
     return syncCurrentExplorerProjection({
         scenarioId,
-        scenarioCandidateIds: [...BETRAYAL_SCENARIO_CARD_IDS],
+        scenarioCandidateIds: [...OPENING_SCENARIO_CARDS],
         proposedScenarioCardId: DEFAULT_BETRAYAL_SCENARIO_CARD_ID,
         scenarioCardConfirmations: {},
         phase,
@@ -3317,6 +3317,7 @@ function validateCommand(state: MatchState<BetrayalCore>, command: BetrayalComma
             if (!isBetrayalScenarioCardId(command.payload.candidateId)) {
                 return { valid: false, error: '未知剧本卡。' };
             }
+            if (!OPENING_SCENARIO_CARDS.includes(command.payload.candidateId)) return { valid: false, error: '这个剧本暂不可选。' };
             if (!core.scenarioCandidateIds.includes(command.payload.candidateId)) {
                 return { valid: false, error: '该剧本卡不在本局候选池。' };
             }
@@ -3328,6 +3329,7 @@ function validateCommand(state: MatchState<BetrayalCore>, command: BetrayalComma
             if (!core.selectedExplorerByPlayerId[command.playerId]) {
                 return { valid: false, error: '请先选择探索者。' };
             }
+            if (!OPENING_SCENARIO_CARDS.includes(core.proposedScenarioCardId)) return { valid: false, error: '这个剧本暂不可选。' };
             if (!core.scenarioCandidateIds.includes(core.proposedScenarioCardId)) {
                 return { valid: false, error: '当前剧本卡不在本局候选池。' };
             }
@@ -3357,7 +3359,8 @@ function validateCommand(state: MatchState<BetrayalCore>, command: BetrayalComma
                     return { valid: false, error: '请先确认当前剧本卡。' };
                 }
                 const implementedScenarioId = resolveImplementedScenarioIdForCard(core.proposedScenarioCardId);
-                if (!implementedScenarioId) {
+                if (!implementedScenarioId || !OPENING_SCENARIO_CARDS.includes(core.proposedScenarioCardId)
+                    || !core.scenarioCandidateIds.includes(core.proposedScenarioCardId)) {
                     return { valid: false, error: '这个剧本现在不能开始。' };
                 }
                 if (command.payload.scenarioId && command.payload.scenarioId !== implementedScenarioId) {

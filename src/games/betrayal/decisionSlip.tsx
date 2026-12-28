@@ -18,7 +18,7 @@ export function DecisionSlip({ item, exchange, onInspect, onCancel }: Props) {
         <div className="house-offer" aria-live="polite">
           {item && !exchange.committed ? (
             <button type="button" onClick={() => onInspect(item.id)} data-testid="betrayal-read-held-card">
-              <small>{t("study.inspect")}</small>{exchange.give || item.name}
+              <small>{t("study.give")}</small>{exchange.give || item.name}<small>{t("study.inspect")}</small>
             </button>
           ) : <span><small>{t("study.give")}</small>{exchange.give || "—"}</span>}
           <strong>{exchange.partner || t("study.partner")}</strong>

@@ -83,6 +83,10 @@ export async function selectFaction(page: Page, factionSelector: number | string
     // 1. 先点击派系卡，展开左侧详情面板；确认按钮只有在面板里才会渲染。
     if (typeof factionSelector === 'string') {
         const factionCard = page.getByTestId(`faction-option-${factionSelector}`);
+        // 虚拟列表只挂载当前窗口。通过正式搜索定位远端派系，也替换上一轮的筛选条件。
+        if (!await factionCard.isVisible()) {
+            await page.getByTestId('faction-search-input').fill(factionSelector);
+        }
         await expect(factionCard).toBeVisible({ timeout: 10000 });
         await factionCard.click();
     } else {

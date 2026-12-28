@@ -812,7 +812,9 @@ export function resolveAbilityRuntimePrompt(
         return undefined;
     }
     const marker = interactionData!.runtimePrompt as AbilityRuntimePromptMarker;
-    const handler = getAbilityRuntimePromptHandler(marker.sourceId);
+    // 由程序挂起的选择必须交回原程序恢复上下文。旧派系处理器只读 continuationContext。
+    const handler = (marker.continuation && promptRegistry.get(marker.sourceId))
+        ?? getAbilityRuntimePromptHandler(marker.sourceId);
     if (!handler) {
         throw new Error(`SmashUp runtime prompt 缺少处理器: ${marker.sourceId}`);
     }

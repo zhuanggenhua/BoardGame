@@ -6,6 +6,7 @@ import { getEffectiveBreakpoint, getEffectivePower } from '../../domain/ongoingM
 import { maybeResolveReactionQueue } from '../../domain/reactionQueue';
 import { getCardDef } from '../../data/cards';
 import { validate } from '../../domain/commands';
+import { createSmashUpEventSystem } from '../../domain/systems';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
 import { resolveMinionUiPlayPlan } from '../../ui/resolveMinionUiPlayPlan';
 import {
@@ -118,9 +119,16 @@ describe('迪士尼四派系代表性玩法行为', () => {
             '0': makePlayer('0', { hand: [makeCard('christmas', christmas, 'action', '0'), own] }),
             '1': makePlayer('1', { hand: [borrowed, minion] }),
         } });
-        const played = runCommand(makeMatchState(core), {
+        const opened = runCommand(makeMatchState(core), {
             type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'christmas' }, timestamp: 1000,
         }, FIXED_RANDOM);
+        expect(opened.success, opened.error).toBe(true);
+        expect(opened.events.some(event => event.type === SU_EVENTS.REVEAL_HAND)).toBe(false);
+        const target = getSimpleChoicePrompt(opened.finalState, `${christmas}_choose_player`);
+        expect(target.playerId).toBe('0');
+        expect(getPromptOptions(target).map(option => option.value?.targetPlayerId)).toEqual(['1']);
+        const played = respondToPromptOption(opened.finalState,
+            option => option.value?.targetPlayerId === '1', '选择要查看手牌的对手', '0', FIXED_RANDOM);
         expect(played.success, played.error).toBe(true);
         expect(played.events).toContainEqual(expect.objectContaining({
             type: SU_EVENTS.REVEAL_HAND,
@@ -128,6 +136,13 @@ describe('迪士尼四派系代表性玩法行为', () => {
                 { uid: borrowed.uid, defId: borrowed.defId }, { uid: minion.uid, defId: minion.defId },
             ] }),
         }));
+        const projectedReveal = (viewer: string) => createSmashUpEventSystem().playerView!(played.finalState, viewer)
+            .eventStream?.entries.find(entry => entry.event.type === SU_EVENTS.REVEAL_HAND)?.event.payload;
+        expect(projectedReveal('0')).toMatchObject({ cards: [
+            { uid: borrowed.uid, defId: borrowed.defId }, { uid: minion.uid, defId: minion.defId },
+        ] });
+        expect(projectedReveal('1')).toMatchObject({ cards: [] });
+        expect(projectedReveal('2')).toMatchObject({ cards: [] });
         const prompt = getSimpleChoicePrompt(played.finalState, 'smashup_immediate_extra_action');
         expect(getPromptOptions(prompt).map(option => option.value?.cardUid).filter(Boolean)).toEqual(['own', 'borrowed']);
         const resolved = respondToPromptOption(played.finalState, option =>

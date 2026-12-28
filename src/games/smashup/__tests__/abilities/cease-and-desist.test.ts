@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { getEffectivePower, getOngoingPowerModifierDetails } from '../../domain/ongoingModifiers';
 import { isMinionProtected } from '../../domain/ongoingEffects';
@@ -1299,11 +1299,20 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
             now: 100,
         });
         expect(noMoonQueued?.payload.triggers[0].sourceDefId).toBe('base_no_moon');
-        const noMoonResolved = maybeResolveReactionQueue(
-            makeMatchState({ ...scoringCore, triggerQueue: noMoonQueued!.payload.triggers } as any),
-            FIXED_RANDOM,
-            100,
-        );
+        const warnings = vi.spyOn(console, 'warn');
+        const noMoonResolved = (() => {
+            try {
+                const result = maybeResolveReactionQueue(
+                    makeMatchState({ ...scoringCore, triggerQueue: noMoonQueued!.payload.triggers } as any),
+                    FIXED_RANDOM,
+                    100,
+                );
+                expect(warnings.mock.calls.filter(([message]) => String(message).includes('[BASE_REPLACED]'))).toEqual([]);
+                return result;
+            } finally {
+                warnings.mockRestore();
+            }
+        })();
         expect(noMoonResolved?.events.some(event =>
             event.type === SU_EVENTS.BASE_REPLACED
             && (event as any).payload.oldBaseDefId === 'base_neutral_space',
@@ -1314,7 +1323,8 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
         const afterNoMoon = applyEvents(scoringCore, replacementEvents);
         expect(afterNoMoon.bases.map(base => base.defId)).toEqual(['base_no_moon', 'base_uss_undertaking', 'base_unicrave']);
         expect(afterNoMoon.players['1'].discard.some(card => card.uid === 'neutral-target')).toBe(true);
-        expect(afterNoMoon.baseDiscard).toContain('base_neutral_space');
+        expect(afterNoMoon.baseDiscard).toEqual(['base_neutral_space']);
+        expect(afterNoMoon.baseDeck).toEqual(['base_changing_room']);
 
         const unicraveQueued = collectBaseAbilityTriggers({
             core: scoringCore,

@@ -166,6 +166,11 @@ npm run audit:evidence:selfcheck -- <本 evidence 文件>
 
 ## 8. 共享流程审计与引用复用
 
+交互与效果分列，按[交互排审](description-to-implementation-audit.md#45-按交互排审)统计。
+
+| 交互合同 | 对象引用 | 操作与交接证据 | 绑定差异 | 效果及清理证据 | 未解析项 |
+| --- | --- | --- | --- | --- | --- |
+
 共享流程、代表链和配置差异的判定规则只以 [`description-to-implementation-audit.md`](description-to-implementation-audit.md) 为准。本节只提供 evidence 填写格式。
 
 | sharedFlowId | 流程职责 | 一次性审计证据 | 流程不变量 | 允许配置差异 | 失效影响面 |

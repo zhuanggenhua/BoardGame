@@ -133,14 +133,10 @@ test.describe("山屋惊魂基本流程", () => {
     await expect(characterDetailScroll).toHaveClass(/overflow-y-auto/);
     await expect(characterDetailScroll).toHaveClass(/overflow-x-hidden/);
     await expect(page.getByTestId("betrayal-character-confirm")).toHaveText(
-      /确认/,
+      /进入洋馆/,
     );
     await saveScreenshot(page, CHARACTER_CONFIRM_SCREENSHOT);
 
-    await page.getByTestId("betrayal-character-confirm").click();
-    await expect(page.getByTestId("betrayal-character-confirm")).toHaveText(
-      /确认此剧本卡/,
-    );
     await expect(
       page.getByTestId("betrayal-character-scenario-button"),
     ).toContainText("木乃伊横行");
@@ -150,16 +146,10 @@ test.describe("山屋惊魂基本流程", () => {
     ).toBeVisible();
     await expect(
       page.getByTestId("betrayal-scenario-candidate-list").locator("button"),
-    ).toHaveCount(7);
+    ).toHaveCount(1);
     await expect(
       page.getByTestId("betrayal-scenario-option-mummy-rampage"),
     ).toContainText("木乃伊横行");
-    await expect(
-      page.getByTestId("betrayal-scenario-option-crimson-jack-returns"),
-    ).toContainText("暂不可选");
-    await expect(
-      page.getByTestId("betrayal-scenario-option-friends-forever"),
-    ).toContainText("暂不可选");
     await expect(
       page.getByTestId("betrayal-scenario-detail-toggle"),
     ).toContainText("阅读完整剧本");
@@ -316,19 +306,12 @@ test.describe("山屋惊魂基本流程", () => {
     await expect(scenarioSelectDialog).toBeHidden({ timeout: 5000 });
     const characterConfirm = page.getByTestId("betrayal-character-confirm");
     await expect(characterConfirm).toBeVisible({ timeout: 10000 });
-    await expect(characterConfirm).toHaveText(/确认此剧本卡/);
+    await expect(characterConfirm).toHaveText(/进入洋馆/);
     await characterConfirm.click();
 
     const startScenarioOpeningStage = page.getByTestId(
       "betrayal-start-scenario-opening-stage",
     );
-    const startedAfterScenarioConfirmation = await startScenarioOpeningStage
-      .isVisible({ timeout: 2000 })
-      .catch(() => false);
-    if (!startedAfterScenarioConfirmation) {
-      await expect(characterConfirm).toHaveText(/开始剧本/);
-      await characterConfirm.click();
-    }
     await expect(startScenarioOpeningStage).toBeVisible({ timeout: 30000 });
     await expect(
       page.getByTestId("betrayal-start-scenario-opening-cinematic"),
@@ -613,10 +596,6 @@ test.describe("山屋惊魂基本流程", () => {
     ).toBeInViewport();
     await saveScreenshot(page, MOBILE_CHARACTER_DETAIL_SCROLLED_SCREENSHOT);
 
-    await page.getByTestId("betrayal-character-confirm").click();
-    await expect(page.getByTestId("betrayal-character-confirm")).toHaveText(
-      /确认此剧本卡/,
-    );
     await expect(
       page.getByTestId("betrayal-character-scenario-button"),
     ).toContainText("木乃伊横行");
@@ -626,13 +605,10 @@ test.describe("山屋惊魂基本流程", () => {
     ).toBeVisible();
     await expect(
       page.getByTestId("betrayal-scenario-candidate-list").locator("button"),
-    ).toHaveCount(7);
+    ).toHaveCount(1);
     await expect(
       page.getByTestId("betrayal-scenario-option-mummy-rampage"),
     ).toContainText("木乃伊横行");
-    await expect(
-      page.getByTestId("betrayal-scenario-option-crimson-jack-returns"),
-    ).toContainText("暂不可选");
     await expect(
       page.getByTestId("betrayal-scenario-detail-toggle"),
     ).toContainText("阅读完整剧本");
@@ -690,7 +666,7 @@ test.describe("山屋惊魂基本流程", () => {
     ).toBeGreaterThanOrEqual(16);
     for (const [label, target] of [
       ["阅读完整剧本", page.getByTestId("betrayal-scenario-detail-toggle")],
-      ["确认此剧本卡", page.getByTestId("betrayal-scenario-select-current")],
+      ["进入洋馆", page.getByTestId("betrayal-scenario-select-current")],
       ["关闭剧本选择", page.getByTestId("betrayal-scenario-dialog-close")],
     ] as const) {
       await expect(target).toBeInViewport({ratio: 0.98});
@@ -901,18 +877,11 @@ test.describe("山屋惊魂基本流程", () => {
     const mobileCharacterConfirm = page.getByTestId(
       "betrayal-character-confirm",
     );
-    await expect(mobileCharacterConfirm).toHaveText(/确认此剧本卡/);
+    await expect(mobileCharacterConfirm).toHaveText(/进入洋馆/);
     await mobileCharacterConfirm.click();
     const mobileStartOpeningStage = page.getByTestId(
       "betrayal-start-scenario-opening-stage",
     );
-    const startedAfterMobileScenarioConfirmation = await mobileStartOpeningStage
-      .isVisible({ timeout: 2000 })
-      .catch(() => false);
-    if (!startedAfterMobileScenarioConfirmation) {
-      await expect(mobileCharacterConfirm).toHaveText(/开始剧本/);
-      await mobileCharacterConfirm.click();
-    }
     await expect(mobileStartOpeningStage).toBeVisible({ timeout: 30000 });
     const mobileContinue = page.getByTestId(
       "betrayal-start-scenario-opening-continue",

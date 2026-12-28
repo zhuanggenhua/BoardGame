@@ -521,6 +521,7 @@
     "notYourObject": "这不是你控制的对象。",
     "invalidTargetObject": "这个目标对象无效。",
     "spellSchoolLineNotAllowed": "这个施法点不允许该学派的法术。",
+    "objectSpellRestriction": "{{sourceName}}不能准备「{{spellName}}」（{{spellType}}）。{{reason}} 卡牌原文「{{rulesText}}」",
     "spellTypeNotAllowed": "这个来源不能准备该类别的法术。",
     "spellLevelNotAllowed": "这张法术的等级超过了这个来源的上限。",
     "spellTypeLineNotAllowed": "这张牌的类型不符合这个来源的要求。",

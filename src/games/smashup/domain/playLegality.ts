@@ -88,6 +88,13 @@ function validateMegaAttackTarget(
     return { valid: true };
 }
 
+// 只有入侵两版共用先选后过滤的移动流程。审计直接使用同一判定。
+export function getActionMinionTargetRule(defId: string) {
+    if (matchesDefId(defId, 'alien_invasion')) return 'alien_invasion';
+    if (defId === 'extramorphs_head_grabber' || defId === 'mega_troopers_mega_attack') return defId;
+    return undefined;
+}
+
 function validateActionMinionTargetProtection(
     core: SmashUpCore,
     playerId: string,
@@ -96,7 +103,7 @@ function validateActionMinionTargetProtection(
     targetMinion: SmashUpCore['bases'][number]['minions'][number],
 ): ValidationResult {
     // 入侵的直点只用于进入交互；具体随从由后续选项过滤并验证。
-    if (defId === 'alien_invasion') {
+    if (getActionMinionTargetRule(defId) === 'alien_invasion') {
         return { valid: true };
     }
     const blockInfo = getMinionTargetBlockInfo(core, targetMinion, baseIndex, {
@@ -104,7 +111,7 @@ function validateActionMinionTargetProtection(
         actionProtectionSourcePlayerId: playerId,
         sourceDefId: defId,
         sourceKind: 'action',
-        effectType: defId === 'mega_troopers_mega_attack' ? 'destroy' : 'affect',
+        effectType: getActionMinionTargetRule(defId) === 'mega_troopers_mega_attack' ? 'destroy' : 'affect',
         respectActionProtection: true,
         mode: 'preview',
     });
@@ -383,10 +390,10 @@ export function validateActionPlaySemantics(
             targetMinion,
         );
         if (!targetProtection.valid) return targetProtection;
-        if (params.defId === 'extramorphs_head_grabber' && getEffectivePower(core, targetMinion, targetBaseIndex) > 3) {
+        if (getActionMinionTargetRule(params.defId) === 'extramorphs_head_grabber' && getEffectivePower(core, targetMinion, targetBaseIndex) > 3) {
             return { valid: false, error: '抱头虫只能打到当前力量≤3的佣兵' };
         }
-        if (params.defId === 'mega_troopers_mega_attack') {
+        if (getActionMinionTargetRule(params.defId) === 'mega_troopers_mega_attack') {
             const targetValidation = validateMegaAttackTarget(core, playerId, targetBaseIndex, params.targetMinionUid);
             if (!targetValidation.valid) return targetValidation;
         }
@@ -440,7 +447,7 @@ export function validateActionPlaySemantics(
                 targetMinion,
             );
             if (!targetProtection.valid) return targetProtection;
-            if (params.defId === 'extramorphs_head_grabber' && getEffectivePower(core, targetMinion, targetBaseIndex) > 3) {
+            if (getActionMinionTargetRule(params.defId) === 'extramorphs_head_grabber' && getEffectivePower(core, targetMinion, targetBaseIndex) > 3) {
                 return { valid: false, error: '抱头虫只能打到当前力量≤3的佣兵' };
             }
         } else if (params.targetMinionUid !== undefined) {

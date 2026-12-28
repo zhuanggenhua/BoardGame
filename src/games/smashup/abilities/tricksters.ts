@@ -871,12 +871,13 @@ const tricksterBlockThePathPodPromptProgram = createPromptProgram<TricksterBlock
         buildBlockThePathPodCombos(context.matchState.core, context.playerId).map((combo, index) => ({
             id: `combo-${index}`,
             label: combo.label,
+            displayMode: 'button' as const,
             value: { blocked: combo.blocked },
         })) as any[],
         {
             sourceId: 'trickster_block_the_path_pod',
             titleKey: 'ui.trickster_block_the_path_pod_title',
-            targetType: 'option',
+            targetType: 'button', buttonIntent: 'mode',
             autoCancelOption: true,
         },
     ),
@@ -914,7 +915,7 @@ const tricksterFlameTrapPodBreakpointPromptProgram = createPromptProgram<Trickst
         {
             sourceId: 'trickster_flame_trap_pod_bp',
             titleKey: 'ui.trickster_flame_trap_pod_bp_title',
-            targetType: 'option',
+            targetType: 'button', buttonIntent: 'mode',
             autoCancelOption: false,
         },
     ),

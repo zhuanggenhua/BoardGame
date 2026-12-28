@@ -16,9 +16,9 @@ export function queueActionReturnToHandPrompt(state: MatchState<SmashUpCore>, ev
     const actionName = getCardDef(defId)?.name ?? defId;
     return queueInteraction(state, createSimpleChoice(id, playerId, `无限循环：是否将${actionName}收入手牌？`, [
         { id: 'return', label: '收入手牌', labelKey: 'ui.geeks_non_infinite_loop_return_option',
-            value: { returnToHand: true, cardUid, defId, ownerId, reason } },
+            displayMode: 'button', value: { returnToHand: true, cardUid, defId, ownerId, reason } },
         { id: 'leave', label: '留在原处', labelKey: 'ui.geeks_non_infinite_loop_leave_option',
-            value: { returnToHand: false, cardUid, defId, ownerId, reason } },
-    ], { sourceId: 'geeks_non_infinite_loop_return', autoResolveIfSingle: false,
+            displayMode: 'button', value: { returnToHand: false, cardUid, defId, ownerId, reason } },
+    ], { sourceId: 'geeks_non_infinite_loop_return', targetType: 'button', buttonIntent: 'known-card-action', autoResolveIfSingle: false,
         titleKey: 'ui.geeks_non_infinite_loop_return_title', titleParams: { actionName } }));
 }

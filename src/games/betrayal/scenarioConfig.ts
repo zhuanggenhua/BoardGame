@@ -626,6 +626,8 @@ export const BETRAYAL_SCENARIO_CARD_IDS = BETRAYAL_SCENARIO_CARD_CANDIDATES
     .map((candidate) => candidate.id);
 
 export const DEFAULT_BETRAYAL_SCENARIO_CARD_ID: BetrayalScenarioCardId = 'mummy-rampage';
+// Other entries remain available to event-triggered haunts and saved games.
+export const OPENING_SCENARIO_CARDS: readonly BetrayalScenarioCardId[] = [DEFAULT_BETRAYAL_SCENARIO_CARD_ID];
 
 const BETRAYAL_SCENARIO_CARD_BY_ID = new Map<BetrayalScenarioCardId, BetrayalScenarioCardCandidate>(
     BETRAYAL_SCENARIO_CARD_CANDIDATES.map((candidate) => [candidate.id, candidate]),

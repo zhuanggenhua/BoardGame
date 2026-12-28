@@ -263,6 +263,8 @@ export interface ActionCardDef {
     ongoingTarget?: 'base' | 'minion';
     /** 持续行动卡的通用生命周期；由运行时按来源实例 UID 执行。 */
     lifecycle?: OngoingCardLifecycle;
+    /** 附着行动离场时对仍在场的宿主执行，场内移动不触发。 */
+    onAttachmentLeavePlay?: 'returnControlToOwner';
     /**
      * ongoing 行动卡的打出约束（数据驱动）。
      * @see PlayConstraint

@@ -73,26 +73,26 @@ function extractBooleanLiteral(expr: ts.Expression | undefined): boolean | undef
     return undefined;
 }
 
-function findNearestVariableDeclaration(
+// 从引用点沿词法作用域向上查找。不能读取兄弟函数的同名变量或穿透参数遮蔽。
+export function findNearestVariableDeclaration(
     sourceFile: ts.SourceFile,
     referenceNode: ts.Node,
-    name: string
+    name: string,
 ): ts.VariableDeclaration | undefined {
-    let best: ts.VariableDeclaration | undefined;
-    const referencePos = referenceNode.getStart(sourceFile);
-
-    const visit = (node: ts.Node) => {
-        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name) {
-            const start = node.getStart(sourceFile);
-            if (start < referencePos && (!best || start > best.getStart(sourceFile))) {
-                best = node;
+    const pos = referenceNode.getStart(sourceFile);
+    for (let scope: ts.Node | undefined = referenceNode.parent; scope; scope = scope.parent) {
+        if (ts.isFunctionLike(scope) && scope.parameters.some(param => ts.isIdentifier(param.name)
+            && param.name.text === name)) return undefined;
+        if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+        for (const statement of scope.statements) {
+            if (!ts.isVariableStatement(statement)) continue;
+            for (const declaration of statement.declarationList.declarations) {
+                if (!ts.isIdentifier(declaration.name) || declaration.name.text !== name) continue;
+                return declaration.end <= pos ? declaration : undefined;
             }
         }
-        ts.forEachChild(node, visit);
-    };
-
-    visit(sourceFile);
-    return best;
+    }
+    return undefined;
 }
 
 function findEnclosingStatement(node: ts.Node): ts.Statement | undefined {

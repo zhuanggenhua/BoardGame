@@ -4,6 +4,7 @@ import { BookOpen, ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react"
 import { HudPortal } from "../../core";
 import { createPrologue } from "./manor/prologueShot";
 import "./manor/prologue.css";
+import { MummyProjection } from "./MummyProjection";
 
 type Props = {
   label: string;
@@ -26,9 +27,15 @@ export function narrationCues(text: string) {
   return cues.filter(line => line.trim().length);
 }
 
-export function StoryProjection({label,text,egypt,actionSlot,testId}: {
+type ProjectionProps = {
   label:string; text:string; egypt:boolean; actionSlot:React.ReactNode; testId:string;
-}) {
+};
+
+export function StoryProjection(props: ProjectionProps) {
+  return props.egypt ? <MummyProjection {...props}/> : <ClockProjection {...props}/>;
+}
+
+function ClockProjection({label,text,egypt,actionSlot,testId}: ProjectionProps) {
   const {t}=useTranslation("game-betrayal");
   const cues=React.useMemo(()=>narrationCues(text),[text]);
   const duration=Math.max(11600,cues.length*4300);

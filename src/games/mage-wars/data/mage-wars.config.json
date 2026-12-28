@@ -5353,7 +5353,7 @@
         "魔物",
         "standard-starting-spell"
       ],
-      "text": "再生点。限定兽王。部署阶段可召唤1个动物生物。",
+      "text": "再生点。限定兽王。在部署阶段中，巢穴可以召唤1个动物生物。",
       "assetRefs": [
         "spell-card-2218-frame",
         "spell-card-back"

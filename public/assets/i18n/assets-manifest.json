@@ -20547,15 +20547,6 @@
         }
       }
     },
-    "zh-CN/smashup/base/compressed/longzu": {
-      "variants": {
-        "webp": {
-          "sha256": "946b214749a58ce02135cb1893f46c07cb3ba1f29a0ce87eba6d77368c008438",
-          "bytes": 441940,
-          "mime": "image/webp"
-        }
-      }
-    },
     "zh-CN/smashup/base/compressed/munchkin_clerics_bases": {
       "variants": {
         "webp": {
@@ -21183,6 +21174,15 @@
           "sha256": "c7a8298d4adae34e726dfd08301959dd214639e8929b8cca0b331fee47b218ad",
           "bytes": 1729742,
           "mime": "image/webp"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/longzu": {
+      "variants": {
+        "png": {
+          "sha256": "090bbb869f292a94906cb7c45db043482b5ec05438450a7daa290105ef71cf13",
+          "bytes": 42040387,
+          "mime": "image/png"
         }
       }
     },

@@ -3046,7 +3046,7 @@ describe('stale move regression: bear cavalry interaction chains', () => {
         expect(r1.steps[0]?.success).toBe(true);
 
         const choice = getSimpleChoicePrompt(r1.finalState);
-        expect(choice.sourceId).toBe('trickster_block_the_path_pod');
+        expect(choice).toMatchObject({ sourceId: 'trickster_block_the_path_pod', targetType: 'button', buttonIntent: 'mode' });
         const comboOptions = getPromptOptions(choice).filter((o: any) => o.value?.blocked?.['1']);
         expect(comboOptions).toHaveLength(2);
 

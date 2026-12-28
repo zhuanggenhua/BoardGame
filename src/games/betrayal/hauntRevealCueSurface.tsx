@@ -38,9 +38,8 @@ export function BetrayalHauntRevealCue({
       className="betrayal-haunt-reveal-cue pointer-events-none absolute inset-x-0 top-[88px] mx-auto w-fit max-w-[calc(100%-32px)]"
       style={{ zIndex: UI_Z_INDEX.overlayRaised + 4 }}
     >
-      <div className="relative flex min-h-[44px] w-[760px] max-w-full items-center justify-between gap-3 overflow-hidden rounded-[999px] border border-[rgba(255,207,137,0.34)] bg-[rgba(32,14,12,0.88)] px-4 py-2 text-left shadow-[0_14px_34px_rgba(0,0,0,0.34),0_0_24px_rgba(181,63,44,0.16)] backdrop-blur-[8px]">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[linear-gradient(90deg,rgba(255,191,128,0),rgba(255,191,128,0.95),rgba(255,191,128,0))]" />
-        <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+      <div className="haunt-notice">
+        <div className="haunt-notice-copy">
           <span
             data-testid="betrayal-haunt-reveal-player-title"
             className="text-[14px] font-black tracking-[0.06em] text-[#fff1ca] drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]"

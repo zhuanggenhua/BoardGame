@@ -1,5 +1,7 @@
 {
   "study": {
+    "soundOn": "Unmute ambience",
+    "soundOff": "Mute ambience",
     "replay": "Replay prologue",
     "resume": "Resume",
     "pause": "Pause",
@@ -229,7 +231,7 @@
       "closeScenarioDialog": "Close",
       "scenarioOnly": "In-Match Confirmation",
       "scenarioCardsTitle": "Candidate Scenario Cards",
-      "scenarioCardsCount": "7 Candidates",
+      "scenarioCardsCount": "Available · {{count}}",
       "scenarioCardMeta": "Scenario {{card}} / trigger {{omen}}",
       "scenarioHauntNumber": "Haunt {{number}}",
       "scenarioImplemented": "Playable",

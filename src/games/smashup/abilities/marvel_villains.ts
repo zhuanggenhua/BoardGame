@@ -773,13 +773,13 @@ const villainPromptProgram: AbilityProgram<VillainPromptContext, SmashUpCore, Sm
                 context.playerId,
                 '神秘客：选择效果',
                 [
-                    { id: 'extra-base-modifier', label: '额外打出一个基地神器', labelKey: 'ui.marvel_villains_mysterio_extra_base_modifier_option', value: { mode: 'extraBaseModifier' as const } },
-                    { id: 'draw', label: '抽一张牌', labelKey: 'ui.marvel_villains_mysterio_draw_option', value: { mode: 'draw' as const } },
+                    { id: 'extra-base-modifier', label: '额外打出一个基地神器', labelKey: 'ui.marvel_villains_mysterio_extra_base_modifier_option', value: { mode: 'extraBaseModifier' as const }, displayMode: 'button' as const },
+                    { id: 'draw', label: '抽一张牌', labelKey: 'ui.marvel_villains_mysterio_draw_option', value: { mode: 'draw' as const }, displayMode: 'button' as const },
                 ],
                 {
                     sourceId: 'marvel_villains_mysterio_choice_prompt',
                     titleKey: 'ui.marvel_villains_mysterio_choice_title',
-                    targetType: 'none',
+                    targetType: 'button', buttonIntent: 'mode',
                     responseValidationMode: 'live',
                     autoResolveIfSingle: false,
                 },

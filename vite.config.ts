@@ -24,6 +24,7 @@ import { loadDevRuntimePorts } from './scripts/infra/dev-port-runtime.js'
 import { readyCheckPlugin } from './vite-plugins/ready-check.ts'
 import { e2eSourceIdentityPlugin } from './vite-plugins/e2e-source-identity.mjs'
 import { localPreviewPublicPlugin } from './vite-plugins/local-preview-public.mjs'
+import { webPublicFilesPlugin } from './vite-plugins/web-public-files.mjs'
 import { preloadRecoveryBootstrapPlugin } from './vite-plugins/preload-recovery-bootstrap.mjs'
 
 const configDir = path.dirname(fileURLToPath(import.meta.url))
@@ -710,6 +711,7 @@ export default defineConfig(({ mode }) => {
       'globalThis.__APP_RELEASE_CHANNEL__': JSON.stringify(appReleaseChannel),
     },
     plugins: [
+      webPublicFilesPlugin(configDir),
       localPreviewPublicPlugin(configDir),
       preloadRecoveryBootstrapPlugin(),
       e2eSourceIdentityPlugin(Boolean(process.env.PW_RUNTIME_SCOPE || process.env.PW_E2E_SESSION_ID)),

@@ -84,7 +84,7 @@ function collectStringConstants(root: ts.Node): Map<string, string> {
     return constants;
 }
 
-function extractStringLiteral(
+export function extractStringLiteral(
     expr: ts.Expression | undefined,
     constants?: Map<string, string>,
 ): string | null {
@@ -127,7 +127,7 @@ function unwrapExpression(expr: ts.Expression | undefined): ts.Expression | unde
     return current;
 }
 
-function extractSourceIdFromConfigObject(
+export function extractSourceIdFromConfigObject(
     expr: ts.Expression | undefined,
     constants?: Map<string, string>,
 ): string | null {
@@ -230,6 +230,14 @@ function collectChoiceSourceIds(
                 ?? extractSourceIdFromConfigObject(sourceArg, constants);
             if (sourceId) {
                 ids.add(sourceId);
+            } else if (sourceArg && ts.isObjectLiteralExpression(sourceArg)
+                && sourceArg.properties.some(prop => ts.isPropertyAssignment(prop)
+                    && getPropertyName(prop.name) === 'sourceId' && prop.initializer.getText(sourceFile) === 'context.sourceId')
+                && ts.findAncestor(node, parent => ts.isCallExpression(parent)
+                    && getCallIdentifierName(parent) === 'createPromptProgram'
+                    && extractSourceIdFromConfigObject(parent.arguments[0], constants) === 'smashup_branching_choice')) {
+                // context.sourceId 用于分支执行器，外层 program 的 sourceId 才是运行时恢复入口。
+                ids.add('smashup_branching_choice');
             } else {
                 // 允许 helper 通过形参传递 sourceId（由调用点静态提取）
                 if (
@@ -486,7 +494,9 @@ function handlerSourceIds(call: ts.CallExpression, source: ts.SourceFile, consta
     return ids.every((id): id is string => !!id) ? ids : [];
 }
 
-export function collectSmashupInteractionAuditAuto(): InteractionAuditAutoResult {
+export function collectSmashupInteractionAuditAuto(
+    inspectFile?: (file: ts.SourceFile, constants: Map<string, string>) => void,
+): InteractionAuditAutoResult {
     const files = listImplementationTsFiles(SMASHUP_DIR);
     const warnings: InteractionAuditExtractionWarning[] = [];
 
@@ -499,6 +509,7 @@ export function collectSmashupInteractionAuditAuto(): InteractionAuditAutoResult
         const content = fs.readFileSync(filePath, 'utf-8');
         const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
         const constants = collectStringConstants(sourceFile);
+        inspectFile?.(sourceFile, constants);
         for (const id of collectLocalPromptArguments(sourceFile, constants)) allSourceIds.add(id);
 
         // 1) 全局提取 createSimpleChoice sourceId（作为审计输入源）
@@ -517,6 +528,20 @@ export function collectSmashupInteractionAuditAuto(): InteractionAuditAutoResult
 
         // 2) 提取 handler 链：registerInteractionHandler(sourceId, handlerFn)
         const visit = (node: ts.Node) => {
+            if (ts.isCallExpression(node) && getCallIdentifierName(node) === 'createPromptProgram') {
+                const config = unwrapExpression(node.arguments[0]);
+                const id = extractSourceIdFromConfigObject(config, constants);
+                if (id && config && ts.isObjectLiteralExpression(config)) {
+                    const resolve = config.properties.find(prop =>
+                        prop.name && getPropertyName(prop.name) === 'onResolve');
+                    if (resolve) {
+                        const next = chainMap.get(id) ?? new Set<string>();
+                        for (const child of collectChoiceSourceIds(resolve, sourceFile, warnings, constants)) next.add(child);
+                        for (const child of collectDeclaredSourceIds(resolve, constants)) next.add(child);
+                        chainMap.set(id, next);
+                    }
+                }
+            }
             if (!ts.isCallExpression(node) || !['registerInteractionHandler', 'registerAbilityRuntimePrompt'].includes(getCallIdentifierName(node) ?? '')) {
                 ts.forEachChild(node, visit);
                 return;

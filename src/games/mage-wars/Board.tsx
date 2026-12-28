@@ -150,6 +150,7 @@ import {
     readMageWarsCastSpellPayload,
     startsWithObjectPath,
 } from './ui/targetSelectionReadModel';
+import { getObjectSpellFailureContext } from './ui/objectSpellFailureFeedback';
 import { buildMageWarsTutorialRuntimeSyncKey } from './ui/tutorialRuntimeSyncKey';
 import { MAGE_WARS_TUTORIAL_PLAYER, MAGE_WARS_TUTORIAL_UNICORN, MAGE_WARS_TUTORIAL_WOLF } from './tutorialStart';
 import {
@@ -2220,7 +2221,7 @@ function SpellbookShelf({
     onSelectedCardIdsChange: Dispatch<SetStateAction<number[]>>;
     sourcePlan?: { choices: ReadonlyMap<number, string | null>; plannedCardId?: number; onSelect: (cardId: number) => void };
     onInspectCard?: (cardId: number, label?: string) => void;
-    onUnavailableAction?: (reason?: string) => void;
+    onUnavailableAction?: (reason?: string, cardId?: number) => void;
     tutorialStepId?: string;
     onTutorialPlanningStepComplete?: (stepId: string) => void;
     isTutorialTargetAllowed?: (targetId: string) => boolean;
@@ -2428,6 +2429,7 @@ function SpellbookShelf({
                                 copyCount === 0
                                     ? 'tooManyPreparedSpellCopies'
                                     : sourcePlan?.choices.get(entry.spellCardId) ?? 'tutorialBlocked',
+                                entry.spellCardId,
                             )}
                             onInspect={() => onInspectCard?.(
                                 entry.spellCardId,
@@ -4282,7 +4284,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     const boardTutorialHighlightTarget = boardTutorialActive
         ? (tutorialPresentation ?? boardTutorialStep)?.highlightTarget
         : undefined;
-    const showDeniedActionToast = useCallback((reason?: string, fallbackReason = 'actionUnavailable') => {
+    const showDeniedActionToast = useCallback((reason?: string, fallbackReason = 'actionUnavailable', context?: ReturnType<typeof getObjectSpellFailureContext>) => {
         const normalizedReason = reason && reason.trim() ? reason.trim() : fallbackReason;
         const isReasonKey = /^[A-Za-z0-9_.-]+$/.test(normalizedReason);
         const primaryKey = `error.${normalizedReason}`;
@@ -4296,8 +4298,9 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                     ? t(primaryKey, { defaultValue: t(fallbackKey) })
                     : t(primaryKey))
             : normalizedReason;
-        toast.warning(message, undefined, {
-            dedupeKey: `mage-wars.denied.${isReasonKey ? normalizedReason : fallbackReason}`,
+        toast.warning(context ? t('error.objectSpellRestriction', { ...context, reason: message }) : message, undefined, {
+            ...(context ? { ttlMs: 12000 } : {}),
+            dedupeKey: `mage-wars.denied.${isReasonKey ? normalizedReason : fallbackReason}.${context?.sourceName ?? ''}.${context?.spellName ?? ''}`,
         });
     }, [i18n, t, toast]);
     const showInvalidSpellTargetToast = useCallback(() => {
@@ -6071,7 +6074,9 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                                 },
                             } : undefined}
                             onInspectCard={handleInspectSpellCard}
-                            onUnavailableAction={showDeniedActionToast}
+                            onUnavailableAction={(reason, cardId) => showDeniedActionToast(reason, 'actionUnavailable',
+                                getObjectSpellFailureContext(reason, selectedObjectPlanningChoices && selectedObjectId
+                                    ? core.objects[selectedObjectId] : undefined, cardId))}
                             tutorialStepId={tutorialStep?.id}
                             onTutorialPlanningStepComplete={() => nextStep('manual')}
                             isTutorialTargetAllowed={isTutorialTargetAllowed}

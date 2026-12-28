@@ -19,7 +19,9 @@ async function clickBody(card: Locator) {
 
 test('smashup independent 木叶手选开局，双人代表态复制佐助、交换后决斗回手', async ({ browser }, testInfo) => {
     test.setTimeout(180000);
-    const match = await setupTwoPlayerMatch(browser, testInfo.project.use.baseURL as string | undefined);
+    const match = await setupTwoPlayerMatch(browser, testInfo.project.use.baseURL as string | undefined, {
+        factionSelectionTimeout: 60_000,
+    });
     if (!match) throw new Error('双人在线房间未建立');
     const { hostPage: host, guestPage: guest, matchId } = match;
     const read = async () => await getMatchState(matchId, host) as MatchState<SmashUpCore>;
@@ -57,7 +59,14 @@ test('smashup independent 木叶手选开局，双人代表态复制佐助、交
             { defId: 'base_the_mothership', minions: [s, mage], ongoingActions: [] },
             { defId: 'base_the_homeworld', minions: [], ongoingActions: [] },
         ];
-        await injectMatchState(matchId, state, host);
+        // 测试 API 要求两层都携带回合信息，按当前代表局面同步，避免重放上一阶段。
+        const phase = 'playCards';
+        const { turnOrder, currentPlayerIndex } = state.core;
+        await injectMatchState(matchId, {
+            ...state,
+            core: { ...state.core, phase },
+            sys: { ...state.sys, phase, turnOrder, currentPlayerIndex },
+        }, host);
         await expect(unit(k.uid)).toBeVisible();
         await expect(hand(battle.uid)).toBeVisible();
         await expect(guest.locator(`[data-minion-uid="${mage.uid}"]`)).toBeVisible();
@@ -72,7 +81,10 @@ test('smashup independent 木叶手选开局，双人代表态复制佐助、交
         await expect(unit(s.uid)).toHaveAttribute('data-highlighted', 'true');
         await clickBody(unit(s.uid));
         await expect.poll(async () => (await read()).core.bases[0].minions[0].uid).toBe(s.uid);
-        await expect(host.locator(`[data-base-index="1"] [data-minion-uid="${k.uid}"]`)).toBeVisible();
+        await expect.poll(async () => (await read()).core.bases[1].minions.some(m => m.uid === k.uid)).toBe(true);
+        const destination = host.getByTestId('su-battlefield-zoom-target').locator(':scope > div')
+            .filter({ has: host.getByTestId('base-zone-1') });
+        await expect(destination.locator(`[data-minion-uid="${k.uid}"]`)).toBeVisible();
         await clickBody(hand(battle.uid));
         expect((await read()).core.players['0'].hand.some(c => c.uid === battle.uid)).toBe(true);
         await clickBody(hand(battle.uid));

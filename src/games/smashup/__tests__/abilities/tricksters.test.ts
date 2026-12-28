@@ -908,6 +908,7 @@ describe('诡术师 ongoing 能力', () => {
             const prompts = getPromptsBySourceId(promptedState!, 'trickster_flame_trap_pod_bp');
             expect(prompts).toHaveLength(2);
             const [firstPrompt, secondPrompt] = prompts;
+            expect(firstPrompt.data).toMatchObject({ targetType: 'button', buttonIntent: 'mode' });
             expect(getPromptOption(firstPrompt, option => option?.value?.yes === true, 'Flame Trap POD first yes option')).toBeDefined();
             expect(getPromptOption(secondPrompt, option => option?.value?.yes === true, 'Flame Trap POD second yes option')).toBeDefined();
 

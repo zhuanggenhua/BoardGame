@@ -52,7 +52,7 @@ export function buildObjectSpellPlanningChoices(
                     : null;
             choices.set(spellCardId, deniedReason);
         }
-        if ([...choices.values()].some((reason) => reason === null)) bySource.set(object.id, choices);
+        if (choices.size > 0) bySource.set(object.id, choices);
     }
     return bySource;
 }

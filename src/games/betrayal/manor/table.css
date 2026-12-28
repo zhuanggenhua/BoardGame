@@ -1,0 +1,194 @@
+/* Match utilities share the manor's brass and slate only inside this game. */
+body:has([data-testid=betrayal-character-select-screen],[data-testid=betrayal-board]) .platform-global-fab {
+  & [data-fab-visual-id] {
+    color:#e3c495;background:#101c28;border:1px solid #bc9865;
+    box-shadow:inset 0 0 0 3px #101c28,inset 0 0 0 4px #93724e7a,0 3px 10px #0008;
+  }
+  & [data-fab-visual-id][data-fab-highlighted=true] {background:#303034;color:#ffe1a6}
+  & [data-fab-id]:is(:hover,:focus-visible) [data-fab-visual-id] {
+    background:#e7c08c;color:#171820;
+  }
+  & [data-fab-id]:focus-visible {outline-color:#f9ce8c}
+}
+
+/* Portrait rail, travel and turn cues stay at the edges of the room view. */
+[data-testid=betrayal-left-status-rail],
+[data-testid=betrayal-action-rail],
+[data-testid=betrayal-phase-chip],
+[data-testid=betrayal-inventory-section],
+[data-testid=betrayal-event-choice-panel],
+[data-testid=betrayal-discovery-panel],
+[data-testid=betrayal-damage-allocation-panel],
+[data-manor-roll],.house-report,.house-turn,.house-choice {
+  --line-gold:#cda56c88;
+  --gilt:#f0cca0;
+  --midnight:#101924;
+  --paper:#f3e4c3;
+  --engraving:linear-gradient(115deg,#24303d 0%,#101821 68%,#161c27 100%);
+  font-family:Georgia,"Songti SC",SimSun,serif;
+}
+[data-testid=betrayal-left-status-rail] [data-observed-mode=default] {
+  background:linear-gradient(100deg,#101824fa 52%,#101824d9 75%,#10182455);
+  border:none;border-left:2px solid #dbb27a;padding:10px 16px;box-shadow:none;
+}
+[data-testid=betrayal-left-status-rail] .manor-vitals {
+  background:linear-gradient(90deg,#0c111ae8 60%,#0c111a99);
+  padding:7px 4px 9px;border-top:1px solid #99754155;border-bottom:1px solid #99754155;
+}
+[data-testid=betrayal-left-status-rail] .manor-vitals strong{font:600 21px Georgia,serif}
+[data-testid=betrayal-left-status-rail] .manor-vitals span{gap:3px}
+[data-testid=betrayal-movement-snapshot]>div{
+  background:radial-gradient(ellipse at top,#263746,#101620);
+  box-shadow:inset 0 0 0 3px #101925,inset 0 0 0 4px #c6ae7659;
+}
+[data-testid=betrayal-phase-chip]{
+  color:#ecd0a1;background:linear-gradient(90deg,transparent,#0a101ce6 18% 82%,transparent);
+  border-block:1px solid;border-image:linear-gradient(90deg,transparent,#be965c,transparent) 1;
+}
+[data-testid=betrayal-phase-chip] span:last-child{font-size:17px;letter-spacing:.21em}
+[data-testid=betrayal-action-rail] button[data-tutorial-id^="betrayal-action-"]{
+  border-radius:0!important;min-height:48px;background:var(--engraving)!important;
+  font-size:16px;letter-spacing:.12em;box-shadow:inset 0 0 0 3px #101821,inset 0 0 0 4px #cda56c4a,0 6px 20px #0102048a;
+}
+[data-testid=betrayal-action-rail] button[data-tutorial-id*="attack" i]{
+  background:linear-gradient(115deg,#894736,#4a2021)!important;
+}
+[data-testid=betrayal-action-rail] button[data-tutorial-id="betrayal-action-endTurn"]{
+  background:linear-gradient(120deg,#f6d9a5,#bf8e4e)!important;color:#23190e!important;
+  box-shadow:inset 0 0 0 3px #e7bf8a,inset 0 0 0 4px #573819,0 6px 22px #03060bc9;
+}
+[data-testid=betrayal-inventory-section]:has(button) {
+  border-left:1px solid var(--line-gold);background:linear-gradient(90deg,#0b111de8,transparent);
+  padding:4px 6px 6px;
+}
+[data-testid=betrayal-inventory-section]>div:first-child>div:first-child{
+  letter-spacing:.18em;color:var(--gilt);font-size:13px;
+}
+[data-testid^=betrayal-inventory-row-]{
+  scrollbar-color:#b1915f88 transparent;scrollbar-width:thin;
+}
+[data-testid^=betrayal-inventory-row-] button[aria-pressed=true]{outline:2px solid var(--gilt);outline-offset:-2px}
+[data-testid=betrayal-inventory-group-item]:has(button) + section:has(button){border-top:1px solid #b4996850}
+.house-turn{background:linear-gradient(90deg,#0f1621e6,#263445fc 53%,#0f1621e6);border-block-color:#cda56c90}
+.house-turn [data-testid=betrayal-turn-intro-title]{color:#f2d5a3;letter-spacing:.12em}
+.house-choice,[data-testid=betrayal-trade-action-panel] .house-choice{
+  background:var(--engraving);border:1px solid var(--line-gold);
+}
+.house-choice button:enabled,.house-offer button:enabled{color:#f5d7a1}
+[data-testid=betrayal-event-choice-content]{
+  background:linear-gradient(110deg,#0b1018ed,#162230ed 65%,#0e151ff5);
+  border-block:1px solid var(--line-gold);padding:clamp(12px,2.4vh,30px);
+}
+[data-testid=betrayal-event-choice-content] button[aria-pressed=true]{
+  background:#83502c70;box-shadow:inset 3px 0 #ddb477;color:var(--paper)
+}
+[data-testid=betrayal-event-choice-action-group] button,
+[data-testid=betrayal-damage-allocation-panel] [data-testid=betrayal-damage-allocation-confirm],
+[data-testid=betrayal-discovery-continue],
+[data-manor-roll] [data-testid=betrayal-roll-continue] {
+  letter-spacing:.12em;border:1px solid #ceac75;border-radius:1px;
+  min-height:42px;padding:9px 22px;
+}
+[data-testid=betrayal-event-choice-confirm]:enabled,
+[data-testid=betrayal-damage-allocation-panel] [data-testid=betrayal-damage-allocation-confirm]:enabled,
+[data-testid=betrayal-discovery-continue]:enabled,
+[data-manor-roll] [data-testid=betrayal-roll-continue]:enabled{
+  background:linear-gradient(115deg,#f8dca8,#c19556);box-shadow:inset 0 0 0 3px #ebc791,inset 0 0 0 4px #80572f;color:#271907;
+}
+[data-testid=betrayal-discovery-top-banner-title] {
+  letter-spacing:.16em;text-shadow:0 3px 8px #03060e;color:var(--gilt);
+}
+[data-testid=betrayal-discovery-resolution-steps]{border-left:1px solid var(--line-gold);padding-left:16px}
+[data-manor-roll] .manor-score div {background:var(--engraving);border-color:var(--line-gold)}
+[data-manor-roll] .manor-score div[data-winner=true] {
+  background:linear-gradient(145deg,#5b4125,#231f1d);box-shadow:inset 0 2px #e5bb79;
+}
+[data-manor-roll] .manor-score div[data-winner=true] b{color:#ffdd97}
+[data-testid=betrayal-damage-allocation-panel]{
+  background:linear-gradient(120deg,#351f21,#191a24 48%,#0e141e);border:1px solid #b77d58;
+}
+.house-wounds>div{border-color:#92734a80}
+.house-wounds button+button:enabled{background:linear-gradient(120deg,#6329206e,#48211f96)}
+.house-wounds [data-lethal=true]{box-shadow:inset 0 -3px #cf6147}
+.house-report[data-testid=betrayal-endgame-result-report]{
+  background:radial-gradient(ellipse at 72% 40%,#263747 0%,#141c28 40%,#090e16 85%);
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+}
+.house-report header{border-bottom:1px solid var(--line-gold);padding-bottom:1.3cqh}
+.house-report h1{font-weight:400;letter-spacing:.16em}
+.house-report h1[data-lost=true]{color:#e49371}
+.house-report .house-dossier{border-left:1px solid var(--line-gold);background:linear-gradient(110deg,#e1bb7514,transparent)}
+.house-report nav button[aria-pressed=true]{background:linear-gradient(90deg,#73573c9c,transparent);box-shadow:inset 3px 0 #e9bc72}
+.house-report nav button[aria-pressed=true] img{border:2px solid #dcba7c}
+.house-report .house-stats b{color:var(--gilt);font-family:Georgia,serif}
+.house-report footer{border-top:1px solid var(--line-gold);padding-top:1vh}
+.folio-desk .folio-head{border-bottom:1px solid #93663755;padding-bottom:6px}
+.folio-desk .folio-tail{letter-spacing:.09em}
+@media (max-height:540px){
+  [data-testid=betrayal-event-choice-content]{gap:10px;padding:10px}
+  .house-report header,.house-report footer{padding:0}
+}
+
+.haunt-notice {
+  display:flex;align-items:center;gap:18px;padding:10px 16px;max-width:min(760px,92vw);
+  background:linear-gradient(105deg,#42211dee,#110f17fa 65%);
+  border-block:1px solid #cc925e9c;box-shadow:0 12px 35px #0008;
+}
+.haunt-notice-copy{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:16px;row-gap:4px}
+.haunt-notice-copy [data-testid=betrayal-haunt-reveal-player-title]{font:600 20px Georgia,SimSun,serif;color:#ffcf92;letter-spacing:.12em}
+.haunt-notice-copy [data-scenario-reader-scope]{grid-area:2 / 1;color:#ecb48c}
+.haunt-notice button{flex:none;min-height:38px}
+.house-choice .house-offer{display:grid;grid-template-columns:minmax(7em,1fr) auto minmax(7em,1fr);text-align:center}
+.house-offer>strong{padding:12px;color:#e7c794}
+.house-offer>span,.house-offer>button{overflow-wrap:anywhere}
+.house-offer small{display:block;margin:0 0 2px;color:#cfb38b;font-size:12px}
+.house-offer button small:last-child{display:inline;margin-inline-start:6px;text-decoration:underline}
+.house-offer>span:last-child{color:#bde2d2}
+.house-trade-cards{max-width:100%;overflow-x:auto;scrollbar-color:#ae8d58 #0d1319}
+[data-testid=betrayal-discovery-top-banner]{
+  background:linear-gradient(90deg,transparent,#0d1620f5 14% 86%,transparent);
+  border-block:1px solid;border-image:linear-gradient(90deg,transparent,#a8895b,transparent) 1;
+  border-radius:0;box-shadow:none;text-align:center;
+}
+[data-testid=betrayal-event-choice-action-group]{min-width:0;align-self:safe center}
+[data-testid=betrayal-event-choice-traits] button:enabled:hover,
+[data-testid=betrayal-event-choice-items] button:enabled:hover{outline:1px solid #d3aa69;outline-offset:-2px}
+[data-testid=betrayal-mummy-reward-actions]{padding:8px 14px;border-block:1px solid #d3a56873;background:#0b121deb}
+[data-testid=betrayal-mummy-reward-actions] button{border-radius:0;box-shadow:none;border:1px solid #b4996e;background:#26313c;color:#f7ddb6}
+[data-testid=betrayal-mummy-reward-actions] button:enabled:hover{background:#64432f}
+.house-wounds>div:has(button:first-child:enabled){border-color:#ebb478;background:#743d2f75}
+.house-wounds>div[data-lethal=true] strong{color:#ff9481}
+.house-wounds button:first-child{min-width:40px}
+[data-testid=betrayal-damage-allocation-progress]{border:0;border-bottom:1px solid #e0ab87;border-radius:0;background:none;font-size:15px}
+.betrayal-cinematic-narration[data-illustrated]{
+  background-size:cover,auto 100%;background-position:center,right center;background-repeat:no-repeat;
+  padding:clamp(14px,6vh,72px) 6vw;font-family:Georgia,"Songti SC",SimSun,serif;
+}
+[data-illustrated]>.relative{width:min(55%,720px);text-align:left}
+[data-illustrated] .betrayal-cinematic-narration__label{font-weight:500;font-size:clamp(19px,3vw,42px);letter-spacing:.18em}
+[data-illustrated]>.relative>div:nth-child(2){overflow:auto;justify-content:safe center;margin:1.8vh 0;border-block:1px solid #c8a27170;padding:2vh 0;scrollbar-color:#c4a16e transparent}
+[data-illustrated] .betrayal-cinematic-narration__line{margin:0;text-wrap:pretty;font-weight:400;font-size:clamp(16px,1.5vw,25px);letter-spacing:.04em}
+[data-illustrated] [data-testid=betrayal-endgame-ending-continue]{background:#ecc58d;color:#211609;box-shadow:inset 0 0 0 3px #e9c287,inset 0 0 0 4px #7b592d}
+.house-report .house-picks button[aria-pressed=true]{color:#19130d;background:#ecc38c}
+@media(max-width:930px),(max-height:510px){
+  [data-illustrated]>.relative{width:100%;background:#040912b8;padding:12px}
+  [data-illustrated] [data-testid=betrayal-cinematic-terminal-mark]{display:none}
+  .house-choice .house-offer{grid-template-columns:1fr 1fr;min-width:0}
+  .house-offer>strong{grid-row:1;grid-column:span 2;padding:4px;text-align:center}
+  .house-choice .house-offer>span,.house-choice .house-offer>button{padding:4px 7px;font-size:14px}
+}
+
+[data-testid^=betrayal-explorer-detail-dialog-],[data-testid=betrayal-monster-detail-dialog]{
+  background:linear-gradient(115deg,#192936,#0a1019 70%);
+  border:1px solid #a68a5b;border-radius:2px;box-shadow:inset 0 0 0 5px #0b131c,inset 0 0 0 6px #a68a5b50,0 24px 64px #0009;
+  font-family:Georgia,"Songti SC",SimSun,serif;
+}
+[data-testid=betrayal-room-placement-panel] [data-testid=betrayal-room-placement-entry-label]{
+  border:0;border-bottom:1px solid #a98b5c86;border-radius:0;background:linear-gradient(90deg,transparent,#0d141df5 15% 85%,transparent);
+  font:500 clamp(13px,1.1vw,18px) Georgia,SimSun,serif;letter-spacing:.06em;padding:9px 24px;
+}
+[data-testid=betrayal-room-placement-panel] button{min-height:42px;border-radius:1px;border-color:#ac8e61}
+[data-testid=betrayal-room-placement-panel] button:enabled:hover{outline:1px solid #f7d694;outline-offset:2px}
+[data-testid=betrayal-room-placement-panel] [data-testid=betrayal-room-placement-confirm]:enabled{
+  background:#eac58b;color:#291b0b;box-shadow:inset 0 0 0 3px #ebc791,inset 0 0 0 4px #80572f;
+}

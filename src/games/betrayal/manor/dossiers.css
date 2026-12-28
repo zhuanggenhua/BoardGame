@@ -1,0 +1,135 @@
+/* The investigation desk. Keep the original printed face available at full scale on the left. */
+[data-testid=betrayal-character-select-screen] {
+  container-type:size;
+  background-size:cover;
+  background-position:center;
+  font-family:Georgia,"Songti SC",SimSun,serif;
+  --brass:#d8b475;
+  --ivory:#fff0c9;
+}
+[data-testid=betrayal-character-select-screen]>div{padding:0}
+[data-testid=betrayal-character-select-screen]>div>div{
+  border-radius:0;box-shadow:inset 0 0 12cqh #010308ae;
+  background:linear-gradient(180deg,#050912f0,transparent 27%,#0b10192e 64%,#070c14e6);
+}
+[data-testid=betrayal-character-select-screen] header{
+  min-height:0; height:10cqh; background:none;border-bottom:1px solid #ceb5803b;
+  grid-template-columns:25% 1fr 25%!important;
+}
+[data-testid=betrayal-character-select-screen] header>div{padding-block:0;min-height:0}
+[data-testid=betrayal-character-select-screen] header>div:first-child>div:last-child{background:none;height:100%}
+.dossier-imprint{display:flex;align-items:center;gap:.8em;font-size:clamp(15px,1.55cqw,26px);letter-spacing:.18em;color:var(--brass)}
+.dossier-imprint svg{height:5.9cqh;flex:none}
+[data-testid=betrayal-character-select-screen] header>div:last-child>div{flex-direction:row;gap:12px;padding:0 1.2em 0 0}
+[data-testid=betrayal-character-select-screen] header>div:last-child>div>div{margin:0;color:#e6c385}
+[data-testid=betrayal-character-select-screen] header>div:last-child>div>div:last-child{font-size:13px}
+[data-testid=betrayal-character-select-screen] main{
+  grid-template-columns:min(31%,46cqh) 1fr!important;padding:2cqh 3cqw;
+}
+[data-testid=betrayal-character-select-screen] main aside{padding-right:0}
+[data-testid=betrayal-character-detail-scroll]{
+  background:linear-gradient(120deg,#1a232fef,#0b1019f2);
+  border:1px solid #b5985f6b;box-shadow:0 14px 30px #0005,inset 0 0 0 5px #101620;
+  padding:1cqh 1.4cqw;
+}
+[data-testid=betrayal-character-detail-content] h2{text-align:center;font-size:clamp(17px,2.25cqh,26px)}
+.dossier-original{display:block;width:100%;height:clamp(116px,21cqh,244px);object-fit:contain;filter:drop-shadow(0 8px 14px #0006)}
+[data-testid=betrayal-character-detail-content]>section{padding-top:0;margin-top:.6cqh}
+[data-testid=betrayal-character-detail-content]>section>div>div.grid{gap:4px}
+[data-testid=betrayal-character-ability-summary]{font-size:clamp(13px,1.7cqh,17px);line-height:1.45}
+[data-testid=betrayal-character-selection-grid]{
+  grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(146px,1fr);
+  gap:1.1cqh 1cqw;padding:.4cqh 3.3cqw 1cqh 1cqw;align-content:stretch;
+}
+.dossier-face{
+  display:grid;justify-items:center;grid-template-rows:minmax(0,1fr) auto;
+  position:relative;isolation:isolate;width:100%;padding:4px 0;color:#d8c9ae;
+  text-align:center;min-height:0;container-type:size;
+}
+.dossier-portrait{
+  display:block;position:relative;aspect-ratio:1;max-height:100%;
+  height:min(87cqw,100%);border-radius:50%;overflow:hidden;
+  outline:1px solid #cba97896;outline-offset:3px;box-shadow:0 10px 23px #000b;
+  background:#1b2028;transition:transform .18s;
+}
+.dossier-portrait img{
+  position:absolute;top:50%;left:50%;width:245%;height:245%;max-width:none;
+  object-fit:contain;transform:translate(-50%,-49%);
+}
+.dossier-portrait:after{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  box-shadow:inset 0 0 0 2px #100f0d,inset 0 0 24px 5px #020205b0;
+}
+.dossier-name{
+  z-index:1;margin-top:-6px;padding:6px 12px;min-width:78%;max-width:100%;line-height:1.28;
+  background:linear-gradient(90deg,transparent,#0b1018 11% 89%,transparent);
+  border-image:linear-gradient(90deg,transparent,#998058,transparent) 1;
+  border-block:1px solid;font-size:clamp(14px,9cqh,21px);letter-spacing:.04em;
+  text-shadow:0 1px 3px #090707;
+}
+.dossier-owner{
+  position:absolute;right:10%;top:4%;min-width:2em;line-height:2;background:#191b24;
+  border:1px solid #c7b386;border-radius:50%;color:#e3cd9b;font-family:Georgia,serif;
+}
+.dossier-face[data-ready=true] .dossier-owner{background:#1b473e;color:#ecedc2}
+.dossier-face:disabled .dossier-portrait{filter:grayscale(.88) brightness(.6)}
+.dossier-face:enabled:hover .dossier-portrait{transform:scale(1.045);outline-color:#eed2a1}
+.dossier-face[aria-pressed=true] .dossier-portrait{
+  outline:3px double #f6cd85;box-shadow:0 0 32px #efb05860,0 0 0 7px #271f12;
+}
+.dossier-face[aria-pressed=true] .dossier-name{
+  background:linear-gradient(90deg,transparent,#704625 17%,#774a29 83%,transparent);color:#fff1c8;
+}
+[data-testid=betrayal-character-player-footer]{
+  grid-template-columns:60% 40%!important;background:#080f19ed;border-color:#a3865259;
+}
+[data-testid=betrayal-character-player-footer]>div:first-child{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+[data-testid=betrayal-character-player-footer]>div:last-child{grid-template-columns:22% 40% 38%!important}
+[data-testid=betrayal-character-player-footer] button{min-height:0;height:auto}
+[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-confirm]{
+  font-size:clamp(16px,1.48cqw,23px);letter-spacing:.085em;line-height:1.3;text-wrap:balance;
+}
+[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-scenario-button]{padding-inline:5px}
+[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-scenario-button]>span{line-height:1.35}
+[data-testid=betrayal-character-player-footer]>div:first-child>div:first-child>div:last-child{color:#e6c385}
+[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-confirm]:enabled{
+  background:linear-gradient(115deg,#f6d9a5,#c69859);color:#251907;outline:1px solid #62401f;outline-offset:-6px;
+}
+[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-confirm]:enabled:hover{filter:brightness(1.12)}
+[data-testid=betrayal-scenario-select-dialog]{
+  background:#02060bcd;font-family:"Songti SC",SimSun,Georgia,serif;
+}
+[data-testid=betrayal-scenario-select-dialog]>div{
+  flex-direction:row;gap:2vw;width:min(1100px,95vw);height:min(760px,92vh);
+  background:linear-gradient(130deg,#1f2b38,#0c111b);border:1px solid #a88857;
+}
+.dossier-case{
+  flex:0 0 32%;min-width:0;background-size:cover;background-position:center;
+  display:flex;flex-direction:column;justify-content:end;gap:10px;
+  padding:3%;border:1px solid #98764890;
+}
+.dossier-case small{color:#e5b974;letter-spacing:.2em}
+.dossier-case strong{font-size:clamp(21px,2.55vw,36px);line-height:1.35;color:#fce4b2;letter-spacing:.12em}
+[data-testid=betrayal-scenario-select-dialog] [data-testid=betrayal-scenario-dialog-confirmation-count]{margin-right:clamp(25px,4vw,72px)}
+[data-testid=betrayal-scenario-candidate-list]{
+  grid-template-columns:1fr;min-height:0;max-height:none;flex:1;align-content:safe center;
+  scrollbar-color:#b1915f77 transparent;
+}
+[data-testid=betrayal-scenario-candidate-list]>button{
+  display:grid;text-align:start;justify-items:start;gap:clamp(7px,1.9vh,22px);
+  padding:clamp(12px,3vh,35px) 5%;background:linear-gradient(95deg,#88644240,transparent);
+  border-left:2px solid #cca56b;color:#dcbb86;letter-spacing:.1em;font-size:clamp(12px,1.1vw,17px);
+}
+[data-testid=betrayal-scenario-candidate-list] strong{font-size:clamp(21px,3vw,44px);font-weight:500;letter-spacing:.16em;color:#f8e6bd}
+.case-synopsis{border-top:1px solid #c8a56f54;padding-top:1em;color:#e5d8bd;line-height:1.85;letter-spacing:.04em;font-size:clamp(15px,1.35vw,21px)}
+[data-testid=betrayal-scenario-candidate-list] small{color:#f3cb89;border-bottom:1px solid #cda46b;padding-block:4px;font-size:14px}
+[data-testid=betrayal-scenario-select-actions] button{color:#efd2a3;border-color:#d2b27c70;background:#15212b}
+[data-testid=betrayal-scenario-select-actions] [data-testid=betrayal-scenario-select-current]:enabled{background:#e6be7f;color:#251a11}
+@media(max-width:760px),(max-height:510px){
+  .dossier-case{display:none}
+  [data-testid=betrayal-scenario-select-dialog]>div{height:96vh;padding:12px 20px}
+  [data-testid=betrayal-scenario-select-actions] button{min-height:36px;padding:6px;font-size:14px}
+}
+@container(max-width:1100px){
+  [data-testid=betrayal-character-selection-grid]{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

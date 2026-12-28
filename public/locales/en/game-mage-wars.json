@@ -521,6 +521,7 @@
     "notYourObject": "You do not control that object.",
     "invalidTargetObject": "That target object is invalid.",
     "spellSchoolLineNotAllowed": "That spellcasting point does not allow that school.",
+    "objectSpellRestriction": "{{sourceName}} cannot prepare {{spellName}} ({{spellType}}). {{reason}} Printed card text “{{rulesText}}”",
     "spellTypeNotAllowed": "This source cannot prepare that spell category.",
     "spellLevelNotAllowed": "The spell's level exceeds this source's limit.",
     "spellTypeLineNotAllowed": "The card's type does not meet this source's requirements.",

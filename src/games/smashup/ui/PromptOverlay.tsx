@@ -26,6 +26,7 @@ import { getMunchkinSpecialCardDescriptor } from '../data/factions/munchkin';
 import type { CardPreviewRef } from '../../../core';
 import { useHorizontalDragScroll } from '../../../hooks/ui/useHorizontalDragScroll';
 import { useToast } from '../../../contexts/ToastContext';
+import { getPromptVariant } from './promptVariant';
 import { isSmashUpPromptOwnedByPlayer } from './interactionMode';
 import type { SmashUpCore } from '../domain/types';
 import { getFactionMeta } from './factionMeta';
@@ -455,12 +456,6 @@ function resolveSliderText(
     });
 }
 
-const DECK_REORDER_SOURCE_IDS = new Set([
-    'super_spies_spy_reorder',
-    'super_spies_for_my_eyes_only_reorder',
-    'base_isis_swingin_pad_reorder',
-]);
-
 function areStringArraysEqual(a: string[], b: string[]): boolean {
     return a.length === b.length && a.every((value, index) => value === b[index]);
 }
@@ -491,7 +486,7 @@ function extractDeckReorderCards(prompt: unknown): DeckReorderCardItem[] {
     const sourceId = typeof (prompt as { sourceId?: unknown }).sourceId === 'string'
         ? (prompt as { sourceId?: string }).sourceId
         : undefined;
-    if (!sourceId || !DECK_REORDER_SOURCE_IDS.has(sourceId)) return [];
+    if (getPromptVariant(sourceId) !== 'reorder') return [];
 
     const inspectedCards = (prompt as { inspectedCards?: unknown }).inspectedCards;
     if (!Array.isArray(inspectedCards)) return [];
@@ -620,7 +615,7 @@ export const PromptOverlay: React.FC<Props> = ({ interaction, dispatch, playerID
 
     // 上下文卡图（牌库顶查看等场景）
     const contextPreviewRef = useMemo(() => prompt ? extractContextPreview(prompt) : undefined, [prompt]);
-    const isSmashUpReactionPrompt = prompt?.sourceId === 'smashup_reaction_choose';
+    const isSmashUpReactionPrompt = getPromptVariant(prompt?.sourceId) === 'reaction';
     const shouldDockModePrompt = !contextPreviewRef && prompt?.targetType === 'button' && prompt.buttonIntent === 'mode';
     const shouldDockMunchkinPlayerPrompt = !contextPreviewRef
         && (promptTitleKey?.startsWith('ui.munchkin_elves_') === true

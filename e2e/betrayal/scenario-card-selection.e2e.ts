@@ -11,12 +11,12 @@ import {
 } from './betrayalTestHelpers';
 
 const EVIDENCE_DIR = 'evidence/betrayal-core-interactions/scenario-card-selection';
-const CANDIDATES_SCREENSHOT = `${EVIDENCE_DIR}/01-七张剧本卡候选.jpg`;
-const PENDING_BLOCKED_SCREENSHOT = `${EVIDENCE_DIR}/02-待接入剧本卡不能开始.jpg`;
+const CANDIDATES_SCREENSHOT = `${EVIDENCE_DIR}/01-木乃伊横行.jpg`;
+const BOOK_SCREENSHOT = `${EVIDENCE_DIR}/02-阅读剧本.jpg`;
 const STARTED_RUNTIME_SCREENSHOT = `${EVIDENCE_DIR}/03-确认木乃伊横行后进入牌桌.jpg`;
 
 test.describe('山屋惊魂剧本卡候选选择', () => {
-    test('真实入口必须先从七张剧本卡候选中确认可运行木乃伊横行', async ({ page, context }) => {
+    test('真实入口必须先确认唯一开放的木乃伊横行', async ({ page, context }) => {
         test.setTimeout(120000);
         await initBetrayalContext(context);
         const diagnostics = attachPageDiagnostics(page, 'betrayal-scenario-card-selection');
@@ -31,46 +31,23 @@ test.describe('山屋惊魂剧本卡候选选择', () => {
             .getByTestId('betrayal-character-selection-grid')
             .getByTestId('betrayal-character-card-jaden-jones')
             .click();
-        await page.getByTestId('betrayal-character-confirm').click();
         await expect(page.getByTestId('betrayal-character-scenario-button')).toContainText('木乃伊横行');
-        await expect(page.getByTestId('betrayal-character-confirm')).toHaveText(/确认此剧本卡/);
-        await expect(page.getByTestId('betrayal-scenario-confirmation-count')).toHaveText(/剧本确认 0\/1/);
+        await expect(page.getByTestId('betrayal-scenario-confirmation-count')).toHaveText(/杰登/);
 
         await page.getByTestId('betrayal-character-scenario-button').click();
         await expect(page.getByTestId('betrayal-scenario-select-dialog')).toBeVisible();
         await expect(page.getByTestId('betrayal-scenario-select-dialog')).not.toContainText('翻阅候选剧本卡');
-        await expect(page.getByTestId('betrayal-scenario-candidate-count')).toHaveText(/7 张候选/);
-        await expect(page.getByTestId('betrayal-scenario-dialog-confirmation-count')).toHaveText(/剧本确认 0\/1/);
-        await expect(page.getByTestId('betrayal-scenario-candidate-list').locator('button')).toHaveCount(7);
+        await expect(page.getByTestId('betrayal-scenario-candidate-count')).toHaveText(/1 张候选/);
+        await expect(page.getByTestId('betrayal-scenario-dialog-confirmation-count')).toHaveText(/杰登/);
+        await expect(page.getByTestId('betrayal-scenario-candidate-list').locator('button')).toHaveCount(1);
         await expect(page.getByTestId('betrayal-scenario-option-mummy-rampage')).toContainText('木乃伊横行');
         await expect(page.getByTestId('betrayal-scenario-option-mummy-rampage')).toContainText('当前提议');
         await expect(page.getByTestId('betrayal-scenario-option-mummy-rampage')).toHaveAttribute('data-scenario-card-status', 'implemented');
-        await expect(page.getByTestId('betrayal-scenario-option-crimson-jack-returns')).toContainText('赤红杰克归来');
-        await expect(page.getByTestId('betrayal-scenario-option-crimson-jack-returns')).toContainText('暂不可选');
-        await expect(page.getByTestId('betrayal-scenario-option-crimson-jack-returns')).toHaveAttribute('data-scenario-card-status', 'contract-pending');
-        await expect(page.getByTestId('betrayal-scenario-option-friends-forever')).toContainText('永远的朋友');
-        await expect(page.getByTestId('betrayal-scenario-option-friends-forever')).toContainText('暂不可选');
-        await expect(page.getByTestId('betrayal-scenario-option-friends-forever')).toHaveAttribute('data-scenario-card-status', 'contract-pending');
-        const candidateListMetrics = await page.getByTestId('betrayal-scenario-candidate-list').evaluate((element) => {
-            const list = element.getBoundingClientRect();
-            const fullyVisibleCount = Array.from(element.querySelectorAll<HTMLElement>('button[data-testid^="betrayal-scenario-option-"]'))
-                .filter((candidate) => {
-                    const box = candidate.getBoundingClientRect();
-                    return box.width > 0 && box.height > 0 && box.top >= list.top - 1 && box.bottom <= list.bottom + 1;
-                }).length;
-            return { fullyVisibleCount };
-        });
-        expect(candidateListMetrics.fullyVisibleCount, '候选滚动列表默认至少显示两条完整候选卡').toBeGreaterThanOrEqual(2);
         await saveScreenshot(page, CANDIDATES_SCREENSHOT);
-
-        for (const candidate of ['crimson-jack-returns', 'friends-forever', 'free-the-realtor', 'inheritance']) {
-            await expect(page.getByTestId(`betrayal-scenario-option-${candidate}`)).toBeDisabled();
-        }
-        await expect(page.getByTestId('betrayal-scenario-option-upon-reflection')).toBeDisabled();
-        await expect(page.getByTestId('betrayal-scenario-option-upon-reflection')).toContainText('事件触发');
-        await expect(page.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveAttribute('data-scenario-card-status', 'runtime-supported');
-        await expect(page.getByTestId('betrayal-scenario-option-mummy-rampage')).toContainText('当前提议');
-        await saveScreenshot(page, PENDING_BLOCKED_SCREENSHOT);
+        await page.getByTestId('betrayal-scenario-detail-toggle').click();
+        await expect(page.getByTestId('betrayal-scenario-book')).toBeVisible();
+        await saveScreenshot(page, BOOK_SCREENSHOT);
+        await page.getByTestId('betrayal-scenario-reader-close').click();
 
         await page.getByTestId('betrayal-scenario-option-mummy-rampage').click();
         await page.getByTestId('betrayal-scenario-select-current').click();

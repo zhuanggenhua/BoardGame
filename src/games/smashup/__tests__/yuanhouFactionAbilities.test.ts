@@ -11485,9 +11485,9 @@ describe('yuanhou 四派系代表性玩法行为', () => {
             'time_travelers_its_astounding_choose',
             candidate => candidate.value?.cardUid === 'bananas-a',
         );
-        const prompt = actionSelected.finalState.sys.interaction.current!;
+        const prompt = getFirstPrompt(actionSelected.finalState)!;
         expect(prompt.data.sourceId).toBe('time_travelers_its_astounding_target');
-        expect(prompt.data.allowedDiscardActionTargets).toEqual([{ cardUid: 'bananas-a', targetBaseIndex: 0 }]);
+        expect(prompt.data.allowedDiscardActionTargets).toEqual([{ cardUid: 'bananas-a', defId: 'cyborg_apes_going_bananas', targetBaseIndex: 0 }]);
 
         const forgedState = {
             ...actionSelected.finalState,
@@ -11515,7 +11515,7 @@ describe('yuanhou 四派系代表性玩法行为', () => {
                                 {
                                     id: 'forged-late-live-target',
                                     label: 'forged late live target',
-                                    value: { cardUid: 'bananas-a', targetBaseIndex: 1 },
+                                    value: { cardUid: 'bananas-a', defId: 'cyborg_apes_going_bananas', targetBaseIndex: 1 },
                                 },
                             ],
                         },

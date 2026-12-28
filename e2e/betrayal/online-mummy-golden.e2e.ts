@@ -55,6 +55,7 @@ async function openSeat(context: BrowserContext, page: Page, matchId: string, pl
     await expect(page.getByTestId('betrayal-character-select-screen')).toBeVisible({ timeout: 45000 });
 }
 
+if (process.env.PW_BETRAYAL_D3D11 === '1') test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=d3d11'] } });
 test.use({ viewport: { width: 1600, height: 900 }, actionTimeout: 15000 });
 
 test('木乃伊横行正式在线黄金链：三类发现、物品、交易、公开作祟、攻防、返棺和三席终局', async ({ browser, context, page, baseURL }, testInfo) => {
@@ -274,7 +275,10 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
 
         const go = async (player: typeof host, roomId: string) => {
             await player.page.bringToFront();
-            await player.page.getByTestId(`betrayal-room-${roomId}`).click();
+            const door = player.page.getByTestId(`betrayal-room-${roomId}`);
+            // Server movement resolves before the pawn lands and the next door becomes interactive.
+            await expect(door).toHaveAttribute('data-scene-door', 'true');
+            await clickBetrayalSceneFigure(door);
             await expect.poll(async () => explorer((await read()).core, player.id).roomId).toBe(roomId);
         };
         const endTurn = async (player: typeof host, next: typeof host) => {

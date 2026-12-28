@@ -559,8 +559,8 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
         const prompt = getSimpleChoicePrompt(played.finalState, 'munchkin_treasure_potion_of_straight_line_running_away_choose_treasure');
         expect(prompt.targetType).toBe('card');
         expect(prompt.options.map((option: any) => option.value)).toEqual([
-            { treasureUid: 'reward-1', treasureDefId: 'munchkin_treasure_dwarf_hireling' },
-            { treasureUid: 'reward-2', treasureDefId: 'munchkin_treasure_bag_of_caltrops' },
+            { treasureUid: 'reward-1', defId: 'munchkin_treasure_dwarf_hireling', treasureDefId: 'munchkin_treasure_dwarf_hireling' },
+            { treasureUid: 'reward-2', defId: 'munchkin_treasure_bag_of_caltrops', treasureDefId: 'munchkin_treasure_bag_of_caltrops' },
         ]);
 
         const resolved = respondToPromptOption(
@@ -1800,14 +1800,14 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
         const optionValues = prompt.options.map((option: any) => option.value);
         expect(prompt.targetType).toBe('generic');
         expect(optionValues).toContainEqual({
-            treasureDefId: 'munchkin_treasure_spiky_boots',
+            defId: 'munchkin_treasure_spiky_boots', treasureDefId: 'munchkin_treasure_spiky_boots',
             deckIndex: 1,
             targetBaseIndex: 0,
             targetMinionUid: 'host-1',
             targetMinionDefId: 'munchkin_dwarves_loot_lover',
         });
         expect(optionValues).toContainEqual({
-            treasureDefId: 'munchkin_treasure_magic_missile',
+            defId: 'munchkin_treasure_magic_missile', treasureDefId: 'munchkin_treasure_magic_missile',
             deckIndex: 3,
             targetBaseIndex: 1,
             targetMinionUid: 'host-2',
@@ -2002,14 +2002,14 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
         expect(activated.finalState.core.players['0'].actionsPlayed).toBe(1);
         expect(activated.finalState.core.players['0'].actionLimit).toBe(1);
         expect(optionValues).toContainEqual({
-            treasureDefId: 'munchkin_treasure_spiky_boots',
+            defId: 'munchkin_treasure_spiky_boots', treasureDefId: 'munchkin_treasure_spiky_boots',
             discardIndex: 1,
             targetBaseIndex: 0,
             targetMinionUid: 'host-1',
             targetMinionDefId: 'munchkin_dwarves_loot_lover',
         });
         expect(optionValues).toContainEqual({
-            treasureDefId: 'munchkin_treasure_magic_missile',
+            defId: 'munchkin_treasure_magic_missile', treasureDefId: 'munchkin_treasure_magic_missile',
             discardIndex: 2,
             targetBaseIndex: 0,
             targetMinionUid: 'host-1',

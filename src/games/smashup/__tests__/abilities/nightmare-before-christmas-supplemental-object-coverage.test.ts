@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { invokeRegisteredAbilityContract } from '../helpers';
 import { triggerBaseAbilityWithMS } from '../helpers';
-import { fireTriggers } from '../../domain/ongoingEffects';
+import { fireTriggers, isCardSuppressed } from '../../domain/ongoingEffects';
 import { getEffectivePower } from '../../domain/ongoingModifiers';
 import { getModifiedBaseVp } from '../../domain/ongoingEffects';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
@@ -21,6 +21,7 @@ import {
     respondToPromptOption,
 } from '../helpers';
 import { validate } from '../../domain/commands';
+import { runCommand } from '../testRunner';
 
 const FIXED_RANDOM = {
     random: () => 0,
@@ -248,6 +249,18 @@ describe('圣诞夜惊魂补审对象边界', () => {
             now: 23,
         });
         const prompt = getSimpleChoicePrompt(triggered.matchState!, 'nightmare_before_christmas_jack_skellington_trigger');
+        const counter = respondToPromptOption(triggered.matchState!, option =>
+            option.value?.mode === 'counter' && option.value?.targetMinionUid === 'jack', '选择指示物而非抽牌', '0', FIXED_RANDOM);
+        expect(counter.success, counter.error).toBe(true);
+        expect(counter.finalState.core.bases[0].minions[0].powerCounters).toBe(1);
+        expect(counter.finalState.core.players['0'].hand).toHaveLength(0);
+        expect(counter.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.POWER_COUNTER_ADDED,
+            payload: expect.objectContaining({
+                minionUid: 'jack', amount: 1, sourceCardUid: 'jack', sourceBaseIndex: 0,
+                sourceDefId: 'nightmare_before_christmas_jack_skellington', sourceControllerId: '0',
+            }),
+        }));
         const drawOption = getPromptOptions(prompt).find(option => option.value?.mode === 'draw')!;
         const resolved = respondToPromptOption(triggered.matchState!, option => option.id === drawOption.id, 'draw instead of counter', '0', FIXED_RANDOM);
         expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toContain('draw');
@@ -342,7 +355,7 @@ describe('圣诞夜惊魂补审对象边界', () => {
     it('Lock, Shock & Barrel 的计分前特技把所选角色修正牌限定为计分基地额外行动', () => {
         const core = makeState({
             players: { '0': makePlayer('0', { hand: [makeCard('modifier', 'nightmare_before_christmas_monster_garland', 'action', '0')] }), '1': makePlayer('1') },
-            bases: [makeBase('base_alpha', [makeMinion('lock', 'nightmare_before_christmas_lock_shock_and_barrel', '0', 3)]), makeBase('base_beta')],
+            bases: [makeBase('base_alpha', [makeMinion('lock', 'nightmare_before_christmas_lock_shock_and_barrel', '0', 3)]), makeBase('base_beta', [makeMinion('away', 'shield_agent', '0', 3)])],
         });
         const started = invokeRegisteredAbilityContract('nightmare_before_christmas_lock_shock_and_barrel', 'special', {
             state: core,
@@ -361,6 +374,20 @@ describe('圣诞夜惊魂补审对象边界', () => {
             type: SU_EVENTS.LIMIT_MODIFIED,
             payload: expect.objectContaining({ limitType: 'action', playTiming: 'immediate', restrictToBase: 0, restrictToCardUid: 'modifier' }),
         }));
+        const action = getSimpleChoicePrompt(resolved.finalState, 'smashup_immediate_extra_action');
+        expect(getPromptOptions(action).filter(o => o.value?.cardUid).map(o => o.value.cardUid)).toEqual(['modifier']);
+        const picked = respondToPromptOption(resolved.finalState, o => o.value?.cardUid === 'modifier', '立即打出花环', '0', FIXED_RANDOM);
+        const hosts = getSimpleChoicePrompt(picked.finalState, 'smashup_immediate_extra_action_minion');
+        expect(getPromptOptions(hosts).filter(o => o.value?.minionUid).map(o => o.value.minionUid)).toEqual(['lock']);
+        const attached = respondToPromptOption(picked.finalState, o => o.value?.minionUid === 'lock', '只可附着在计分基地', '0', FIXED_RANDOM);
+        expect(attached.success, attached.error).toBe(true);
+        expect(attached.finalState.core.bases[0].minions[0].attachedActions.map(a => a.uid)).toEqual(['modifier']);
+        expect(attached.finalState.core.bases[1].minions[0].attachedActions).toHaveLength(0);
+        expect(attached.finalState.core.players['0'].hand).toHaveLength(0);
+        const player = attached.finalState.core.players['0'];
+        expect(player.actionsPlayed).toBe(1);
+        expect(player.actionLimit).toBe(2);
+        expect(player.actionLimit - player.actionsPlayed).toBe(core.players['0'].actionLimit - core.players['0'].actionsPlayed);
     });
 
     it('Sandy Claws Costume 将角色送回其所有者，并把卡牌放到控制者牌库底', () => {
@@ -456,5 +483,126 @@ describe('圣诞夜惊魂补审对象边界', () => {
         });
         expect(getModifiedBaseVp(core, 0, '0', 2)).toBe(3);
         expect(getModifiedBaseVp(core, 0, '1', 2)).toBe(1);
+    });
+
+    it.each([
+        { source: 'sally', normalAvailable: false },
+        { source: 'sally', normalAvailable: true },
+        { source: 'winter_surprise', normalAvailable: false },
+    ])('$source 所选修正牌只消耗额外行动，普通行动剩余情况 $normalAvailable', ({ source, normalAvailable }) => {
+        const winter = source === 'winter_surprise';
+        const modifier = makeCard('garland', 'nightmare_before_christmas_monster_garland', 'action', '0');
+        const costume = makeCard('costume', 'nightmare_before_christmas_sandy_claws_costume', 'action', '0');
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [costume, winter ? makeCard('winter', 'nightmare_before_christmas_winter_surprise', 'action', '0') : modifier],
+                    discard: winter ? [modifier] : [],
+                    deck: [makeCard('deck', 'shield_agent', 'minion', '0')],
+                    actionsPlayed: winter || normalAvailable ? 0 : 1,
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_alpha', [
+                makeMinion('sally', 'nightmare_before_christmas_sally', '0', 4),
+                ...(normalAvailable ? [makeMinion('eliza', 'princesses_eliza', '1', 5)] : []),
+            ])],
+        });
+        const opened = runCommand(makeMatchState(core), winter
+            ? { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'winter' } }
+            : { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { minionUid: 'sally', baseIndex: 0 } }, FIXED_RANDOM);
+        expect(opened.success, opened.error).toBe(true);
+        getSimpleChoicePrompt(opened.finalState, `nightmare_before_christmas_${source}_play_modifier`);
+        const chosen = respondToPromptOption(opened.finalState, o => o.value?.cardUid === 'garland', '选择花环', '0', FIXED_RANDOM);
+        expect(chosen.success, chosen.error).toBe(true);
+        const attach = (state: typeof chosen.finalState, cardUid: string) => runCommand(state, {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid, targetBaseIndex: 0, targetMinionUid: 'sally' },
+        }, FIXED_RANDOM);
+        if (!normalAvailable) expect(attach(chosen.finalState, 'costume').success).toBe(false);
+        const result = attach(chosen.finalState, 'garland');
+        expect(result.success, result.error).toBe(true);
+        const player = result.finalState.core.players['0'];
+        expect(result.finalState.core.bases[0].minions[0].attachedActions.map(a => a.uid)).toEqual(['garland']);
+        expect(player.hand.map(card => card.uid)).toEqual(['costume']);
+        expect(player.discard.some(card => card.uid === 'garland')).toBe(false);
+        expect(player.specificExtraActionPlays ?? []).toEqual([]);
+        expect(player.actionLimit - player.actionsPlayed).toBe(normalAvailable ? 1 : 0);
+        const followup = attach(result.finalState, 'costume');
+        expect(followup.success).toBe(normalAvailable);
+        if (normalAvailable) {
+            const finished = followup.finalState.core.players['0'];
+            expect(finished.actionsPlayed).toBe(finished.actionLimit);
+            expect(finished.hand).toHaveLength(0);
+            expect(finished.extraCardsPlayedThisTurn).toBe(1);
+        }
+        if (winter) {
+            expect(player.deck.filter(card => card.uid === 'winter')).toHaveLength(1);
+            expect(player.discard.some(card => card.uid === 'winter')).toBe(false);
+        }
+    });
+
+    it('乌基布基可不移动，移动到有力量至少 5 的随从的基地后自毁并解除压制', () => {
+        const id = 'nightmare_before_christmas_oogie_boogie';
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('oogie', id, 'action', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [
+                makeBase('base_alpha', [makeMinion('host', 'nightmare_before_christmas_sally', '1', 4)]),
+                makeBase('base_beta', [makeMinion('strong', 'dino_king_rex', '0', 7)]),
+            ],
+        });
+        const opened = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0',
+            payload: { cardUid: 'oogie', targetBaseIndex: 0, targetMinionUid: 'host' },
+        }, FIXED_RANDOM);
+        expect(opened.success, opened.error).toBe(true);
+        getSimpleChoicePrompt(opened.finalState, `${id}_move_character`);
+        const stay = respondToPromptOption(opened.finalState, o => o.value?.skip, '留在原基地', '0', FIXED_RANDOM);
+        expect(stay.success, stay.error).toBe(true);
+        const stayed = stay.finalState.core;
+        expect(stayed.bases[0].minions[0].uid).toBe('host');
+        expect(isCardSuppressed(stayed, 'host')).toBe(true);
+        expect(getEffectivePower(stayed, stayed.bases[0].minions[0], 0)).toBe(0);
+
+        const move = respondToPromptOption(opened.finalState, o => o.value?.targetBaseIndex === 1, '移动宿主', '0', FIXED_RANDOM);
+        expect(move.success, move.error).toBe(true);
+        const moved = move.finalState.core;
+        const host = moved.bases[1].minions.find(m => m.uid === 'host')!;
+        expect(host).toBeDefined();
+        expect(host.attachedActions).toEqual([]);
+        expect(isCardSuppressed(moved, 'host')).toBe(false);
+        expect(getEffectivePower(moved, host, 1)).toBe(4);
+        expect(moved.players['0'].discard.filter(card => card.uid === 'oogie')).toHaveLength(1);
+    });
+
+    it.each(['princesses_eliza', 'bear_cavalry_bear_necessities_pod'])('%s 限制指定额外行动，但不限制未使用的普通行动', blocker => {
+        const eliza = blocker === 'princesses_eliza';
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [
+                        makeCard('extra', 'nightmare_before_christmas_monster_garland', 'action', '0'),
+                        makeCard('normal', 'nightmare_before_christmas_sandy_claws_costume', 'action', '0'),
+                    ],
+                    actionLimit: 2, actionsPlayed: 0, extraCardsPlayedThisTurn: eliza ? 1 : 0,
+                    specificExtraActionPlays: [{ cardUid: 'extra', reason: 'nightmare_before_christmas_sally' }],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({ defId: 'base_alpha', minions: [
+                makeMinion('host', 'nightmare_before_christmas_sally', '0', 4),
+                ...(eliza ? [makeMinion('eliza', blocker, '1', 5)] : []),
+            ], ongoingActions: eliza ? [] : [{ uid: 'bear', defId: blocker, ownerId: '1', talentUsed: true }] })],
+        });
+        const action = (cardUid: string) => runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid, targetBaseIndex: 0, targetMinionUid: 'host' },
+        }, FIXED_RANDOM);
+        expect(action('normal').success).toBe(true);
+        const blocked = action('extra');
+        expect(blocked.success).toBe(false);
+        expect(blocked.error).toContain(eliza ? '伊莱莎' : '黑熊口粮');
+        expect(blocked.finalState.core.players['0'].hand).toHaveLength(2);
     });
 });

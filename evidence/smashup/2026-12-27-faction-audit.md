@@ -7,7 +7,7 @@
 结论等级：仍有残余范围。用户要求把未完成的审计继续做完。本轮核对所有明确派系，复跑近期失败，分别登记领域、静态检查和实际玩家入口。未修改派系开放状态，未发布资源。
 
 - [实施中 15 派系的逐项表](2026-12-27-faction-matrix.md)覆盖 209 种卡牌、30 个基地。所有 239 行均能定位中英文名称、效果字段和本地运行图，牌面含义以录入材料为准。
-- [原有 152 派系补审表](smashup-supplemental-audit-coverage-2026-11-22.md)逐行统计为 255 项补审完成、17 项补审中、1893 项待补审，共 2165 项。此前 250 项沿用历史记录，圣诞夜惊魂新增市长、盒子里的杰克南瓜灯、怪物花环、玩具僵尸鸭。随后新增尖牙利爪 POD 的保护判定，原版、咬紧牙关 POD 和葫芦小金刚仍在补审中。
+- [原有 152 派系补审表](smashup-supplemental-audit-coverage-2026-11-22.md)截至 12 月 28 日，468 项补审完成、17 项补审中、1680 项待补审，共 2165 项。详见[历史证据归并](#历史证据归并)。此前 250 项沿用历史记录，圣诞夜惊魂新增市长、盒子里的杰克南瓜灯、怪物花环、玩具僵尸鸭。续审另补齐杰克、博士、乌基布基和尖牙利爪 POD 的领域验证，原版、咬紧牙关 POD 和葫芦小金刚仍在补审中。
 - 两表不重叠。getAllCardDefs 与 getAllBaseDefs 共返回 2223 种卡、204 个基地。另有 22 种公共宝藏和无派系的北极基地，不并入派系分母。
 - 15 个派系标为 in_progress 表示开发进度。原表的补审完成只表示该对象指定的领域结论。二者都不代表本轮取得新浏览器证据。
 
@@ -28,6 +28,35 @@ domain/reduce.ts 在新随从入场时把力量修正初始化为 0，旧记录�
 ### 双人入口复验（更新上述启动状态）
 
 smashup / independent，标准入口 node scripts/infra/run-e2e-single.mjs default e2e/smashup/smashup-konoha-online.e2e.ts --workers=1。资源恢复后，第一次隔离游戏服 /games 返回 200，测试 API 因 MongoMemoryServer 启动超过 10000ms 退出。第二次成功复用 6174、20000、21000，Playwright 启动一个用例后被 e2e-memory-watchdog 终止（连续三次可用内存不超过 1%，报告值 0.30%）。本次没有复现旧 EACCES。未获得双人选派系、复制、交换、决斗交接与回手的完整结果，也没有可交付截图。需在机器负载稳定后重跑该入口。此用例不覆盖咬紧牙关 POD 的反应选择。
+
+### 圣诞夜惊魂的额外行动与附着
+
+12 月 27 日至 28 日续审。卡文逐字记录与定位见补审表中同名行及 smashup-disney-aladdin-beauty-nightmare-ralph-intake-contract-2026-07-25.md 第 103 至 117 行。复核 domain/atlasCatalog.ts 的 DISNEY_CARDS 及 public/assets/i18n/zh-CN/smashup/cards/compressed/disney.webp，现用图为 4888 × 4096、10 列 6 行。按零起算，27 为零，28 至 32 为万圣节镇的人们、锁震桶、市长、博士和莎莉，33 为杰克，34 至 41 为八种行动（乌基布基 38，冬季惊喜 40）。15 个定义与现图一一对应。历史录入表有单独的编号，不用作运行时索引。
+
+| 修复对象 | 原始效果原文（逐字） | 来源定位 | 发现的问题 | 实际修复点 | 验证结果 |
+|---|---|---|---|---|---|
+| 莎莉 | Talent: Play a character modifier as an extra action. | 录入表 108，现图 32 | 通常额度用完，花环附着后又可打服装 | domain/reduce.ts 消费指定行动时收回对应的额外额度 | 已用通常额度时后续打出被拒。通常额度尚在时，打完花环仍可打一次服装 |
+| 冬季惊喜 | Play a character modifier from your discard pile as an extra action. Shuffle this card into your deck. | 录入表 116，现图 40 | 同样溢出一次行动 | 同上，保留从弃牌堆取回和洗回流程 | 花环附着，服装不可再打，冬季惊喜仅洗回一次 |
+
+原因为 grantContextualExtraAction 在出牌阶段同时增加 actionLimit 和指定卡 UID，reducer.ts 将指定牌标记为额外行动。此前 ACTION_PLAYED 只删除 UID 限制，未使用已增加的一次额度。旧用例只断言发出 LIMIT_MODIFIED。红灯 nms1 的莎莉及冬季惊喜均实际打出了多余的服装。锁震桶的初始断言另有误，立即打出手牌时 extraPlay.ts 同时增加额度和已用次数。复验要求二者分别为 2 和 1，可用次数仍为 1，另一基地的宿主不可选。
+
+七文件串行验证 nms4 共 160 项全部通过。测试位于 src/games/smashup/__tests__/，包括 abilities 下的 disney-factions-abilities、nightmare-before-christmas-supplemental-object-coverage、nightmare-before-christmas-ghostly-presents、nightmare-before-christmas-jack-o-lantern、immediate-extra-action、diy-killers 和根目录 timed-power-lifetime。杰克的指示物来源及抽牌互斥、博士转移普通修正与幽灵礼物解除附着、乌基布基不移动和自毁解除压制均有直接结算结果。上述三项更新为领域补审完成。
+
+圣诞节将属于我们沿用玩家选择界面，只有一个对手也需确认。更新了还在等待自动展示的三条旧测试，校验选人前无展示事件、选人后仅查看者事件投影有牌面、选自己牌或对手牌或跳过以及回合末去向。修复的通常额度、计分前选择及双方页面隐私均保留网页复验状态。未新增 UI 组件。
+
+木叶双人入口本次复验在启动前中止。e2e-doctor 打开 .git/boardgame-heavy-budget/registry.lock 返回 EPERM，标准 run-e2e-single.mjs 入口等待 .git/boardgame-e2e/runtime-registry.json.lock 超时，未进入浏览器。无新增截图。未改服务、锁或权限。
+
+### 指定行动、火山爆发与宝藏选择
+
+12 月 28 日复核。上面 nms4 之后又复现了额外行动先打时的边界。限制测试初跑有三项失败。原方案递增 actionsPlayed，会将后续第一张通常行动误判成额外牌。只查已打次数也会把先打的指定额外牌当作通常行动。最终在 domain/commands.ts 匹配具体牌及即时额度，再应用伊莱莎和黑熊口粮限制。domain/reduce.ts 消费指定牌时扣回发放的 actionLimit，不占用通常行动计数。额外牌先打、通常额度已用尽、已打过一张额外牌及对手开启禁令均有正反例。补审表的伊莱莎与黑熊口粮 POD 行记录对应原文及剩余范围。
+
+| 修复对象 | 原始效果原文（逐字） | 来源定位 | 发现的问题 | 实际修复点 | 验证结果 |
+|---|---|---|---|---|---|
+| 火山爆发 | 打出基地牌库顶的牌然后你可以移动一个你的仆从到那里 OR 摧毁一个没有玩家仆从的基地然后用两个基地代替。 | public/assets/i18n/zh-CN/smashup/cards/compressed/polynesian_voyagers.webp 第 9 槽，2026-07-28-polynesian-voyagers-intake-contract.md 第 77 行 | 确认移动后无移动事件，且缺少替换分支 | domain/abilityRuntime.ts 将带程序续接的答复交回原程序，保留旧派系入口。abilities/polynesian_voyagers.ts 用已有选择界面补上模式与基地，BASE_CLEARED 后在原位和场尾各放一个基地，必要时洗回弃堆 | 移动与跳过 2 项、模式选择与空基地替换及补牌 3 项全部通过 |
+
+共享路径。15 文件扩大回归 cross5 共 512 项，首跑 508 项通过。三项旧宝藏断言缺少 defId，补全选择数据后继续保留宝藏 ID、来源下标、目标及最终结果断言。第四项为火山爆发误走同名旧处理器，无法取得目的地。green6 按失败名称和关联分支复测 12 项全部通过，含四个原失败。火山爆发替换分支另经历 vr 初跑 3 项失败、2 项通过，补实现后 5 项通过。圣诞夜惊魂对象回归增加额外行动限制后 18 项通过。多批存在重叠，不合并通过总数，未将此前 530 项的结果视为本次增量后的全量结果。
+
+新增交互。火山爆发在场上存在没有玩家随从的基地时才提供两种模式。新增基地模式保留移动或跳过，替换模式只列没有玩家随从的基地，不触发得分。涉及中英文提示、两种模式下的目标选择和双方观察结果。真实网页验收未完成。
 
 ## 权威来源与主链逐项结论
 
@@ -125,3 +154,61 @@ smashup / independent，标准入口 node scripts/infra/run-e2e-single.mjs defau
 | 缺口分类与范围裁定 | passed | 见两张逐项表和未通过断言清单 |
 | 旧 evidence / 旧结论回写 | representative_only | 见修订记录及各测试文件，限所列场景 |
 | 残余范围声明 | passed | 见两张逐项表和未通过断言清单 |
+
+### 交朋友 POD 录入合同（locked）
+
+ghost_make_contact_pod · Make Contact · 幽灵。主源 public/assets/i18n/en/smashup/cards/compressed/tts_atlas_10.webp（1876×2100，SHA256 5316479B90B36B6F2790FE7CB8C96EB129C3F8B35C10DC5B411422DAF09CDD60）。englishAtlasMap.json 与 pod-atlas-config.json 定位 5×4 第 6 帧（从零起），内存完整裁图 x375 y525 w375 h525。上方白字标题、蓝色幽灵画面、白字 Action 和右下幽灵标记，无额外数字、费用或操作区。图面原文如下。
+
+> Play on a minion. If you have any cards in your hand, destroy this action. Otherwise, take control of this minion. Ongoing: After this action leaves play, give control of this minion to its owner.
+
+打在一个随从上，打出后按剩余手牌判定自毁或控制，持续至行动离场后归还拥有者。双语 effectText 误用了经典版打出门槛。ghosts_pod.ts 定义目标，ghosts.ts 处理分支，reduce.ts 处理离场。无需新增选择交互，无未决图面字段。
+
+交朋友 POD 双语文案已按原卡纠正。移回牌库顶、移出游戏的两项回归在修复前均取得错误控制方 0，修复后回到拥有者 1 且保留其他附着。解除附着、移出游戏、埋葬、收存及公共离场路径现在读取同一实例的 onAttachmentLeavePlay，场内重新附着独立。ghosts.test.ts 32 项通过。仅补齐此行的领域证据。
+
+### 12 月 28 日按交互复核
+
+在仓库根执行 `node --import tsx scripts/verify/smashup-interaction-audit.ts --remaining --accepted evidence/smashup/interaction-accepted.json --json`。省略 --remaining 扫描全库。hand 和 activations 按操作列成员，pending 每种未登记代表证据的操作只出现一次。入库时按 key、对应入口 revision、代表对象、证据文件和范围复核。共享实现变更会使该入口的已有记录进入 stale。组件以外的特例仍须核对逻辑差异。批准仅覆盖约定的操作至交接，不外推后续选择和结算。
+
+- 全库 2223 张定义、204 个基地。2251 条手牌绑定归入 31 组，主动能力从 20 组去掉标签兼容层重复声明后为 18 组。剩余补审对象对应 1753 条手牌绑定、27 组，319 条主动绑定、16 组。数量反映待核对的操作分组，不等于缺陷或需要重跑的浏览器用例数。
+- 其余入口从运行时触发时机、反制注册和 prompt 来源单列。10 项都能定位。mounties_eh 和 world_champs_eh 复用同一 canTriggerEh、worldChampsEhTrigger 和 worldChampsEhSpecial，条件为本人回合首张行动且有己方随从。mounties-legality.test.ts 9 项通过，覆盖响应、回手、反制与次张行动反例。此证据只覆盖领域行为。
+- 代表复用记录 alien_invasion。原补审表提交 2a969cf22d 同名行及 e2e/smashup/smashup-base-minion-selection.e2e.ts 第 2303 行起，从普通手牌点选目标随从后交接到另一基地。复查至本次 revision，原用例、外星人实现、手牌与目标判定未改，Board 增加折叠栏位置样式，commands 修改额外额度与伊莱莎限制。本次只复用无额外额度、无上述限制的普通打出，不覆盖新限制。Collateral Damage 历史用例从牌下储存区打出，不作手牌入口证据。
+- 五个交互审计文件 28 项通过。handInteractionAudit.test.ts 5 项通过，含同组普通行动在己方、对方随从与空基地、手牌量 1 和 2 的合法目标对照。自动提取发现的动态 branchingChoice.ts:507 属于现有通用配置转发。静态来源有处理器不证明真实页面可交互。未给逐个来源新增 E2E。
+- 双人真实入口重试 e2e-1798387965500-k2t3kj 在 20 秒选派系等待结束时仍显示“加载游戏模块”。仅本用例改用现有 60 秒开局等待，保留素材加载与断言。复跑在连续三次可用内存低于 1% 后被 watchdog 终止（0.22%），无双人验收结论。后续 doctor 采样 CPU 100%、可用内存 0.92GB，启动上限 90%、内存下限 1GB。未关闭保护或结束其他工作进程。
+
+## 2026-12-28 后续选择归并与双人复验
+
+这一节更新上面的双人阻塞和动态分支提取记录。执行 `node --import tsx scripts/verify/smashup-interaction-audit.ts --remaining --json`，默认读取 `evidence/smashup/interaction-accepted.json`。不带 --remaining 可查看全库。每个操作只登记一个代表、实现版本、证据文件和适用范围。先核对全库代表再筛选未完成对象。重复记录、文件缺失、代表不属于该操作会报错。修改共享实现后旧证据失效并重新进入队列。实测把代表换为不存在的来源时命令拒绝该记录。
+
+- 手牌和主动能力按补审表筛选，分别为 1752 条绑定、27 类和 319 条绑定、16 类。后续弹窗按全库提取，来源与卡牌多对多。1372 个建窗或转发位置（含条件展开和 3 个适配器）对应 1524 个来源、1253 组候选及提交配置、148 类共享操作。静态找到 60 个产生后续选择的起点，未定位来源、未解析建窗、缺失处理器、提取告警均为 0。动态运行时分支仍需用行为测试核对。
+- 建窗按目标、面板、单选或多选、控制项、展示方式、用途和预览归并。候选、接收人、工厂参数、后续交接单列。木叶决斗先选与次选共享点选步骤，分别保留候选约束。分支恢复使用外层 program 注册的处理器，6 个 fairies 调用的具体执行器分开记录。移除原动态告警豁免。resolveOrPrompt 无直接生产调用，只保留转发位置。
+- 木叶复验命令为 `node scripts/infra/run-e2e-single.mjs default e2e/smashup/smashup-konoha-online.e2e.ts --workers=1`。此前先后遇到虚拟列表未显示派系、预置局面未同步回合和阶段、交换后在基地卡内部查找同级随从。测试现使用实际搜索框，同步预设局面，并核对服务端基地归属和目标基地容器内可见随从。e2e-1798391920782-eu3ixg 通过 1 项。双方手选派系，预设出牌前局面后点击卡卡西复制佐助并交换，打出终结谷之战、选两名决斗者、双方跳过，核对回手位置、所有者、行动消耗和弃牌。未验证决斗出牌的其他分支。
+- 实测代表覆盖普通手牌无目标行动、场上随从天赋、普通随从单选。另复用上节标准版入侵的第二步，smashup-base-minion-selection.e2e.ts 第 2303 行起等待 alien_invasion_choose_base、点击基地 1 并核对随从实际到达。此次未重跑该历史网页用例。两类点选分别关联 232 和 130 组配置。当前筛选下共 187 个操作键尚无已登记代表（手牌 26、主动 15、全库弹窗 146），其中可能已有历史证据。不能把这项统计换算为缺陷、浏览器用例数或对象补审完成数。
+- 入侵两版共用图集及移动程序。旧版 POD 对带 ghost_incorporeal 的对手随从提前报错，标准版会进入过滤后的选择。统一 getActionMinionTargetRule，手牌审计直接使用真实判定。两个版本在保护用例中都只剩合法随从，普通目标从基地 0 移到 1。手牌版本更新仅涉及该入口和既有三类特例判定提取，复核标准版与木叶无目标行动路径不变。alienAuditFixes 和 handInteractionAudit 合计 25 项通过。补审台账只新增有完整对照的 alien_invasion_pod。
+- 修正极客回手、格林童话团队合作的已知卡处理按钮，以及美人鱼女王、神秘客、通路禁止 POD、火焰陷阱 POD 的模式按钮。保留取消与即时校验，新增旧目标类型检查。删除波利尼西亚航海家未调用的私有建窗函数。四个派系文件验证 158 项通过，另四个模式与交互链文件 149 项通过。格林童话断言改为通过 getSimpleChoicePrompt 读取后单项复验通过。面板和交接测试 72 项通过，最终提取、目标、展示、交互链与归并测试 41 项通过。不同轮次有重叠，未累加。
+
+## 历史证据归并
+
+2026-12-28。以新增 201 项历史领域结论和 7 项直接补审更新上节数字。原有 260 项不重复排审。运行 `node --import tsx scripts/verify/smashup-interaction-audit.ts --remaining --json`，用 objectQueue 回查 1697 个对象。180 个有旧审计表格候选行。继续递归查找 evidence/smashup 下的 Markdown 后，另有 767 个在其他位置提及，750 个没有找到精确 ID。排除本次补审台账与当前报告本身。正文提及只作定位，中文名和其他目录可能还有证据，不能据此断言从未审计。
+
+| 历史矩阵 | 参考提交 | 复用的领域记录 |
+| --- | --- | ---: |
+| Big in Japan | 97e76dd54c | 59 |
+| What Were We Thinking | e990af2f0a | 52 |
+| shayu | 65d4ba266b | 30 |
+| Cease and Desist | 4785d09333 | 26 |
+| yuanhou | 65d4ba266b | 19 |
+| 极客专项 | e990af2f0a | 15 |
+
+逐项依据在补审表。核对历史行、英文规则文字和本轮通过的对象行为用例。极客原先仅有名称的五项按本地卡图和专项报告补齐，英文为本轮翻译。未按照派系整批放行，排除了已撤销结论、只靠相邻卡复制的旁证以及只有注册引用的条目。复用只覆盖记录的领域行为，未覆盖其它版本、额外分支或游戏内展示。排审脚本核验历史行内容摘要、现行英文规则和测试标题，原表格行移动不影响复用。实测五项文字空缺时回到队列，补齐后复用 201 项，已失效 0 项。该检查不自动识别所有实现和测试正文变更。
+
+### 交互复用
+
+新登记七项。Collector 用手牌点基地，以及在有跳过按钮时选择合法随从，见 smashup-base-minion-selection.e2e.ts 第 2135 行起。斥力靴计分前点击 Special，见 e2e-1795447606260-bxz6c1。Cease 的有债必还和合体形态分别点选己方随从、基地。极客粉丝在普通随从额度用完时发动手牌能力，禁卡表在已打开面板中搜索并点选卡图。后者开窗命令通过测试工具提交。旧版 Cease 选择玩家和 Big in Japan 多个后续选择同样使用命令提交，未当成点击证据。本次没有新跑网页测试。
+
+在全库登记 12 条，当前筛选命中 11 条。局部选项函数的返回值现在能区分卡图与按钮。全库弹窗由原 148 类细分为 156 类。剩余对象对应手牌 26 类、主动能力 16 类。合计 198 类中 187 类尚未登记有效代表（21、14、152），旧数字碰巧也是 187。分类和范围都已变化，不能据此推断需执行的网页测试数。静态提取的 1524 个来源没有未定位项或缺失处理器。
+
+### 修复和验证
+
+- 非月球替换基地曾两次报告新基地不在牌库。调用栈分别指向 processAffectTriggers 和 processDeckInspectionTriggers。原事件与派生事件的各轮扫描都从各自批次起点重放，只继承之前扫描产生的系统状态。验证没有重复消费警告，牌库只少一个新基地，弃堆只增加一个旧基地。反应和基地相关六文件 298 项通过。
+- 令人震惊旧断言遗漏了合法候选的 defId。补齐合法快照和伪造新候选中的同一字段，以隔离晚出现的基地。红测 1 项失败后，定向 8 项和包含该文件的 13 文件 525 项通过。极客和反应队列四文件 60 项通过，建窗分类及完整性 21 项通过。
+- 三派系双语规则按 cards/longzu 的 12、13、18、25、26、28 格及 base/shayu 的 0、1、3、4、7、10 格补齐。旧的 base/compressed/longzu.webp 与 6 月 3 日修订冲突，无生产引用，已移出正式目录保留在 temp/smashup-audit-20261227-1798377529565/obsolete-base-longzu-946b2147.webp，SHA-256 为 946b214749a58ce02135cb1893f46c07cb3ba1f29a0ce87eba6d77368c008438。同步清理两份清单中的旧图记录，按游戏清单恢复根清单的卡图源 PNG 元数据。原资源断言保留。接入与能力三文件 59 项通过。未上传或部署。各次验证有重叠。

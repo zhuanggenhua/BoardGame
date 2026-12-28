@@ -1,3 +1,4 @@
+import { getDirectAssetPath } from "../../core/AssetLoader";
 import React from "react";
 import { BookOpen, ChevronRight, Eye, EyeOff, House, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -195,6 +196,9 @@ export function EndgameScreen({
         >
           <CinematicNarrationPanel
             testId="betrayal-endgame-ending-narration"
+            backdrop={endgameDossier.id === "mummyRampage"
+              ? getDirectAssetPath(survivorsWon ? "betrayal/films/waking.webp" : "betrayal/films/crypt.webp")
+              : undefined}
             label={t("board.endgame.endingNarrationLabel")}
             text={t(endgameNarrationKey)}
             variant={endgameNarrationVariant}

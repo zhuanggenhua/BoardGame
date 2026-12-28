@@ -509,6 +509,18 @@ function removeMinionUidFromBases(
     };
 }
 
+function removeLeavingAttachment(host: MinionOnBase, cardUid: string): MinionOnBase {
+    const attachment = host.attachedActions.find(action => action.uid === cardUid);
+    if (!attachment) return host;
+    const def = getCardDef(attachment.defId);
+    return {
+        ...host,
+        controller: def?.type === 'action' && def.onAttachmentLeavePlay === 'returnControlToOwner'
+            ? host.owner : host.controller,
+        attachedActions: host.attachedActions.filter(action => action.uid !== cardUid),
+    };
+}
+
 function detachCardUidFromBases(
     bases: BaseInPlay[],
     cardUid: string,
@@ -554,14 +566,7 @@ function detachCardUidFromBases(
                 if (!removedAttachedAction && matchedAttached) {
                     removedAttachedAction = matchedAttached;
                 }
-                const filteredAttached = minion.attachedActions.filter(attached => attached.uid !== cardUid);
-                if (filteredAttached.length === minion.attachedActions.length) {
-                    return minion;
-                }
-                return {
-                    ...minion,
-                    attachedActions: filteredAttached,
-                };
+                return removeLeavingAttachment(minion, cardUid);
             });
 
         const minionChanged = filteredMinions.length !== base.minions.length
@@ -2313,8 +2318,12 @@ export function reduceActionPlayedEvent(
             discard: resolvedOwnerId === playerId
                 ? targetDiscard
                 : sourceDiscard,
-            // Special 卡和额外行动不消耗行动额度
-            actionsPlayed: (isSpecial || isExtraAction || consumesNormalLimit === false) ? player.actionsPlayed : player.actionsPlayed + 1,
+            // 指定额外行动用掉的是发放时增加的额度，不能把它变为通用额度，
+            // 也不能递增通常行动计数，否则伊莱莎会把后续的通常行动误认成额外牌。
+            actionLimit: specificExtraActionPlay ? player.actionLimit - 1 : player.actionLimit,
+            actionsPlayed: (specificExtraActionPlay || isSpecial || isExtraAction || consumesNormalLimit === false)
+                ? player.actionsPlayed
+                : player.actionsPlayed + 1,
             usedDiscardPlayAbilities: newUsedAbilities,
             actionCardsPlayedThisTurn: (player.actionCardsPlayedThisTurn ?? 0) + 1,
             actionCardPlayCountsThisTurn: player.actionCardPlayCountsThisTurn || (player.actionCardsPlayedThisTurn ?? 0) === 0
@@ -3013,10 +3022,7 @@ export function reduceCardBuriedEvent(
                 const hasAttached = entry.attachedActions?.some(action => action.uid === cardUid) ?? false;
                 if (!hasAttached) return entry;
                 attachedRemoved = true;
-                return {
-                    ...entry,
-                    attachedActions: entry.attachedActions.filter(action => action.uid !== cardUid),
-                };
+                return removeLeavingAttachment(entry, cardUid);
             });
             return attachedRemoved ? { ...base, minions } : base;
         });
@@ -3225,15 +3231,7 @@ export function reduceOngoingDetachedEvent(
                 detachedAttachedAction = matchedAttachment;
                 detachedAttachedHost = { ...m, attachedActions: [...m.attachedActions] };
             }
-            const hadAttachment = matchedAttachment !== undefined;
-            const filtered = m.attachedActions.filter(a => a.uid !== cardUid);
-            if (!hadAttachment) return { ...m, attachedActions: filtered };
-            const updated = { ...m, attachedActions: filtered };
-            // ghost_make_contact：移除时恢复控制权为原始 owner
-            if (defId.startsWith('ghost_make_contact')) {
-                updated.controller = m.owner;
-            }
-            return updated;
+            return removeLeavingAttachment(m, cardUid);
         });
         if (filteredOngoing.length === base.ongoingActions.length &&
             filteredMinions.every((m, idx) => m.attachedActions.length === base.minions[idx].attachedActions.length)) {
@@ -3702,10 +3700,7 @@ export function reduceCardRemovedFromGameEvent(
         const nextMinions = hasAttachment
             ? base.minions.map(minion => {
                 if (!minion.attachedActions.some(action => action.uid === cardUid)) return minion;
-                return {
-                    ...minion,
-                    attachedActions: minion.attachedActions.filter(action => action.uid !== cardUid),
-                };
+                return removeLeavingAttachment(minion, cardUid);
             })
             : base.minions;
 
@@ -5407,10 +5402,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                                 owner: attached.ownerId,
                                 ...(attached.provenance ? { provenance: attached.provenance } : {}),
                             };
-                            return {
-                                ...minion,
-                                attachedActions: minion.attachedActions.filter(candidate => candidate.uid !== cardUid),
-                            };
+                            return removeLeavingAttachment(minion, cardUid);
                         });
                         return removed ? { ...base, minions } : base;
                     }

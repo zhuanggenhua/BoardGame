@@ -83,6 +83,21 @@ describe('SmashUp longzu 三派系接入合同', () => {
             .toEqual([{ kind: 'special', zone: 'hand', window: 'playCards' }]);
     });
 
+    it('三派系所有卡牌和基地的双语规则均可读取', () => {
+        const factions = [SMASHUP_FACTION_IDS.DRAGONS, SMASHUP_FACTION_IDS.SUPERHEROES, SMASHUP_FACTION_IDS.GEEKS];
+        const ids = factions.flatMap(faction => [
+            ...getFactionCards(faction).map(card => card.id),
+            ...getBaseDefIdsForFactions([faction]),
+        ]);
+        for (const locale of ['zh-CN', 'en']) {
+            const { cards } = JSON.parse(readFileSync(`public/locales/${locale}/game-smashup.json`, 'utf8'));
+            for (const id of ids) {
+                const rule = cards[id]?.abilityText ?? cards[id]?.effectText;
+                expect(rule?.trim(), locale + '/' + id).toBeTruthy();
+            }
+        }
+    });
+
     it('复用已录入 shayu 基地图中的六个基地，并按派系入池', () => {
         const expectedBases = {
             [SMASHUP_FACTION_IDS.DRAGONS]: [

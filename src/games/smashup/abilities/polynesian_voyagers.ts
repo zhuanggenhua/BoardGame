@@ -98,30 +98,6 @@ function insertTopBase(core: SmashUpCore, now: number, reason: string): BaseRepl
     } as BaseReplacedEvent;
 }
 
-function queueBaseChoice(
-    matchState: MatchState<SmashUpCore>,
-    playerId: PlayerId,
-    sourceId: string,
-    title: string,
-    bases: Array<{ baseIndex: number; label: string }>,
-    now: number,
-    optional = true,
-): AbilityResult {
-    if (bases.length === 0) return { events: [] };
-    const options: PromptOption<BaseChoice>[] = [
-        ...(optional ? [createSkipOption('不执行', 'ui.skip_option') as PromptOption<BaseChoice>] : []),
-        ...buildBaseTargetOptions(bases, matchState.core),
-    ];
-    const interaction = createSimpleChoice<BaseChoice>(
-        `${sourceId}_${now}`,
-        playerId,
-        title,
-        options,
-        { sourceId, targetType: 'base', autoResolveIfSingle: false, responseValidationMode: 'live' },
-    );
-    return { events: [], matchState: queueInteraction(matchState, interaction) };
-}
-
 function moveSelfToEmptyBaseAndCounter(ctx: AbilityContext, sourceId: string): AbilityResult {
     const sourceBase = ctx.state.bases[ctx.baseIndex];
     const self = sourceBase?.minions.find(minion => minion.uid === ctx.cardUid);
@@ -528,25 +504,76 @@ const volcanicUprisingPromptProgram = createPromptProgram<VolcanicUprisingPrompt
     },
 });
 
-function volcanicUprising(ctx: AbilityContext): AbilityResult {
+type VolcanicMode = { mode: 'add' | 'replace' };
+
+function vacantVolcanicBases(core: SmashUpCore) {
+    return core.bases.flatMap((base, baseIndex) => base.minions.length === 0
+        ? [{ baseIndex, label: baseLabel(core, baseIndex) }]
+        : []);
+}
+
+// 每次取一张，只有下一张不足时才把当时的基地弃牌堆洗回。
+function volcanicBaseEvents(core: SmashUpCore, random: AbilityContext['random'], now: number, destroyedIndex?: number): SmashUpEvent[] {
     const events: SmashUpEvent[] = [];
-    const added = insertTopBase(ctx.state, ctx.now, 'polynesian_voyagers_volcanic_uprising');
-    if (added) events.push(added);
-    const own = ownMinions(ctx.state, ctx.playerId);
-    if (ctx.matchState && added && own.length > 0) {
-        const result = executeAbilityProgram(volcanicUprisingPromptProgram, {
-            matchState: ctx.matchState,
-            playerId: ctx.playerId,
-            now: ctx.now,
-            toBaseIndex: ctx.state.bases.length,
-            toBaseDefId: added.payload.newBaseDefId,
+    let deck = core.baseDeck.slice();
+    let discard = [...(core.baseDiscard ?? [])];
+    const old = destroyedIndex === undefined ? undefined : core.bases[destroyedIndex];
+    if (destroyedIndex !== undefined) {
+        if (!old || old.minions.length) return [];
+        discard.push(old.defId);
+        events.push({
+            type: SU_EVENTS.BASE_CLEARED,
+            payload: { baseIndex: destroyedIndex, baseDefId: old.defId, baseInstanceId: old.instanceId },
+            timestamp: now,
         });
-        return {
-            events: [...events, ...result.events],
-            ...(result.matchState ? { matchState: result.matchState } : {}),
-        };
     }
-    return { events };
+    const indices = destroyedIndex === undefined ? [core.bases.length] : [destroyedIndex, core.bases.length];
+    for (const [i, baseIndex] of indices.entries()) {
+        if (!deck.length && discard.length) {
+            deck = random.shuffle(discard);
+            discard = [];
+            events.push({
+                type: SU_EVENTS.BASE_DECK_SHUFFLED,
+                payload: { newBaseDeckDefIds: [...deck], clearBaseDiscard: true, reason: 'base_deck_empty_reshuffle_discard' },
+                timestamp: now,
+            });
+        }
+        const newBaseDefId = deck.shift();
+        if (!newBaseDefId) break;
+        events.push({
+            type: SU_EVENTS.BASE_REPLACED,
+            payload: { baseIndex, oldBaseDefId: i === 0 && old ? old.defId : '', newBaseDefId },
+            timestamp: now,
+        });
+    }
+    return events;
+}
+
+function addVolcanicBase(core: SmashUpCore, state: MatchState<SmashUpCore> | undefined, playerId: PlayerId, now: number, random: AbilityContext['random']): AbilityResult {
+    const events = volcanicBaseEvents(core, random, now);
+    const added = events.find((event): event is BaseReplacedEvent => event.type === SU_EVENTS.BASE_REPLACED);
+    if (!state || !added || !ownMinions(core, playerId).length) return { events };
+    const result = executeAbilityProgram(volcanicUprisingPromptProgram, {
+        matchState: state, playerId, now, toBaseIndex: core.bases.length, toBaseDefId: added.payload.newBaseDefId,
+    });
+    return { events: [...events, ...result.events], matchState: result.matchState };
+}
+
+function volcanicUprising(ctx: AbilityContext): AbilityResult {
+    if (!ctx.matchState || !vacantVolcanicBases(ctx.state).length) {
+        return addVolcanicBase(ctx.state, ctx.matchState, ctx.playerId, ctx.now, ctx.random);
+    }
+    const choice = createSimpleChoice<VolcanicMode>(
+        `polynesian_voyagers_volcanic_uprising_mode_${ctx.now}`,
+        ctx.playerId,
+        '火山爆发：选择一种效果',
+        [
+            { id: 'add', label: '打出一个新基地，可移动一个己方随从到那里', labelKey: 'ui.volcanic_uprising_add', value: { mode: 'add' }, displayMode: 'button' },
+            { id: 'replace', label: '摧毁一个没有玩家随从的基地，用两个基地替换', labelKey: 'ui.volcanic_uprising_replace', value: { mode: 'replace' }, displayMode: 'button' },
+        ],
+        { sourceId: 'polynesian_voyagers_volcanic_uprising_mode', titleKey: 'ui.volcanic_uprising_mode', targetType: 'generic' },
+    );
+    return { events: [], matchState: queueInteraction(ctx.matchState, choice) };
 }
 
 function volcanicUprisingHandler(state: MatchState<SmashUpCore>, playerId: PlayerId, value: unknown, data: Record<string, unknown> | undefined, _random: unknown, timestamp: number) {
@@ -691,6 +718,35 @@ export function registerPolynesianVoyagersAbilities(): void {
     registerAbilityRuntimePrompt('polynesian_voyagers_maui', mauiHandler, 'faction');
     registerAbilityRuntimePrompt('polynesian_voyagers_ocean_tattoo', oceanTattooHandler, 'faction');
     registerAbilityRuntimePrompt('polynesian_voyagers_tattoo_artist', tattooArtistHandler, 'faction');
+    registerAbilityRuntimePrompt('polynesian_voyagers_volcanic_uprising_mode', (state, playerId, value, _data, random, now) => {
+        const mode = (value as VolcanicMode)?.mode;
+        if (mode === 'add') {
+            const result = addVolcanicBase(state.core, state, playerId, now, random);
+            return { state: result.matchState ?? state, events: result.events };
+        }
+        if (mode !== 'replace') return { state, events: [] };
+        const candidates = vacantVolcanicBases(state.core);
+        if (!candidates.length) return { state, events: [] };
+        const target = createSimpleChoice<BaseChoice>(
+            `polynesian_voyagers_volcanic_uprising_replace_${now}`,
+            playerId,
+            '火山爆发：选择一个没有玩家随从的基地',
+            buildBaseTargetOptions(candidates, state.core),
+            {
+                sourceId: 'polynesian_voyagers_volcanic_uprising_replace',
+                titleKey: 'ui.volcanic_uprising_target',
+                targetType: 'base', autoResolveIfSingle: false, responseValidationMode: 'live',
+            },
+        );
+        return { state: queueInteraction(state, target), events: [] };
+    }, 'faction');
+    registerAbilityRuntimePrompt('polynesian_voyagers_volcanic_uprising_replace', (state, _playerId, value, _data, random, now) => {
+        const selected = value as BaseChoice;
+        if (selected?.baseIndex === undefined || state.core.bases[selected.baseIndex]?.defId !== selected.baseDefId) {
+            return { state, events: [] };
+        }
+        return { state, events: volcanicBaseEvents(state.core, random, now, selected.baseIndex) };
+    }, 'faction');
     registerAbilityRuntimePrompt('polynesian_voyagers_volcanic_uprising', volcanicUprisingHandler, 'faction');
     registerAbilityRuntimePrompt('polynesian_voyagers_sun_tattoo', sunTattooHandler, 'faction');
 }

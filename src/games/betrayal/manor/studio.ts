@@ -6,8 +6,17 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
+export function createProbe(renderer: T.WebGLRenderer) {
+    const env = new RoomEnvironment();
+    const pmrem = new T.PMREMGenerator(renderer);
+    const probe = pmrem.fromScene(env, 0.025);
+    env.dispose();
+    pmrem.dispose();
+    return probe;
+}
+
 // The viewport already supplies physical pixels. Apply its DPR once, including after resize.
-export function studio(scene: T.Scene, camera: T.OrthographicCamera, renderer: T.WebGLRenderer) {
+export function studio(scene: T.Scene, camera: T.OrthographicCamera, renderer: T.WebGLRenderer, suppliedProbe?: { texture: T.Texture; dispose(): void }) {
     const size = new T.Vector2();
     const measure = () => {
         renderer.getDrawingBufferSize(size);
@@ -17,11 +26,7 @@ export function studio(scene: T.Scene, camera: T.OrthographicCamera, renderer: T
     measure();
     let width = size.x,
         height = size.y;
-    const env = new RoomEnvironment();
-    const pmrem = new T.PMREMGenerator(renderer);
-    const probe = pmrem.fromScene(env, 0.025);
-    env.dispose();
-    pmrem.dispose();
+    const probe = suppliedProbe ?? createProbe(renderer);
     const original = scene.environment,
         strength = scene.environmentIntensity,
         exposure = renderer.toneMappingExposure;
@@ -116,7 +121,7 @@ export function studio(scene: T.Scene, camera: T.OrthographicCamera, renderer: T
     };
 }
 
-export function createManorRenderer(scene: T.Scene, camera: T.OrthographicCamera, renderer: T.WebGLRenderer) {
+export function createManorRenderer(scene: T.Scene, camera: T.OrthographicCamera, renderer: T.WebGLRenderer, suppliedProbe?: { texture: T.Texture; dispose(): void }) {
     let pipeline: ReturnType<typeof studio> | undefined;
     const canvas = renderer.domElement;
     function dispose() {
@@ -133,7 +138,7 @@ export function createManorRenderer(scene: T.Scene, camera: T.OrthographicCamera
     }
     if (renderer.extensions.has('EXT_color_buffer_float')) {
         try {
-            pipeline = studio(scene, camera, renderer);
+            pipeline = studio(scene, camera, renderer, suppliedProbe);
         } catch (error) {
             fallback(error);
         }

@@ -526,6 +526,8 @@ describe('极客派系隐藏实现批', () => {
             .toBe(pendingParent?.instanceId);
 
         const returnPrompt = getSimpleChoicePrompt(afterPlay.finalState, 'geeks_non_infinite_loop_return');
+        expect(returnPrompt).toMatchObject({ targetType: 'button', buttonIntent: 'known-card-action' });
+        expect(returnPrompt.options.map(option => option.displayMode)).toEqual(['button', 'button']);
         expect(getPromptTitle(returnPrompt)).toBe('ui.geeks_non_infinite_loop_return_title');
         expect(returnPrompt.titleKey).toBe('ui.geeks_non_infinite_loop_return_title');
         expect(returnPrompt.titleParams).toEqual(expect.objectContaining({ actionName: expect.any(String) }));

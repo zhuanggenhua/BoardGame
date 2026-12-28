@@ -190,6 +190,10 @@
     "tutorial_step_locked": "The current step cannot be skipped"
   },
   "ui": {
+    "volcanic_uprising_mode": "Choose an effect for Volcanic Uprising",
+    "volcanic_uprising_add": "Play a new base and optionally move one of your minions there",
+    "volcanic_uprising_replace": "Replace a base with no player minions with two bases",
+    "volcanic_uprising_target": "Choose a base with no player minions",
     "diy_konoha_copy_title": "Kakashi: choose a minion whose abilities to copy",
     "diy_konoha_duel_first_title": "Battle at the Final Valley: choose the first duelist",
     "diy_konoha_duel_second_title": "Choose the other duelist at the same base",
@@ -2842,10 +2846,12 @@
       "effectText": "Choose an action in your deck and/or discard pile that can be played on a base and play it as an extra action."
     },
     "superheroes_awesome_guy": {
-      "name": "Awesome Guy"
+      "name": "Awesome Guy",
+      "abilityText": "Ongoing: Other players cannot destroy your minions here."
     },
     "superheroes_mild_mannered_citizen": {
-      "name": "Mild Mannered Citizen"
+      "name": "Mild Mannered Citizen",
+      "abilityText": "Ongoing: At the start of your turn, you may destroy this minion to search your deck for a minion of power 5 or more and play it here as an extra minion. Then shuffle your deck."
     },
     "superheroes_mind_lady": {
       "name": "Mind Lady",
@@ -2856,7 +2862,8 @@
       "abilityText": "Talent: Search your deck for a minion of power 5 or more, play it as an extra minion, then shuffle your deck."
     },
     "superheroes_the_burst": {
-      "name": "The Burst"
+      "name": "The Burst",
+      "abilityText": "Ongoing: After a minion is played on a base, you may move this minion to that base."
     },
     "superheroes_not_really_dead": {
       "name": "Not Really Dead",
@@ -2891,17 +2898,20 @@
       "effectText": "Play on a minion. Ongoing: This minion has -3 power."
     },
     "geeks_felicia_day": {
-      "name": "Felicia Day"
+      "name": "Felicia Day",
+      "abilityText": "Move all minions here simultaneously."
     },
     "geeks_wil_wheaton": {
-      "name": "Wil Wheaton"
+      "name": "Wil Wheaton",
+      "abilityText": "Special: When an opponent plays an action, you may play this minion. Discard that action without resolving its effects."
     },
     "geeks_game_guru": {
       "name": "Game Guru",
       "abilityText": "Ongoing: This minion is not affected by other players' non-action cards."
     },
     "geeks_fan": {
-      "name": "Fan"
+      "name": "Fan",
+      "abilityText": "Special: On your turn, you may discard this card from your hand to draw a card."
     },
     "geeks_cosplay": {
       "name": "Cosplay",
@@ -2940,22 +2950,28 @@
       "effectText": "Look at another player's hand. You may choose an action from it and play it as an extra action."
     },
     "base_tabletop": {
-      "name": "TableTop"
+      "name": "TableTop",
+      "effectText": "After this base scores, the winner draws three cards, then discards two cards."
     },
     "base_wyrms_desolation": {
-      "name": "Wyrm's Desolation"
+      "name": "Wyrm's Desolation",
+      "effectText": "Each minion here has -1 power."
     },
     "base_the_con": {
-      "name": "The Con"
+      "name": "The Con",
+      "effectText": "After a minion is played here, each other minion here of the same faction gains +1 power until the end of the turn."
     },
     "base_dragons_lair": {
-      "name": "Dragon's Lair"
+      "name": "Dragon's Lair",
+      "effectText": "After this base scores, the winner draws three cards."
     },
     "base_converted_cave": {
-      "name": "Converted Cave"
+      "name": "Converted Cave",
+      "effectText": "Only their controllers can destroy minions of power 2 or less here."
     },
     "base_crystal_fortress": {
-      "name": "Crystal Fortress"
+      "name": "Crystal Fortress",
+      "effectText": "After you play a minion here, you may put a minion from your discard pile on the bottom of your deck."
     },
     "kung_fu_fighters_fast_as_lightning": {
       "name": "Fast as Lightning",
@@ -4908,7 +4924,7 @@
     },
     "ghost_make_contact_pod": {
       "name": "Make Contact",
-      "effectText": "You may only play this card if it is the only card in your hand. Play on a minion. Ongoing: As long as this card and that minion are in play, you control that minion."
+      "effectText": "Play on a minion. If you have any cards in your hand, destroy this action. Otherwise, take control of this minion. Ongoing: After this action leaves play, give control of this minion to its owner."
     },
     "ghost_shady_deal_pod": {
       "name": "Shady Deal",

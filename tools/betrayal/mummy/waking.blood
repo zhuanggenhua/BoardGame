@@ -1,0 +1,99 @@
+/// The first oath. The cut points are shared by both localized readings.
+namespace bloodshot.waking
+
+@derive(Copy)
+pub struct Vault {
+    pub threshold: bloodshot.VideoPlate
+    pub crypt: bloodshot.VideoPlate
+    pub oath: bloodshot.VideoPlate
+    pub seal: bloodshot.VideoPlate
+    pub curse: bloodshot.VideoPlate
+}
+
+impl bloodshot.Painter for Vault {
+    fn draw(r: Vault, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t = sample.t_ns
+        let screen = ui.Rect.new(0.0, 0.0, 1280.0, 720.0)
+        v.stack("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            if t < bloodshot.ms(5500) {
+                stage.video(r.threshold, t, screen, 1.0)
+            } else if t < bloodshot.ms(11000) {
+                let u = t - bloodshot.ms(5500)
+                if u < bloodshot.ms(400) {
+                    stage.video(r.threshold, t, screen, 1.0)
+                }
+                stage.video(r.crypt, u, screen, bloodshot.ramp(u, 0, bloodshot.ms(400)))
+            } else if t < bloodshot.ms(19000) {
+                let u = t - bloodshot.ms(11000)
+                if u < bloodshot.ms(450) {
+                    stage.video(r.crypt, t - bloodshot.ms(5500), screen, 1.0)
+                }
+                stage.video(r.oath, u, screen, bloodshot.ramp(u, 0, bloodshot.ms(450)))
+            } else if t < bloodshot.ms(25000) {
+                stage.video(r.seal, t - bloodshot.ms(19000), screen, 1.0)
+            } else {
+                stage.video(r.curse, t - bloodshot.ms(25000), screen, 1.0)
+            }
+        }
+    }
+}
+
+priv fn cut(rig: Vault) -> bloodshot.Scene<Vault> fails { bloodshot.Error } {
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Threshold")
+    seq.seek(bloodshot.ms(5500))
+    let _ = seq.beat("Buried chamber")
+    seq.seek(bloodshot.ms(11000))
+    let _ = seq.beat("The vow")
+    seq.seek(bloodshot.ms(19000))
+    let _ = seq.beat("Broken seal")
+    seq.seek(bloodshot.ms(25000))
+    let _ = seq.beat("Wrath")
+    seq.seek(bloodshot.ms(30000))
+    bloodshot.Scene<Vault> {
+        title: "The first oath", duration_ns: bloodshot.ms(30000), tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec {
+            width_px: bloodshot.EvenPx(1280u32), height_px: bloodshot.EvenPx(720u32)
+            scale: bloodshot.BackingScale.OneX, fps: bloodshot.Fps(30u32)
+            ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        rig
+        cuts: [bloodshot.ms(19000), bloodshot.ms(25000)]
+        audio: [bloodshot.AudioClip.single("../chamber.wav")]
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        match params.finish()? {
+            .Some(opts) => {
+                let a = bloodshot.VideoSource.open("../takes/threshold.mp4")?
+                defer a.close()
+                let b = bloodshot.VideoSource.open("../takes/crypt.mp4")?
+                defer b.close()
+                let c = bloodshot.VideoSource.open("../takes/oath.mp4")?
+                defer c.close()
+                let d = bloodshot.VideoSource.open("../takes/seal.mp4")?
+                defer d.close()
+                let e = bloodshot.VideoSource.open("../takes/curse.mp4")?
+                defer e.close()
+                let rig = Vault { threshold: a.plate(), crypt: b.plate(), oath: c.plate(), seal: d.plate(), curse: e.plate() }
+                bloodshot.run_scene_cli(cut(rig)?, opts)
+            }
+            .None => 0u8
+        }
+    } catch {
+        e => { std.sys.Stdio.eprintln("The first oath: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

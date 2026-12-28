@@ -352,6 +352,31 @@ describe('ghost_make_contact_pod（交朋友 POD）', () => {
         expect(minion.attachedActions.some(action => action.defId === 'ghost_make_contact_pod')).toBe(true);
     });
 
+    it.each([SU_EVENTS.CARD_TO_DECK_TOP, SU_EVENTS.CARD_REMOVED_FROM_GAME] as const)(
+        '%s 移走交朋友时归还原主，保留其他附着',
+        type => {
+            const defId = 'ghost_make_contact_pod';
+            const host = makeMinion('m1', 'test', '1', 2, '1');
+            const other = { uid: 'other', defId: 'dino_upgrade', ownerId: '1' };
+            host.attachedActions = [other];
+            const state = makeState({
+                players: {
+                    '0': makePlayer('0', { hand: [makeCard('a1', defId, 'action', '0')] }),
+                    '1': makePlayer('1'),
+                },
+                bases: [makeBase({ minions: [host] })],
+            });
+            const controlled = applyEvents(state, execPlayAction(state, '0', 'a1', 0, 'm1').events);
+            expect(controlled.bases[0].minions[0].controller).toBe('0');
+            const payload = { cardUid: 'a1', defId, reason: 'test' };
+            const after = applyEvents(controlled, [type === SU_EVENTS.CARD_TO_DECK_TOP
+                ? { type, payload: { ...payload, ownerId: '0' }, timestamp: 2 }
+                : { type, payload: { ...payload, playerId: '0' }, timestamp: 2 }]);
+            expect(after.bases[0].minions[0].attachedActions).toEqual([other]);
+            expect(after.bases[0].minions[0].controller).toBe('1');
+        },
+    );
+
     it('手牌仍有其他卡时自毁且不转移控制权', () => {
         const state = makeState({
             players: {

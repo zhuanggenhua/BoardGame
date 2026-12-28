@@ -1,5 +1,7 @@
 {
   "study": {
+    "soundOn": "开启环境声",
+    "soundOff": "关闭环境声",
     "replay": "重播序章",
     "resume": "继续播放",
     "pause": "暂停",
@@ -229,7 +231,7 @@
       "closeScenarioDialog": "关闭",
       "scenarioOnly": "局内确认",
       "scenarioCardsTitle": "候选剧本卡",
-      "scenarioCardsCount": "7 张候选",
+      "scenarioCardsCount": "{{count}} 张候选",
       "scenarioCardMeta": "剧本卡 {{card}} / 触发 {{omen}}",
       "scenarioHauntNumber": "作祟 {{number}}",
       "scenarioImplemented": "可开局",

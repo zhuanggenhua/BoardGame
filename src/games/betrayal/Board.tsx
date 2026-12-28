@@ -1,5 +1,8 @@
 import "./manor/hud.css";
 import "./manor/decisions.css";
+import "./manor/table.css";
+import { prepareTable } from "./manor/prepareTable";
+import { warmRoomProbe } from "./manor/roomProbe";
 import { DecisionSlip, MapFocusStrip } from "./decisionSlip";
 import { useSceneCombatMotion } from "./useSceneCombatMotion";
 import { BetrayalMirrorHauntSurface } from "./mirrorHauntSurface";
@@ -692,10 +695,6 @@ export default function BetrayalBoard({
     React.useState<"back" | "forward" | null>(null);
   const [referenceScenarioTurnSnapshot, setReferenceScenarioTurnSnapshot] =
     React.useState<ScenarioBookTurnSnapshot | null>(null);
-  const previousBoardPhaseRef = React.useRef<BetrayalCore["phase"]>(
-    baseCore.phase,
-  );
-  const pendingScenarioStartOpeningKeyRef = React.useRef<string | null>(null);
   const pendingScenarioTurnTutorialAdvanceRef = React.useRef(false);
   const pendingScenarioTurnTutorialAdvanceTimerRef = React.useRef<number | null>(
     null,
@@ -1246,25 +1245,6 @@ export default function BetrayalBoard({
     setReferenceScenarioOpeningStageIncluded(false);
   }, [activeHauntDossier.id]);
   React.useEffect(() => {
-    const previousPhase = previousBoardPhaseRef.current;
-    previousBoardPhaseRef.current = core.phase;
-    const requestedOpeningKey = pendingScenarioStartOpeningKeyRef.current;
-    if (
-      previousPhase === "characterSelect" &&
-      core.phase === "preHaunt" &&
-      requestedOpeningKey &&
-      requestedOpeningKey === scenarioStartOpeningKey
-    ) {
-      pendingScenarioStartOpeningKeyRef.current = null;
-      setScenarioStartOpeningCinematicKey(scenarioStartOpeningKey);
-      setDismissedScenarioStartOpeningCinematicKey(null);
-      return;
-    }
-    if (core.phase !== "characterSelect") {
-      pendingScenarioStartOpeningKeyRef.current = null;
-    }
-  }, [core.phase, scenarioStartOpeningKey]);
-  React.useEffect(() => {
     if (
       inspectedExplorerPlayerId &&
       !allExplorers.some(
@@ -1587,7 +1567,7 @@ export default function BetrayalBoard({
 
   const handleProposeScenarioCard = React.useCallback(
     (candidateId: BetrayalScenarioCardId) => {
-      pendingScenarioStartOpeningKeyRef.current = null;
+      setScenarioStartOpeningCinematicKey(null);
       dispatchCommand(BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, {
         candidateId,
       });
@@ -1596,14 +1576,26 @@ export default function BetrayalBoard({
   );
 
   const handleConfirmScenarioCard = React.useCallback(() => {
-    pendingScenarioStartOpeningKeyRef.current = scenarioStartOpeningKey;
+    setDismissedScenarioStartOpeningCinematicKey(null);
+    setScenarioStartOpeningCinematicKey(scenarioStartOpeningKey);
     dispatchCommand(BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, {});
   }, [dispatchCommand, scenarioStartOpeningKey]);
 
   const handleStartScenario = React.useCallback(() => {
-    pendingScenarioStartOpeningKeyRef.current = scenarioStartOpeningKey;
+    setDismissedScenarioStartOpeningCinematicKey(null);
+    setScenarioStartOpeningCinematicKey(scenarioStartOpeningKey);
     dispatchCommand(BETRAYAL_COMMANDS.START_SCENARIO, {});
   }, [dispatchCommand, scenarioStartOpeningKey]);
+  React.useEffect(() => {
+    // OffscreenCanvas shares GPU time with the decoder. Stop it before playback.
+    if (baseCore.phase !== "characterSelect") return;
+    return warmRoomProbe();
+  }, [baseCore.phase]);
+  React.useEffect(() => {
+    if (!shouldShowScenarioStartOpening) return;
+    return prepareTable(allExplorers, effectiveLocale);
+  }, [allExplorers, effectiveLocale, shouldShowScenarioStartOpening]);
+
   const dismissScenarioStartOpening = React.useCallback(() => {
     if (scenarioStartOpeningKey) {
       setDismissedScenarioStartOpeningCinematicKey(scenarioStartOpeningKey);
@@ -3980,7 +3972,6 @@ export default function BetrayalBoard({
     observationReturnPlayerIdRef.current = null;
     setSelectedRoomMapFloor(resolveExplorerFloor(baseCore));
     setRoomFocusPanTarget(null);
-    pendingScenarioStartOpeningKeyRef.current = null;
     pendingScenarioTurnTutorialAdvanceRef.current = false;
     if (pendingScenarioTurnTutorialAdvanceTimerRef.current !== null) {
       window.clearTimeout(pendingScenarioTurnTutorialAdvanceTimerRef.current);
@@ -3999,7 +3990,6 @@ export default function BetrayalBoard({
     latestDiscoveryPendingResolutionSeenRef.current = null;
     latestDiscoveryPendingEventRollSeenRef.current = null;
     selectedAttackWeaponCardIdRef.current = null;
-    previousBoardPhaseRef.current = baseCore.phase;
     previousFloorFollowTargetRef.current = {
       currentPlayer: baseCore.currentPlayer,
       currentExplorerFloor: resolveExplorerFloor(baseCore),
@@ -6648,6 +6638,23 @@ export default function BetrayalBoard({
     );
   }
 
+  // The projection owns this phase. Do not build the whole table behind it.
+  if (shouldShowScenarioStartOpening && scenarioStartOpeningSection) {
+    return (
+      <UndoProvider value={undoProviderValue}>
+        <div data-testid="betrayal-board" className="h-full w-full bg-black">
+          <BetrayalScenarioStartOpeningStageSurface
+            label={t(scenarioStartOpeningSection.labelKey)}
+            text={t(scenarioStartOpeningSection.bodyKey)}
+            continueLabel={t("board.scenario.readerContinue")}
+            egypt={activeHauntDossier.id === "mummyRampage"}
+            onContinue={dismissScenarioStartOpening}
+          />
+        </div>
+      </UndoProvider>
+    );
+  }
+
   const observedExplorerTemplate = EXPLORER_CATALOG.find(
     (explorer) => explorer.explorerId === observedExplorer.explorerId,
   );
@@ -6845,15 +6852,6 @@ export default function BetrayalBoard({
         ) : null}
         {!isHauntTargetingMode ? (
           <BetrayalDebugPanel G={G} dispatch={dispatch} playerID={playerID} />
-        ) : null}
-        {shouldShowScenarioStartOpening && scenarioStartOpeningSection ? (
-          <BetrayalScenarioStartOpeningStageSurface
-            label={t(scenarioStartOpeningSection.labelKey)}
-            text={t(scenarioStartOpeningSection.bodyKey)}
-            continueLabel={t("board.scenario.readerContinue")}
-            egypt={activeHauntDossier.id === "mummyRampage"}
-            onContinue={dismissScenarioStartOpening}
-          />
         ) : null}
         {inspectedExplorer ? (
           <ExplorerDetailsDialog
@@ -8008,7 +8006,7 @@ export default function BetrayalBoard({
               <section
                 ref={statusRailRef}
                 data-testid="betrayal-status-rail"
-                className={`no-scrollbar pointer-events-auto absolute bottom-[72px] right-3 top-3 z-40 flex w-[216px] min-h-0 flex-col gap-2 overflow-y-auto px-1 py-1 ${
+                className={`no-scrollbar pointer-events-auto absolute max-h-[calc(100%-84px)] right-3 top-3 z-40 flex w-[216px] min-h-0 flex-col gap-2 overflow-y-auto px-1 py-1 ${
                   shouldHideTableChromeForBlockingOverlay
                     ? "hidden"
                     : activeHauntTargetGuide
@@ -8041,13 +8039,10 @@ export default function BetrayalBoard({
                   onOpenReferenceCards={openReferenceCards}
                   onFocusSelfRoom={handleFocusSelfRoom}
                 />
-                <div className="mt-3 block">
-                  <div className="flex items-center gap-2">
-                    <div className="h-px flex-1 bg-[linear-gradient(90deg,transparent,rgba(196,162,101,0.18))]" />
-                    <div className="text-[10px] uppercase tracking-[0.22em] text-[#a89d84]">
-                      {t("board.hud.teammatesLabel")}
-                    </div>
-                  </div>
+                <details className="mt-3" open={!monsterMoveTargetRooms?.length}>
+                  <summary className="cursor-pointer text-right text-xs tracking-widest text-[#d8bc86]">
+                    {t("board.hud.teammatesLabel")}
+                  </summary>
                   <div className="mt-2 grid gap-1.5">
                     <BetrayalTeammateListSurface
                       variant="sidebar"
@@ -8098,7 +8093,7 @@ export default function BetrayalBoard({
                       onObserveExplorer={handleObserveExplorer}
                     />{" "}
                   </div>
-                </div>
+                </details>
                 <div className="sr-only" data-testid="betrayal-activity-list">
                   {earlierLogEntries.length > 0 ? (
                     earlierLogEntries.map((entry) => (

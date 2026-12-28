@@ -101,11 +101,9 @@ it('基础版探索者 catalog 覆盖 12 名角色、正式起始值、卡面属
         expect(catalogByExplorerId.get('josef-hooper')!.traitTracks.might.values.slice(2, 4)).toEqual([5, 5]);
     });
 
-it('设置阶段必须从七张剧本卡候选中提议并确认，默认首剧本是木乃伊横行', () => {
+it('设置阶段必须只能提议并确认木乃伊横行', () => {
         let core = BetrayalDomain.setup(['0', '1', '2'], BETRAYAL_FIXED_RANDOM);
-        expect(core.scenarioCandidateIds).toEqual([...BETRAYAL_SCENARIO_CARD_IDS]);
-        expect(core.scenarioCandidateIds).toHaveLength(7);
-        expect(core.scenarioCandidateIds).toContain('upon-reflection');
+        expect(core.scenarioCandidateIds).toEqual(['mummy-rampage']);
         expect(core.proposedScenarioCardId).toBe(DEFAULT_BETRAYAL_SCENARIO_CARD_ID);
         expect(DEFAULT_BETRAYAL_SCENARIO_CARD_ID).toBe('mummy-rampage');
         expect(core.scenarioCardConfirmations).toEqual({});
@@ -125,7 +123,7 @@ it('设置阶段必须从七张剧本卡候选中提议并确认，默认首剧�
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SELECT_EXPLORER, '2', { explorerId: 'father-warren-leung' });
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_EXPLORER, '2', {});
 
-        for (const candidateId of ['friends-forever', 'free-the-realtor', 'inheritance', 'crimson-jack-returns'] as const) {
+        for (const candidateId of ['blood-from-a-stone', 'friends-forever', 'free-the-realtor', 'inheritance', 'crimson-jack-returns'] as const) {
             expect(BetrayalDomain.validate(
                 { core, sys: {} as never },
                 createBetrayalCommand(BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, '0', { candidateId }),
@@ -143,23 +141,14 @@ it('设置阶段必须从七张剧本卡候选中提议并确认，默认首剧�
         expect(core.proposedScenarioCardId).toBe(DEFAULT_BETRAYAL_SCENARIO_CARD_ID);
         expect(core.scenarioCardConfirmations).toEqual({});
 
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, '0', {
-            candidateId: 'blood-from-a-stone',
-        });
-        expect(core.proposedScenarioCardId).toBe('blood-from-a-stone');
-        expect(core.scenarioCardConfirmations).toEqual({});
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '0', {});
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '1', {});
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '2', {});
-        expect(BetrayalDomain.validate(
-            { core, sys: {} as never },
+        const oldLobby = { ...core, scenarioCandidateIds: [...BETRAYAL_SCENARIO_CARD_IDS],
+            proposedScenarioCardId: 'blood-from-a-stone' as const,
+            scenarioCardConfirmations: { '0': 'blood-from-a-stone', '1': 'blood-from-a-stone', '2': 'blood-from-a-stone' } as const };
+        for (const command of [
+            createBetrayalCommand(BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, '0', { candidateId: 'blood-from-a-stone' }),
+            createBetrayalCommand(BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '0', {}),
             createBetrayalCommand(BETRAYAL_COMMANDS.START_SCENARIO, '0', {}),
-        )).toMatchObject({ valid: true });
-
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, '0', {
-            candidateId: DEFAULT_BETRAYAL_SCENARIO_CARD_ID,
-        });
-        expect(core.scenarioCardConfirmations).toEqual({});
+        ]) expect(BetrayalDomain.validate({ core: oldLobby, sys: {} as never }, command).valid).toBe(false);
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '0', {});
         expect(BetrayalDomain.validate(
             { core, sys: {} as never },
@@ -379,7 +368,7 @@ it('属性提升移动属性轨夹子，重复数值位置提升但当前值不�
         setNextDiscoverySymbolRoomsForAllFloors(core, 'event');
         core.eventOrder = [{
             name: '测试速度奖励',
-            text: '获得 1 点速度。',
+            description: '获得 1 点速度。',
             effect: { mode: 'trait', trait: 'speed', amount: 1, recommendedAction: 'explore' },
         }];
 

@@ -147,6 +147,10 @@
     "tutorial_step_locked": "当前步骤不能跳过"
   },
   "ui": {
+    "volcanic_uprising_mode": "火山爆发：选择一种效果",
+    "volcanic_uprising_add": "打出一个新基地，可移动一个己方随从到那里",
+    "volcanic_uprising_replace": "摧毁一个没有玩家随从的基地，用两个基地替换",
+    "volcanic_uprising_target": "火山爆发：选择一个没有玩家随从的基地",
     "diy_konoha_copy_title": "旗木卡卡西：选择要复制能力的随从",
     "diy_konoha_duel_first_title": "终末谷之战：选择第一个决斗随从",
     "diy_konoha_duel_second_title": "选择同一基地的另一个决斗随从",
@@ -2799,10 +2803,12 @@
       "effectText": "从你的牌库和/或弃牌堆中选择一张可打在基地上的行动，并将其作为额外行动打出。"
     },
     "superheroes_awesome_guy": {
-      "name": "超赞男"
+      "name": "超赞男",
+      "abilityText": "持续：其他玩家不能消灭你在这里的随从。"
     },
     "superheroes_mild_mannered_citizen": {
-      "name": "温和市民"
+      "name": "温和市民",
+      "abilityText": "持续：你的回合开始时，你可以消灭本随从，从牌库搜寻一个力量 5 或更高的随从，将其作为额外随从打出到这里，然后洗牌。"
     },
     "superheroes_mind_lady": {
       "name": "心灵女士",
@@ -2813,7 +2819,8 @@
       "abilityText": "天赋：从你的牌库搜寻一个力量 5 或以上的随从，将其作为额外随从打出，然后洗牌。"
     },
     "superheroes_the_burst": {
-      "name": "爆发"
+      "name": "爆发",
+      "abilityText": "持续：一个随从打出到一个基地后，你可以将本随从移动到该基地。"
     },
     "superheroes_not_really_dead": {
       "name": "并没真死",
@@ -2848,17 +2855,20 @@
       "effectText": "对一个随从打出。持续：此随从 -3 力量。"
     },
     "geeks_felicia_day": {
-      "name": "菲丽希亚"
+      "name": "菲丽希亚",
+      "abilityText": "将所有随从同时移动到这里。"
     },
     "geeks_wil_wheaton": {
-      "name": "维尔"
+      "name": "维尔",
+      "abilityText": "特殊：对手打出行动时，你可以打出本随从。弃掉该行动，其效果不生效。"
     },
     "geeks_game_guru": {
       "name": "游戏专家",
       "abilityText": "持续：此随从不受其他玩家的非行动牌影响。"
     },
     "geeks_fan": {
-      "name": "粉丝"
+      "name": "粉丝",
+      "abilityText": "特殊：在你的回合，你可以从手牌弃掉本牌来抽 1 张牌。"
     },
     "geeks_cosplay": {
       "name": "角色扮演",
@@ -2897,22 +2907,28 @@
       "effectText": "查看另一位玩家的手牌。你可以从中选择一张行动作为额外行动打出。"
     },
     "base_tabletop": {
-      "name": "桌游桌"
+      "name": "桌游桌",
+      "effectText": "计分后，冠军抽 3 张牌，然后弃 2 张牌。"
     },
     "base_wyrms_desolation": {
-      "name": "龙之荒芜"
+      "name": "龙之荒芜",
+      "effectText": "这里每个随从的力量都减 1。"
     },
     "base_the_con": {
-      "name": "展会"
+      "name": "展会",
+      "effectText": "随从打出到这里后，这里的其他同派系随从本回合各获得 +1 力量。"
     },
     "base_dragons_lair": {
-      "name": "龙穴"
+      "name": "龙穴",
+      "effectText": "计分后，冠军抽 3 张牌。"
     },
     "base_converted_cave": {
-      "name": "改造洞穴"
+      "name": "改造洞穴",
+      "effectText": "这里力量 2 或更低的随从只能被其控制者消灭。"
     },
     "base_crystal_fortress": {
-      "name": "水晶堡垒"
+      "name": "水晶堡垒",
+      "effectText": "你打出一个随从到这里后，你可以将弃牌堆中的一个随从放到你的牌库底。"
     },
     "kung_fu_fighters_fast_as_lightning": {
       "name": "快如闪电",
@@ -4645,7 +4661,7 @@
     },
     "ghost_make_contact_pod": {
       "name": "交朋友",
-      "effectText": "只有当此牌是你唯一的手牌时，你才能打出它。对一个随从打出。持续：只要此牌和该随从都在场，该随从便视为由你控制。"
+      "effectText": "打在一个随从上。如果你手中还有牌，消灭此行动。否则，取得该随从的控制权。持续：此行动离场后，将该随从的控制权交还给其拥有者。"
     },
     "ghost_shady_deal_pod": {
       "name": "阴暗交易",

@@ -1,4 +1,6 @@
 import "./manor/flow.css";
+import "./manor/dossiers.css";
+import { getDirectAssetPath } from "../../core/AssetLoader";
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +14,6 @@ import {
   type BetrayalTraitKey,
 } from "./game";
 import { BETRAYAL_SCENARIO_PAGE_TURN_KEY } from "./audio.config";
-import { BETRAYAL_TITLE_BANNER_ASSET } from "./uiAssets";
 import {
   buildScenarioReaderPages,
   formatScenarioCardSummary,
@@ -22,6 +23,7 @@ import {
   type ScenarioBookTurnSnapshot,
 } from "./scenarioReader";
 import {
+  OPENING_SCENARIO_CARDS,
   getBetrayalScenarioCardCandidate,
   resolveImplementedScenarioIdForCard,
   type BetrayalScenarioCardId,
@@ -33,14 +35,12 @@ import { resolvePlayerName } from "./playerPresentation";
 
 const SCENARIO_READER_MODAL_Z_INDEX = UI_Z_INDEX.modalContent;
 
-function ExplorerPentagonCard({
+function ExplorerPortraitChoice({
   explorer,
   selected,
   ready,
   taken,
   playerLabel,
-  compact = false,
-  portraitHeight,
   effectiveLocale,
   onClick,
 }: {
@@ -49,10 +49,8 @@ function ExplorerPentagonCard({
   ready: boolean;
   taken: boolean;
   playerLabel?: string | null;
-  compact?: boolean;
-  portraitHeight?: number;
   effectiveLocale: string;
-  onClick?: () => void;
+  onClick: () => void;
 }) {
   const stateLabel =
     taken && !selected
@@ -62,79 +60,17 @@ function ExplorerPentagonCard({
         : selected
           ? `${playerLabel ?? "当前玩家"}已选择`
           : "选择";
-  const assetHeight = portraitHeight ?? (compact ? 232 : 280);
-  const widthClass = compact
-    ? "w-[224px]"
-    : "w-full max-w-[348px]";
-  const statusBadgeClass =
-    taken && !selected
-      ? "bg-[rgba(24,23,18,0.92)] text-[#e8d7a9]"
-      : ready
-        ? "bg-[rgba(19,43,25,0.86)] text-[#b8f0a8]"
-        : selected
-          ? "bg-[rgba(34,55,18,0.88)] text-[#dfff8f]"
-          : "bg-[rgba(22,17,12,0.76)] text-[#e4c983]";
-  const pentagonClipPath = "polygon(50% 1%, 96% 35%, 79% 99%, 21% 99%, 4% 35%)";
-
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={taken && !selected}
+    <button type="button" onClick={onClick} disabled={taken && !selected}
       data-testid={`betrayal-character-card-${explorer.explorerId}`}
       aria-label={`${explorer.displayName}，${stateLabel}`}
-      aria-pressed={selected}
-      title={stateLabel}
-      className={`group relative ${widthClass} text-left transition duration-200 ${
-        selected
-          ? "drop-shadow-[0_0_28px_rgba(181,239,66,0.44)]"
-          : taken
-            ? "cursor-not-allowed"
-            : "hover:-translate-y-1 hover:drop-shadow-[0_0_18px_rgba(211,179,109,0.28)]"
-      }`}
-    >
-      <div
-        className="relative flex w-full items-end justify-center"
-        style={{ height: assetHeight }}
-      >
-        {selected ? (
-          <div
-            className="pointer-events-none absolute inset-x-[8%] bottom-[5%] top-[2%] bg-[rgba(181,239,66,0.18)] blur-2xl"
-            style={{ clipPath: pentagonClipPath }}
-          />
-        ) : null}
-        {selected || ready || taken ? (
-          <div
-            data-testid={`betrayal-character-card-${explorer.explorerId}-state-outline`}
-            data-highlight-shape="pentagon"
-            className={`pointer-events-none absolute inset-x-[8%] bottom-[5%] top-[2%] z-20 border-[3px] ${
-              taken && !selected
-                ? "border-[#5c5548]/80"
-                : ready
-                  ? "border-[#77bb77]/90 shadow-[0_0_18px_rgba(119,187,119,0.34)]"
-                  : "border-[#b5ef42]/95 shadow-[0_0_22px_rgba(181,239,66,0.42)]"
-            }`}
-            style={{ clipPath: pentagonClipPath }}
-          />
-        ) : null}
-        <ManorImage
-          src={explorer.portraitAsset}
-          locale={effectiveLocale}
-          alt={explorer.displayName}
-          className={`relative z-10 h-full w-full object-contain ${
-            taken ? "opacity-55 grayscale" : ""
-          }`}
-        />
-      </div>
-      {playerLabel ? (
-        <div
-          data-testid={`betrayal-character-card-${explorer.explorerId}-player-label`}
-          className={`pointer-events-none absolute right-2 top-2 z-30 min-w-8 border px-2 py-1 text-center text-[11px] font-black leading-none tracking-[0.08em] shadow-[0_8px_18px_rgba(0,0,0,0.32)] ${statusBadgeClass}`}
-          aria-hidden="true"
-        >
-          {playerLabel}
-        </div>
-      ) : null}
+      aria-pressed={selected} title={stateLabel} className="dossier-face" data-ready={ready}>
+      <span className="dossier-portrait">
+        <ManorImage src={explorer.portraitAsset} locale={effectiveLocale} alt="" />
+      </span>
+      <span className="dossier-name">{explorer.displayName}</span>
+      {playerLabel && <span data-testid={`betrayal-character-card-${explorer.explorerId}-player-label`}
+        className="dossier-owner" aria-hidden="true">{playerLabel}</span>}
     </button>
   );
 }
@@ -183,7 +119,7 @@ export function CharacterSelectScreen({
   });
   const scenarioCardCandidates = React.useMemo(
     () =>
-      core.scenarioCandidateIds.map((candidateId) =>
+      core.scenarioCandidateIds.filter(id => OPENING_SCENARIO_CARDS.includes(id)).map((candidateId) =>
         getBetrayalScenarioCardCandidate(candidateId),
       ),
     [core.scenarioCandidateIds],
@@ -196,7 +132,7 @@ export function CharacterSelectScreen({
     effectiveLocale,
   );
   const proposedScenarioIsPlayable = Boolean(
-    resolveImplementedScenarioIdForCard(core.proposedScenarioCardId),
+    OPENING_SCENARIO_CARDS.includes(core.proposedScenarioCardId) && resolveImplementedScenarioIdForCard(core.proposedScenarioCardId),
   );
   const scenarioCardConfirmed =
     core.scenarioCardConfirmations[viewerPlayerId] ===
@@ -228,7 +164,7 @@ export function CharacterSelectScreen({
     allPlayersReady &&
     allPlayersConfirmedScenario &&
     scenarioAllParticipantsConfirmed;
-  const scenarioConfirmationStatusLabel =
+  const scenarioConfirmationStatusLabel = quickStart ? selectedExplorer.displayName :
     scenarioParticipantCount > 0
       ? t("board.characterSelect.scenarioConfirmationCount", {
           confirmed: scenarioConfirmedCount,
@@ -258,7 +194,6 @@ export function CharacterSelectScreen({
         : proposedScenarioIsPlayable
           ? t("board.characterSelect.startScenario")
           : t("board.characterSelect.cannotStartPendingScenario");
-  const [availableOnly, setAvailableOnly] = React.useState(quickStart);
   const [scenarioSelectionOpen, setScenarioSelectionOpen] =
     React.useState(false);
   const [scenarioDetailsOpen, setScenarioDetailsOpen] = React.useState(false);
@@ -470,14 +405,7 @@ export function CharacterSelectScreen({
       data-local-entry={quickStart || undefined}
       data-tutorial-id="betrayal-character-select-screen"
       className="relative flex h-full min-h-full flex-col overflow-hidden bg-[#09110f] text-[#f1e8d4]"
-      style={{
-        backgroundImage: [
-          "radial-gradient(circle at 18% 22%, rgba(118,178,82,0.16), transparent 19%)",
-          "radial-gradient(circle at 72% 14%, rgba(196,167,98,0.08), transparent 24%)",
-          "repeating-linear-gradient(90deg, rgba(38,52,44,0.03) 0 2px, rgba(0,0,0,0) 2px 28px)",
-          "linear-gradient(180deg, #10201a 0%, #07100e 100%)",
-        ].join(","),
-      }}
+      style={{ backgroundImage: `linear-gradient(100deg,#091017df,#0e161f88 53%,#070c12df),url("${getDirectAssetPath('betrayal/films/waking.webp')}")` }}
     >
       <div className="mx-auto flex h-full w-full max-w-none p-3">
         <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[18px] bg-[rgba(8,15,13,0.94)] shadow-[0_24px_60px_rgba(0,0,0,0.42)] ring-1 ring-[rgba(216,191,129,0.16)]">
@@ -494,12 +422,13 @@ export function CharacterSelectScreen({
               <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(214,191,129,0.26),transparent)]" />
               <div className="pointer-events-none absolute inset-x-4 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgba(214,191,129,0.14),transparent)]" />
               <div className="relative flex h-[72px] w-full items-center overflow-hidden bg-[linear-gradient(180deg,rgba(8,12,11,0.74),rgba(5,8,7,0.92))] px-3">
-                <ManorImage
-                  src={BETRAYAL_TITLE_BANNER_ASSET}
-                  locale={effectiveLocale}
-                  alt={t("title")}
-                  className="relative h-[56px] w-full object-contain object-left"
-                />
+                <div className="dossier-imprint">
+                  <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.4">
+                    <path d="M3 41h42M6 41V24l7-8 6 8v17M19 41V16l6-11 6 11v25M31 41V24l5-6 6 6v17M9 20v-8h3v5M25 5V1M17 16h16M3 25h16m12 0h14M23 41v-9a2 2 0 0 1 4 0v9"/>
+                    <path d="M12 28v5m13-14v5m11 4v5" strokeWidth="3"/>
+                  </svg>
+                  {t("title")}
+                </div>
               </div>
             </div>
             <div className="relative flex items-center justify-center px-6 py-4 text-center">
@@ -547,13 +476,11 @@ export function CharacterSelectScreen({
                   className="flex min-h-full w-full flex-col"
                 >
                   <div className="flex justify-center px-2 pt-1">
-                    <ExplorerPentagonCard
-                      explorer={selectedExplorer}
-                      portraitHeight={232}
-                      selected
-                      ready={isReady}
-                      taken={false}
-                      effectiveLocale={effectiveLocale}
+                    <ManorImage
+                      src={selectedExplorer.portraitAsset}
+                      locale={effectiveLocale}
+                      alt={selectedExplorer.displayName}
+                      className="dossier-original"
                     />
                   </div>
                   <section className="relative mt-2 flex-1 overflow-visible px-1 pb-2 pt-2">
@@ -621,13 +548,13 @@ export function CharacterSelectScreen({
                         data-testid="betrayal-character-ability-summary"
                         className="relative flex min-h-[52px] w-full min-w-0 items-start gap-2 overflow-hidden rounded-[6px] bg-[rgba(23,33,19,0.62)] px-2.5 py-2 text-left text-[16px] font-medium leading-[1.45] tracking-[0.02em] text-[#e4f3d4]"
                       >
-                        <span className="mt-[0.45em] h-2 w-2 shrink-0 rounded-[2px] bg-[#b5ef42]" />
+                        <span className="mt-[0.45em] h-2 w-2 shrink-0 rounded-[2px] bg-[#e8bf77]" />
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                             <span className="font-semibold text-[#d8bf81]">
                               {t("board.characterSelect.abilityTitle")}：
                             </span>
-                            <span className="font-semibold text-[#b5ef42]">
+                            <span className="font-semibold text-[#e8bf77]">
                               {selectedExplorer.abilityName}：
                             </span>
                           </div>
@@ -646,7 +573,8 @@ export function CharacterSelectScreen({
             <section className="relative flex min-h-0 items-stretch justify-center px-5">
               <div
                 onKeyDown={(event) => {
-                    const step = ({ ArrowRight: 1, ArrowLeft: -1, ArrowUp: -3, ArrowDown: 3 } as Record<string, number>)[event.key];
+                    const columns = getComputedStyle(event.currentTarget).gridTemplateColumns.split(" ").length;
+                    const step = ({ ArrowRight: 1, ArrowLeft: -1, ArrowUp: -columns, ArrowDown: columns } as Record<string, number>)[event.key];
                     if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
                     const cards = Array.from(event.currentTarget.querySelectorAll("button"));
                     const from = cards.indexOf(event.target as HTMLButtonElement);
@@ -672,10 +600,9 @@ export function CharacterSelectScreen({
                   const visualOwnerPlayerId =
                     selectedByPlayer ?? (selected ? viewerPlayerId : null);
                   return (
-                    <ExplorerPentagonCard
+                    <ExplorerPortraitChoice
                       key={explorer.explorerId}
                       explorer={explorer}
-                      compact={false}
                       selected={selected}
                       ready={
                         selectedByPlayer
@@ -775,7 +702,7 @@ export function CharacterSelectScreen({
                     <div
                       className={`mt-1 inline-flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-[10px] ${
                         ready
-                          ? "bg-[rgba(39,57,28,0.42)] text-[#b5ef42]"
+                          ? "bg-[rgba(39,57,28,0.42)] text-[#e8bf77]"
                           : selectedId
                             ? "bg-[rgba(39,31,18,0.28)] text-[#d8bf81]"
                             : "bg-transparent text-[#676253]"
@@ -824,7 +751,7 @@ export function CharacterSelectScreen({
                   {proposedScenarioCardTitle}
                 </span>
                 <span className="mt-0.5 max-w-full truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9fb98b]">
-                  {scenarioCardConfirmed
+                  {quickStart ? t("board.characterSelect.scenarioDossier") : scenarioCardConfirmed
                     ? t("board.characterSelect.scenarioConfirmed")
                     : t("board.characterSelect.scenarioNeedsConfirmation")}
                 </span>
@@ -844,7 +771,7 @@ export function CharacterSelectScreen({
                 className={`relative inline-flex min-h-[126px] items-center justify-center gap-2 px-2 text-[26px] font-semibold uppercase tracking-[0.18em] transition ${
                   primaryActionDisabled
                     ? "cursor-not-allowed bg-[linear-gradient(180deg,rgba(78,72,58,0.22),rgba(31,30,25,0.72))] text-[#9b9178]"
-                    : "bg-[linear-gradient(180deg,rgba(95,135,44,0.24),rgba(54,81,22,0.76))] text-[#dfff8f] hover:bg-[linear-gradient(180deg,rgba(108,149,51,0.3),rgba(61,91,25,0.82))]"
+                    : "bg-[linear-gradient(180deg,rgba(95,135,44,0.24),rgba(54,81,22,0.76))] text-[#ffdd9b] hover:bg-[linear-gradient(180deg,rgba(108,149,51,0.3),rgba(61,91,25,0.82))]"
                 }`}
               >
                 {entry ? t("study.stopEntry") : quickStart ? t("study.enter") : primaryActionLabel}
@@ -869,6 +796,12 @@ export function CharacterSelectScreen({
             >
               <div className="pointer-events-none absolute inset-2 border border-[rgba(214,191,129,0.16)]" />
               <div className="pointer-events-none absolute left-0 top-0 h-full w-2 bg-[linear-gradient(180deg,rgba(198,152,71,0.5),rgba(58,31,18,0.34))]" />
+              <aside className="dossier-case" style={{
+                backgroundImage: `linear-gradient(0deg,#05090ef5,transparent 78%),url("${getDirectAssetPath(scenarioReaderDossier.id === "mummyRampage" ? "betrayal/films/crypt.webp" : "betrayal/films/waking.webp")}")`,
+              }}>
+                <small>{t("board.characterSelect.scenarioSelected")}</small>
+                <strong>{scenarioReaderTitle}</strong>
+              </aside>
               <div className="relative flex min-h-0 flex-1 flex-col">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -885,7 +818,7 @@ export function CharacterSelectScreen({
                     data-testid="betrayal-scenario-candidate-count"
                     className="border border-[rgba(214,191,129,0.24)] bg-[rgba(10,12,9,0.38)] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#d6b56d]"
                   >
-                    {t("board.characterSelect.scenarioCardsCount")}
+                    {t("board.characterSelect.scenarioCardsCount", { count: scenarioCardCandidates.length })}
                   </div>
                   <div
                     data-testid="betrayal-scenario-dialog-confirmation-count"
@@ -894,95 +827,29 @@ export function CharacterSelectScreen({
                     {scenarioConfirmationStatusLabel}
                   </div>
                 </div>
-                <button type="button" className="house-filter" aria-pressed={availableOnly}
-                  onClick={() => setAvailableOnly(value => !value)}>
-                  {availableOnly ? t("study.showAll") : t("study.playable")}
-                </button>
                 <div
                   data-testid="betrayal-scenario-candidate-list"
                   className="mt-3 min-h-0 flex-none max-h-[min(420px,calc(100vh-212px))] overflow-y-auto pr-1 grid grid-cols-2 content-start gap-2"
                 >
-                  {scenarioCardCandidates.filter((candidate) => !availableOnly || candidate.implementedScenarioId).map((candidate) => {
+                  {scenarioCardCandidates.map((candidate) => {
                     const isProposed =
                       candidate.id === core.proposedScenarioCardId;
                     const isConfirmed =
                       core.scenarioCardConfirmations[viewerPlayerId] ===
                       candidate.id;
-                    const isPlayable = Boolean(candidate.implementedScenarioId);
-                    const isEventOnly = candidate.implementationStatus === "runtime-supported" && !isPlayable;
-                    const candidateTitle = formatScenarioCardTitle(
-                      candidate,
-                      effectiveLocale,
-                    );
                     return (
-                      <button
-                        key={candidate.id}
-                        type="button"
+                      <button key={candidate.id} type="button"
                         data-testid={`betrayal-scenario-option-${candidate.id}`}
-                        data-scenario-card-status={
-                          candidate.implementationStatus
-                        }
+                        data-scenario-card-status={candidate.implementationStatus}
                         aria-pressed={isProposed}
-                        disabled={!isPlayable}
-                        title={!isPlayable ? t(isEventOnly ? "board.characterSelect.scenarioEventOnly" : "board.characterSelect.scenarioContractPending") : undefined}
-                        onClick={() => handleScenarioCardPropose(candidate.id)}
-                        className={`group relative w-full border p-3 text-left shadow-[inset_0_0_0_1px_rgba(255,240,184,0.08)] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e2c57e] ${
-                          isProposed
-                            ? "border-[#b5ef42] bg-[linear-gradient(180deg,rgba(54,63,25,0.94),rgba(21,27,16,0.96))]"
-                            : "border-[#8b7044] bg-[linear-gradient(180deg,rgba(54,43,25,0.92),rgba(21,23,16,0.94))] hover:border-[#d6bf81]"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="truncate text-[18px] font-bold tracking-[0.04em] text-[#fff0b8]">
-                              {candidateTitle}
-                            </div>
-                            <div className="mt-1 truncate text-[11px] uppercase tracking-[0.08em] text-[#9fb98b]">
-                              {t("board.characterSelect.scenarioCardMeta", {
-                                card: candidate.scenarioCardLabel,
-                                omen: candidate.triggerOmenLabel,
-                              })}
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 flex-col items-end gap-1">
-                            <span className="border border-[rgba(214,191,129,0.28)] bg-[rgba(10,12,9,0.44)] px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#d6b56d]">
-                              {t("board.characterSelect.scenarioHauntNumber", {
-                                number: candidate.hauntNumber,
-                              })}
-                            </span>
-                            <span
-                                className={`border px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] ${
-                                isPlayable
-                                  ? "border-[rgba(181,239,66,0.36)] bg-[rgba(34,48,20,0.54)] text-[#dfff8f]"
-                                  : "border-[rgba(214,191,129,0.28)] bg-[rgba(54,43,25,0.42)] text-[#cbb889]"
-                              }`}
-                            >
-                              {isPlayable
-                                ? t("board.characterSelect.scenarioImplemented")
-                                : t(isEventOnly ? "board.characterSelect.scenarioEventOnly" : "board.characterSelect.scenarioContractPending")}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="mt-2 line-clamp-2 text-[12px] leading-4 text-[#e8dfc8]">
-                          {formatScenarioCardSummary(
-                            candidate,
-                            effectiveLocale,
-                          )}
-                        </div>
-                        {isProposed || isConfirmed ? (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {isProposed ? (
-                              <span className="border border-[rgba(181,239,66,0.32)] bg-[rgba(39,57,28,0.42)] px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#dfff8f]">
-                                {t("board.characterSelect.scenarioProposed")}
-                              </span>
-                            ) : null}
-                            {isConfirmed ? (
-                              <span className="border border-[rgba(132,171,82,0.42)] bg-[rgba(39,57,28,0.42)] px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#b5ef42]">
-                                {t("board.characterSelect.scenarioConfirmed")}
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
+                        onClick={() => { if (!isProposed) handleScenarioCardPropose(candidate.id); }}>
+                        <span>{t("board.characterSelect.scenarioHauntNumber", { number: candidate.hauntNumber })}</span>
+                        <strong>{formatScenarioCardTitle(candidate, effectiveLocale)}</strong>
+                        <span>{t("board.characterSelect.scenarioCardMeta", {
+                          card: candidate.scenarioCardLabel, omen: candidate.triggerOmenLabel,
+                        })}</span>
+                        <span className="case-synopsis">{formatScenarioCardSummary(candidate, effectiveLocale)}</span>
+                        {isProposed && <small>{t(isConfirmed ? "board.characterSelect.scenarioConfirmed" : "board.characterSelect.scenarioProposed")}</small>}
                       </button>
                     );
                   })}
@@ -1017,9 +884,9 @@ export function CharacterSelectScreen({
                       else onConfirmScenarioCard();
                       handleScenarioDialogClose(event);
                     }}
-                    className={`inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap border px-3 py-2 text-[16px] font-semibold leading-tight tracking-[0.04em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b5ef42] ${
-                      isReady && proposedScenarioIsPlayable
-                        ? "cursor-pointer border-[rgba(181,239,66,0.44)] bg-[rgba(32,52,18,0.68)] text-[#dfff8f] hover:border-[#b5ef42]"
+                    className={`inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap border px-3 py-2 text-[16px] font-semibold leading-tight tracking-[0.04em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8bf77] ${
+                      (quickStart || isReady) && proposedScenarioIsPlayable
+                        ? "cursor-pointer border-[rgba(232,191,119,0.44)] bg-[rgba(32,52,18,0.68)] text-[#ffdd9b] hover:border-[#e8bf77]"
                         : "cursor-not-allowed border-[rgba(114,101,78,0.28)] bg-[rgba(18,18,16,0.58)] text-[#8f8065]"
                     }`}
                   >

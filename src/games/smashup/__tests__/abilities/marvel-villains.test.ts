@@ -930,6 +930,10 @@ describe('漫威反派四派系代表性玩法行为', () => {
             random: FIXED_RANDOM,
             now: 42,
         });
+        expect(getSimpleChoicePrompt(mysterio.matchState!)).toMatchObject({
+            targetType: 'button', buttonIntent: 'mode',
+            options: [{ displayMode: 'button' }, { displayMode: 'button' }],
+        });
         const drawn = respondToPromptOption(
             mysterio.matchState!,
             option => option.value?.mode === 'draw',

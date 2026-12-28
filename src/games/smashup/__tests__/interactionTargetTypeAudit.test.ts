@@ -1503,6 +1503,9 @@ describe('SmashUp Interaction targetType 审计', () => {
         );
 
         for (const call of allCalls) {
+            if (call.targetType && ['static', 'option', 'none'].includes(call.targetType)) {
+                violations.push(`${call.file}:${call.line} [${call.sourceId}] 模式选择应声明 button 和按钮用途，实体选择应使用实际目标类型`);
+            }
             if (call.buttonIntent && !ALLOWED_BUTTON_INTENTS.has(call.buttonIntent)) {
                 violations.push(`${call.file}:${call.line} [${call.sourceId}] buttonIntent="${call.buttonIntent}" 不是通用按钮职责：${BUTTON_INTENTS.join(', ')}`);
             }

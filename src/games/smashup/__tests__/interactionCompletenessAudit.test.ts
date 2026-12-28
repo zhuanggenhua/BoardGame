@@ -19,7 +19,7 @@ import { initAllAbilities, resetAbilityInit } from '../abilities';
 import { clearRegistry } from '../domain/abilityRegistry';
 import { clearBaseAbilityRegistry } from '../domain/baseAbilities';
 import { getGeneratedPodInteractionAliases, getRegisteredInteractionHandlerIds, clearInteractionHandlers } from '../domain/abilityInteractionHandlers';
-import { collectSmashupInteractionAuditAuto } from './helpers/interactionAuditAuto';
+import { collectPromptAudit } from './helpers/promptAudit';
 import { INTERACTION_ORPHAN_BASELINE } from './helpers/interactionOrphanBaseline';
 
 // ============================================================================
@@ -47,16 +47,7 @@ function getHandlerIds(): Set<string> {
 // 自动提取 + 手工补充
 // ============================================================================
 
-const AUTO_AUDIT = collectSmashupInteractionAuditAuto();
-
-/**
- * 允许的自动提取告警：
- * - resolveOrPrompt 内部 createSimpleChoice 使用 config.sourceId（变量），
- *   非字符串字面量，属于设计内动态模式。
- */
-const AUTO_WARNING_ALLOWLIST = new Set([
-  'domain/branchingChoice.ts::createSimpleChoice 的第5参数(sourceId)不是字符串字面量，无法自动审计',
-]);
+const { audit: AUTO_AUDIT, prompts } = collectPromptAudit();
 
 const MANUAL_SOURCE_SUPPLEMENTS: AuditableInteractionSource[] = [];
 
@@ -109,10 +100,12 @@ const INTERACTION_SOURCES = mergeSources(AUTO_AUDIT.sources, MANUAL_SOURCE_SUPPL
 const HANDLER_CHAINS = mergeChains(AUTO_AUDIT.chains, MANUAL_CHAIN_SUPPLEMENTS);
 
 describe('交互自动提取健康检查', () => {
-  it('仅存在允许的动态 sourceId 提取告警', () => {
-    const warningKeys = AUTO_AUDIT.warnings.map(w => `${w.file}::${w.detail}`);
-    const unexpected = warningKeys.filter(k => !AUTO_WARNING_ALLOWLIST.has(k));
-    expect(unexpected).toEqual([]);
+  it('来源、分支和弹窗都必须能定位到入口', () => {
+    expect(AUTO_AUDIT.warnings).toEqual([]);
+    expect(prompts.unresolved).toEqual([]);
+    expect(prompts.unmapped).toEqual([]);
+    expect(prompts.controls.flatMap(control => control.bindings).sort())
+      .toEqual(prompts.operations.map(op => op.key).sort());
   });
 });
 

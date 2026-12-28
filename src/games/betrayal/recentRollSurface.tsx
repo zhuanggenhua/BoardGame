@@ -443,10 +443,10 @@ export function RecentRollPanel({
     >
       {roll.attack && !showEventDamageDiceStage && !denseResult && !mobileSideBySide ? (
         <div className="manor-score" aria-live="polite">
-          <div data-winner={visibleRollTotal>roll.attack.defenderRoll}><span>{t("study.attack")}</span><b>{isRollStillRolling ? "–" : visibleRollTotal}</b></div>
+          <div data-winner={!isRollStillRolling && visibleRollTotal>roll.attack.defenderRoll}><span>{t("study.attack")}</span><b>{isRollStillRolling ? "–" : visibleRollTotal}</b></div>
           <em>{!isRollStillRolling && visibleRollTotal === roll.attack.defenderRoll ? t("study.tie") :
             <>{t("study.gap")} <strong>{isRollStillRolling ? "–" : Math.abs(visibleRollTotal-roll.attack.defenderRoll)}</strong></>}</em>
-          <div data-winner={visibleRollTotal<roll.attack.defenderRoll}><span>{t("study.defense")}</span><b>{isRollStillRolling ? "–" : roll.attack.defenderRoll}</b></div>
+          <div data-winner={!isRollStillRolling && visibleRollTotal<roll.attack.defenderRoll}><span>{t("study.defense")}</span><b>{isRollStillRolling ? "–" : roll.attack.defenderRoll}</b></div>
         </div>
       ) : null}
       {showResultCopy ? (

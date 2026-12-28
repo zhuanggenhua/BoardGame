@@ -82,11 +82,15 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         else if (forwardedRef) forwardedRef.current = host;
     }, [forwardedRef]);
 
+    // Wait for a committed host before allocating a GPU context and painting
+    // all room textures. A discarded mount must not build a second manor.
+    const [hostMounted, setHostMounted] = React.useState(false);
+    React.useEffect(() => { setHostMounted(true); }, []);
     React.useLayoutEffect(() => {
         const host = hostRef.current;
         const canvas = canvasRef.current;
         const overlay = overlayRef.current;
-        if (fallback || !host || !canvas || !overlay) return;
+        if (!hostMounted || fallback || !host || !canvas || !overlay) return;
         let renderer: WebGLRenderer;
         try {
             renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -310,7 +314,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             scene.dispose();
             renderer.dispose();
         };
-    }, [fallback, initialZoom, figureRetry]);
+    }, [hostMounted, fallback, initialZoom, figureRetry]);
 
     React.useLayoutEffect(() => {
         const host = hostRef.current;
@@ -326,7 +330,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             observer.disconnect();
             window.removeEventListener('resize', resize);
         };
-    }, [width, height, fitInsets, fallback]);
+    }, [hostMounted, width, height, fitInsets, fallback, initialZoom, figureRetry]);
 
     React.useLayoutEffect(() => {
         rendererOwner.current?.scene.update({
@@ -334,7 +338,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             discoveredRoomIds: new Set(lightingRooms?.map(room => room.id)),
             onMotionComplete, onMotionPhase,
         });
-    }, [manor, sprites, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, lightingRooms, onMotionComplete, onMotionPhase, fallback, figureRetry]);
+    }, [hostMounted, initialZoom, manor, sprites, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, lightingRooms, onMotionComplete, onMotionPhase, fallback, figureRetry]);
 
     const lastRide = React.useRef<string | undefined>(undefined);
     const previousFloor = React.useRef<string | undefined>(undefined);
@@ -359,7 +363,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         if (manor.floor !== 'basement') point.x += ROOM_TILE_SIZE;
         if (previousFloor.current || manor.floor !== 'ground') camera.focus(point, true);
         previousFloor.current = manor.floor;
-    }, [manor, fallback, figureRetry, interactionBlocked]);
+    }, [hostMounted, manor, fallback, figureRetry, interactionBlocked]);
 
     const followed = React.useRef<string | undefined>(undefined);
     React.useLayoutEffect(() => {

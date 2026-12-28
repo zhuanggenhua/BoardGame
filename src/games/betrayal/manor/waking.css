@@ -1,0 +1,84 @@
+.crypt-film.waking {
+  --gold: #e9c48a;
+  background: #030507;
+}
+.waking video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.waking::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(0deg,#030405 0%,#030507a8 16%,transparent 37%,transparent 82%,#030507aa);
+}
+.crypt-film.waking::after { border: 0 }
+.waking-title{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:1.4em;pointer-events:none;color:#e9c68b;
+  padding-bottom:10cqh;padding-left:.32em;letter-spacing:.32em;font-weight:500;
+  text-shadow:0 0 42px #cd803c52;font-size:clamp(26px,min(5cqw,8.5cqh),92px);
+  background:radial-gradient(ellipse at center,#5025104d,transparent 62%);
+  animation:film-ink .62s ease-out both;
+}
+.waking-title i{height:1px;width:3em;background:linear-gradient(90deg,transparent,#dfa55e,transparent);margin-right:.32em}
+.waking-title i:after{content:"";display:block;margin:-.09em auto;width:.19em;height:.19em;transform:rotate(45deg);border:1px solid #e8b46f;background:#4e240b}
+@media(prefers-reduced-motion:reduce){.waking-title{animation:none}}
+.waking .crypt-rule,.waking .crypt-lines,.waking .crypt-control,.waking .crypt-enter { z-index: 2 }
+.waking .crypt-rule {
+  position:absolute;
+  top:5%;
+  left:4.8%;
+  font-size:clamp(15px,1.3cqw,24px);
+  letter-spacing:.24em;
+}
+.waking .crypt-rule::after{width:6em}
+.waking .crypt-rule i{position:static;width:7px;height:7px;transform:rotate(45deg)}
+.waking .crypt-rule i::after{display:none}
+.waking .crypt-lines {
+  position:absolute;
+  bottom:max(16%,68px);
+  inset-inline:11%;
+  max-height:55%;
+  margin:0;
+}
+.crypt-film.waking .crypt-lines p.betrayal-cinematic-narration__line{
+  text-align:center;
+  text-wrap:balance;
+  font-size:clamp(17px,min(2.05cqw,4.5cqh),38px);
+  line-height:1.58;
+  font-weight:600;
+  letter-spacing:.055em;
+  text-shadow:0 1px 4px #000,0 2px 16px #000,0 0 24px #000;
+}
+.waking[data-vow=true] .crypt-lines p.betrayal-cinematic-narration__line{color:#ffda92}
+.crypt-film.waking[data-reading=true]::before{background:#030810d4}
+.crypt-film.waking[data-reading=true] .crypt-lines{
+  inset-inline:max(8%,calc(50% - 23em));
+  top:19%;bottom:21%;max-height:none;
+}
+.crypt-film.waking[data-reading=true] .crypt-lines p.betrayal-cinematic-narration__line{
+  text-align:start;text-wrap:pretty;font-weight:400;font-size:clamp(17px,1.58cqw,28px);line-height:1.9;
+}
+.waking .crypt-control,.waking .crypt-enter {bottom:3%;min-height:44px;gap:.5em}
+.waking .crypt-control{left:4%;width:min(54%,720px)}
+.waking .crypt-enter{right:4.5%}
+.waking .crypt-enter button{height:46px;min-width:122px;border:none;border-bottom:1px solid #b98d50;padding-inline:.9em;letter-spacing:.14em}
+.waking .crypt-control button:disabled{opacity:.55;cursor:default}
+.waking .crypt-control button{width:40px}
+@container(max-width:590px){
+  .waking .crypt-control{left:3%;width:94%;bottom:62px}
+  .waking .crypt-enter{bottom:10px;right:4%}
+  .waking .crypt-lines{inset-inline:5%;bottom:max(18%,110px)}
+  .crypt-film.waking[data-reading=true] .crypt-lines{bottom:max(21%,112px)}
+}
+@container(max-height:450px) and (min-width:591px) {
+  .waking .crypt-lines{inset-inline:6%;bottom:59px}
+  .waking .crypt-control,.waking .crypt-enter{bottom:1%}
+}

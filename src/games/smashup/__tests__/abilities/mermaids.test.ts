@@ -190,6 +190,7 @@ describe('Mermaids abilities', () => {
             defaultTestRandom,
         );
         const modePrompt = getSimpleChoicePrompt(played.finalState, 'mermaids_mermaid_queen_mode');
+        expect(modePrompt).toMatchObject({ targetType: 'button', buttonIntent: 'mode' });
         const controlMode = getPromptOption(modePrompt, entry => entry.value?.mode === 'control', 'control mode');
 
         const afterMode = respondToPrompt(played.finalState, controlMode.id, '0', defaultTestRandom);

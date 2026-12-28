@@ -2,6 +2,7 @@ import { loadManorModel } from './manor/loadModel';
 import { createThresholds } from './manor/thresholds';
 import { createImpact } from './manor/impact';
 import { createManorRenderer } from './manor/studio';
+import { preparedRoomProbe } from './manor/roomProbe';
 import { lightMiniature } from './manor/triptych';
 import { createSign } from './manor/signs';
 import { storey, type ManorView } from './manor/layout';
@@ -305,7 +306,7 @@ export function createBetrayalThreeScene(
     const revealGlow = createRevealGlow();
     scene.add(revealGlow);
     const manor = createManor(scene, renderer);
-    const lighting = createManorRenderer(scene, camera, renderer);
+    const lighting = createManorRenderer(scene, camera, renderer, preparedRoomProbe());
 
     const textureLoader = new THREE.TextureLoader();
     let presentation: ScenePresentation | undefined;
@@ -633,7 +634,9 @@ export function createBetrayalThreeScene(
 
     function draw(now: number) {
         animation = 0;
-        if (disposed || !presentation) return;
+        // Artwork completion schedules the first draw. Rendering the empty
+        // table earlier blocks token decoding and compiles a second set of shaders.
+        if (disposed || !presentation || !ready) return;
         const { sprites, discoveredRoomIds, girlTransfer, hauntFocusRoomId, interactionBlocked, onMotionComplete, onMotionPhase } = presentation;
         let moving = manor.prepare(camera, now, interactionBlocked || !ready);
         const incomingCombat = presentation.combatMotion;

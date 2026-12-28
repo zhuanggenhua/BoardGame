@@ -19,6 +19,7 @@ type CinematicNarrationPanelProps = {
   coordinateSpace?: "in-shell" | "portal";
   actionSlot?: React.ReactNode;
   testId?: string;
+  backdrop?: string;
   className?: string;
 };
 
@@ -32,6 +33,7 @@ export function CinematicNarrationPanel({
   coordinateSpace = "in-shell",
   actionSlot,
   testId,
+  backdrop,
   className = "",
 }: CinematicNarrationPanelProps) {
   const { t } = useTranslation("game-betrayal");
@@ -42,6 +44,8 @@ export function CinematicNarrationPanel({
   return (
     <div
       data-testid={testId}
+      data-illustrated={backdrop ? true : undefined}
+      style={backdrop ? { backgroundImage: `linear-gradient(90deg,#060a11 5%,#0a101bec 48%,#060a1133 85%),url("${backdrop}")` } : undefined}
       data-cinematic-narration={variant}
       data-cinematic-stage={isStage ? "standalone" : undefined}
       data-cinematic-coordinate={isStage ? coordinateSpace : undefined}
