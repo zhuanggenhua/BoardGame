@@ -5,6 +5,26 @@ import os from 'node:os';
 import path from 'node:path';
 import { startRetention, startTaskArtifacts, startExistingOutputs, sweepExistingOutputs } from './pw-retention.mjs';
 
+test('保留HTML按自身目录解析相对路径和中文URL编码',()=>{
+    const cwd=process.cwd(),clock=Date.now,base=clock();
+    const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'html-reference-retention-'));
+    try {
+        process.chdir(fs.realpathSync.native(tmp));
+        const root='artifacts/case';const run=startExistingOutputs({roots:[root]});
+        fs.writeFileSync(path.join(root,'中文 图.png'),'image');
+        fs.writeFileSync(path.join(root,'unused.png'),'temporary');
+        fs.writeFileSync(path.join(root,'dependency.png'),'dependency');
+        fs.writeFileSync(path.join(root,'result.json'),'{"image":"dependency.png"}');
+        fs.mkdirSync(path.join(root,'nested'));
+        fs.writeFileSync(path.join(root,'nested','index.html'),'<img src="../%E4%B8%AD%E6%96%87%20%E5%9B%BE.png"><a href="../result.json">采集</a>');
+        run.finish(0);Date.now=()=>base+2*86400000;sweepExistingOutputs();
+        assert.ok(fs.existsSync(path.join(root,'中文 图.png')));
+        assert.ok(fs.existsSync(path.join(root,'dependency.png')));
+        assert.ok(!fs.existsSync(path.join(root,'unused.png')));
+        assert.ok(fs.existsSync(path.join(root,'nested','index.html')));
+    } finally {Date.now=clock;process.chdir(cwd);fs.rmSync(tmp,{recursive:true});}
+});
+
 test('输出归属拒绝共享总目录，独占目录不认领并行产物', () => {
     const cwd = process.cwd(), clock = Date.now, base = clock();
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'output-ownership-'));

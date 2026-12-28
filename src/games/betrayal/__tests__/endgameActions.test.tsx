@@ -129,4 +129,20 @@ describe('山屋惊魂终局操作', () => {
         fireEvent.click(screen.getByTestId('endgame-overlay-expand'));
         expect(screen.getByTestId('betrayal-endgame-result-report')).toBeInTheDocument();
     });
+    it.each([
+        ['mummy-rampage', 'survivors', 'sand-freed'],
+        ['mummy-rampage', 'traitor', 'sand-lost'],
+        ['blood-from-a-stone', 'survivors', 'stone-freed'],
+        ['blood-from-a-stone', 'haunt', 'stone-lost'],
+        ['upon-reflection', 'survivors', 'mirror-freed'],
+        ['upon-reflection', 'haunt', 'mirror-lost'],
+    ] as const)('实际结果决定影片 %s %s', (hauntId, outcome, movie) => {
+        const core = playFirstScenarioToSurvivorVictory();
+        core.endgameResult = { ...core.endgameResult!, hauntId, outcome };
+        render(<EndgameScreen core={core} effectiveLocale="zh-CN" viewerPlayerId="0" />);
+        const stage = screen.getByTestId('betrayal-endgame-ending-narration');
+        expect(stage.querySelector('video')?.getAttribute('src')).toContain('/' + movie + '.mp4');
+        fireEvent.click(screen.getByTestId('betrayal-endgame-ending-continue'));
+        expect(screen.getByTestId('betrayal-endgame-result-report')).toBeVisible();
+    });
 });

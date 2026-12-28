@@ -1,3 +1,4 @@
+import { exteriorWall, isExterior } from './exterior';
 import type { Triptych } from './triptych';
 import * as T from 'three';
 import type { BetrayalRoomNode } from '../game';
@@ -19,7 +20,7 @@ export function roomWalls(
     const stairs = room.id === landings.ground,
         upper = room.id === landings.upper,
         landing = room.id === landings.basement,
-        cellar = room.floor === 'basement' || room.visualId === 'graveyard';
+        cellar = room.floor === 'basement';
     const entry = room.id === 'entrance-hall',
         hall = room.id === 'hallway';
     const sides: T.Group[] = [];
@@ -37,6 +38,11 @@ export function roomWalls(
         const cut = k.group(root, side.position.x, 0, side.position.z, side.rotation.y);
         cuts.push(cut);
         const operable = !!link?.connectsToRoomId && connected.has(link.connectsToRoomId);
+        if (isExterior(room.visualId)) {
+            const pivots = exteriorWall(k, room.visualId, side, cut, doorway, operable);
+            if (operable) doors.push({ pivots, normal: new T.Vector2(v.x, v.y) });
+            continue;
+        }
         const style = cellar
             ? 'stone'
             : stairs && v.x < 0

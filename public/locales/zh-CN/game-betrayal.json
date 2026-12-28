@@ -1250,6 +1250,9 @@
       "defaultAttack": "默认攻击：{{trait}}",
       "damage": "伤害值 {{value}}",
       "rules": "关键规则",
+      "motion": "移动与威胁",
+      "stoneMotion": "石像不能攻击，也不能被攻击。一旦进入英雄视线，它就会停下。怪物回合结束时，英雄会受到视线内石像的凝视伤害。",
+      "mirrorMotion": "镜中怪物向最近的探索者移动。停在同一房间时，它会发动神志攻击，伤害只能分配给知识或神志。",
       "mummyRules": {
         "banishTitle": "驱逐之法",
         "moveTitle": "移动与瞬移",
@@ -1261,8 +1264,7 @@
       },
       "status": {
         "stunned": "击晕"
-      },
-      "motion": "移动"
+      }
     },
     "turnIntro": {
       "title": "你的回合",

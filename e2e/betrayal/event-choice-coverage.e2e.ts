@@ -4207,6 +4207,9 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
     await saveScreenshot(page, 'evidence/manor-branches/current/破咒成功.png');
     await page.getByTestId('betrayal-exorcise-roll-continue').click();
     await expect(page.getByTestId('betrayal-endgame-screen')).toBeVisible();
+    const film = page.getByTestId('betrayal-endgame-ending-narration').locator('video');
+    await expect(film).toHaveAttribute('src', /mirror-freed[.]mp4/);
+    await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.4);
     await page.getByTestId('betrayal-endgame-ending-continue').click();
     const report = page.getByTestId('betrayal-endgame-result-report');
     await expect(report).toHaveCSS('background-image', /mirror[.]webp/);

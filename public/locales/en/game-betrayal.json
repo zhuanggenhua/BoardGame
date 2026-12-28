@@ -1249,6 +1249,9 @@
       "defaultAttack": "Default attack: {{trait}}",
       "damage": "Damage {{value}}",
       "rules": "Key Rules",
+      "motion": "Movement and threat",
+      "stoneMotion": "Cherubs cannot attack or be attacked. They stop when in sight. At the end of the monster turn, heroes suffer gaze damage from the statues they can see.",
+      "mirrorMotion": "The mirror being moves toward the nearest explorer. If it ends in the same room, its Sanity attack damages only Knowledge or Sanity.",
       "mummyRules": {
         "banishTitle": "Banishment",
         "moveTitle": "Movement",
@@ -1260,8 +1263,7 @@
       },
       "status": {
         "stunned": "Stunned"
-      },
-      "motion": "Movement"
+      }
     },
     "turnIntro": {
       "title": "Your turn",

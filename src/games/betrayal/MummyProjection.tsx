@@ -2,19 +2,20 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { BookOpen, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { AudioManager } from "../../lib/audio/AudioManager";
-import { wakingCaptions } from "./manor/wakingCaptions";
+import { filmCaptions, filmSeconds, type Film } from "./scenarioFilms";
+import type { HauntDossierId } from "./scenarioReader";
+import { scenarioArt } from "./scenarioArt";
 import "./manor/waking.css";
 
 import { getDirectAssetPath } from "../../core/AssetLoader";
 
-const base = "betrayal/films/waking";
-
-export function MummyProjection({ label, text, actionSlot, testId, onPlaybackProgress }: {
+export function ScenarioProjection({ film, dossierId, variant = "opening", label, text, actionSlot, testId, onPlaybackProgress }: {
+  film: Film; dossierId: HauntDossierId; variant?: string;
   onPlaybackProgress?: (seconds: number) => void;
   label: string; text: string; actionSlot: React.ReactNode; testId: string;
 }) {
   const { t } = useTranslation("game-betrayal");
-  const captions = React.useMemo(() => wakingCaptions(text), [text]);
+  const captions = React.useMemo(() => filmCaptions(film, text), [film, text]);
   const screen = React.useRef<HTMLVideoElement>(null);
   const bar = React.useRef<HTMLInputElement>(null);
   const resumeAfterReading = React.useRef(false);
@@ -29,7 +30,7 @@ export function MummyProjection({ label, text, actionSlot, testId, onPlaybackPro
   const full = reading || reduced || failed;
   const cue = captions[index] ?? captions[0]!;
   function sync(video: HTMLVideoElement) {
-    const total = video.duration || 30;
+    const total = video.duration || filmSeconds(film);
     const position = video.ended ? 1 : Math.min(1, video.currentTime / total);
     const next = captions.findIndex(c => c.at > video.currentTime);
     show(next < 0 ? captions.length - 1 : Math.max(0, next - 1));
@@ -87,11 +88,11 @@ export function MummyProjection({ label, text, actionSlot, testId, onPlaybackPro
     read(!reading);
   }
   return (
-    <div className="crypt-film waking" data-testid={testId} data-cinematic-narration="opening"
+    <div className="crypt-film waking" data-testid={testId} data-film={film} data-cinematic-narration={variant}
       data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
-      data-relic="scarab" data-reading={full} data-vow={!full && cue.vow}>
+      data-relic={film === "waking" ? "scarab" : dossierId} data-reading={full} data-vow={!full && cue.vow}>
       <video ref={screen} playsInline preload={reduced ? "none" : "auto"} aria-hidden="true"
-        poster={getDirectAssetPath("betrayal/films/compressed/waking.webp")} src={getDirectAssetPath(base + ".mp4")}
+        poster={scenarioArt(dossierId, film === "waking")} src={getDirectAssetPath("betrayal/films/" + film + ".mp4")}
         onPlay={() => pause(false)} onPause={e => { pause(true); sync(e.currentTarget); }}
         onTimeUpdate={e => { sync(e.currentTarget); onPlaybackProgress?.(e.currentTarget.currentTime); }} onSeeking={e => sync(e.currentTarget)}
         onVolumeChange={e => mute(e.currentTarget.muted)}
@@ -99,10 +100,11 @@ export function MummyProjection({ label, text, actionSlot, testId, onPlaybackPro
       <div className="crypt-rule"><i/><b>{label}</b></div>
       {ended && !full && <div className="waking-title">
         <i aria-hidden="true" />
-        {t("board.haunts.mummyRampage.title")}
+        {t(`board.haunts.${dossierId}.title`)}
       </div>}
-      <div className="crypt-lines" aria-live="polite">
-        <p key={full ? "reading" : index} className="betrayal-cinematic-narration__line">
+      <div className="crypt-lines">
+        {!full && <span className="sr-only">{text}</span>}
+        <p aria-hidden={!full} key={full ? "reading" : index} className="betrayal-cinematic-narration__line">
           {full ? text : cue.line}
         </p>
       </div>
@@ -117,7 +119,7 @@ export function MummyProjection({ label, text, actionSlot, testId, onPlaybackPro
               type="range" min="0" max="1000" step="1" defaultValue="0"
               onChange={e => {
                 const video = screen.current!;
-                video.currentTime = e.currentTarget.valueAsNumber / 1000 * (video.duration || 30);
+                video.currentTime = e.currentTarget.valueAsNumber / 1000 * (video.duration || filmSeconds(film));
                 sync(video);
               }}/>
             <button type="button" aria-label={t(muted ? "study.soundOn" : "study.soundOff")}

@@ -944,6 +944,8 @@ const main = async () => {
         metadata,
     });
     let globalBudgetHandle = null;
+    let artifactSession;
+    let artifactExitCode = 1;
 
     try {
         globalBudgetHandle = await acquireGlobalHeavyBudget({
@@ -952,6 +954,11 @@ const main = async () => {
             command,
             metadata,
         });
+        // 默认时间戳目录是本轮独占测试输出；用户自选目录保留，不追溯认领。
+        if (!readArgValue('output-dir','').trim()) {
+            const { startExistingOutputs } = await import('../infra/pw-retention.mjs');
+            artifactSession = startExistingOutputs({roots:[outputDir],keep:process.env.PW_KEEP_ARTIFACTS==='true'});
+        }
         ensureDirectory(outputDir);
 
         const resolvedTarget = await resolveCompatDeviceTarget({
@@ -1084,7 +1091,9 @@ const main = async () => {
         if (status === 'suspected-black-screen') {
             throw new Error('截图分析疑似黑屏，且 UI dump 未检测到友好提示。');
         }
+        artifactExitCode = 0;
     } finally {
+        artifactSession?.finish(artifactExitCode);
         globalBudgetHandle?.release();
         taskGuard.release();
     }

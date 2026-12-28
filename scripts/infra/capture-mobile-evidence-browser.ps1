@@ -193,7 +193,13 @@ function Open-CaptureTarget {
 }
 
 $viteLogStamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH-mm-ss-fffZ')
-$viteLogPath = Join-Path $Root "logs\mobile-evidence-browser-vite-$Port-$viteLogStamp.log"
+$artifactCli = Join-Path $Root 'scripts/infra/task-artifacts-cli.mjs'
+$artifactAllocation = & node $artifactCli begin $Root | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw '移动截图临时日志目录创建失败。' }
+$artifactTaskDir = $artifactAllocation.directory
+foreach ($warning in $artifactAllocation.warnings) { Write-Warning $warning }
+$artifactExitCode = 1
+$viteLogPath = Join-Path $artifactTaskDir "mobile-evidence-browser-vite-$Port-$viteLogStamp.log"
 $readyUrl = "http://127.0.0.1:$Port/__ready"
 $profileDir = if ([string]::IsNullOrWhiteSpace($UserDataDir)) {
     Join-Path $Root "temp\mobile-evidence-browser-profile-$Port"
@@ -220,7 +226,7 @@ $headlessShellPath = Resolve-HeadlessShellPath -PreferredPath $HeadlessShellPath
 New-Item -ItemType Directory -Force -Path ([System.IO.Path]::GetDirectoryName($OutputPath)) | Out-Null
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 if (Test-Path $OutputPath) {
-    Remove-Item $OutputPath -Force
+    Remove-Item -LiteralPath $OutputPath
 }
 $viteJob = Start-Job -ScriptBlock {
     param($rootPath, $portNumber, $logFile)
@@ -435,6 +441,7 @@ try {
         throw 'Capture output file was not created before timeout'
     }
 
+    $artifactExitCode = 0
     Write-Output $OutputPath
 } catch {
     if (Test-Path $viteLogPath) {
@@ -444,8 +451,10 @@ try {
     throw
 } finally {
     if ($edgeProcess -and (Get-Process -Id $edgeProcess.Id -ErrorAction SilentlyContinue)) {
-        Stop-Process -Id $edgeProcess.Id -Force -ErrorAction SilentlyContinue
+        Stop-Process -Id $edgeProcess.Id -ErrorAction SilentlyContinue
     }
     Stop-Job $viteJob -ErrorAction SilentlyContinue | Out-Null
-    Remove-Job $viteJob -Force -ErrorAction SilentlyContinue | Out-Null
+    Remove-Job $viteJob -ErrorAction SilentlyContinue | Out-Null
+    & node $artifactCli close $Root $artifactTaskDir $artifactExitCode | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Warning '移动截图临时日志未完成关账，目录保持保护。' }
 }

@@ -100,8 +100,8 @@ describe('洋馆特写', () => {
 });
 
 // Exercise the same wall groups as the renderer; omit decorative geometry.
-function sharedWall() {
-    const kit = {
+function wallKit() {
+    return {
         group(parent: Group, x = 0, y = 0, z = 0) {
             const group = new Group();
             group.position.set(x, y, z);
@@ -109,7 +109,30 @@ function sharedWall() {
             return group;
         },
         frame() {}, box() {}, batch() {}, wall() {}, sconce() {}, picture() {},
+        stones: [], rod() {}, orb() {}, std: () => ({ setValues() {} }),
     } as unknown as Kit;
+}
+
+it.each(['graveyard', 'conservatory', 'observatory'])('%s 只打开旋转后已连接的门，且不重复建共用边', visualId => {
+    const room = {
+        id: 'tile', floor: 'ground', visualId, orientationTurns: 1,
+        doorways: [{ edge: 'east', connectsToRoomId: 'next' }, { edge: 'south' }],
+    } as unknown as BetrayalRoomNode;
+    const walls = roomWalls(new Group(), room, wallKit(), new Set(['next']), ['west']);
+    expect(walls.sides.map(s => s.position.x)).not.toContain(-half);
+    expect(walls.doors).toHaveLength(1);
+    const { pivots, normal } = walls.doors[0];
+    expect(normal.toArray()).toEqual([1, 0]);
+    walls.approach(0, half);
+    expect(pivots.map(p => p.rotation.y)).toEqual([0, 0]);
+    walls.approach(half, 0);
+    expect(pivots.map(p => p.rotation.y)).toEqual([-1.52, 1.52]);
+    walls.reset();
+    expect(pivots.map(p => p.rotation.y)).toEqual([0, 0]);
+});
+
+function sharedWall() {
+    const kit = wallKit();
     const walls = roomWalls(new Group(), {
         id: 'hallway', floor: 'ground', doorways: [],
     } as unknown as BetrayalRoomNode, kit, new Set(), ['south']);

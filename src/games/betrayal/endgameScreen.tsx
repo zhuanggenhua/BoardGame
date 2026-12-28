@@ -1,3 +1,5 @@
+import { scenarioFilm } from "./scenarioFilms";
+import { ScenarioProjection } from "./MummyProjection";
 import { scenarioArt } from "./scenarioArt";
 import React from "react";
 import { BookOpen, ChevronRight, Eye, EyeOff, House, RotateCcw } from "lucide-react";
@@ -113,6 +115,7 @@ export function EndgameScreen({
     endgameDossier,
     result?.outcome,
   );
+  const film = scenarioFilm(endgameDossier.id, endgameNarrationSectionId);
   const endgameNarrationKey = `board.haunts.${endgameDossier.id}.reader.${endgameNarrationSectionId}`;
   const endgameNarrationVariant =
     result?.outcome === "haunt"
@@ -130,6 +133,30 @@ export function EndgameScreen({
     React.useState(true);
   const [isCollapsed, setIsCollapsed] =
     React.useState(false);
+  const endingActions = (
+    <div className="flex flex-wrap items-center justify-center gap-3">
+      <button
+        type="button"
+        data-testid="endgame-overlay-collapse"
+        onClick={() => setIsCollapsed(true)}
+        style={REPORT_ACTION_SIZE}
+        className={REPORT_SECONDARY_ACTION_CLASS}
+      >
+        <EyeOff style={REPORT_ACTION_ICON_STYLE} aria-hidden="true" />
+        <span>{t("board.endgame.hideOverlay")}</span>
+      </button>
+      <button
+        type="button"
+        data-testid="betrayal-endgame-ending-continue"
+        onClick={() => setEndingNarrationOpen(false)}
+        style={{ ...REPORT_ACTION_SIZE, minWidth: "max(168px, " + REPORT_ACTION_SIZE.minWidth + ")" }}
+        className="inline-flex items-center justify-center gap-2 border border-[rgba(242,207,130,0.42)] bg-[rgba(8,10,9,0.82)] px-6 font-black uppercase tracking-[0.14em] text-[#f5e6c7] shadow-[0_16px_38px_rgba(0,0,0,0.58)] transition hover:border-[#f2cf82] hover:bg-[rgba(18,20,16,0.92)]"
+      >
+        {t("board.endgame.continueToReport")}
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
 
   React.useEffect(() => {
     setFocusId(null);
@@ -183,39 +210,22 @@ export function EndgameScreen({
           data-testid="betrayal-endgame-ending-stage"
           className="relative flex h-full min-h-full w-full flex-col overflow-hidden bg-[rgba(0,0,0,0.36)] backdrop-blur-[1px]"
         >
-          <CinematicNarrationPanel
+          {film ? <ScenarioProjection
+            key={endgameNarrationIdentity} film={film} dossierId={endgameDossier.id}
+            testId="betrayal-endgame-ending-narration"
+            label={t("board.endgame.endingNarrationLabel")}
+            text={t(endgameNarrationKey)} variant={endgameNarrationVariant}
+            actionSlot={endingActions}
+          /> : <CinematicNarrationPanel
             testId="betrayal-endgame-ending-narration"
             backdrop={scenarioArt(endgameDossier.id, survivorsWon)}
             label={t("board.endgame.endingNarrationLabel")}
             text={t(endgameNarrationKey)}
             variant={endgameNarrationVariant}
             presentation="stage"
-            actionSlot={
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  data-testid="endgame-overlay-collapse"
-                  onClick={() => setIsCollapsed(true)}
-                  style={REPORT_ACTION_SIZE}
-                  className={REPORT_SECONDARY_ACTION_CLASS}
-                >
-                  <EyeOff style={REPORT_ACTION_ICON_STYLE} aria-hidden="true" />
-                  <span>{t("board.endgame.hideOverlay")}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="betrayal-endgame-ending-continue"
-                  onClick={() => setEndingNarrationOpen(false)}
-                  style={{ ...REPORT_ACTION_SIZE, minWidth: "max(168px, " + REPORT_ACTION_SIZE.minWidth + ")" }}
-                  className="inline-flex items-center justify-center gap-2 border border-[rgba(242,207,130,0.42)] bg-[rgba(8,10,9,0.82)] px-6 font-black uppercase tracking-[0.14em] text-[#f5e6c7] shadow-[0_16px_38px_rgba(0,0,0,0.58)] transition hover:border-[#f2cf82] hover:bg-[rgba(18,20,16,0.92)]"
-                >
-                  {t("board.endgame.continueToReport")}
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              </div>
-            }
+            actionSlot={endingActions}
             className="h-full min-h-full w-full"
-          />
+          />}
         </section>
       ) : (
         <div className="house-report" data-lost={viewerWon === false}

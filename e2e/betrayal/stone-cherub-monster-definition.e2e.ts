@@ -9,6 +9,7 @@ import {
     resolveBetrayalMonsterMovementGroups,
 } from '../../src/games/betrayal/monsterActionReadModel';
 import {
+    acknowledgePendingCardResolutions,
     applyBetrayalCommand,
     createBetrayalScriptedRandom,
     createStartedFirstScenarioCore,
@@ -739,7 +740,7 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
         test.setTimeout(120000);
         await initBetrayalContext(context);
         const diagnostics = attachPageDiagnostics(page, 'betrayal-stone-cherub-setup-placement');
-        const core = createBloodFromStoneSetupPlacementCore();
+        const core = acknowledgePendingCardResolutions(createBloodFromStoneSetupPlacementCore());
 
         await page.setViewportSize({ width: 1600, height: 900 });
         await warmBetrayalFrontend(context);
@@ -770,6 +771,9 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
             ]),
         });
 
+        await page.getByTestId('betrayal-scenario-reader-close').click();
+        const intro = page.getByTestId('betrayal-turn-intro-skip');
+        if (await intro.isVisible()) await intro.click();
         for (const placement of (setupState.monsterPlacements ?? []).filter((item) => item.roomId !== 'upper-landing')) {
             await expect(page.getByTestId(`betrayal-room-monster-${placement.roomId}-${placement.id}`)).toBeVisible();
         }
@@ -1343,10 +1347,15 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
 
         const endgameScreen = page.getByTestId('betrayal-endgame-screen');
         await expect(endgameScreen).toBeVisible({ timeout: 30000 });
+        const movie = endgameScreen.locator('video');
+        await expect(movie).toHaveAttribute('src', /stone-freed[.]mp4/);
+        await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.4);
         await expect(endgameScreen).toContainText('最后两只石像小天使');
         await page.getByTestId('betrayal-endgame-ending-continue').click();
         await expect(page.getByTestId('betrayal-endgame-result-report')).toBeVisible();
-        await expect(endgameScreen.getByRole('main').getByText('幸存者逃脱', { exact: true }).first()).toBeVisible();
+        const report = endgameScreen.getByTestId('betrayal-endgame-result-report');
+        await expect(report.getByRole('heading', { name: '幸存者逃脱' })).toBeVisible();
+        await expect(report).toHaveCSS('background-image', /cherubs[.]webp/);
         await expect(endgameScreen).toContainText('胜利');
         await expect(endgameScreen).not.toContainText('叛徒得逞');
         await saveScreenshot(page, PEEKABOO_HERO_ENDGAME_SCREENSHOT);

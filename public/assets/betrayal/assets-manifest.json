@@ -903,6 +903,87 @@
           "mime": "image/webp"
         }
       }
+    },
+    "films/waking": {
+      "variants": {
+        "mp4": {
+          "sha256": "5db1e7a1a1931120f1b746c325b59f902c6e3b9056d92b89c94578e0f14c7f40",
+          "bytes": 12713056,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/sand-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "6b923242e7fb01ba636fb13fda171db2f7aed29430016808e76213f164e0d669",
+          "bytes": 13516185,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/sand-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "05a349528fb4856545f3be060ff215a05cbdddcbd0c021313379ef0df2e033d7",
+          "bytes": 11411309,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/stone-awakens": {
+      "variants": {
+        "mp4": {
+          "sha256": "2524585bce326f43a2223c6bb4195268c53772f228c56a8a7be461700018c45b",
+          "bytes": 6045157,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/stone-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "d7ba1fd27a24df25e39be3c9d17731eeef89aacb59a21874584363a1f0cb74bd",
+          "bytes": 6101079,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/stone-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "e274a2adfb4bfafa1a042947f188cbaf5d82e37f619763252a33f18430f94cb9",
+          "bytes": 5491053,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mirror-awakens": {
+      "variants": {
+        "mp4": {
+          "sha256": "62a6ad5d1cdf5679ee0804c189f0a50cdea971f737c5298c255a0aeef8c55894",
+          "bytes": 6837290,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mirror-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "24e55b3956c4478188203c8a97eb83f25d0614641a51c36d000fbca25133665d",
+          "bytes": 8549582,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mirror-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "a3f48d905aa04c4b3f1d770c89313fb4ef3e94d1ea0f93af4a1bf9bae585132e",
+          "bytes": 6936669,
+          "mime": "video/mp4"
+        }
+      }
     }
   }
 }

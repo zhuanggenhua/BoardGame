@@ -1,3 +1,4 @@
+import { isExterior } from './exterior';
 import { houseLights } from './houseLights';
 import { readTriptych, type Triptych } from './triptych';
 import { manorLighting } from './nocturne';
@@ -75,7 +76,7 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
                     room.id === 'hallway' ||
                     room.id === 'entrance-hall'
                   ? 2
-                  : 1;
+                  : isExterior(room.visualId) ? 1.5 : 1;
         const origins = new Map(rooms.filter((r) => r.id === landings[r.floor]).map((r) => [r.floor, r]));
         const anchor = origins.get(next.floor);
         if (!anchor) {

@@ -54,3 +54,16 @@ ffmpeg -n -v error -ss 2.10 -i takes/crypt.mp4 -frames:v 1 -quality 91 "$repo/pu
 - B 使用 [gpt-anime-denoise](https://github.com/CXP-2024/gpt-anime-denoise) 执行 `python denoise.py raw --out clean --method esrgan60_l0 --l0 0.001`，五张输出保留于 `source/去噪第二版`。本次用 spandrel 0.4.2，denoise.py 的 SHA256 为 `6CE1A183A6A9337BD798E6A3BA3747A1D4411E33E8D9B42EF6FFCD11D77ED73A`，模型由上游脚本校验。
 - 对照版均在 2 倍尺寸渲染后用中心一次线性采样缩小。要复现对照时，将缩小着色器的 radius 设为零。两版对照取相同时间段、中央 640×640 区域，不含声音。
 - 最终版从 A 取老宅、密室、誓言、扑击，从 B 取面具。五张最终输入统一存入 `source/plates`。保留面具光滑反射和布带纤维，在最终降采样时压低细线闪烁。保留先前版本的亮点检测阈值，仅作为额外检查。
+
+## 三个剧本的五镜头短片
+
+新增八条时间线复用上方的 waking.blood 编译结果，使用原时间线的叠化、硬切、30 fps 与环境声。每条时间线的五个镜头在 stories.py 的 edits 中定义。源图位于 artifacts/betrayal-mummy/source/stories/0.png 至 3.png，每张按左上、右上、左下、右下读取。16 号起的镜头复用项目场景及木乃伊插画。渲染前在仓库根目录执行以下命令，已存在的成片不会覆盖。单片重建可在两个命令末尾追加同一片名，例如 mirror-freed。
+
+```powershell
+. ./temp/manor/bloodshot-film/bloodshot-dev/target/win/env.ps1
+$env:PYTHONPATH="$PWD/temp/manor/bloodshot-film/pydeps"
+python -I -B -X utf8 D:/codex-home/tools/artifact-care.py run "$PWD" -- python -B tools/betrayal/mummy/stories.py
+python -I -B -X utf8 D:/codex-home/tools/artifact-care.py run "$PWD" -- node node_modules/tsx/dist/cli.mjs tools/betrayal/mummy/review-stories.ts
+```
+
+游戏从 public/assets/betrayal/films 播放无字成片。scenarioFilms.ts 用档案与结局章节匹配成片，并按当前语言分配字幕。Current 下中文预览和游戏共享分句、时点和音轨。无对应影片的档案沿用原有演出。

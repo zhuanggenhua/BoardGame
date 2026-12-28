@@ -127,8 +127,14 @@ export function startTaskArtifacts({ keep = false } = {}) {
     return { dir, finish(code) {
         if (!fs.existsSync(dir) || !ordinary(dir)) return;
         if (!fs.readdirSync(dir).length) fs.rmdirSync(dir);
-        else if (!keep) onClose(dir, taskFile)(code);
+        else if (!keep) finishTaskArtifacts(dir, code);
     }};
+}
+
+export function finishTaskArtifacts(directory,code) {
+    const dir=path.resolve(directory),parent=path.resolve('test-results/task-artifacts');
+    if(path.dirname(dir)!==parent||!session.test(path.basename(dir))||!ordinary(dir))throw new Error('不是本项目独占任务目录');
+    onClose(dir,taskFile)(code);
 }
 
 export function startRetention(env, generated) {
@@ -216,6 +222,26 @@ function documentedOutputs(root, names) {
             if(resolved.has(path.join(root,name))||text.includes(rel)||text.includes(encodeURI(rel)))pinned.add(name);
         }
     }
+    const byPath=new Map(names.map(name=>[path.join(root,name),name]));
+    const pending=[...pinned],seen=new Set();
+    const strings=function*(value) {
+        if(typeof value==='string')yield value;
+        else if(Array.isArray(value))for(const item of value)yield* strings(item);
+        else if(value&&typeof value==='object')for(const item of Object.values(value))yield* strings(item);
+    };
+    while(pending.length) {
+        const name=pending.pop();if(seen.has(name)||!name.toLowerCase().endsWith('.json'))continue;seen.add(name);
+        try {
+            const document=path.join(root,name);
+            for(const value of strings(JSON.parse(fs.readFileSync(document,'utf8')))) {
+                const decoded=decodeURIComponent(value);
+                for(const candidate of [path.resolve(path.dirname(document),decoded),path.resolve(decoded)]) {
+                    const target=byPath.get(candidate);
+                    if(target&&!pinned.has(target)){pinned.add(target);pending.push(target);}
+                }
+            }
+        }catch{ for(const value of names)pinned.add(value); }
+    }
     return pinned;
 }
 
@@ -302,4 +328,12 @@ export function registerProcessOutputs(moduleUrl, options) {
     const session=options?.roots ? startExistingOutputs({...options,keep}) : startTaskArtifacts({keep});
     process.once('exit',code=>session.finish(code));
     return session;
+}
+
+export function sweepRegisteredArtifacts() {
+    for(const [directory,allowed] of [['test-results/playwright-artifacts',disposable],['test-results/task-artifacts',taskFile]]) {
+        const parent=path.resolve(directory);
+        if(fs.existsSync(parent)&&ordinary(parent))sweep(parent,Date.now(),allowed);
+    }
+    sweepExistingOutputs();
 }

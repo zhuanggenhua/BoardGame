@@ -1,3 +1,4 @@
+import { exteriorGround, isExterior } from './exterior';
 import { breach, ravine } from './hazards';
 import type { Triptych } from './triptych';
 import { ROOM_EDGE_VECTOR } from '../roomMapModel';
@@ -133,7 +134,9 @@ export function buildRoom(
     } else {
         const tiles =
             room.visualId === 'kitchen' || room.visualId === 'operatingTheatre' || room.visualId === 'laboratory';
-        if (tiles) {
+        if (isExterior(room.visualId)) {
+            exteriorGround(group(deck, 0, 0, 0, -room.orientationTurns * Math.PI / 2), room.visualId, kit);
+        } else if (tiles) {
             kit.box(deck, kit.iron, 0, -0.15, 0, 7.2, 0.26, 7.2);
             for (let x = 0; x < 12; x++)
                 for (let z = 0; z < 12; z++) {
@@ -155,7 +158,7 @@ export function buildRoom(
                 half,
                 -half,
                 half,
-                cellar || room.visualId === 'graveyard' || room.visualId === 'tower',
+                cellar || room.visualId === 'tower',
             );
         if (room.id === landings.basement) {
             // The last six steps remain in the cellar when the higher flight is cut away.

@@ -19,9 +19,6 @@
   content:"";background:linear-gradient(122deg,transparent 38%,#ebbe7815 43%,transparent 43.4%,#ffcea013 46%,transparent 52%,#ffe3ae14 57%,transparent 72%);
   mask-image:linear-gradient(to top,transparent,#000);mix-blend-mode:screen;
 }
-.story-plate{position:absolute;inset:0 0 0 auto;width:75%;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 36%)}
-.crypt-film[data-relic=bloodFromStone]{--haze:#59221a;--tint:#863323}
-.crypt-film[data-reading=true] .story-plate{opacity:.54}
 .crypt-film:after {content:"";position:absolute;top:0;bottom:0;left:0;right:0;pointer-events:none;border-block:4.2cqh solid #030606}
 .crypt-letter {position:absolute;left:8.4%;width:36%;top:27%;height:50%;display:flex;flex-direction:column}
 .crypt-rule {display:flex;align-items:center;gap:1.15em;color:var(--gold);letter-spacing:.2em;font-size:clamp(21px,2.6cqw,48px);text-shadow:0 2px 12px #160e07}

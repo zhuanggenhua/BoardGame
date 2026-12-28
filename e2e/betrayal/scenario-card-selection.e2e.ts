@@ -64,7 +64,9 @@ test.describe('山屋惊魂剧本卡候选选择', () => {
         await expect(page.getByTestId('betrayal-start-scenario-opening-cinematic')).toBeVisible();
         await expect(page.getByTestId('betrayal-start-scenario-opening-cinematic')).toHaveAttribute('data-relic', relic);
         if (relic !== 'scarab') {
-            await openingStage.locator('.story-plate').evaluate((image: HTMLImageElement) => image.decode());
+            const movie = openingStage.locator('video');
+            await expect(movie).toHaveAttribute('src', new RegExp((id === 'upon-reflection' ? 'mirror' : 'stone') + '-awakens[.]mp4'));
+            await expect.poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15000 }).toBeGreaterThan(0.4);
             await saveScreenshot(page, EVIDENCE_DIR + '/' + title + '开场.png');
         }
         await page.getByTestId('betrayal-start-scenario-opening-continue').click();

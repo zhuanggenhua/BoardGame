@@ -177,11 +177,16 @@ export function detailRoom(
                     i * 0.12;
             break;
         case 'crampedPassageway':
-            for (const q of [left, right, corner, near])
-                for (const s of [-0.64, 0.64]) {
-                    box(q, dark, s, 1.48, 0, 0.19, 2.96, 0.24);
-                    box(q, oak, s * 0.54, 2.7, 0, 0.13, 1, 0.22).rotation.z = s;
+            // Four masonry returns leave only the cross-shaped path between doors.
+            for (const q of [left, right, corner, near]) {
+                box(q, dark, 0, 1.15, 0, 2.05, 2.3, 1.91);
+                box(q, oak, 0, 2.31, 0, 2.12, 0.11, 1.98);
+                box(q, stones[0], 0, 2.39, 0, 1.91, 0.08, 1.77);
+                for (const s of [-0.93, 0.93]) {
+                    box(q, oak, s, 1.15, 0.96, 0.14, 2.3, 0.12);
+                    box(q, brass, s, 1.55, 0.96, 0.16, 0.09, 0.14);
                 }
+            }
             break;
         case 'crawlspace':
             box(left, iron, 0, 0.04, 0, 1.84, 0.09, 1.84);
@@ -208,7 +213,15 @@ export function detailRoom(
                 for (let i = -2; i <= 2; i++)
                     for (let j = 0; j < 7; j++) box(q, velvet, i * 0.39, 0.21 + j * 0.39, 0, 0.39, 0.39, 0.26, 0.08);
             break;
-        case 'charredRoom':
+        case 'charredRoom': {
+            const ash = k.wood(0x302826);
+            const ember = k.glow(0xca5123);
+            for (let i = -6; i <= 6; i++) {
+                const length = 4 + 2.8 * Math.cos(i * 0.34);
+                const plank = group(p, 0, 0.026, i * 0.49, 0.05 * Math.sin(i));
+                box(plank, ash, 0, 0, 0, length, 0.045, 0.46);
+                if (i % 2) box(plank, ember, Math.sin(i)*1.1, 0.026, 0.21, 0.62, 0.008, 0.02);
+            }
             for (const q of [left, near])
                 for (let i = -2; i <= 2; i++) {
                     box(q, iron, i * 0.31, 1, 0, 0.18, 2.42, 0.22).rotation.z = i * 0.28;
@@ -216,6 +229,7 @@ export function detailRoom(
                 }
             k.bloom(left, 0, 0.18, 0.31, 1.65);
             break;
+        }
         case 'catacombs':
             for (const q of [left, right]) {
                 box(q, stones[3], 0, 1.34, 0, 1.96, 2.68, 0.9);

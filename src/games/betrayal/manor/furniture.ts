@@ -1,3 +1,4 @@
+import { bareTree } from './exterior';
 import { hearth, banquet, dial } from './period';
 import { armory } from './armory';
 import { detailRoom } from './details';
@@ -264,13 +265,20 @@ export function furnish(p: Group, id: BetrayalRoomVisualId, k: Kit) {
             }
             barrel(corner, 0, 0);
             break;
-        case 'conservatory':
+        case 'conservatory': {
+            const fronds = [k.std(0x6aa341), k.std(0x2a9361)];
+            fronds.forEach(m => m.emissive.copy(m.color).multiplyScalar(0.28));
             for (const q of [left, right, near, corner]) {
                 box(q, oak, 0, 0.28, 0, 1.87, 0.56, 1.24, 0.06);
                 box(q, dark, 0, 0.565, 0, 1.7, 0.04, 1.1);
                 for (const y of [0.12, 0.49]) box(q, brass, 0, y, 0, 1.89, 0.05, 1.26);
                 const soil = group(q, 0, 0.39, 0);
                 for (const x of [-0.49, 0.49]) fern(soil, x, 0);
+                for (let i = 0; i < 13; i++) {
+                    const a = i * 2.4 + rand() * 0.52, r = 0.29 + 0.28 * rand();
+                    const stem = group(q, Math.sin(a)*r, 0.75 + rand() * (q === near || q === corner ? 0.47 : 0.92), Math.cos(a)*r, a);
+                    orb(stem, fronds[i % 2], 0, 0.15, 0, 0.13, 0.41 + rand() * 0.24, 0.066).rotation.x = 0.5 + r;
+                }
                 if (q === near || q === corner) continue;
                 for (let i = -2; i <= 2; i++) {
                     const x = i * 0.41,
@@ -302,15 +310,26 @@ export function furnish(p: Group, id: BetrayalRoomVisualId, k: Kit) {
                 );
             }
             break;
-        case 'graveyard':
+        }
+        case 'graveyard': {
+            const marble = k.rock(0xb4c3cb);
+            marble.emissive.setHex(0x334559);
+            bareTree(near, k);
+            k.bloom(near, 0.42, 0.46, 0.27, 3.3, 0x6fcaff, 0.46);
             for (const q of [left, right, corner]) {
-                box(q, stones[1], 0, 0.56, 0, 0.79, 1.12, 0.22, 0.1);
-                orb(q, stones[1], 0, 1.09, 0, 0.396, 0.27, 0.111);
+                box(q, marble, 0, 0.56, 0, 0.79, 1.12, 0.22, 0.1);
+                orb(q, marble, 0, 1.09, 0, 0.396, 0.27, 0.111);
                 box(q, iron, 0, 0.88, 0.13, 0.06, 0.56, 0.04);
                 box(q, iron, 0, 0.96, 0.13, 0.36, 0.06, 0.04);
-                fern(q, 0, 0.63);
+                box(q, stones[0], 0, 0.095, 0.39, 0.94, 0.19, 1.41, 0.055);
+                box(q, dark, 0, 0.2, 0.57, 0.76, 0.05, 0.88);
+                for (const x of [-0.39, 0.39]) {
+                    rod(q, brass, [x, 0.19, 0.97], [x, 0.43, 0.97], 0.071);
+                    orb(q, bulb, x, 0.47, 0.97, 0.046, 0.089, 0.046);
+                }
             }
             break;
+        }
         case 'organRoom':
         case 'chapel':
         case 'ritualRoom':
@@ -323,8 +342,25 @@ export function furnish(p: Group, id: BetrayalRoomVisualId, k: Kit) {
                 table(right);
                 candles(right, 0.97);
             }
-            if (id === 'ritualRoom')
-                for (const r of [1.8, 2.04]) ring(p, red, 0, 0.04, 0, r, 0.04).rotation.x = Math.PI / 2;
+            if (id === 'ritualRoom') {
+                // Flat inlay follows the tile. The single point faces local south.
+                const seal = group(p, 0, 0.018, 0);
+                seal.scale.y = 0.16;
+                rod(seal, velvet, [0, -0.12, 0], [0, 0, 0], 1.98, 1.98, 48);
+                for (const radius of [0.38, 1.73, 1.98])
+                    ring(seal, brass, 0, 0.05, 0, radius, 0.033).rotation.x = Math.PI / 2;
+                const tips = Array.from({ length: 5 }, (_, i) => {
+                    const angle = (i * 4 * Math.PI) / 5;
+                    return [1.73 * Math.sin(angle), 0.09, 1.73 * Math.cos(angle)];
+                });
+                tips.forEach((tip, i) => rod(seal, k.gold, tip, tips[(i + 1) % 5], 0.046));
+                for (let i = 0; i < 10; i++) {
+                    const angle = ((i + 0.5) * Math.PI) / 5;
+                    const x = Math.sin(angle) * 2.22, z = Math.cos(angle) * 2.22;
+                    rod(p, brass, [x, 0, z], [x, 0.05, z], 0.11, 0.095);
+                    orb(p, bulb, x, 0.093, z, 0.045, 0.073, 0.045);
+                }
+            }
             else carpetRun(p, 0, 0, 5, 1.82);
             break;
         case 'tower':
@@ -338,6 +374,11 @@ export function furnish(p: Group, id: BetrayalRoomVisualId, k: Kit) {
             rod(left, brass, [-0.69, 1.06, 0], [0.88, 2.01, 0], 0.11, 0.25);
             rod(left, iron, [0.87, 2, 0], [1.04, 2.11, 0], 0.29);
             if (id === 'observatory') {
+                left.position.set(-1.99, 0, -1.81);
+                left.scale.setScalar(1.45);
+                left.rotation.y = 0.6;
+                rod(left, k.gold, [0.57, 1.82, 0], [0.68, 1.89, 0], 0.265);
+                rod(left, k.glow(0x84deeb), [1.04, 2.11, 0], [1.06, 2.123, 0], 0.233);
                 sphere(right, false);
                 desk(corner);
                 for (const r of [1.62, 1.76, 2.11]) ring(p, brass, 0, 0.026, 0, r, 0.021).rotation.x = Math.PI / 2;
@@ -401,7 +442,7 @@ export function furnish(p: Group, id: BetrayalRoomVisualId, k: Kit) {
                 bust(q);
                 q.rotation.y = Math.atan2(-q.position.x, -q.position.z);
             }
-            carpetRun(p, 0, 0, 6.75, 2.32);
+            carpetRun(p, 0, 0, 6.75, 2.32, Math.PI / 2);
             break;
         case 'furnaceRoom':
         case 'charredRoom':

@@ -1,12 +1,12 @@
 import type { HauntDossierId } from "./scenarioReader";
-import { scenarioArt } from "./scenarioArt";
+import { scenarioFilm } from "./scenarioFilms";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { BookOpen, ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react";
 import { HudPortal } from "../../core";
 import { createPrologue } from "./manor/prologueShot";
 import "./manor/prologue.css";
-import { MummyProjection } from "./MummyProjection";
+import { ScenarioProjection } from "./MummyProjection";
 
 type Props = {
   label: string;
@@ -36,13 +36,13 @@ type ProjectionProps = {
 };
 
 export function StoryProjection(props: ProjectionProps) {
-  return props.dossierId === "mummyRampage" ? <MummyProjection {...props}/> : <ManorProjection {...props}/>;
+  const film = scenarioFilm(props.dossierId, "opening");
+  return film ? <ScenarioProjection key={film} {...props} film={film}/> : <ManorProjection {...props}/>;
 }
 
-function ManorProjection({label,text,dossierId,actionSlot,testId,onPlaybackProgress}: ProjectionProps) {
+function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: ProjectionProps) {
   const {t}=useTranslation("game-betrayal");
   const cues=React.useMemo(()=>narrationCues(text),[text]);
-  const illustrated = dossierId === "uponReflection" || dossierId === "bloodFromStone";
   const duration=Math.max(11600,cues.length*4300);
   const canvas=React.useRef<HTMLCanvasElement>(null);
   const playhead=React.useRef(0);
@@ -82,7 +82,7 @@ function ManorProjection({label,text,dossierId,actionSlot,testId,onPlaybackProgr
       frame=requestAnimationFrame(render);
     }
     try {
-      scene=createPrologue(node,false,illustrated);
+      scene=createPrologue(node,false);
       frame=requestAnimationFrame(render);
     } catch { failed(); }
     node.addEventListener("webglcontextlost",failed);
@@ -95,7 +95,7 @@ function ManorProjection({label,text,dossierId,actionSlot,testId,onPlaybackProgr
       node.removeEventListener("webglcontextlost",failed);
       scene?.dispose();
     };
-  },[duration,illustrated,reduced]);
+  },[duration,reduced]);
   const seek=(n:number)=>{
     playhead.current=n;
     setTime(n);
@@ -108,8 +108,7 @@ function ManorProjection({label,text,dossierId,actionSlot,testId,onPlaybackProgr
   return (
     <div className="crypt-film" data-testid={testId} data-cinematic-narration="opening"
       data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
-      data-relic={illustrated ? dossierId : "clock"} data-reading={full}>
-      {illustrated && <img className="story-plate" alt="" src={scenarioArt(dossierId)} />}
+      data-relic="clock" data-reading={full}>
       <canvas ref={canvas} aria-hidden="true" />
       <div className="crypt-light" aria-hidden="true" />
       <div className="crypt-letter">
