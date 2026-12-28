@@ -4,6 +4,7 @@
  * 主题：战术卡（行动卡）复用、从弃牌堆取回行动卡
  */
 
+import { normalizeSmashUpVariantFamilyId } from '../domain/variantBindings';
 import type { MatchState, PlayerId } from '../../../engine/types';
 import { registerAbilityProgram, registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
@@ -193,7 +194,7 @@ function buildZeppelinMinionOptions(
             });
         }
     }
-    return buildMinionTargetOptions(candidates, { state: core, sourcePlayerId: playerId });
+    return buildMinionTargetOptions(candidates, { state: core, sourcePlayerId: playerId, effectType: 'move', sourceDefId: 'steampunk_zeppelin' });
 }
 
 function buildZeppelinBaseOptions(
@@ -627,7 +628,7 @@ const steampunkZeppelinChooseBasePromptProgram = createPromptProgram<SteampunkPr
             return { events: [] };
         }
         const sourceStillThere = state.core.bases[context.zepBaseIndex ?? -1]?.ongoingActions.some(
-            ongoing => ongoing.uid === context.sourceCardUid && ongoing.defId === 'steampunk_zeppelin',
+            ongoing => ongoing.uid === context.sourceCardUid && normalizeSmashUpVariantFamilyId(ongoing.defId) === 'steampunk_zeppelin',
         );
         if (!sourceStillThere) return { events: [] };
         const stillThere = state.core.bases[context.fromBaseIndex]?.minions.some(

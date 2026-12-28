@@ -312,7 +312,7 @@ function geeksCosplayTrigger(ctx: TriggerContext) {
 function geeksFanSpecial(ctx: AbilityContext) {
     const player = ctx.state.players[ctx.playerId];
     if (!player) return { events: [] };
-    const cardInHand = player.hand.find((card) => card.uid === ctx.cardUid && card.defId === 'geeks_fan');
+    const cardInHand = player.hand.find((card) => card.uid === ctx.cardUid && card.defId === ctx.defId);
     if (!cardInHand) return { events: [] };
     return {
         events: [

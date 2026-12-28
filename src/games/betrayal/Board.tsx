@@ -7338,11 +7338,6 @@ export default function BetrayalBoard({
                     allocation={pendingDamageAllocation}
                     explorerName={pendingDamageExplorerName}
                     selectedTraitsCount={selectedDamageAllocationTraits.length}
-                    adjustment={{
-                      explorer: pendingDamageExplorer ?? null, phase: pendingDamageAllocationPhase,
-                      allowed: pendingDamageAllocationAllowedTraits, chosen: selectedDamageAllocationTraits,
-                      adjust: handleAdjustDamageAllocationTrait, canAdd: canIncrementDamageAllocationTrait,
-                    }}
                     onUndo={() => {
                       const last = selectedDamageAllocationTraits[selectedDamageAllocationTraits.length - 1];
                       if (last) handleAdjustDamageAllocationTrait(last, -1);

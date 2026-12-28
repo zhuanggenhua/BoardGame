@@ -160,7 +160,8 @@ describe('Mermaids abilities', () => {
         const resolved = respondToPrompt(afterBase.finalState, handOption.id, '1', defaultTestRandom);
         expect(resolved.finalState.core.bases[0].minions.some(minion => minion.uid === 'forced-1')).toBe(true);
         expectNoPrompt(resolved.finalState);
-        expect(resolved.finalState.core.players['0'].minionLimit).toBeGreaterThanOrEqual(2);
+        expect(resolved.finalState.core.players['0'].baseLimitedMinionQuota?.[0]).toBe(1);
+        expect(resolved.finalState.core.suppressedCardUidsUntilTurnEnd).toContain('forced-1');
         expect(resolved.finalState.core.players['0'].actionLimit).toBeGreaterThanOrEqual(2);
     });
 

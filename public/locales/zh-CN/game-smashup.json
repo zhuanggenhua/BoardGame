@@ -300,6 +300,9 @@
     "truckers_skinny_minnie_action_title": "皮包骨米妮：选择要一起转移的基地战术",
     "truckers_skinny_minnie_base_title": "皮包骨米妮：选择目标基地",
     "vigilantes_brojak_follow_option": "移动并 +1 战力",
+    "base_truck_stop_title": "卡车服务站：选择转入或转出的基地战术",
+    "base_truck_stop_destination_title": "卡车服务站：选择转移目的地",
+    "base_funky_town_title": "时髦镇：选择这里另一个己方随从复制效果",
     "disco_dancers_dancing_king_title": "舞王：选择另一个同基地随从复制这次普通战术影响",
     "disco_dancers_i_will_survive_title": "我会活下去：选择计分基地中的一个己方随从返回拥有者手牌",
     "card_search_empty": "没有匹配的卡牌",
@@ -549,8 +552,6 @@
     "titan_mergacon_choose_base_title": "合体机器人：选择要移动到的基地",
     "titan_kraken_choose_minion_title": "克拉肯：将此处一个你的随从移到其他基地，代替弃置",
     "titan_kraken_choose_base_title": "克拉肯：选择要移动到的基地",
-    "titan_death_on_six_legs_transfer_option": "转移 1 枚标记",
-    "titan_death_on_six_legs_transfer_title": "六足之死：要从{{minionName}}转移 1 枚 +1 力量指示物到此泰坦吗？",
     "titan_fort_titanosaurus_special_title": "堡垒巨蜥：选择一个你的随从消灭",
     "titan_ancient_lord_keep_counter_option": "保留在随从上",
     "titan_ancient_lord_store_counter_option": "放到鲜血领主上",
@@ -883,7 +884,6 @@
     "titan_rainboroc_choose_discard_title": "彩虹鸟：选择弃牌堆中一个力量 2 或更低的随从洗回牌库",
     "titan_kraken_play_replacement_title": "海怪克拉肯：是否将其打出到替换的基地？",
     "titan_kraken_play_replacement_option": "打出海怪克拉肯",
-    "titan_death_on_six_legs_special_title": "六足死神：弃 1 张牌来打出此泰坦",
     "titan_ancient_lord_talent_title": "鲜血领主：选择本基地一个已有 +1 力量指示物的己方随从",
     "titan_very_large_boulder_destroy_title": "硕大圆石：选择要消灭的随从",
     "titan_creampuff_man_play_direct_option": "直接打出",
@@ -969,6 +969,19 @@
     "base_primate_park_return_title": "灵长类公园：选择要返回手牌的附着行动",
     "base_isis_swingin_pad_reorder_title": "ISI摇摆据点：选择牌库顶顺序",
     "base_mermaid_pool_title": "人鱼水池：你可以移动另一位玩家的一个随从到这里",
+    "base_boneyard_title": "埋骨地：是否埋葬此随从？",
+    "base_boneyard_bury": "埋葬",
+    "base_goblin_caves_title": "哥布林洞穴：是否掷硬币？",
+    "base_goblin_caves_flip": "掷硬币",
+    "ignobles_hostage_exchange": "选择要交换的对手随从",
+    "changerbots_change_up_and_roll_on": "选择移入计分基地的随从",
+    "vigilantes_meaner_amount": "选择放置的力量标记数量",
+    "vigilantes_meaner_recover": "是否从弃牌堆拿回凶恶百倍？",
+    "vigilantes_reveal_four": "如何处理展示的随从？",
+    "vigilantes_draw_four": "抓到手牌",
+    "vigilantes_play_four": "作为额外随从打出",
+    "vigilantes_meaner_take": "拿回手牌",
+    "ignobles_choose_give_minion": "选择要交出控制权的随从",
     "base_ossuary_title": "藏骨堂：你可以从弃牌堆埋葬一个力量 3 或更少的随从到这里",
     "base_arena_extra_action_option": "额外打出行动",
     "base_arena_draw_card_option": "抽一张牌",
@@ -1045,6 +1058,8 @@
     "base_castle_blood_apply_counter_option": "放置 +1 力量指示物",
     "base_castle_blood_title": "血堡：是否在该随从上放置 +1 力量指示物？",
     "base_temple_of_goju_tiebreak_title": "刚柔流寺庙：选择放入牌库底的最高力量随从",
+    "base_great_library_title": "大图书馆：是否抽一张牌？",
+    "base_great_library_draw": "抽一张牌",
     "base_haunted_house_al9000_title": "鬼屋：选择要弃掉的卡牌",
     "base_crypt_title": "地窖：选择一个你的随从放置 +1 指示物",
     "base_the_hill_title": "蚁丘：选择一个你的随从移动到这里",
@@ -1831,6 +1846,7 @@
     "pearl_images_truly_outstanding_first_title": "杰出表彰：选择任意数量的其他玩家随从放置 +1 标记",
     "pearl_images_truly_outstanding_second_title": "杰出表彰：选择你的随从放置对应数量 +1 标记",
     "munchkin_thieves_mugging_choose_minion_title": "打劫：选择你的一个仆从",
+    "penguins_surfing_penguin_title": "冲浪企鹅：选择这里要移动的随从",
     "penguins_surfing_penguin_choose_base_title": "冲浪企鹅：选择目的基地",
     "all_stars_begin_the_summoning_title": "开始召唤：选择弃牌堆中的一个随从置于牌库顶",
     "all_stars_its_astounding_title": "令人惊叹：选择从弃牌堆打出的行动",
@@ -1905,7 +1921,7 @@
     "round_table_knights_merlins_library_title": "梅林藏书馆：选择天赋效果",
     "round_table_knights_noble_steed_move_title": "高贵坐骑：选择目标基地",
     "round_table_knights_galahad_title": "加拉哈德：选择牌库中一张可打到基地的行动置于牌库顶",
-    "round_table_knights_the_mists_of_avalon_title": "阿瓦隆迷雾：选择至多三张弃牌堆角色放到牌库顶",
+    "round_table_knights_the_mists_of_avalon_title": "阿瓦隆迷雾：选择弃牌堆中至多三张随从洗入牌库",
     "round_table_knights_the_questing_beast_transfer_title": "追踪野兽：选择要转移到的基地",
     "base_camelot_title": "卡美洛：选择要移动的己方随从和目标基地",
     "vampire_cull_the_weak_pod_deck_title": "剔除弱者：选择牌库中最多两张随从弃掉",
@@ -2900,7 +2916,7 @@
     },
     "geeks_non_infinite_loop": {
       "name": "无限循环",
-      "effectText": "从弃牌堆打出一张行动作为额外行动。结算后你可以将其返回手牌。"
+      "effectText": "额外打出一张标准行动。结算后，你可以将它收回手牌，代替移至其通常的去处。"
     },
     "geeks_min_maxing": {
       "name": "平衡",
@@ -3156,7 +3172,7 @@
     },
     "base_funky_town": {
       "name": "时髦镇",
-      "abilityText": "每回合一次，当你的战术直接影响本基地中你的随从时，你可以使此处的另一个随从受到同样的效果。"
+      "abilityText": "每回合一次，当你的战术直接影响本基地中你的随从时，你可以使此处你的另一个随从受到同样的效果。"
     },
     "base_the_greasy_spoon": {
       "name": "廉价小饭馆",
@@ -3583,27 +3599,27 @@
     },
     "miskatonic_book_of_iter_the_unseen": {
       "name": "金克丝!",
-      "effectText": "查看任意一名玩家的手牌。抽一张疯狂卡，并额外打出 2 个战术。"
+      "effectText": "将你手牌或弃牌堆中至多两张疯狂卡返回疯狂牌库。"
     },
     "miskatonic_mandatory_reading": {
       "name": "最好不知道的事",
-      "effectText": "选择一名玩家。该玩家抽两张疯狂卡。你可以额外打出一张战术。"
+      "effectText": "特殊：在基地计分前，抽至多三张疯狂卡。选择这里的一个随从，每抽一张疯狂卡，该随从直到回合结束获得 +2 力量。"
     },
     "miskatonic_lost_knowledge": {
       "name": "通往超凡的门",
-      "effectText": "如果你手中有两张疯狂卡，则可以展示它们，抓 2 张牌，并在本回合额外打出 1 张随从和 1 张战术。"
+      "effectText": "对一个基地打出。天赋：抽一张疯狂卡。你可以额外打出一个随从到这里。"
     },
     "miskatonic_thing_on_the_doorstep": {
       "name": "老詹金斯!?",
-      "effectText": "从你的牌库搜寻一张随从牌或战术牌并加入手牌。抽一张疯狂卡。然后洗牌。"
+      "effectText": "特殊：在基地计分前，消灭一个在那里拥有最高力量的随从。"
     },
     "miskatonic_psychological_profiling": {
       "name": "这太疯狂了...",
-      "effectText": "抓 2 张牌，再抽一张疯狂卡。"
+      "effectText": "抽一张疯狂卡。你的每个随从直到回合结束获得 +1 力量。你可以额外打出一张战术。"
     },
     "miskatonic_it_might_just_work": {
       "name": "它可能有用",
-      "effectText": "弃掉两张疯狂卡，消灭一个随从。"
+      "effectText": "弃掉一张疯狂卡，使你的每个随从直到回合结束获得 +1 力量。"
     },
     "miskatonic_those_meddling_kids": {
       "name": "这些多管闲事的小鬼",
@@ -4318,7 +4334,7 @@
     },
     "giant_ant_soldier": {
       "name": "兵蚁",
-      "abilityText": "在此随从上放置两个 +1 力量指示物。天赋：从此随从身上移除两个 +1 力量指示物，将另一个随从移动到另一个基地。"
+      "abilityText": "在此随从上放置两个 +1 力量指示物。天赋：将此随从上的一个 +1 力量指示物转移到另一个随从上。"
     },
     "giant_ant_the_show_must_go_on": {
       "name": "好戏还将继续",
@@ -4497,7 +4513,7 @@
     },
     "dino_armor_stego_pod": {
       "name": "装甲剑龙",
-      "abilityText": "持续：在其他玩家的回合中，此随从获得 +2 力量。"
+      "abilityText": "天赋：直到你的下个回合开始时，此随从在其他玩家的回合中获得 +2 力量。"
     },
     "dino_war_raptor_pod": {
       "name": "战斗迅猛龙",
@@ -4997,7 +5013,7 @@
     },
     "steampunk_steam_queen_pod": {
       "name": "蒸汽女王",
-      "abilityText": "持续：你的卡牌不受其他玩家卡牌的影响。"
+      "abilityText": "持续：你的战术不会被其他玩家的卡牌所影响。"
     },
     "steampunk_mechanic_pod": {
       "name": "机械师",
@@ -5863,7 +5879,7 @@
     },
     "samurai_ronin": {
       "name": "浪人",
-      "abilityText": "若此随从是本基地中你唯一的随从，你可以在其上放置 2 枚 +1 力量指示物。"
+      "abilityText": "若此随从是本基地中你唯一的随从，你可以在其上放置 1 枚 +1 力量指示物。"
     },
     "samurai_bushi": {
       "name": "武士",
@@ -7895,7 +7911,7 @@
     },
     "all_stars_non_infinite_loop_pod": {
       "name": "非无限循环",
-      "effectText": "从弃牌堆打出一张行动作为额外行动。结算后你可以将其返回手牌。"
+      "effectText": "额外打出一张标准行动。结算后，你可以将它收回手牌，代替移至其通常的去处。"
     },
     "all_stars_friendship_power_pod": {
       "name": "友谊之力",
@@ -7923,7 +7939,7 @@
     },
     "all_stars_fan_pod": {
       "name": "粉丝",
-      "abilityText": "特殊：当你消灭任意基地上的一个随从后，将此随从作为额外随从打到那里。"
+      "abilityText": "特殊：在你的回合，你可以从手牌弃掉本牌来抽 1 张牌。"
     },
     "all_stars_sprout_pod": {
       "name": "幼苗",
@@ -8006,7 +8022,7 @@
     },
     "paladins_seraphim": {
       "name": "神圣炽天使",
-      "effectText": "泰坦：作为你的泰坦参与该基地的力量与泰坦冲突。"
+      "effectText": "抓两张牌。在此泰坦上放置等同于你本回合使用过天赋能力的随从数量的 +1 力量指示物。消灭这里一个力量为 4 或更低的随从。持续：你的回合结束时，将此泰坦移出场。"
     },
     "base_paladins_monastery": {
       "name": "修道院",
@@ -8585,10 +8601,12 @@
       "effectText": "额外打出一个力量 2 或以下的随从。"
     },
     "superheroes_mild_mannered_citizen_pod": {
-      "name": "温和市民"
+      "name": "温和市民",
+      "abilityText": "持续：你的回合开始时，你可以消灭本随从，从牌库搜寻一个力量 5 或更高的随从，将其作为额外随从打出到这里，然后洗牌。"
     },
     "superheroes_the_burst_pod": {
-      "name": "爆发"
+      "name": "爆发",
+      "abilityText": "持续：一个随从打出到一个基地后，你可以将本随从移动到该基地。"
     },
     "superheroes_captain_amazing_pod": {
       "name": "惊奇队长",
@@ -8599,7 +8617,8 @@
       "abilityText": "选择另一名玩家的一个随从。其能力取消，直到你下回合开始。"
     },
     "superheroes_awesome_guy_pod": {
-      "name": "超赞男"
+      "name": "超赞男",
+      "abilityText": "持续：其他玩家的卡牌不能消灭你在这里的随从。"
     },
     "skeletons_spooky_scary_pod": {
       "name": "诡异。可怕。",

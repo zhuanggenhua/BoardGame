@@ -377,7 +377,7 @@ function vikingsVikingFuneralTrigger(ctx: TriggerContext): SmashUpEvent[] {
         return [];
     }
     const funeral = ctx.triggerMinion.attachedActions.find(
-        action => action.uid === ctx.sourceCardUid && action.defId === 'vikings_viking_funeral',
+        action => action.uid === ctx.sourceCardUid && ['vikings_viking_funeral', 'vikings_viking_funeral_pod'].includes(action.defId),
     );
     if (!funeral) return [];
 
@@ -387,7 +387,7 @@ function vikingsVikingFuneralTrigger(ctx: TriggerContext): SmashUpEvent[] {
         timestamp: ctx.now,
     } as VpAwardedEvent];
 
-    if (ctx.triggerMinion.controller === ctx.sourceControllerId) {
+    if (ctx.triggerMinion.owner === ctx.sourceControllerId) {
         events.push({
             type: SU_EVENTS.CARD_REMOVED_FROM_GAME,
             payload: {

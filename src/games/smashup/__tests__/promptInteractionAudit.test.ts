@@ -10,6 +10,27 @@ const choice = (id: string, options = 'buildTargets(state, playerId)', config = 
 const ids = new Set(['a', 'b']);
 
 describe('弹窗操作排审', () => {
+    it('选项变量引用本地工厂时保留跳过按钮，并识别配置缺省的牌池展示', () => {
+        const input = sites("function cards() {return [createSkipOption(), ...entries];}"
+            + "const options = cards(); createSimpleChoice('id', pid, '标题', options, {sourceId:'a', targetType:'generic', genericIntent: params.config?.genericIntent ?? 'card-pool'});");
+        const plan = planPromptAudit(input, ids, []);
+        expect(JSON.parse(plan.controls[0].key).slice(4, 7)).toEqual([true, 'inferred', 'card-pool']);
+    });
+    it('对象参数传入的多选和单选按实际控件分开，相同多选仍复用', () => {
+        const input = sites(`
+            function ask(params) {
+                return createSimpleChoice('id', params.playerId, '标题', params.options, {
+                    ...params.config, sourceId: params.sourceId, targetType: 'generic',
+                });
+            }
+            ask({ sourceId: 'a', options: buildCards(state), config: { multi: { min: 0, max: 2 } } });
+            ask({ sourceId: 'b', options: buildCards(state) });
+            ask({ sourceId: 'c', options: buildCards(state), config: { multi: { min: 0, max: 2 } } });
+        `);
+        const plan = planPromptAudit(input, new Set(['a', 'b', 'c']), []);
+        expect(plan.controls.map(c => JSON.parse(c.key)[3]).sort()).toEqual(['multi', 'single']);
+        expect(plan.operations.some(op => op.members.join() === 'a,c')).toBe(true);
+    });
     it('共享候选、权限和提交步骤的多个来源只排一次，保留全部位置', () => {
         const input = sites(choice('a') + choice('b') + choice('a'));
         const { operations } = planPromptAudit(input, ids, []);

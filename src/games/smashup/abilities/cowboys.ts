@@ -183,25 +183,29 @@ function isDynamiteSurpriseDefId(defId: string): boolean {
     return defId === 'cowboys_dynamite_surprise' || defId === 'cowboys_dynamite_surprise_pod';
 }
 
+function dynamiteSource(ctx: TriggerContext) {
+    if (!ctx.inspectionZone || !ctx.inspectionCausePlayerId || !ctx.inspectionCards?.length) return undefined;
+    // 历史队列仅保存被展示的牌，不能据此选取其他未展示的副本。
+    const cardUid = ctx.sourceCardUid ?? ctx.inspectionCards.find(card => isDynamiteSurpriseDefId(card.defId))?.uid;
+    if (!cardUid) return undefined;
+    const ownerPlayerId = ctx.sourceControllerId ?? ctx.inspectionTargetPlayerIds?.find(id =>
+        ctx.state.players[id]?.[ctx.inspectionZone!].some(card => card.uid === cardUid));
+    if (!ownerPlayerId || ownerPlayerId === ctx.inspectionCausePlayerId
+        || !ctx.inspectionTargetPlayerIds?.includes(ownerPlayerId)) return undefined;
+    const player = ctx.state.players[ownerPlayerId];
+    if (!player) return undefined;
+    // 查看任意一张牌即可从手中响应。牌库中的副本只有自身被展示时才能使用。
+    const matches = (card: { uid: string; defId: string }) =>
+        card.uid === cardUid && isDynamiteSurpriseDefId(card.defId);
+    if (player.hand.some(matches)) return { ownerPlayerId, cardUid, sourceZone: 'hand' as const };
+    if (ctx.inspectionZone === 'deck' && ctx.inspectionCards.some(matches) && player.deck.some(matches)) {
+        return { ownerPlayerId, cardUid, sourceZone: 'deck' as const };
+    }
+    return undefined;
+}
+
 function canTriggerCowboysDynamiteSurpriseSeen(ctx: TriggerContext): boolean {
-    if (!ctx.sourceCardUid || !ctx.sourceControllerId || !ctx.inspectionZone || !ctx.inspectionCausePlayerId) {
-        return false;
-    }
-    if (ctx.sourceControllerId === ctx.inspectionCausePlayerId) {
-        return false;
-    }
-    if (!(ctx.inspectionTargetPlayerIds ?? []).includes(ctx.sourceControllerId)) {
-        return false;
-    }
-    const player = ctx.state.players[ctx.sourceControllerId];
-    if (!player) return false;
-    const zoneCards = ctx.inspectionZone === 'hand' ? player.hand : player.deck;
-    const exposed = ctx.inspectionCards ?? [];
-    return exposed.some(card =>
-        isDynamiteSurpriseDefId(card.defId) && card.uid === ctx.sourceCardUid,
-    ) && zoneCards.some(card =>
-        isDynamiteSurpriseDefId(card.defId) && card.uid === ctx.sourceCardUid,
-    );
+    return !!ctx.sourceCardUid && !!ctx.sourceControllerId && !!dynamiteSource(ctx);
 }
 
 export function registerCowboysAbilities(): void {
@@ -432,44 +436,17 @@ function cowboysDynamiteSurpriseSeenTrigger(ctx: TriggerContext): AbilityResult 
         return { events: [] };
     }
 
-    const queuedSourceCardUid = ctx.sourceCardUid;
-    const ownerPlayerId = (ctx.inspectionTargetPlayerIds ?? []).find((candidate) => {
-        const player = ctx.state.players[candidate];
-        if (!player) return false;
-        const zoneCards = ctx.inspectionZone === 'hand' ? player.hand : player.deck;
-        if (queuedSourceCardUid) {
-            return zoneCards.some(entry => entry.uid === queuedSourceCardUid);
-        }
-        return ctx.inspectionCards!.some(card =>
-            isDynamiteSurpriseDefId(card.defId) && zoneCards.some(entry => entry.uid === card.uid)
-        );
-    });
-    if (!ownerPlayerId || ownerPlayerId === ctx.inspectionCausePlayerId) return { events: [] };
-
-    const player = ctx.state.players[ownerPlayerId];
-    const zoneCards = ctx.inspectionZone === 'hand' ? player?.hand ?? [] : player?.deck ?? [];
-    const exposedCard = queuedSourceCardUid
-        ? ctx.inspectionCards.find(card =>
-            card.uid === queuedSourceCardUid
-            && isDynamiteSurpriseDefId(card.defId)
-            && zoneCards.some(entry => entry.uid === card.uid)
-        )
-        : ctx.inspectionCards.find(card =>
-            isDynamiteSurpriseDefId(card.defId)
-            && zoneCards.some(entry => entry.uid === card.uid)
-        );
-    if (!exposedCard) return { events: [] };
+    const source = dynamiteSource(ctx);
+    if (!source) return { events: [] };
 
     const targets = collectDynamiteSeenTargets(ctx.state, ctx.inspectionCausePlayerId);
     if (targets.length === 0) return { events: [] };
 
     const result = executeAbilityProgram(
         cowboysDynamiteSurpriseSeenPromptProgram,
-        createCowboysPromptContext(ctx.matchState, ownerPlayerId, ctx.now, {
-            cardUid: exposedCard.uid,
-            ownerPlayerId,
+        createCowboysPromptContext(ctx.matchState, source.ownerPlayerId, ctx.now, {
+            ...source,
             targetPlayerId: ctx.inspectionCausePlayerId,
-            sourceZone: ctx.inspectionZone,
         }),
     );
     return { events: result.events, matchState: result.matchState };

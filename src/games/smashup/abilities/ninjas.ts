@@ -223,7 +223,7 @@ const ninjaDestroyMinionPromptProgram = createPromptProgram<NinjaDestroyMinionPr
                 sourcePlayerId: playerId,
                 sourceDefId: context.sourceId,
                 sourceControllerId: playerId,
-                sourceKind: 'nonAction',
+                sourceKind: context.sourceId === 'ninja_seeing_stars' ? 'action' : 'nonAction',
             }),
         };
     },

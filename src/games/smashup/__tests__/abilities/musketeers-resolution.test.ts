@@ -285,17 +285,19 @@ describe('火枪手行动结算时序', () => {
     it('打出行动触发的基地效果保留该行动实例来源', () => {
         const state = makeMatchState(makeState({
             players: { '0': makePlayer('0', { hand: [makeCard('biding', 'musketeers_biding_time', 'action', '0')] }), '1': makePlayer('1') },
-            bases: [makeBase('base_funky_town', [makeMinion('own', 'wizard_neophyte', '0', 2)])],
+            bases: [makeBase('base_funky_town', [makeMinion('own', 'wizard_neophyte', '0', 2), makeMinion('copy', 'wizard_neophyte', '0', 2)])],
         }));
         const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: {
             cardUid: 'biding', targetBaseIndex: 0, targetMinionUid: 'own',
         } });
         expect(played.success, played.error).toBe(true);
         const effect = played.events.find(event => event.type === SU_EVENTS.TEMP_POWER_ADDED);
-        const counter = played.events.find(event => event.type === SU_EVENTS.POWER_COUNTER_ADDED);
         expect(readActionEffectOrigin(effect)?.cardUid).toBe('biding');
-        expect(counter).toBeDefined();
-        expect(readActionResolutionOrigin(counter)).toEqual(readActionEffectOrigin(effect));
+        const copied = respondToPromptOption(played.finalState, o => o.value?.minionUid === 'copy', '时髦镇复制', '0', defaultTestRandom);
+        expect(copied.success, copied.error).toBe(true);
+        const mirror = copied.events.find(e => e.type === SU_EVENTS.TEMP_POWER_ADDED && e.payload.minionUid === 'copy');
+        expect(mirror).toBeDefined();
+        expect(readActionResolutionOrigin(mirror)).toEqual(readActionEffectOrigin(effect));
     });
 
     it('行动触发的随从自身增力不算行动直接影响摇摆仙境', () => {

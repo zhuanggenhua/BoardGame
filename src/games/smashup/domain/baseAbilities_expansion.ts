@@ -28,7 +28,6 @@ import {
     buildValidatedBaseMoveEvents,
     buildValidatedDestroyEvents,
     buildValidatedCardToDeckBottomEvents,
-    buildValidatedMoveEvents,
     buildMinionTargetOptions,
     buildStandardDrawEvents,
     createSkipOption,
@@ -42,7 +41,7 @@ import { buildBuryCardEvents } from './bury';
 import { createSimpleChoice, queueInteraction, type PromptOption } from '../../../engine/systems/InteractionSystem';
 import { registerInteractionHandler } from './abilityInteractionHandlers';
 import { registerBaseAbility, registerExtended as registerExtendedBase, type BaseAbilityContext } from './baseAbilities';
-import { registerProtection, registerTrigger } from './ongoingEffects';
+import { isBaseAbilitySuppressed, registerProtection, registerTrigger } from './ongoingEffects';
 import type { ProtectionCheckContext, TriggerContext } from './ongoingEffects';
 import { getCardDef, getMinionDef, getBaseDef } from '../data/cards';
 import { getPlayerLabel } from './utils';
@@ -327,85 +326,28 @@ const runBaseFairyRingBranch: BranchExecutor = ({ state, playerId, selection, pl
 // 克苏鲁扩展基地能力
 // ============================================================================
 
-/** 注册扩展包基地能力*/
+// 埋骨地以随从离场时的力量和拥有者为准。
+function canUseBoneyard(core: SmashUpCore, playerId: string, baseIndex: number) {
+    return core.turnOrder[core.currentPlayerIndex] === playerId
+        && core.bases[baseIndex]?.defId === 'base_boneyard'
+        && !isBaseAbilitySuppressed(core, baseIndex)
+        && !core.usedBaseAbilitiesThisTurn?.some(use => use.playerId === playerId
+            && use.baseIndex === baseIndex && use.baseDefId === 'base_boneyard');
+}
+
+function boneyardTarget(ctx: TriggerContext) {
+    const cardUid = ctx.triggerMinionUid;
+    const playerId = ctx.triggerMinion?.owner;
+    if (!cardUid || !playerId || ctx.triggerMinionPower === undefined || ctx.triggerMinionPower > 3) return;
+    const baseIndex = ctx.state.bases.findIndex(base => base.defId === 'base_boneyard');
+    if (baseIndex === ctx.baseIndex || !canUseBoneyard(ctx.state, playerId, baseIndex)) return;
+    return { cardUid, playerId, baseIndex };
+}
+
 export function registerExpansionBaseAbilities(): void {
     // ============================================================================
     // That '70s / zhongguo 扩展基地能力
     // ============================================================================
-
-    // ── 时髦镇（Funky Town）────────────────────────────────────
-    // 在玩家打出影响这里一个随从的战术后，在该随从上放 1 枚 +1 力量指示物。
-    registerBaseAbility('base_funky_town', 'onActionPlayed', (ctx) => {
-        if (ctx.actionTargetType !== 'minion' || ctx.actionTargetBaseIndex !== ctx.baseIndex || !ctx.actionTargetMinionUid) {
-            return { events: [] };
-        }
-        const target = ctx.state.bases[ctx.baseIndex]?.minions.find(minion => minion.uid === ctx.actionTargetMinionUid);
-        if (!target) return { events: [] };
-        return {
-            events: [addPowerCounter(target.uid, ctx.baseIndex, 1, 'base_funky_town', ctx.now, {
-                sourcePlayerId: ctx.playerId,
-                sourceDefId: 'base_funky_town',
-                sourceBaseIndex: ctx.baseIndex,
-            })],
-        };
-    }, {
-    });
-    registerExtendedBase('base_funky_town', 'onMinionAffected', (ctx) => {
-        if (ctx.baseIndex === undefined || ctx.actionTargetType !== 'minion' || !ctx.actionTargetMinionUid) {
-            return { events: [] };
-        }
-        if (ctx.reason !== 'disco_dancers_disco_inferno') return { events: [] };
-        const base = ctx.state.bases[ctx.baseIndex];
-        if (!base) return { events: [] };
-        const target = base.minions.find(minion => minion.uid === ctx.actionTargetMinionUid);
-        if (!target) return { events: [] };
-        return {
-            events: [addPowerCounter(target.uid, ctx.baseIndex, 1, 'base_funky_town', ctx.now, {
-                sourcePlayerId: ctx.playerId,
-                sourceDefId: 'base_funky_town',
-                sourceBaseIndex: ctx.baseIndex,
-            })],
-        };
-    }, {
-        canTrigger: (ctx) => ctx.reason === 'disco_dancers_disco_inferno' && ctx.actionTargetType === 'minion',
-    });
-
-    // ── 廉价小饭馆（The Greasy Spoon）──────────────────────────
-    // 本基地计分后，每位在这里有随从的玩家抓 1 张牌。
-    registerBaseAbility('base_the_greasy_spoon', 'afterScoring', (ctx) => {
-        const base = ctx.state.bases[ctx.baseIndex];
-        if (!base) return { events: [] };
-        const playerIds = Array.from(new Set(base.minions.map(minion => minion.controller)));
-        return {
-            events: playerIds.flatMap(playerId =>
-                buildStandardDrawEvents(ctx.state, playerId, 1, ctx.random, ctx.now),
-            ),
-        };
-    }, {
-    });
-
-    // ── 卡车服务站（Truck Stop）────────────────────────────────
-    // 本基地计分后，将这里所有随从移动到另一个基地，而不是随基地清理进入弃牌堆。
-    registerBaseAbility('base_truck_stop', 'afterScoring', (ctx) => {
-        const sourceBase = ctx.state.bases[ctx.baseIndex];
-        const targetBaseIndex = ctx.state.bases.findIndex((_base, index) => index !== ctx.baseIndex);
-        if (!sourceBase || targetBaseIndex < 0) return { events: [] };
-        return {
-            events: sourceBase.minions.flatMap(minion => buildValidatedMoveEvents(ctx.matchState ?? ctx.state, {
-                minionUid: minion.uid,
-                minionDefId: minion.defId,
-                fromBaseIndex: ctx.baseIndex,
-                toBaseIndex: targetBaseIndex,
-                reason: 'base_truck_stop',
-                now: ctx.now,
-                sourcePlayerId: minion.controller,
-                sourceDefId: 'base_truck_stop',
-                sourceBaseIndex: ctx.baseIndex,
-                sourceKind: 'nonAction',
-            })),
-        };
-    }, {
-    });
 
     // ── 摇摆仙境（Boogie Wonderland）──────────────────────────
     // AEG 原文限定标准行动影响打出者自己的一个或多个随从。
@@ -505,7 +447,23 @@ export function registerExpansionBaseAbilities(): void {
     }, {
     });
 
-    // ── 藏骨堂（Ossuary）──────────────────────────────────────
+    // 埋骨地与藏骨堂共用弃牌堆埋葬事件。
+    registerTrigger('base_boneyard', 'onMinionDiscardedFromBase', ctx => {
+        const target = boneyardTarget(ctx);
+        if (!target || !ctx.matchState) return [];
+        const { playerId, baseIndex, cardUid } = target;
+        const options: PromptOption<{ bury: true; cardUid: string; defId: string } | { skip: true }>[] = [
+            { id: 'bury', label: '埋葬', labelKey: 'ui.base_boneyard_bury', value: { bury: true, cardUid, defId: ctx.triggerMinion!.defId }, displayCard: { cardUid, defId: ctx.triggerMinion!.defId }, displayMode: 'card', _source: 'discard' },
+            createSkipOption(),
+        ];
+        const interaction = createSimpleChoice(
+            `base_boneyard_${ctx.now}_${cardUid}`, playerId, '埋骨地：是否埋葬此随从？', options,
+            { sourceId: 'base_boneyard', targetType: 'discard', titleKey: 'ui.base_boneyard_title' },
+        );
+        interaction.data.continuationContext = { cardUid, baseIndex };
+        return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
+    }, { canTrigger: ctx => !!boneyardTarget(ctx), mandatory: true, playerContext: 'eventPlayer' });
+
     registerBaseAbility('base_ossuary', 'onTurnStart', (ctx) => {
         const player = ctx.state.players[ctx.playerId];
         if (!player || !ctx.matchState) return { events: [] };
@@ -1121,7 +1079,7 @@ export function registerExpansionBaseAbilities(): void {
         // 随从在九命之屋本身被消灭→不触发（只拦截其他基地）
         if (baseIndex === houseBaseIndex) return [];
 
-        // 九命之屋文本里的 “your minion” 看控制者，不看真实 owner。
+        // 九命之屋由拥有者选择。拒绝时仍按原控制者恢复消灭。
         const minion = state.bases[baseIndex]?.minions.find(m => m.uid === triggerMinionUid);
         const ownerId = minion?.owner ?? trigCtx.playerId;
         const controllerId = minion?.controller ?? trigCtx.controllerId ?? trigCtx.playerId;
@@ -1130,7 +1088,7 @@ export function registerExpansionBaseAbilities(): void {
         if (!trigCtx.matchState) return [];
         const interaction = createSimpleChoice(
             `nine_lives_${triggerMinionUid}_${trigCtx.now}`,
-            controllerId,
+            ownerId,
             '九命之屋：是否将随从移动到九命之屋？',
             [
                 {
@@ -1410,6 +1368,22 @@ export function registerExpansionBaseInteractionHandlers(): void {
                 now: timestamp,
             }),
         };
+    });
+
+    registerInteractionHandler('base_boneyard', (state, playerId, value, data, random, now) => {
+        const target = getContinuationContext<{ cardUid: string; baseIndex: number }>(data);
+        if (!target || !(value as { bury?: boolean }).bury) return { state, events: [] };
+        const { baseIndex, cardUid } = target;
+        const card = state.core.players[playerId]?.discard.find(c => c.uid === cardUid && c.owner === playerId);
+        if (!card || !canUseBoneyard(state.core, playerId, baseIndex)) return { state, events: [] };
+        const events = buildBuryCardEvents({
+            core: state.core, matchState: state, playerId, cardUid, defId: card.defId, baseIndex,
+            trueOwnerId: playerId, buriedFrom: 'discard', reason: 'base_boneyard', random, now,
+        });
+        if (events.length) events.push({
+            type: SU_EVENTS.BASE_ABILITY_USED, payload: { playerId, baseIndex, baseDefId: 'base_boneyard' }, timestamp: now,
+        });
+        return { state, events };
     });
 
     registerInteractionHandler('base_ossuary', (state, playerId, value, iData, random, timestamp) => {

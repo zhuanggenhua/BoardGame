@@ -581,14 +581,14 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
         expect(findInteractionOption(prompt, option => option.value?.minionUid === 'first-victim')).toBeDefined();
         expect(findInteractionOption(prompt, option => option.value?.minionUid === 'chosen-victim')).toBeDefined();
 
-        const resolved = respondToPromptOption(
+        const targeted = respondToPromptOption(
             result.matchState!,
             option => option.value?.minionUid === 'chosen-victim',
             'choose second Change Into A Gun victim',
             '0',
             FIXED_RANDOM,
         );
-
+        const resolved = respondToPromptOption(targeted.finalState, option => !!option.value?.skip, 'Ensign declines redirection', '1', FIXED_RANDOM);
         expect(resolved.events).toContainEqual(expect.objectContaining({
             type: SU_EVENTS.MINION_DESTROYED,
             payload: expect.objectContaining({ minionUid: 'chosen-victim', reason: 'changerbots_change_into_a_gun' }),
@@ -1502,7 +1502,7 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
                 makeMinion('ensign-b', 'star_roamers_ensign', '0', 2),
             ])],
         });
-        expect(getEffectivePower(ensignCore, ensignCore.bases[0].minions[0], 0)).toBe(3);
+        expect(getEffectivePower(ensignCore, ensignCore.bases[0].minions[0], 0)).toBe(2);
     });
 });
 

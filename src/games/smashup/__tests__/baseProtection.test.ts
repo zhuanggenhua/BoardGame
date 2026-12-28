@@ -479,7 +479,7 @@ describe('base_house_of_nine_lives: 消灭时创建拯救交互', () => {
         expect(destroyEvents).toHaveLength(1);
     });
 
-    it('borrowed 随从被消灭时，九命之屋的拯救 prompt 应交给当前控制者而不是真实 owner', () => {
+    it('borrowed 随从被消灭时，九命之屋由真实拥有者决定是否拯救，保留当前控制者', () => {
         const houseBase = makeBase('base_house_of_nine_lives');
         const borrowedMinion: MinionOnBase = {
             ...makeMinion('borrowed-m1', '0', 3),
@@ -506,7 +506,7 @@ describe('base_house_of_nine_lives: 消灭时创建拯救交互', () => {
         const interaction = result.matchState?.sys.interaction.current as any;
         expect(interaction).toBeDefined();
         expect(interaction?.data?.sourceId).toBe('base_nine_lives_intercept');
-        expect(interaction?.playerId).toBe('0');
+        expect(interaction?.playerId).toBe('1');
         expect(interaction?.data?.continuationContext?.ownerId).toBe('1');
         expect(interaction?.data?.continuationContext?.destroyerId).toBe('1');
     });

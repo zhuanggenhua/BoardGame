@@ -21,7 +21,7 @@ export function DecisionSlip({ item, exchange, onInspect, onCancel }: Props) {
               <small>{t("study.give")}</small>{exchange.give || item.name}<small>{t("study.inspect")}</small>
             </button>
           ) : <span><small>{t("study.give")}</small>{exchange.give || "—"}</span>}
-          <strong>{exchange.partner || t("study.partner")}</strong>
+          <strong><i aria-hidden="true">⇄</i>{exchange.partner || t("study.partner")}</strong>
           <span><small>{t("study.receive")}</small>{exchange.receive || "—"}</span>
         </div>
       ) : item && (

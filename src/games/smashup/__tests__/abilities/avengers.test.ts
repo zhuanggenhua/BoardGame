@@ -945,17 +945,17 @@ describe('复仇者代表性玩法行为', () => {
         expect(remoteMoved.finalState.core.bases[1].minions).toEqual([]);
     });
 
-    it('从手牌发动斥力靴特技后消耗该行动卡且不执行普通行动次数', () => {
+    it.each(['', '_pod'])('从手牌发动斥力靴特技后消耗该行动卡且不执行普通行动次数 %s', suffix => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
-                    hand: [makeCard('boots-hand', 'avengers_repulsor_boots', 'action', '0')],
+                    hand: [makeCard('boots-hand', `avengers_repulsor_boots${suffix}`, 'action', '0')],
                 }),
                 '1': makePlayer('1'),
             },
             bases: [
                 makeBase('base_the_jungle'),
-                makeBase('base_moon_dumpster', [makeMinion('iron-man-hand-special', 'avengers_iron_man', '0', 5)]),
+                makeBase('base_moon_dumpster', [makeMinion('iron-man-hand-special', `avengers_iron_man${suffix}`, '0', 5)]),
             ],
         });
         const matchState = makeMatchState(core);
@@ -1005,6 +1005,7 @@ describe('复仇者代表性玩法行为', () => {
         const source = respondToPromptOption(activated.finalState, option => option.value?.minionUid === 'iron-man-hand-special', '选择钢铁侠', '0', FIXED_RANDOM);
         const moved = respondToPromptOption(source.finalState, option => option.value?.baseIndex === 0, '选择计分基地', '0', FIXED_RANDOM);
         expect(moved.success, moved.error).toBe(true);
+        expect(moved.finalState.core.bases[0].minions.some(m => m.uid === 'iron-man-hand-special')).toBe(true);
         const finalized = moved.events.findIndex(event => event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED);
         const reshuffled = moved.events.findIndex(event => event.type === SU_EVENTS.DECK_RESHUFFLED);
         expect(finalized).toBeGreaterThanOrEqual(0);

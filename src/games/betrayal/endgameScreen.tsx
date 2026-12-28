@@ -231,7 +231,7 @@ export function EndgameScreen({
           />
         </section>
       ) : (
-        <div className="house-report" data-testid="betrayal-endgame-result-report">
+        <div className="house-report" style={{ backgroundImage: `linear-gradient(90deg,#020a10fa,#071a1bea 48%,#04101588),url("${getDirectAssetPath(survivorsWon ? "betrayal/films/waking.webp" : "betrayal/films/crypt.webp")}")` }} data-testid="betrayal-endgame-result-report">
           <header>
             <div><small>{t("board.endgame.title")}</small><h2>{result?.hauntTitle ?? t(endgameDossier.titleKey)}</h2></div>
             <h1 data-testid="betrayal-endgame-outcome" data-lost={viewerWon === false}>{outcomeTitle}</h1>
@@ -250,7 +250,7 @@ export function EndgameScreen({
                   data-testid={"betrayal-endgame-" + (survivor ? "survivor-" : "explorer-") + person.playerId}
                   aria-pressed={focus.playerId === person.playerId}
                   onClick={() => { setFocusId(person.playerId); setReadId(null); }}>
-                  <ManorImage src={person.portraitAsset} locale={effectiveLocale} alt="" />
+                  <span className="report-medallion"><ManorImage src={person.portraitAsset} locale={effectiveLocale} alt="" /></span>
                   <span>{resolveEndgameExplorerName(person, matchData)}
                     <small>{antagonist ? antagonistLabel : survivor ? t("board.endgame.survivors") : person.displayName}</small>
                   </span>
@@ -258,8 +258,9 @@ export function EndgameScreen({
                 </button>;
               })}
             </nav>
-            <section key={focus.playerId} className="house-dossier" data-testid="betrayal-final-explorer">
-              <div><small>{viewerWon !== null ? outcomeSubtitle : t("board.endgame.resultLabel")}</small>
+            <section key={focus.playerId} className="house-dossier" data-equipped={!!held} data-testid="betrayal-final-explorer">
+              <div><span className="report-medallion"><ManorImage src={focus.portraitAsset} alt="" locale={effectiveLocale} /></span>
+                <small>{viewerWon !== null ? outcomeSubtitle : t("board.endgame.resultLabel")}</small>
                 <h2>{focus.displayName}</h2>
                 <p>{core.rooms.find(room => room.id === focus.roomId)?.name}</p>
                 <div className="house-traits">{endgameTraitOrder.map(trait =>
@@ -271,10 +272,7 @@ export function EndgameScreen({
               </div>
               <aside>{held && visual ? <DiscoveryCard visual={visual} alt={held.name} locale={effectiveLocale}
                 presentationId={held.id} testId="betrayal-endgame-held-card" /> :
-                <div className="house-portrait">
-                  <ManorImage src={focus.portraitAsset} alt="" locale={effectiveLocale} />
-                  <small>{held?.name ?? t("study.noCards")}</small>
-                </div>}
+                <small>{held?.name ?? t("study.noCards")}</small>}
               </aside>
             </section>
           </main>

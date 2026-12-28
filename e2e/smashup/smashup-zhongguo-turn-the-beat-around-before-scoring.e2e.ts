@@ -30,15 +30,17 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
             player0: {
                 hand: [
                     { uid: 'beat-card', defId: 'disco_dancers_turn_the_beat_around', type: 'action', owner: '0' },
+                    // 保留另一张合法响应，避免最后一次选择后自动计分清场。
+                    { uid: 'remaining-special', defId: 'truckers_rally', type: 'action', owner: '0' },
                 ],
-                factions: ['disco_dancers', 'vigilantes'],
+                factions: ['disco_dancers', 'truckers'],
                 minionsPlayed: 0,
                 minionLimit: 1,
                 actionsPlayed: 0,
                 actionLimit: 1,
             },
             player1: {
-                factions: ['truckers', 'kung_fu_fighters'],
+                factions: ['vigilantes', 'kung_fu_fighters'],
             },
             bases: [
                 {
@@ -118,27 +120,12 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
         const finishButton = page.getByTestId('su-end-turn-action-button');
         await expect(finishButton).toBeVisible();
         await finishButton.click();
-        await page.waitForTimeout(1000);
+        await page.getByRole('button', { name: '节拍一转 特殊能力', exact: true }).click();
 
-        await page.waitForFunction(
-            () => {
-                const state = (window as any).__BG_TEST_HARNESS__?.state?.get?.();
-                const windowType = state?.sys?.responseWindow?.current?.windowType;
-                return state?.sys?.phase === 'scoreBases' && (windowType === 'meFirst' || windowType === 'afterScoring');
-            },
-            { timeout: 10000, polling: 200 },
-        );
-
-        const meFirstVisible = await page.getByTestId('me-first-overlay').isVisible().catch(() => false);
-        if (meFirstVisible) {
-            await expect(page.getByTestId('me-first-pass-button')).toBeVisible();
-        }
-
-        await game.playCard('disco_dancers_turn_the_beat_around', { targetBaseIndex: 0 });
         await game.waitForInteraction('disco_dancers_turn_the_beat_around', 10000);
         await game.screenshot('zhongguo-turn-the-beat-around-window', testInfo);
 
-        await game.selectInteractionOptionBy(
+        await game.clickRenderedInteractionOptionBy(
             (option: InteractionOption) => option?.value?.minionUid === 'ally-target',
             '节拍一转选择增益目标',
         );
@@ -146,7 +133,7 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
         await game.waitForInteraction('disco_dancers_turn_the_beat_around_penalty', 10000);
         await game.screenshot('zhongguo-turn-the-beat-around-penalty', testInfo);
 
-        await game.selectInteractionOptionBy(
+        await game.clickRenderedInteractionOptionBy(
             (option: InteractionOption) => option?.value?.minionUid === 'ally-filler-2',
             '节拍一转选择减益目标',
         );
@@ -156,26 +143,22 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
         await page.waitForTimeout(250);
         await game.screenshot('zhongguo-turn-the-beat-around-resolved-before-pass', testInfo);
 
-        for (let attempt = 0; attempt < 5; attempt += 1) {
-            const state = await game.getState();
-            if (!state.sys.responseWindow?.current && !state.sys.interaction?.current) {
-                break;
-            }
-            if (state.sys.interaction?.current) {
-                await page.waitForTimeout(300);
-                continue;
-            }
-            await game.passResponseWindow();
-        }
-        await game.waitForNoInteraction(10000);
-
-        const finalState = await game.getState();
-        const targetBase = finalState.core.bases[0];
+        // 计分清场会移走随从，先在响应窗口中核对临时力量。
+        await expect(page.getByRole('button', { name: '车友聚会 特殊能力', exact: true })).toBeVisible();
+        const beforePass = await game.getState();
+        const targetBase = beforePass.core.bases[0];
         const ally = targetBase.minions.find((minion: any) => minion.uid === 'ally-target');
         const penaltyTarget = targetBase.minions.find((minion: any) => minion.uid === 'ally-filler-2');
 
         expect(ally?.tempPowerModifier).toBe(1);
         expect(penaltyTarget?.tempPowerModifier).toBe(-1);
+        await page.getByRole('button', { name: '让过', exact: true }).click();
+        await expect.poll(async () => {
+            const state = await game.getState();
+            return state.core.baseDiscard?.includes('base_the_greasy_spoon') && !state.sys.interaction?.current && !state.sys.responseWindow?.current;
+        }, { timeout: 15000 }).toBe(true);
+
+        const finalState = await game.getState();
         expect(finalState.core.pendingAfterScoringSpecials ?? []).toHaveLength(0);
         expect(finalState.core.triggerQueue ?? []).toHaveLength(0);
         expect(finalState.sys.interaction?.current ?? null).toBeNull();
@@ -267,13 +250,13 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
         await game.playCard('disco_dancers_turn_the_beat_around');
         await game.waitForInteraction('disco_dancers_turn_the_beat_around', 10000);
         await game.screenshot('zhongguo-turn-the-beat-around-normal-boost', testInfo);
-        await game.selectInteractionOptionBy(
+        await game.clickRenderedInteractionOptionBy(
             (option: InteractionOption) => option?.value?.minionUid === 'beat-target',
             '节拍一转正常出牌选择第二基地的增益目标',
         );
         await game.waitForInteraction('disco_dancers_turn_the_beat_around_penalty', 10000);
         await game.screenshot('zhongguo-turn-the-beat-around-normal-penalty', testInfo);
-        await game.selectInteractionOptionBy(
+        await game.clickRenderedInteractionOptionBy(
             (option: InteractionOption) => option?.value?.minionUid === 'beat-penalty-target',
             '节拍一转正常出牌选择同基地减益目标',
         );

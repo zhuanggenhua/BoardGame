@@ -171,7 +171,7 @@ beforeAll(() => {
 });
 
 describe('After Scoring 响应窗口 - 真实链路', () => {
-    it('万圣节镇经统一 afterScoring 响应入口触发时，不应因同时改 core 和发事件导致管线失败', () => {
+    it('万圣节镇计分后直接交给每名玩家选牌，不由单人替全桌决定是否发动', () => {
         const runner = createRunner((ids, random) => {
             const core = SmashUpDomain.setup(ids, random);
             const sys = createInitialSystemState(ids, smashUpSystemsForTest, undefined);
@@ -208,19 +208,10 @@ describe('After Scoring 响应窗口 - 真实链路', () => {
             return { sys, core };
         });
 
-        const { eventLog, choice } = advanceToAfterScoring(runner, '0');
-        expect(choice.sourceId).toBe('smashup_reaction_choose');
-
-        const chooseHalloweenTown = runner.resolveInteraction('0', {
-            optionId: findQueuedTriggerOptionId(
-                runner.getState(),
-                choice,
-                'base_halloween_town',
-                '找不到万圣节镇的统一 afterScoring 触发入口',
-            ),
+        const { eventLog, choice } = advanceToAfterScoring(runner, '0', {
+            allowDirectAfterScoringSourceIds: ['base_halloween_town_modifiers'],
         });
-        expect(chooseHalloweenTown.success).toBe(true);
-        eventLog.push(...chooseHalloweenTown.events);
+        expect(choice.sourceId).toBe('base_halloween_town_modifiers');
 
         const halloweenPrompt = getCurrentChoice(runner.getState());
         expect(halloweenPrompt?.sourceId).toBe('base_halloween_town_modifiers');
@@ -1089,10 +1080,25 @@ describe('After Scoring 响应窗口 - 真实链路', () => {
             return { sys, core };
         });
 
-        const { eventLog, choice } = advanceToAfterScoring(runner, '1', {
-            allowDirectAfterScoringSourceIds: ['alien_scout_return'],
+        const { eventLog } = advanceToAfterScoring(runner, '1', {
+            allowDirectAfterScoringSourceIds: ['base_great_library'],
         });
-        expect(choice.sourceId).toBe('alien_scout_return');
+        const order = getCurrentChoice(runner.getState());
+        if (order?.sourceId === 'smashup_reaction_choose') {
+            const selected = runner.resolveInteraction(order.playerId, {
+                optionId: findQueuedTriggerOptionId(runner.getState(), order, 'base_great_library', '找不到大图书馆触发入口'),
+            });
+            expect(selected.success).toBe(true);
+            eventLog.push(...selected.events);
+        }
+        for (const pid of ['1', '0']) {
+            const current = getCurrentChoice(runner.getState());
+            expect(current?.sourceId).toBe('base_great_library');
+            expect(current?.playerId).toBe(pid);
+            const draw = runner.resolveInteraction(pid, { optionId: 'draw' });
+            expect(draw.success).toBe(true);
+            eventLog.push(...draw.events);
+        }
 
         const player1Reshuffle = eventLog.find(event =>
             event.type === SU_EVENTS.DECK_RESHUFFLED

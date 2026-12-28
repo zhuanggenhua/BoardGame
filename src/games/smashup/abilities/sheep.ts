@@ -963,25 +963,31 @@ function registerSheepTriggers(): void {
     registerTrigger('sheep_counting_sheep', 'onMinionAffected', (ctx) => {
         const controller = ctx.sourceControllerId;
         const baseIndex = ctx.sourceBaseIndex;
-        if (!controller || baseIndex === undefined) return [];
-        return (ctx.state.bases[baseIndex]?.minions ?? [])
+        const limitGroup = `sheep_counting_sheep:${ctx.sourceCardUid}`;
+        if (!controller || baseIndex === undefined || ctx.state.specialLimitUsed?.[limitGroup]?.length) return [];
+        const boosts = (ctx.state.bases[baseIndex]?.minions ?? [])
             .filter(minion => minion.controller === controller)
             .map(minion => addTempPower(minion.uid, baseIndex, 1, 'sheep_counting_sheep', ctx.now, {
-                sourcePlayerId: controller,
-                sourceDefId: 'sheep_counting_sheep',
-                sourceControllerId: controller,
-                sourceBaseIndex: baseIndex,
+                sourcePlayerId: controller, sourceDefId: 'sheep_counting_sheep',
+                sourceControllerId: controller, sourceBaseIndex: baseIndex,
             }));
+        return [{
+            type: SU_EVENTS.SPECIAL_LIMIT_USED, timestamp: ctx.now,
+            payload: { playerId: controller, baseIndex, limitGroup, abilityDefId: 'sheep_counting_sheep' },
+        } as SmashUpEvent, ...boosts];
     }, {
         perInstance: true,
         mandatory: true,
-        canTrigger: ctx => ctx.affectType === 'power_change'
-            && (ctx.counterDelta ?? 0) > 0
-            && ctx.baseIndex === ctx.sourceBaseIndex
-            && ctx.controllerId !== ctx.sourceControllerId,
+        baseScoped: false,
+        canTrigger: ctx => {
+            const event = ctx.affectEvent;
+            const delta = event?.type === SU_EVENTS.TEMP_POWER_ADDED || event?.type === SU_EVENTS.PERMANENT_POWER_ADDED
+                ? event.payload.amount : ctx.counterDelta;
+            return ctx.affectType === 'power_change' && (delta ?? 0) > 0
+                && ctx.controllerId !== ctx.sourceControllerId
+                && !ctx.state.specialLimitUsed?.[`sheep_counting_sheep:${ctx.sourceCardUid}`]?.length;
+        },
     });
-
-
 
     registerTrigger('sheep_in_sheeps_clothing', 'onMinionMoved', (ctx) => {
         if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined || ctx.moveToBaseIndex === undefined) return [];

@@ -1084,6 +1084,12 @@ const powerModifierRuntimeHelpers: PowerModifierRuntimeHelpers = {
 // ============================================================================
 
 /** 力量修正明细（单个来源） */
+function opposingMinionModifiers(state: SmashUpCore, baseIndex: number, minion: MinionOnBase) {
+    const base = state.bases[baseIndex];
+    return state.opposingMinionPowerUntilTurnStart?.filter(entry =>
+        entry.baseId === (base.instanceId ?? base.defId) && entry.playerId !== minion.controller);
+}
+
 export interface PowerModifierDetail {
     /** 来源随从/卡牌 defId */
     sourceDefId: string;
@@ -1109,7 +1115,9 @@ export function getOngoingPowerModifierDetails(
     const base = state.bases[baseIndex];
     if (!base) return [];
 
-    const details: PowerModifierDetail[] = [];
+    const details: PowerModifierDetail[] = opposingMinionModifiers(state, baseIndex, minion)?.map(entry => ({
+        sourceDefId: entry.reason, sourceName: getCardDef(entry.reason)?.name ?? entry.reason, value: entry.amount,
+    })) ?? [];
     for (const entry of modifierRegistry) {
         if (shouldSkipPowerModifierForTarget(entry, minion)) {
             continue;
@@ -1190,7 +1198,7 @@ export function getOngoingPowerModifier(
     const base = state.bases[baseIndex];
     if (!base) return 0;
 
-    let total = 0;
+    let total = opposingMinionModifiers(state, baseIndex, minion)?.reduce((sum, entry) => sum + entry.amount, 0) ?? 0;
     for (const entry of modifierRegistry) {
         if (shouldSkipPowerModifierForTarget(entry, minion)) {
             continue;

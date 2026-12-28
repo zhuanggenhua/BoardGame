@@ -3760,41 +3760,17 @@ function piratesTheKrakenTalent(ctx: AbilityContext): AbilityResult {
     };
 }
 
+// 按《泰坦机制与卡牌抄录》及 taitan1 第 5 格，七枚标记即可进场。
+const deathOnSixLegsThreshold = 7;
+
 function giantAntsDeathOnSixLegsSpecial(ctx: AbilityContext): AbilityResult {
     const titan = getTitanByUid(ctx.state, ctx.cardUid);
-    const player = ctx.state.players[ctx.playerId];
-    if (!titan || titan.location.zone !== 'setaside' || !player) {
+    const base = ctx.state.bases[ctx.baseIndex];
+    if (!titan || titan.location.zone !== 'setaside' || !base
+        || getOwnTotalMinionCounters(ctx.state, ctx.playerId) < deathOnSixLegsThreshold) {
         return { events: [] };
     }
-    if (getOwnTotalMinionCounters(ctx.state, ctx.playerId) < 7 || player.hand.length === 0) {
-        return { events: [] };
-    }
-
-    const interaction = createSimpleChoice(
-        `titan_giant_ants_death_on_six_legs_special_${ctx.now}`,
-        ctx.playerId,
-        '六足死神：弃 1 张牌来打出此泰坦',
-        player.hand.map(card => ({
-            id: `hand-${card.uid}`,
-            label: getCardDef(card.defId)?.name ?? card.defId,
-            value: { cardUid: card.uid, defId: card.defId },
-            _source: 'hand' as const,
-            displayMode: 'card' as const,
-        })),
-        {
-            sourceId: 'titan_giant_ants_death_on_six_legs_special',
-            targetType: 'hand',
-            titleKey: 'ui.titan_death_on_six_legs_special_title',
-        },
-    );
-    (interaction.data as { continuationContext?: unknown }).continuationContext = {
-        titanUid: titan.uid,
-        titanDefId: titan.defId,
-        baseIndex: ctx.baseIndex,
-        baseDefId: ctx.state.bases[ctx.baseIndex]?.defId,
-    };
-
-    return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
+    return { events: [playTitan(titan, ctx.playerId, ctx.baseIndex, 'giant_ants_death_on_six_legs_special', ctx.now, base.defId)] };
 }
 
 function giantAntsDeathOnSixLegsTalent(ctx: AbilityContext): AbilityResult {
@@ -4216,73 +4192,6 @@ function buildAncientLordBonusCounterEvents(state: AbilityContext['state'], even
     return undefined;
 }
 
-function queueDeathOnSixLegsTransferInteraction(
-    matchState: AbilityContext['matchState'],
-    state: AbilityContext['state'],
-    playerId: string,
-    minionUid: string,
-    minionDefId: string,
-    baseIndex: number,
-    now: number,
-) {
-    const sourceBase = state.bases[baseIndex];
-    const sourceMinion = sourceBase?.minions.find(minion => minion.uid === minionUid);
-    if (!sourceMinion || (sourceMinion.powerCounters ?? 0) <= 0) {
-        return undefined;
-    }
-
-    const titan = (state.titans ?? []).find(candidate =>
-        candidate.defId === 'giant_ants_death_on_six_legs'
-        && candidate.location.zone === 'base'
-        && candidate.controllerId === playerId,
-    );
-    if (!titan) return undefined;
-
-    const minionName = getCardDef(minionDefId)?.name ?? minionDefId;
-    const interaction = createSimpleChoice(
-        `titan_giant_ants_death_on_six_legs_transfer_${now}`,
-        playerId,
-        `Death on Six Legs: transfer one +1 power counter from ${minionName} to this titan?`,
-        [
-            {
-                id: 'transfer',
-                label: 'Transfer 1 counter',
-                labelKey: 'ui.titan_death_on_six_legs_transfer_option',
-                value: {
-                    transfer: true,
-                    titanUid: titan.uid,
-                    minionUid,
-                    minionDefId,
-                    baseIndex,
-                    baseDefId: sourceBase.defId,
-                },
-                displayMode: 'button' as const,
-            },
-            {
-                id: 'skip',
-                label: '跳过',
-                labelKey: 'ui.skip',
-                value: {
-                    skip: true,
-                    titanUid: titan.uid,
-                    minionUid,
-                    minionDefId,
-                    baseIndex,
-                    baseDefId: sourceBase.defId,
-                },
-                displayMode: 'button' as const,
-            },
-        ],
-        {
-            sourceId: 'titan_giant_ants_death_on_six_legs_transfer',
-            targetType: 'generic',
-            titleKey: 'ui.titan_death_on_six_legs_transfer_title',
-            titleParams: { minionName },
-        },
-    );
-    return queueInteraction(matchState, interaction);
-}
-
 function giantAntsDeathOnSixLegsBeforeDiscard(ctx: TriggerContext): TriggerResult | SmashUpEvent[] {
     if (ctx.timing === 'onMinionDiscardedFromBase' && isDestroyPipelineDiscardTrigger(ctx)) {
         return [];
@@ -4290,7 +4199,7 @@ function giantAntsDeathOnSixLegsBeforeDiscard(ctx: TriggerContext): TriggerResul
     if (!ctx.triggerMinion || !ctx.sourceCardUid || !ctx.sourceControllerId) {
         return [];
     }
-    if (ctx.triggerMinion.controller !== ctx.sourceControllerId) {
+    if ((ctx.triggerMinion.powerCounters ?? 0) < 1) {
         return [];
     }
 
@@ -6017,7 +5926,7 @@ export function registerTitanAbilities(): void {
     registerAbility('giant_ants_death_on_six_legs', 'special', giantAntsDeathOnSixLegsSpecial);
     registerAbility('giant_ants_death_on_six_legs', 'talent', giantAntsDeathOnSixLegsTalent);
     registerTitanSpecialValidator('giant_ants_death_on_six_legs', ({ state, playerId }) =>
-        getOwnTotalMinionCounters(state, playerId) >= 7
+        getOwnTotalMinionCounters(state, playerId) >= deathOnSixLegsThreshold
             ? null
             : 'Your minions need a total of at least 7 +1 power counters',
     );
@@ -6302,61 +6211,6 @@ export function registerTitanInteractionHandlers(): void {
                     timestamp,
                 } as SmashUpEvent,
                 playTitan(titan, playerId, continuation.baseIndex, 'ninjas_invisible_ninja_special', timestamp, continuation.baseDefId),
-            ],
-        };
-    });
-
-    registerInteractionHandler('titan_giant_ants_death_on_six_legs_special', (state, playerId, value, data, _random, timestamp) => {
-        const selected = value as { cardUid?: string; defId?: string } | undefined;
-        const continuation = (data as {
-            continuationContext?: { titanUid?: string; titanDefId?: string; baseIndex?: number; baseDefId?: string };
-        } | undefined)?.continuationContext;
-        if (!selected?.cardUid || !continuation?.titanUid || !continuation.titanDefId || continuation.baseIndex === undefined) {
-            return { state, events: [] };
-        }
-
-        const player = state.core.players[playerId];
-        const titan = getLiveSetAsideTitanPlayPromptTitan(state.core, playerId, continuation);
-        const discardCard = player?.hand.find(card => card.uid === selected.cardUid && card.defId === selected.defId);
-        if (!player || !titan || !discardCard) {
-            return { state, events: [] };
-        }
-
-        return {
-            state,
-            events: [
-                {
-                    type: SU_EVENTS.CARDS_DISCARDED,
-                    payload: { playerId, cardUids: [discardCard.uid] },
-                    timestamp,
-                } as SmashUpEvent,
-                playTitan(titan, playerId, continuation.baseIndex, 'giant_ants_death_on_six_legs_special', timestamp, continuation.baseDefId),
-            ],
-        };
-    });
-
-    registerInteractionHandler('titan_giant_ants_death_on_six_legs_transfer', (state, _playerId, value, _data, _random, timestamp) => {
-        const selected = value as {
-            transfer?: boolean;
-            minionUid?: string;
-            baseIndex?: number;
-            titanUid?: string;
-        } | undefined;
-        if (!selected?.transfer || !selected.minionUid || selected.baseIndex === undefined || !selected.titanUid) {
-            return { state, events: [] };
-        }
-
-        const minion = state.core.bases[selected.baseIndex]?.minions.find(candidate => candidate.uid === selected.minionUid);
-        const titan = (state.core.titans ?? []).find(candidate => candidate.uid === selected.titanUid);
-        if (!minion || !titan || (minion.powerCounters ?? 0) <= 0) {
-            return { state, events: [] };
-        }
-
-        return {
-            state,
-            events: [
-                removePowerCounter(selected.minionUid, selected.baseIndex, 1, 'giant_ants_death_on_six_legs_transfer', timestamp),
-                addTitanPowerCounter(selected.titanUid, 1, 'giant_ants_death_on_six_legs_transfer', timestamp),
             ],
         };
     });

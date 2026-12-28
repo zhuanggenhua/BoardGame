@@ -59,6 +59,7 @@ import type {
     SmashUpEvent,
     VpAwardedEvent,
 } from '../domain/types';
+import { normalizeSmashUpVariantFamilyId } from '../domain/variantBindings';
 import { SU_EVENTS } from '../domain/types';
 
 type VillainPromptMode =
@@ -229,7 +230,7 @@ function ownMinionOptions(
             .filter(() => options.includeBaseIndex === undefined || baseIndex === options.includeBaseIndex)
             .filter(() => options.excludeBaseIndex === undefined || baseIndex !== options.excludeBaseIndex)
             .filter(minion => options.excludeUid === undefined || minion.uid !== options.excludeUid)
-            .filter(minion => options.defId === undefined || minion.defId === options.defId)
+            .filter(minion => options.defId === undefined || normalizeSmashUpVariantFamilyId(minion.defId) === options.defId)
             .filter(minion => options.minPower === undefined || getMinionPower(state, minion, baseIndex) >= options.minPower)
             .filter(minion => options.powerMax === undefined || printedPower(minion.defId) <= options.powerMax)
             .map(minion => ({
@@ -267,10 +268,10 @@ function destroyOwnMinionTargetOptions(
     return ownMinionOptions(state, playerId, {
         minPower: context.minPower,
         powerMax: context.powerMax,
-        defId: context.sourceDefId === 'masters_of_evil_absorbing_man'
+        defId: normalizeSmashUpVariantFamilyId(context.sourceDefId) === 'masters_of_evil_absorbing_man'
             ? 'masters_of_evil_absorbing_man'
             : undefined,
-        excludeUid: context.sourceDefId === 'masters_of_evil_absorbing_man'
+        excludeUid: normalizeSmashUpVariantFamilyId(context.sourceDefId) === 'masters_of_evil_absorbing_man'
             ? context.sourceCardUid
             : undefined,
         sourceDefId: context.sourceDefId,
@@ -324,7 +325,7 @@ function isAnyMinionDestroyTargetLegal(
     if (options.powerMax !== undefined && getMinionPower(state, selected.minion, selected.baseIndex) > options.powerMax) {
         return false;
     }
-    if (sourceDefId === 'masters_of_evil_sonic_shockwave') {
+    if (normalizeSmashUpVariantFamilyId(sourceDefId) === 'masters_of_evil_sonic_shockwave') {
         if (selected.minion.controller === playerId) return false;
         const base = state.bases[selected.baseIndex];
         if (!base) return false;
@@ -521,7 +522,7 @@ function runDestroyFollowup(
         now: timestamp,
     });
 
-    switch (context.sourceDefId) {
+    switch (normalizeSmashUpVariantFamilyId(context.sourceDefId)) {
         case 'hydra_red_skull':
             return {
                 events: destroyEvents,
@@ -570,7 +571,7 @@ function runDestroyFollowup(
             return { events: [...destroyEvents, awardVp(playerId, 1, context.sourceDefId, timestamp)] };
         case 'masters_of_evil_absorbing_man': {
             const source = findMinion(state.core, context.sourceCardUid);
-            if (!source || live.uid === source.minion.uid || live.defId !== 'masters_of_evil_absorbing_man') {
+            if (!source || live.uid === source.minion.uid || normalizeSmashUpVariantFamilyId(live.defId) !== 'masters_of_evil_absorbing_man') {
                 return { events: [] };
             }
             return {
@@ -647,8 +648,8 @@ const villainPromptProgram: AbilityProgram<VillainPromptContext, SmashUpCore, Sm
                 '选择要消灭的角色',
                 anyMinionOptions(state, context.playerId, {
                     powerMax: context.powerMax,
-                    opponentOnly: context.sourceDefId === 'masters_of_evil_sonic_shockwave',
-                    lessThanPlayerPowerAtBase: context.sourceDefId === 'masters_of_evil_sonic_shockwave',
+                    opponentOnly: normalizeSmashUpVariantFamilyId(context.sourceDefId) === 'masters_of_evil_sonic_shockwave',
+                    lessThanPlayerPowerAtBase: normalizeSmashUpVariantFamilyId(context.sourceDefId) === 'masters_of_evil_sonic_shockwave',
                     sourceDefId: context.sourceDefId,
                 }),
                 {
@@ -703,7 +704,7 @@ const villainPromptProgram: AbilityProgram<VillainPromptContext, SmashUpCore, Sm
                     sourceId: 'marvel_villains_move_own_prompt',
                     titleKey: 'ui.marvel_villains_move_own_title',
                     targetType: 'minion',
-                    multi: context.sourceDefId === 'hydra_baron_strucker'
+                    multi: normalizeSmashUpVariantFamilyId(context.sourceDefId) === 'hydra_baron_strucker'
                         ? { min: 0, max: 2 }
                         : undefined,
                     responseValidationMode: 'live',
@@ -952,7 +953,7 @@ const villainPromptProgram: AbilityProgram<VillainPromptContext, SmashUpCore, Sm
             const events: SmashUpEvent[] = [];
             const targetBaseIndex = context.targetBaseIndex;
             if (targetBaseIndex === undefined) return { events: [] };
-            for (const choice of choices.slice(0, context.sourceDefId === 'hydra_baron_strucker' ? 2 : 1)) {
+            for (const choice of choices.slice(0, normalizeSmashUpVariantFamilyId(context.sourceDefId) === 'hydra_baron_strucker' ? 2 : 1)) {
                 if (choice?.skip || !choice?.minionUid || choice.baseIndex === undefined) continue;
                 const live = state.core.bases[choice.baseIndex]?.minions.find(
                     minion => minion.uid === choice.minionUid && minion.controller === playerId,
@@ -999,7 +1000,8 @@ const villainPromptProgram: AbilityProgram<VillainPromptContext, SmashUpCore, Sm
             });
             const destinationOwnCount = state.core.bases[choice.baseIndex]?.minions
                 .filter(minion => minion.controller === playerId).length ?? 0;
-            const gainsVp = context.sourceDefId === 'masters_of_evil_convergence'
+            const gainsVp = normalizeSmashUpVariantFamilyId(context.sourceDefId) === 'masters_of_evil_convergence'
+                && moveEvents.some(event => event.type === SU_EVENTS.MINION_MOVED)
                 && destinationOwnCount + 1 >= 4;
             return { events: [...moveEvents, ...(gainsVp ? [awardVp(playerId, 1, context.sourceDefId, timestamp)] : [])] };
         }

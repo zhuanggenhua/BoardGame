@@ -1,3 +1,4 @@
+import { normalizeSmashUpVariantFamilyId } from '../domain/variantBindings';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getBaseDef, getCardDef } from '../data/cards';
 import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbilities';
@@ -467,9 +468,8 @@ function thereGoesTokyo(ctx: AbilityContext): AbilityResult {
 function kaijuFollyProtection(ctx: ProtectionCheckContext): boolean {
     const base = ctx.state.bases[ctx.targetBaseIndex];
     if (!base || ctx.sourcePlayerId === ctx.targetMinion.controller) return false;
-    if (ctx.targetMinion.controller !== ctx.targetMinion.owner) return false;
     return base.ongoingActions.some(action =>
-        action.defId === 'kaiju_the_folly_of_men'
+        normalizeSmashUpVariantFamilyId(action.defId) === 'kaiju_the_folly_of_men'
         && action.ownerId === ctx.targetMinion.controller);
 }
 
@@ -480,7 +480,7 @@ function kaijuFollyActionInterceptor(state: SmashUpCore, event: SmashUpEvent): S
 
     for (const base of state.bases) {
         const hasFolly = base.ongoingActions.some(action =>
-            action.defId === 'kaiju_the_folly_of_men'
+            normalizeSmashUpVariantFamilyId(action.defId) === 'kaiju_the_folly_of_men'
             && action.ownerId === payload.ownerId
             && action.uid !== payload.cardUid);
         if (!hasFolly) continue;
@@ -517,7 +517,7 @@ export function registerKaijuAbilities(): void {
     registerAbility('kaiju_johnny', 'onPlay', kaijuJohnny);
     registerAbility('kaiju_tiny_priestesses', 'onPlay', tinyPriestesses);
 
-    registerProtection('kaiju_the_folly_of_men', 'action', kaijuFollyProtection);
+    registerProtection('kaiju_the_folly_of_men', 'destroy', kaijuFollyProtection);
     registerInterceptor('kaiju_the_folly_of_men', kaijuFollyActionInterceptor);
     registerBaseAbility('base_tokyo', 'onActionPlayed', tokyoOnActionPlayed);
 }

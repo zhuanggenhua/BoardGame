@@ -82,7 +82,7 @@ function resolveReactionBySourceDefId(state: any, sourceDefId: string) {
 }
 
 describe('企鹅派系能力', () => {
-    it('冲浪企鹅可移动这里的己方伙伴到另一个合法基地，并支持跳过敌方目标', () => {
+    it('冲浪企鹅可移动这里的己方或对方随从到另一个合法基地，也可以跳过', () => {
         const core = penguinCore({
             players: {
                 '0': makePlayer('0'),
@@ -113,7 +113,17 @@ describe('企鹅派系能力', () => {
         const chooseMinion = getSimpleChoicePrompt(result.matchState!, 'penguins_surfing_penguin');
         expect(chooseMinion.options.some((option: any) => option.value?.skip === true)).toBe(true);
         expect(chooseMinion.options.some((option: any) => option.value?.minionUid === 'ally')).toBe(true);
-        expect(chooseMinion.options.some((option: any) => option.value?.minionUid === 'enemy')).toBe(false);
+        expect(chooseMinion.options.some((option: any) => option.value?.minionUid === 'enemy')).toBe(true);
+        const enemy = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'enemy', '冲浪企鹅移动对方随从', '0');
+        expect(enemy.success, enemy.error).toBe(true);
+        const moved = respondToPromptOption(enemy.finalState, option => option.value?.baseIndex === 1, '对方随从目的地', '0');
+        expect(moved.success, moved.error).toBe(true);
+        expect(moved.finalState.core.bases[1].minions).toMatchObject([{ uid: 'enemy', controller: '1', owner: '1' }]);
+        expectNoPrompt(moved.finalState);
+        const skipped = respondToPromptOption(result.matchState!, option => option.value?.skip === true, '跳过移动', '0');
+        expect(skipped.success, skipped.error).toBe(true);
+        expect(skipped.finalState.core.bases[0].minions.map(m => m.uid)).toEqual(['surf', 'ally', 'enemy']);
+        expectNoPrompt(skipped.finalState);
 
         const selectedMinion = respondToPromptOption(
             result.matchState!,
@@ -1053,11 +1063,19 @@ describe('企鹅派系能力', () => {
 
         const chosen = respondToPrompt(prompted.state, leapingOption.id, '0', defaultTestRandom);
         expect(chosen.success).toBe(true);
+        // 预约的伙伴是替换基地上的首个伙伴，殖民地会在正常抽牌前询问是否继续打出。
+        const colony = getSimpleChoicePrompt(chosen.finalState, 'smashup_reaction_choose');
+        expect(colony.options).toContainEqual(expect.objectContaining({
+            value: expect.objectContaining({ triggerId: expect.stringContaining('base_the_colony') }),
+        }));
+        const pass = getPromptOption(colony, option => option.value?.kind === 'pass', '跳过殖民地');
+        const declined = respondToPrompt(chosen.finalState, pass.id, '0', defaultTestRandom);
+        expect(declined.success, declined.error).toBe(true);
         const resolved = {
-            state: chosen.finalState,
-            events: [...prompted.events, ...chosen.events] as SmashUpEvent[],
+            state: declined.finalState,
+            events: [...prompted.events, ...chosen.events, ...declined.events] as SmashUpEvent[],
         };
-        expect(resolved.state.sys.interaction?.current).toBeUndefined();
+        expectNoPrompt(resolved.state);
 
         expect(resolved.events).toContainEqual(expect.objectContaining({
             type: SU_EVENTS.CARD_REMOVED_FROM_DECK,

@@ -911,31 +911,6 @@ function allStarsPodSquareDeal(ctx: AbilityContext): AbilityResult {
     return { events: buildStandardDrawEvents(ctx.state, ctx.playerId, drawCount, ctx.random, ctx.now) };
 }
 
-function allStarsPodPrepareForBattle(ctx: AbilityContext): AbilityResult {
-    const player = ctx.state.players[ctx.playerId];
-    if (!player) return { events: [] };
-    const topCards = player.deck.slice(0, 3);
-    if (topCards.length === 0) {
-        return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.deck_empty', ctx.now)] };
-    }
-
-    const drawCount = Math.min(2, topCards.length);
-    const events: SmashUpEvent[] = buildStandardDrawEvents(ctx.state, ctx.playerId, drawCount, ctx.random, ctx.now);
-    const returnedCard = topCards[drawCount];
-    if (returnedCard) {
-        events.push(...buildValidatedCardToDeckBottomEvents(ctx.state, {
-            cardUid: returnedCard.uid,
-            defId: returnedCard.defId,
-            ownerId: returnedCard.owner,
-            sourcePlayerId: ctx.playerId,
-            reason: 'all_stars_prepare_for_battle_pod',
-            now: ctx.now,
-            expectedLocation: 'deck',
-        }));
-    }
-    return { events };
-}
-
 function allStarsPodGelf(ctx: AbilityContext): AbilityResult {
     const baseAbility = requireAbility('shapeshifters_gelf', 'talent', 'All-Stars POD reprint');
     return baseAbility({ ...ctx, defId: 'shapeshifters_gelf' });
@@ -994,21 +969,23 @@ function registerAllStarsTriggers(): void {
             && ctx.triggerMinionUid !== ctx.sourceCardUid,
     });
 
-    registerTrigger('all_stars_ensign', 'onMinionAffected', ensignRedirectReplacement, {
-        phase: 'replacement',
-        perInstance: true,
-        playerContext: 'sourceController',
-        baseScoped: true,
-        canTrigger: ctx => !!ctx.sourceControllerId
-            && !!ctx.sourceCardUid
-            && ctx.playerId !== ctx.sourceControllerId
-            && ctx.baseIndex === ctx.sourceBaseIndex
-            && ctx.triggerMinionUid !== undefined
-            && ctx.triggerMinionUid !== ctx.sourceCardUid
-            && ctx.controllerId === ctx.sourceControllerId
-            && isActionAffectSource(ctx)
-            && canBuildEnsignRedirect(ctx.affectEvent),
-    });
+    for (const defId of ['all_stars_ensign', 'star_roamers_ensign']) {
+        registerTrigger(defId, 'onMinionAffected', ensignRedirectReplacement, {
+            phase: 'replacement',
+            perInstance: true,
+            playerContext: 'sourceController',
+            baseScoped: true,
+            canTrigger: ctx => !!ctx.sourceControllerId
+                && !!ctx.sourceCardUid
+                && ctx.playerId !== ctx.sourceControllerId
+                && ctx.baseIndex === ctx.sourceBaseIndex
+                && ctx.triggerMinionUid !== undefined
+                && ctx.triggerMinionUid !== ctx.sourceCardUid
+                && ctx.controllerId === ctx.sourceControllerId
+                && isActionAffectSource(ctx)
+                && canBuildEnsignRedirect(ctx.affectEvent),
+        });
+    }
 
     registerTrigger('all_stars_sprout', 'onTurnStart', sproutTurnStart, {
         perInstance: true,
@@ -1065,7 +1042,8 @@ export function registerAllStarsAbilities(): void {
     registerSimpleAbility('all_stars_its_astounding_pod', 'onPlay', allStarsPodItsAstounding);
     registerSimpleAbility('all_stars_friendship_power_pod', 'onPlay', allStarsPodFriendshipPower);
     registerSimpleAbility('all_stars_square_deal_pod', 'onPlay', allStarsPodSquareDeal);
-    registerSimpleAbility('all_stars_prepare_for_battle_pod', 'onPlay', allStarsPodPrepareForBattle);
+    registerSimpleAbility('all_stars_prepare_for_battle_pod', 'onPlay', ctx =>
+        requireAbility('astroknights_prepare_for_battle', 'onPlay', 'All-Stars POD reprint')(ctx));
     registerSimpleAbility('all_stars_gelf_pod', 'talent', allStarsPodGelf);
     registerSimpleAbility('all_stars_granny_pod', 'talent', allStarsPodGranny);
     registerPowerModifier('all_stars_full_moon_pod', allStarsPodFullMoonModifier, { podStrategy: 'override' });

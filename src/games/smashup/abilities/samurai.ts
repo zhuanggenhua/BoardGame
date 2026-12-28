@@ -886,11 +886,7 @@ function samuraiWayOfTheWarriorTrigger(ctx: TriggerContext): SmashUpEvent[] {
         : undefined;
     if (!drawPlayerId || typeof drawUntilTurnNumber !== 'number') return [];
 
-    const currentTurnNumber = ctx.state.turnNumber ?? 0;
-    const currentPlayerId = ctx.state.turnOrder?.[ctx.state.currentPlayerIndex ?? 0];
-    const isWindowActive = currentTurnNumber < drawUntilTurnNumber
-        || (currentTurnNumber === drawUntilTurnNumber && currentPlayerId !== drawPlayerId);
-    if (!isWindowActive) return [];
+    if ((ctx.state.turnNumber ?? 0) >= drawUntilTurnNumber) return [];
 
     if (ctx.timing === 'onMinionDestroyed' && ctx.baseIndex !== undefined) {
         const base = ctx.state.bases[ctx.baseIndex];
@@ -901,7 +897,7 @@ function samuraiWayOfTheWarriorTrigger(ctx: TriggerContext): SmashUpEvent[] {
         if (base?.defId === 'base_tar_pits' && destroyedAtBaseThisTurnCount === 0) return [];
     }
 
-    return buildStandardDrawEvents(ctx.state, drawPlayerId, 2, ctx.random, ctx.now);
+    return buildStandardDrawEvents(ctx.state, drawPlayerId, 1, ctx.random, ctx.now);
 }
 
 function canTriggerSamuraiWayOfTheWarrior(ctx: TriggerContext): boolean {

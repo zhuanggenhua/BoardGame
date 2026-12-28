@@ -2545,6 +2545,7 @@ body:has(.unmatched-board-root) { overflow: hidden; }
 /* 权威状态变化的短时表现层，不阻断玩家操作。 */
 .unmatched-board-root .authoritative-fx { position:absolute; z-index:40; pointer-events:none; width:120px; height:120px; transform:translate(-50%,-50%); color:#fff; font:bold 36px sans-serif; text-align:center; text-shadow:0 0 8px #f22; animation:unmatched-impact .333s ease-out both; background:center/contain no-repeat url('/assets/unmatched/extracted-ui/fx/vfx_GlowEmblem1.png'); }
 .unmatched-board-root .authoritative-fx-damage,.unmatched-board-root .authoritative-fx-defeat { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_Splatter.png'); }
+.unmatched-board-root .authoritative-fx-recover { color: #91ff87; text-shadow: 0 0 8px #215e24; }
 .unmatched-board-root .authoritative-fx-combat { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_CircleLines2.png'); }
 .unmatched-board-root .authoritative-fx-draw { background-image:url('/assets/unmatched/extracted-ui/hud/icon_DrawDeck_Glow.png'); }
 .unmatched-board-root .authoritative-draw-card { position:absolute; z-index:100; pointer-events:none; object-fit:contain; transform:translate(-50%,-50%); }
@@ -2572,11 +2573,15 @@ body:has(.unmatched-board-root) { overflow: hidden; }
   width: 324px; height: 458px; padding: 0; border-radius: 0; background: transparent; box-shadow: none;
   transform: translate(calc(-50% + var(--phone-fan-x)), calc(50% + var(--phone-fan-y))) rotate(var(--phone-fan-angle));
 }
-.unmatched-board-root .hand-fan .source-hand-card { transition: transform .16s ease; }
-@media (hover: hover) {
-  .unmatched-board-root .hand-fan .u-card:hover .source-hand-card { transform: translateY(-12px); }
+.unmatched-board-root .hand-fan .u-card { --hand-fan-angle: var(--desktop-fan-angle); }
+.unmatched-board-root.phone-prefab .hand-fan .u-card { --hand-fan-angle: var(--phone-fan-angle); }
+.unmatched-board-root .hand-fan .source-hand-card { transition: transform .18s ease; }
+/* 保留原牌扇命中区，整张卡面抬出并转正，避免移动牌本体造成 hover 反复进出。 */
+.unmatched-board-root .hand-fan .u-card.is-inspected { z-index: 60 !important; }
+.unmatched-board-root .hand-fan .u-card.is-inspected .source-hand-card {
+  transform: rotate(calc(-1 * var(--hand-fan-angle))) translateY(-228px) scale(1.05);
 }
-.unmatched-board-root .hand-fan .u-card:focus-visible .source-hand-card { transform: translateY(-12px); }
+.unmatched-board-root .hand-fan .u-card.clickable .source-hand-card { box-shadow: inset 0 0 0 4px #67e45f; }
 .unmatched-board-root.phone-prefab .hand-fan .u-card.selected {
   transform: translate(calc(-50% + var(--phone-fan-x)), calc(50% + var(--phone-fan-y) - 32px)) !important;
 }
@@ -2774,6 +2779,30 @@ body:has(.unmatched-board-root) { overflow: hidden; }
 }
 .unmatched-board-root:not(.phone-prefab) .hand-fan .u-card.selected {
   transform: translate(calc(-50% + var(--desktop-fan-x)), calc(50% + var(--desktop-fan-y) - 32px)) !important;
+}
+
+.unmatched-board-root .selected-card-preview {
+  position: absolute; left: calc(24px * var(--source-ui-scale, 1)); top: calc(120px * var(--source-ui-scale, 1));
+  width: 324px; height: 458px; z-index: 28; pointer-events: none;
+  transform: scale(calc(1.18 * var(--source-ui-scale, 1))); transform-origin: top left;
+}
+.unmatched-board-root .selected-card-preview .u-card { width: 324px; height: 458px; padding: 0; background: none; box-shadow: none; }
+.unmatched-board-root .defense-pass-btn { position: absolute; right: 14px; bottom: 112px; min-width: 72px; height: 36px; font-size: 15px; padding: 0 12px; }
+@media (pointer: coarse) {
+  .unmatched-board-root .defense-pass-btn { bottom: calc(112px + 12px / var(--source-ui-scale, 1)); }
+  .unmatched-board-root .defense-pass-btn::before { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100%, calc(44px / var(--source-ui-scale, 1))); height: max(100%, calc(44px / var(--source-ui-scale, 1))); }
+}
+.unmatched-board-root .combat-winner { position: relative; width: max-content; max-width: 100%; color: #fff4db; text-shadow: 0 2px 4px #000; font-size: clamp(18px, 2vw, 32px); }
+.unmatched-board-root .card-effect-line { display: inline; position: relative; }
+.unmatched-board-root .combat-wing-card .card-effect-line[data-order]::before { content: attr(data-order); position: absolute; right: calc(100% + 6px); top: 0; padding: 0 6px; background: #171716; color: #fff5dc; border: 2px solid #fff5dc; }
+.unmatched-board-root .combat-wing-card .card-effect-line.active { background: #79e755; color: #092b0c; box-shadow: 0 0 12px #79e755; }
+.unmatched-board-root .combat-wing-card .combat-flip-front { animation: unmatched-flip-front .6s linear both; backface-visibility: hidden; }
+.unmatched-board-root .combat-flip-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; animation: unmatched-flip-back .6s linear both; backface-visibility: hidden; }
+@keyframes unmatched-flip-front { 0%, 49% { transform: rotateY(-90deg); } 100% { transform: rotateY(0); } }
+@keyframes unmatched-flip-back { 0% { transform: rotateY(0); } 50%, 100% { transform: rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .unmatched-board-root .combat-wing-card .combat-flip-front { animation: none; }
+  .unmatched-board-root .combat-flip-back { display: none; }
 }
 
 .unmatched-board-root .authoritative-fx-play { background-image:url('/assets/unmatched/extracted-ui/stinger/frm_Stinger_Stroke02.png'); }

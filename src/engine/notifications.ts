@@ -7,6 +7,10 @@ export const ENGINE_NOTIFICATION_EVENT = 'engine:notification';
 export type EngineNotificationDetail = {
     gameId: string;
     error: string;
+    /** 前端预校验可以指定已存在的通用拒绝原因。 */
+    fallbackError?: string;
+    /** 较长的规则说明可以延长阅读时间。 */
+    ttlMs?: number;
 };
 
 export const dispatchEngineNotification = (detail: EngineNotificationDetail): void => {

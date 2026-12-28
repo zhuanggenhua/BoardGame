@@ -7,8 +7,51 @@ import type { MatchState, RandomFn } from '../../../engine/types';
 import type { UnmatchedCore, UnmatchedCommand } from '../domain/core-types';
 import { createPresentationQueue, presentationDelta, resumedImpacts, DEFEAT_PRESENTATION_MS } from '../ui/presentation-queue.mjs';
 import { resolveLocalAiAutomationBlockReason } from '../../../engine/transport/localAiRuntimeGate';
+import { combatCardFaces, projectCombatPresentation, combatEffectOrder } from '../ui/combat-presentation.mjs';
 
 describe('权威快照表现合同', () => {
+  it('揭示前只显示自己已选的牌，隐藏攻击在渲染合同中仍为牌背', () => {
+    const attack = { id: 'attack' }, defense = { id: 'defense' };
+    const combat = { attackerPlayerId: 'P1', defenderPlayerId: 'P2', attackCard: attack, defenseCard: null, defenseRevealed: false };
+    expect(combatCardFaces(combat, 'P2', defense)).toEqual({ attack: null, defense, defenseBack: false });
+    expect(combatCardFaces(combat, 'P1', defense)).toEqual({ attack, defense: null, defenseBack: false });
+    expect(combatCardFaces(combat, null, defense)).toEqual({ attack: null, defense: null, defenseBack: false });
+    expect(combatCardFaces({ ...combat, defenseCard: defense, defenseRevealed: true }, 'P2'))
+      .toEqual({ attack, defense, defenseBack: false });
+  });
+
+  it('战斗事件历史值接管生命显示，保留当前手牌且不提前开放最终选择', () => {
+    const final = { gameOver: true, pendingSelection: { type: 'ChooseAction' }, combat: null,
+      logs: [{ seq: 1 }, { seq: 2 }], players: [{ id: 'P1', hand: ['new-card'], fighters: [{ id: 'f', health: 3 }] }],
+      spaces: [{ index: 1, fighterId: null, fighterHealth: null }, { index: 2, fighterId: 'f', fighterHealth: 3 }] };
+    const beforeImpact = { kind: 'combat', timing: 'clash', combat: { combatId: 8 }, logSeq: 1, fighterStates: [{ id: 'f', health: 8, spaceIndex: 1, status: { big: false } }] };
+    const presented = projectCombatPresentation(final, beforeImpact);
+    expect(presented.players[0].fighters[0].health).toBe(8);
+    expect(presented.spaces[0].fighterHealth).toBe(8);
+    expect(presented.spaces[0].fighterId).toBe('f');
+    expect(presented.spaces[1].fighterId).toBeNull();
+    expect(presented.players[0].fighters[0].status.big).toBe(false);
+    const moved = projectCombatPresentation(final, { ...beforeImpact, fighterStates: [{ id: 'f', health: 3, spaceIndex: 2, status: { big: true } }] });
+    expect(moved.spaces[0].fighterId).toBeNull();
+    expect(moved.spaces[1].fighterId).toBe('f');
+    expect(presented.players[0].hand).toEqual(['new-card']);
+    const beforeDraw = projectCombatPresentation(final, { ...beforeImpact, playerStates: [{ id: 'P1', handCount: 4, deckCount: 25, discardCount: 0 }] });
+    expect(beforeDraw.players[0]).toMatchObject({ handCount: 4, deckCount: 25, discardCount: 0 });
+    expect(beforeDraw.players[0].hand).toEqual(['new-card']);
+    expect(presented.pendingSelection).toBeNull();
+    expect(presented.gameOver).toBe(false);
+    expect(presented.logs).toEqual([{ seq: 1 }]);
+    expect(projectCombatPresentation(final, null)).toBe(final);
+    expect(final.players[0].fighters[0].health).toBe(3);
+  });
+
+  it('效果序号按实际时机和防御优先排列，不把角色固定标成 A/D', () => {
+    const effect = (key: string) => ({ localization: { [key]: 'text' } });
+    expect(combatEffectOrder({ attackCard: effect('attack.combatimmediate'), defenseCard: effect('defense.combatafter') }))
+      .toEqual([{ timing: 'immediately', role: 'attacker', letter: 'A' }, { timing: 'after', role: 'defender', letter: 'B' }]);
+    expect(combatEffectOrder({ attackCard: effect('attack.combatafter'), defenseCard: effect('defense.combatafter') }).map((item: any) => item.role))
+      .toEqual(['defender', 'attacker']);
+  });
   it('教程重挂载只续播同局新增命中，保留已离场随从的最后格位', () => {
     const cursor = { viewer: '0', seed: 7, boardId: 'Marmoreal', length: 1, history: '["attack"]', presentationSeq: 58 };
     const core = { seed: 7, commandHistory: ['attack', 'resolve'] };
@@ -59,6 +102,7 @@ describe('权威快照表现合同', () => {
     const snapshot = getMatchSnapshot(match, 'P1');
     const events = snapshot.presentationEvents.filter((event: any) => event.seq > start);
     expect(events.map((event: any) => event.kind)).toEqual(['damage', 'defeat']);
+    expect(events[0].fighterStates.find((fighter: any) => fighter.id === target.id).health).toBe(0);
     expect(events[0].seq).toBeLessThan(events[1].seq);
     expect(events[1].fighterId).toBe(target.id);
     expect(events[1].spaceIndex).toBe(targetSpace);
@@ -80,6 +124,20 @@ describe('权威快照表现合同', () => {
       result = (core.views[seat] as any)?.combatResolution;
     }
     expect(result).toMatchObject({ kind: 'combatResolution', amount: expect.any(Number), attackerId: expect.any(String), defenderId: expect.any(String) });
+    const defensePlays = (core.views[core.activeSeatId!] as any).presentationEvents.filter((event: any) =>
+      event.kind === 'play' && event.combat?.defenderPlayerId === event.playerId);
+    expect(defensePlays.length).toBeGreaterThan(0);
+    for (const event of defensePlays) expect(event.combat.defenseCardId).toBe(event.cardId);
+    const events = (core.views[core.activeSeatId!] as any).presentationEvents;
+    for (let i = 1; i < events.length; i++) {
+      if (events[i].kind !== 'draw') continue;
+      const owner = events[i].playerId;
+      const before = events[i - 1].playerStates.find((player: any) => player.id === owner);
+      const after = events[i].playerStates.find((player: any) => player.id === owner);
+      expect(after.deckCount).toBe(before.deckCount - 1);
+      expect(after.handCount).toBe(before.handCount + 1);
+      expect(Object.keys(after).sort()).toEqual(['deckCount', 'discardCount', 'handCount', 'id']);
+    }
   });
 
   it('按事件序号消费，重复快照不会重复播放', () => {

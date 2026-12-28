@@ -127,7 +127,6 @@ const VIGILANTES_POD_EXPLICIT_ABILITY_EXPECTATIONS: Array<[string, AbilityTag]> 
     ['vigilantes_scared_straight_pod', 'onPlay'],
     ['vigilantes_who_loves_ya_baby_pod', 'onPlay'],
     ['vigilantes_a_whole_lot_meaner_pod', 'onPlay'],
-    ['vigilantes_a_whole_lot_meaner_pod', 'special'],
     ['vigilantes_dusty_henry_pod', 'onPlay'],
 ];
 

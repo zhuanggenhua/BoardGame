@@ -1,3 +1,4 @@
+import { readActionEffectOrigin } from '../domain/actionEffectProvenance';
 import type {
  MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { registerSimpleAbility } from '../domain/abilityRegistry';
@@ -399,11 +400,6 @@ function eachOwnerMinionChoice(
     );
     if (!context) return { events: [] };
     return runtimeToAbilityResult(executeAbilityProgram(eachOwnerMinionPrompt, context));
-}
-
-function findAnotherPlayer(state: SmashUpCore, playerId: PlayerId): PlayerId | undefined {
-    return state.turnOrder.find(candidate => candidate !== playerId)
-        ?? Object.keys(state.players).find(candidate => candidate !== playerId);
 }
 
 function findLiveActionAtBase(
@@ -1817,7 +1813,7 @@ const alienGuruChooseMinionPrompt = createPromptProgram<AlienGuruContext>({
         const minionUid = (value as { minionUid?: string } | undefined)?.minionUid;
         const candidate = context.candidates.find(minion => minion.uid === minionUid);
         const source = state.core.bases[context.sourceBaseIndex]?.minions.find(minion => minion.uid === context.sourceMinionUid && minion.controller === context.playerId);
-        const target = candidate && state.core.bases[candidate.baseIndex]?.minions.find(minion => minion.uid === candidate.uid && minion.controller === context.playerId);
+        const target = candidate && state.core.bases[candidate.baseIndex]?.minions.find(minion => minion.uid === candidate.uid);
         if (!source || !target || Number(source.metadata?.[ALIEN_GURU_USED_TURN_META] ?? -1) === state.core.turnNumber) return { events: [] };
         return {
             events: [
@@ -1836,6 +1832,19 @@ const alienGuruChooseMinionPrompt = createPromptProgram<AlienGuruContext>({
 });
 
 function alienGuruCandidates(ctx: TriggerContext): AlienGuruContext['candidates'] {
+    // 其他派系的即时加力按实际行动事件识别，避免用卡名穷举，也避免重复处理已有出牌触发。
+    if (ctx.timing === 'onMinionAffected') {
+        const event = ctx.affectEvent;
+        if (!event || (event.type !== SU_EVENTS.TEMP_POWER_ADDED && event.type !== SU_EVENTS.PERMANENT_POWER_ADDED)
+            || event.payload.amount <= 0) return [];
+        const origin = readActionEffectOrigin(event);
+        if (!origin || origin.playerId !== ctx.sourceControllerId || isDirectPowerAction(origin.defId)) return [];
+        if (event.payload.sourceDefId && event.payload.sourceDefId !== origin.defId) return [];
+        const target = findMinionOnBases(ctx.state, event.payload.minionUid);
+        if (!target) return [];
+        const { uid, defId } = target.minion;
+        return [{ uid, defId, baseIndex: target.baseIndex, label: getCardDef(defId)?.name ?? defId }];
+    }
     const baseIndex = ctx.actionTargetType === 'minion'
         ? ctx.state.bases.findIndex(base => base.minions.some(minion => minion.uid === ctx.actionTargetMinionUid))
         : ctx.actionTargetType === 'base'
@@ -1855,7 +1864,7 @@ function alienGuruCandidates(ctx: TriggerContext): AlienGuruContext['candidates'
 }
 
 function canTriggerAlienGuru(ctx: TriggerContext): boolean {
-    if (!ctx.sourceControllerId || ctx.sourceControllerId !== ctx.playerId || !isDirectPowerAction(ctx.triggerCardDefId)) return false;
+    if (!ctx.sourceControllerId || ctx.sourceControllerId !== ctx.playerId || (ctx.timing !== 'onMinionAffected' && !isDirectPowerAction(ctx.triggerCardDefId))) return false;
     if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined) return false;
     const source = ctx.state.bases[ctx.sourceBaseIndex]?.minions.find(minion => minion.uid === ctx.sourceCardUid);
     if (!source || Number(source.metadata?.[ALIEN_GURU_USED_TURN_META] ?? -1) === ctx.state.turnNumber) return false;
@@ -2006,13 +2015,39 @@ const takeControlOwnedPrompt = createPromptProgram<TakeControlOwnedContext>({
     },
 });
 
+const chooseGiveControlMinion = createPromptProgram<PromptContext<{ sourceId: string; afterGive: GiveControlAfterGiveMode }>>({
+    sourceId: 'ignobles_choose_give_minion',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `ignobles_choose_give_minion_${context.now}`, context.playerId, '选择要交出控制权的随从',
+        buildMinionTargetOptions(getAllMinionCandidates(context.matchState.core, m => m.controller === context.playerId), {
+            state: context.matchState.core, sourcePlayerId: context.playerId, sourceDefId: context.sourceId, effectType: 'control',
+        }),
+        { sourceId: 'ignobles_choose_give_minion', titleKey: 'ui.ignobles_choose_give_minion', targetType: 'minion',
+            autoResolveIfSingle: false, responseValidationMode: 'live' },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        const uid = (value as MinionChoice | undefined)?.minionUid;
+        const target = uid && findMinionOnBases(state.core, uid);
+        if (!target || target.minion.controller !== context.playerId) return { events: [] };
+        return {
+            events: [],
+            continuation: createAbilityRuntimeContinuation({
+                ...context, matchState: state, now: timestamp, minionUid: target.minion.uid, baseIndex: target.baseIndex,
+            }, giveControlPrompt),
+        };
+    },
+});
+
 function giveControlAbility(ctx: AbilityContext, sourceId: string, afterGive: GiveControlAfterGiveMode): AbilityResult {
-    const target = ctx.targetMinionUid
-        ? findMinionOnBases(ctx.state, ctx.targetMinionUid)
-        : undefined;
-    const selected = target ?? ctx.state.bases
-        .flatMap((base, baseIndex) => base.minions.map(minion => ({ minion, baseIndex })))
-        .find(candidate => candidate.minion.controller === ctx.playerId);
+    const selfOnly = sourceId === 'ignobles_sneaky_squire' || sourceId === 'ignobles_betrothed';
+    const uid = selfOnly ? ctx.cardUid : ctx.targetMinionUid;
+    if (!uid) {
+        if (!ctx.state.bases.some(base => base.minions.some(m => m.controller === ctx.playerId))) return { events: [] };
+        return runtimeToAbilityResult(executeAbilityProgram(chooseGiveControlMinion, {
+            matchState: ctx.matchState, playerId: ctx.playerId, now: ctx.now, sourceId, afterGive,
+        }));
+    }
+    const selected = findMinionOnBases(ctx.state, uid);
     if (!selected || selected.minion.controller !== ctx.playerId) return { events: [] };
     return runtimeToAbilityResult(executeAbilityProgram(giveControlPrompt, {
         matchState: ctx.matchState,
@@ -2145,39 +2180,50 @@ function redBirthdayParty(ctx: AbilityContext): AbilityResult {
     return { events: [] };
 }
 
+type ExchangeContext = PromptContext<{ ownUid: string }>;
+
+function exchangeTargets({ matchState: { core }, playerId, ownUid }: ExchangeContext) {
+    const own = findMinionOnBases(core, ownUid);
+    if (!own || own.minion.controller !== playerId) return [];
+    const limit = getMinionPower(core, own.minion, own.baseIndex);
+    return buildMinionTargetOptions(
+        getAllMinionCandidates(core, m => m.controller !== playerId)
+            .filter(candidate => {
+                const target = findMinionOnBases(core, candidate.uid);
+                return target && getMinionPower(core, target.minion, target.baseIndex) <= limit;
+            }),
+        { state: core, sourcePlayerId: playerId, sourceDefId: 'ignobles_hostage_exchange', effectType: 'control' },
+    );
+}
+
+const hostageExchangePrompt = createPromptProgram<ExchangeContext>({
+    sourceId: 'ignobles_hostage_exchange',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `ignobles_hostage_exchange_${context.now}`, context.playerId, '选择要交换的对手随从',
+        exchangeTargets(context),
+        { sourceId: 'ignobles_hostage_exchange', titleKey: 'ui.ignobles_hostage_exchange', targetType: 'minion',
+            autoResolveIfSingle: false, responseValidationMode: 'live' },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        const uid = (value as MinionChoice | undefined)?.minionUid;
+        if (!uid || !exchangeTargets({ ...context, matchState: state }).some(option => option.value.minionUid === uid)) return { events: [] };
+        const own = findMinionOnBases(state.core, context.ownUid);
+        const target = findMinionOnBases(state.core, uid);
+        if (!own || !target) return { events: [] };
+        const source = { sourcePlayerId: context.playerId, sourceDefId: 'ignobles_hostage_exchange',
+            reason: 'ignobles_hostage_exchange', now: timestamp };
+        return { events: [
+            controlChangeEvent({ ...source, minion: own.minion, baseIndex: own.baseIndex, toControllerId: target.minion.controller }),
+            controlChangeEvent({ ...source, minion: target.minion, baseIndex: target.baseIndex, toControllerId: context.playerId }),
+        ] };
+    },
+});
+
 function hostageExchange(ctx: AbilityContext): AbilityResult {
-    const own = ctx.state.bases
-        .flatMap((base, baseIndex) => base.minions.map(minion => ({ minion, baseIndex })))
-        .find(candidate => candidate.minion.controller === ctx.playerId);
-    const otherPlayer = findAnotherPlayer(ctx.state, ctx.playerId);
-    if (!own || !otherPlayer) return { events: [] };
-    const maxPower = getMinionPower(ctx.state, own.minion, own.baseIndex);
-    const target = ctx.state.bases
-        .flatMap((base, baseIndex) => base.minions.map(minion => ({ minion, baseIndex })))
-        .find(candidate => candidate.minion.controller === otherPlayer && getMinionPower(ctx.state, candidate.minion, candidate.baseIndex) <= maxPower);
-    if (!target) return { events: [] };
-    return {
-        events: [
-            controlChangeEvent({
-                minion: own.minion,
-                baseIndex: own.baseIndex,
-                toControllerId: otherPlayer,
-                sourcePlayerId: ctx.playerId,
-                sourceDefId: 'ignobles_hostage_exchange',
-                reason: 'ignobles_hostage_exchange',
-                now: ctx.now,
-            }),
-            controlChangeEvent({
-                minion: target.minion,
-                baseIndex: target.baseIndex,
-                toControllerId: ctx.playerId,
-                sourcePlayerId: ctx.playerId,
-                sourceDefId: 'ignobles_hostage_exchange',
-                reason: 'ignobles_hostage_exchange',
-                now: ctx.now,
-            }),
-        ],
-    };
+    if (!ctx.targetMinionUid) return { events: [] };
+    const context = { matchState: ctx.matchState, playerId: ctx.playerId, now: ctx.now, ownUid: ctx.targetMinionUid };
+    if (!exchangeTargets(context).length) return { events: [] };
+    return runtimeToAbilityResult(executeAbilityProgram(hostageExchangePrompt, context));
 }
 
 function footOfTheKing(ctx: TriggerContext): SmashUpEvent[] | TriggerResult {
@@ -2275,7 +2321,7 @@ function teleportError(ctx: AbilityContext): AbilityResult {
 
 const chooseDestBasePrompt = createPromptProgram<PromptContext<{ sourceId: string; minions: Array<{ minionUid: string; minionDefId: string; fromBaseIndex: number }> }>>({
     sourceId: 'cease_and_desist_choose_dest_base',
-    interactionSourceIds: ['star_roamers_hyperspeed_10', 'changerbots_huffie', 'changerbots_change_up_and_roll_on', 'changerbots_passengers'],
+    interactionSourceIds: ['star_roamers_hyperspeed_10', 'changerbots_huffie', 'changerbots_passengers'],
     buildInteraction: context => createAbilityRuntimeSimpleChoice(
         `${context.sourceId}_${context.now}`,
         context.playerId,
@@ -2283,7 +2329,7 @@ const chooseDestBasePrompt = createPromptProgram<PromptContext<{ sourceId: strin
         buildBaseTargetOptions(
             context.matchState.core.bases
                 .map((_base, baseIndex) => ({ baseIndex, label: getCardDef(context.matchState.core.bases[baseIndex].defId)?.name ?? context.matchState.core.bases[baseIndex].defId }))
-                .filter(base => !context.minions.some(minion => minion.fromBaseIndex === base.baseIndex) || context.sourceId === 'star_roamers_hyperspeed_10'),
+                .filter(base => !context.minions.some(minion => minion.fromBaseIndex === base.baseIndex)),
             context.matchState.core,
         ),
         {
@@ -2442,7 +2488,7 @@ function buildStarRoamersReturnReplacement(ctx: TriggerContext, sourceId: 'star_
 function hyperspeed10(ctx: AbilityContext): AbilityResult {
     const baseIndex = ctx.targetBaseIndex ?? ctx.baseIndex;
     const base = ctx.state.bases[baseIndex];
-    if (!base || base.minions.length === 0) return { events: [] };
+    if (!base || base.minions.length === 0 || ctx.state.bases.length < 2) return { events: [] };
     return runtimeToAbilityResult(executeAbilityProgram(chooseDestBasePrompt, {
         matchState: ctx.matchState,
         playerId: ctx.playerId,
@@ -2655,57 +2701,90 @@ function huffie(ctx: AbilityContext): AbilityResult {
 }
 
 function bruiser(ctx: AbilityContext): AbilityResult {
+    const reason = 'changerbots_bruiser';
+    const source = { sourcePlayerId: ctx.playerId, sourceDefId: reason, sourceControllerId: ctx.playerId, sourceBaseIndex: ctx.baseIndex };
     return {
-        events: [addTempPower(ctx.cardUid, ctx.baseIndex, 2, 'changerbots_bruiser', ctx.now, {
-            sourcePlayerId: ctx.playerId,
-            sourceDefId: 'changerbots_bruiser',
-            sourceControllerId: ctx.playerId,
-            sourceBaseIndex: ctx.baseIndex,
-        })],
+        events: [
+            addPermanentPower(ctx.cardUid, ctx.baseIndex, 2, reason, ctx.now, {
+                ...source, expiresOnTurnNumber: ctx.state.turnNumber + 1, expiresOnPlayerId: ctx.playerId,
+            }),
+            {
+                type: SU_EVENTS.CARD_SUPPRESSED,
+                payload: { ...source, cardUid: ctx.cardUid, cardType: 'minion', baseIndex: ctx.baseIndex, suppressorPlayerId: ctx.playerId, reason },
+                timestamp: ctx.now,
+            },
+        ],
     };
 }
 
 function theTouch(ctx: AbilityContext): AbilityResult {
-    const target = findMinionOnBases(ctx.state, ctx.targetMinionUid ?? ctx.cardUid);
+    const target = findMinionByAttachedCard(ctx.state, ctx.cardUid);
     if (!target) return { events: [] };
+    const reason = 'changerbots_the_touch';
+    const source = { sourcePlayerId: ctx.playerId, sourceDefId: reason, sourceControllerId: ctx.playerId, sourceBaseIndex: target.baseIndex };
     return {
-        events: [addTempPower(target.minion.uid, target.baseIndex, 3, 'changerbots_the_touch', ctx.now, {
-            sourcePlayerId: ctx.playerId,
-            sourceDefId: 'changerbots_the_touch',
-            sourceControllerId: ctx.playerId,
-            sourceBaseIndex: target.baseIndex,
-        })],
+        events: [
+            addTempPower(target.minion.uid, target.baseIndex, 3, reason, ctx.now, source),
+            {
+                type: SU_EVENTS.CARDS_SUPPRESSED_UNTIL_TURN_END,
+                payload: { ...source, cardUids: [target.minion.uid], baseIndex: target.baseIndex, reason },
+                timestamp: ctx.now,
+            },
+        ],
     };
 }
 
-function changeUpAndRollOn(ctx: AbilityContext): AbilityResult {
-    const targetBaseIndex = ctx.baseIndex;
-    const movable = ctx.state.bases.flatMap((base, baseIndex) =>
-        base.minions
-            .filter(minion => minion.controller === ctx.playerId && baseIndex !== targetBaseIndex)
-            .map(minion => ({ minionUid: minion.uid, minionDefId: minion.defId, fromBaseIndex: baseIndex })),
+type RollContext = PromptContext<{ destination: number }>;
+
+function rollTargets({ matchState: { core }, playerId, destination }: RollContext) {
+    return buildMinionTargetOptions(
+        getAllMinionCandidates(core, m => m.controller === playerId).filter(c => c.baseIndex !== destination),
+        { state: core, sourcePlayerId: playerId, sourceDefId: 'changerbots_change_up_and_roll_on', effectType: 'move' },
     );
-    return {
-        events: movable.flatMap(minion => [
-            ...buildValidatedMoveEvents(ctx.state, {
-                ...minion,
-                toBaseIndex: targetBaseIndex,
-                reason: 'changerbots_change_up_and_roll_on',
-                now: ctx.now,
-                sourcePlayerId: ctx.playerId,
-                sourceDefId: 'changerbots_change_up_and_roll_on',
-                sourceControllerId: ctx.playerId,
-                sourceBaseIndex: minion.fromBaseIndex,
-                sourceKind: 'action',
-            }),
-            addTempPower(minion.minionUid, targetBaseIndex, -1, 'changerbots_change_up_and_roll_on', ctx.now, {
-                sourcePlayerId: ctx.playerId,
-                sourceDefId: 'changerbots_change_up_and_roll_on',
-                sourceControllerId: ctx.playerId,
-                sourceBaseIndex: targetBaseIndex,
-            }),
-        ]),
-    };
+}
+
+const changeUpPrompt = createPromptProgram<RollContext>({
+    sourceId: 'changerbots_change_up_and_roll_on',
+    buildInteraction: context => {
+        const options = rollTargets(context);
+        return createAbilityRuntimeSimpleChoice(
+            `changerbots_change_up_and_roll_on_${context.now}`, context.playerId, '选择移入计分基地的随从',
+            options,
+            { sourceId: 'changerbots_change_up_and_roll_on', titleKey: 'ui.changerbots_change_up_and_roll_on', targetType: 'minion',
+                multi: { min: 0, max: options.length }, autoResolveIfSingle: false, responseValidationMode: 'live' },
+        );
+    },
+    onResolve: ({ context, state, value, timestamp }) => {
+        const choices = (Array.isArray(value) ? value : [value]) as MinionChoice[];
+        const selected = new Set(choices.map(c => c?.minionUid));
+        const sourceDefId = 'changerbots_change_up_and_roll_on';
+        const source = { sourcePlayerId: context.playerId, sourceControllerId: context.playerId, sourceDefId };
+        const events: SmashUpEvent[] = [];
+        for (const option of rollTargets({ ...context, matchState: state })) {
+            const { minionUid, baseIndex } = option.value;
+            if (!selected.has(minionUid)) continue;
+            const target = findMinionOnBases(state.core, minionUid);
+            if (!target) continue;
+            const moves = buildValidatedMoveEvents(state.core, {
+                sourcePlayerId: source.sourcePlayerId, sourceControllerId: source.sourceControllerId, sourceDefId,
+                minionUid, minionDefId: target.minion.defId, fromBaseIndex: baseIndex,
+                toBaseIndex: context.destination, reason: sourceDefId, now: timestamp, sourceBaseIndex: baseIndex, sourceKind: 'action',
+            });
+            events.push(...moves);
+            if (moves.some(e => e.type === SU_EVENTS.MINION_MOVED)) {
+                events.push(addTempPower(minionUid, context.destination, -1, sourceDefId, timestamp, {
+                    ...source, sourceBaseIndex: context.destination,
+                }));
+            }
+        }
+        return { events };
+    },
+});
+
+function changeUpAndRollOn(ctx: AbilityContext): AbilityResult {
+    const context = { matchState: ctx.matchState, playerId: ctx.playerId, now: ctx.now, destination: ctx.baseIndex };
+    if (!rollTargets(context).length) return { events: [] };
+    return runtimeToAbilityResult(executeAbilityProgram(changeUpPrompt, context));
 }
 
 function passengers(ctx: AbilityContext): AbilityResult {
@@ -2737,7 +2816,8 @@ function passengers(ctx: AbilityContext): AbilityResult {
 }
 
 function flighterizer(ctx: AbilityContext): AbilityResult {
-    return huffieLike(ctx, 'changerbots_flighterizer', ctx.targetMinionUid ?? ctx.cardUid);
+    const host = findMinionByAttachedCard(ctx.state, ctx.cardUid);
+    return host ? huffieLike(ctx, 'changerbots_flighterizer', host.minion.uid) : { events: [] };
 }
 
 function noOpScoped(sourceId: string) {
@@ -3093,14 +3173,6 @@ function registerOngoingPieces(): void {
         ctx.minion.attachedActions.some(action => matchesDefId(action.defId, 'changerbots_matrix_of_bossiness'))
             ? 5 - ctx.minion.basePower
             : 0);
-    registerPowerModifier('star_roamers_ensign', (ctx) => {
-        if (!matchesDefId(ctx.minion.defId, 'star_roamers_ensign')) return 0;
-        return ctx.base.minions.some(minion =>
-            minion.uid !== ctx.minion.uid
-            && minion.controller === ctx.minion.controller
-            && matchesDefId(minion.defId, 'star_roamers_ensign')) ? 1 : 0;
-    });
-
     registerProtection('astroknights_ghost_knight', 'destroy', ctx =>
         matchesDefId(ctx.targetMinion.defId, 'astroknights_ghost_knight'));
     registerProtection('changerbots_bruiser', 'destroy', ctx =>
@@ -3186,6 +3258,13 @@ export function registerCeaseAndDesistAbilities(): void {
         playerContext: 'sourceController',
     });
     registerTrigger('astroknights_alien_guru', 'onActionPlayed', alienGuruOnActionPlayed, {
+        perInstance: true,
+        optional: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: canTriggerAlienGuru,
+    });
+    registerTrigger('astroknights_alien_guru', 'onMinionAffected', alienGuruOnActionPlayed, {
         perInstance: true,
         optional: true,
         playerContext: 'sourceController',

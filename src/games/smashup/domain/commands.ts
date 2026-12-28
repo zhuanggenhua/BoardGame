@@ -1570,6 +1570,7 @@ export function validate(
             }
             const {
                 minionUid: spMinionUid,
+                ongoingCardUid: spOngoingUid,
                 titanUid: spTitanUid,
                 discardCardUid: spDiscardCardUid,
                 handCardUid: spHandCardUid,
@@ -1577,13 +1578,34 @@ export function validate(
                 targetBaseIndex: spTargetBaseIndex,
                 targetMinionUid: spTargetMinionUid,
             } = command.payload;
-            const targetCount = [spMinionUid, spTitanUid, spDiscardCardUid, spHandCardUid].filter(Boolean).length;
+            const targetCount = [spMinionUid, spOngoingUid, spTitanUid, spDiscardCardUid, spHandCardUid].filter(Boolean).length;
             if (targetCount !== 1) {
                 return { valid: false, error: '蹇呴』涓旀墜鑳藉彧鑳芥寚瀹氫竴涓壒娈婅兘鍔涚洰鏍?' };
             }
             const activationWindow = getCurrentManualActivationWindow(state, options);
             const spBase = core.bases[spBaseIndex];
             if (!spBase) return { valid: false, error: '无效的基地索引' };
+            if (spOngoingUid) {
+                const action = spBase.ongoingActions.find(candidate => candidate.uid === spOngoingUid);
+                if (!action || (action.metadata?.sourceControllerId ?? action.ownerId) !== command.playerId) {
+                    return { valid: false, error: '只能激活该基地上由自己控制的持续行动' };
+                }
+                const availability = getManualSpecialAvailability(action.defId, {
+                    zone: 'board', window: activationWindow, face: 'action',
+                });
+                if (!availability.hasSpecialActivation || !availability.hasSpecialExecutor
+                    || getSmashUpReactionSession(state)?.consumedSpecialCardUids?.includes(action.uid)) {
+                    return { valid: false, error: '当前不能发动该持续行动的特殊能力' };
+                }
+                const invalidBase = validateManualSpecialScoringBase(state, spBaseIndex, action.defId, options);
+                if (invalidBase) return invalidBase;
+                return validateSpecialUse({
+                    state: core, matchState: state, playerId: command.playerId, cardUid: action.uid,
+                    defId: action.defId, baseIndex: spBaseIndex,
+                    random: { random: () => Math.random(), d: () => 1, range: (min: number) => min, shuffle: <T>(arr: T[]) => [...arr] },
+                    now: core.turnNumber ?? 0,
+                });
+            }
             if (spHandCardUid) {
                 const player = core.players[command.playerId];
                 if (!player) return { valid: false, error: '玩家不存在' };

@@ -59,7 +59,7 @@ export function createPresentationQueue(play, onSettled = () => {}) {
   return {
     enqueue(items) { if (!disposed) { pending.push(...items); void drain(); } },
     drawsFor(playerId) { return [current, ...pending].filter(item => item?.kind === 'draw' && item.playerId === playerId); },
-    hasCombatOrDefeat() { return [current, ...pending].some(item => item && (item.kind === 'combat' || item.kind === 'defeat' || item.kind === 'combatResolution')); },
+    hasCombatOrDefeat() { return [current, ...pending].some(item => item && (item.kind === 'combatEnter' || item.kind === 'combat' || item.kind === 'defeat' || item.kind === 'combatResolution')); },
     whenIdle() { return !running && !pending.length ? Promise.resolve() : new Promise(resolve => idleWaiters.push(resolve)); },
     setPaused(value) { paused = value; if (!paused) void drain(); },
     dispose() { disposed = true; pending.length = 0; notifyIdle(); },

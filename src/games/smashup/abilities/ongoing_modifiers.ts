@@ -993,7 +993,8 @@ function registerPolynesianVoyagersModifiers(): void {
         },
         {
             sourceDefId: 'polynesian_voyagers_sun_tattoo',
-            compute: (ctx) => ctx.minion.attachedActions.some(action => action.defId === 'polynesian_voyagers_sun_tattoo') ? 2 : 0,
+            runtimeIdentity: 'actionFamily',
+            compute: (ctx, helpers) => 2 * helpers.countMinionAttachmentsMatchingRuntimeDefId(ctx, 'polynesian_voyagers_sun_tattoo'),
         },
     ]);
 

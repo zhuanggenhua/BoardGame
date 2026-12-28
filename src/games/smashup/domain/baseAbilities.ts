@@ -1050,19 +1050,28 @@ export function registerBaseAbilities(): void {
     // "在这个基地计分后，所有在这里有随从的玩家可以抽一张卡牌"
     registerBaseAbility('base_great_library', 'afterScoring', (ctx) => {
         const base = ctx.state.bases[ctx.baseIndex];
-        if (!base) return { events: [] };
-        const events: SmashUpEvent[] = [];
-        // 找出在此基地有随从的玩家
-        const playersWithMinions = new Set<PlayerId>();
-        for (const m of base.minions) {
-            playersWithMinions.add(m.controller);
+        if (!base || !ctx.matchState) return { events: [] };
+        const eligible = new Set(base.minions.map(m => m.controller));
+        const { turnOrder, currentPlayerIndex, players } = ctx.state;
+        let matchState = ctx.matchState;
+        // 从当前玩家开始，每个席位只决定自己的抽牌。拒绝时不洗弃牌堆。
+        for (let offset = 0; offset < turnOrder.length; offset++) {
+            const pid = turnOrder[(currentPlayerIndex + offset) % turnOrder.length];
+            const player = players[pid];
+            if (!eligible.has(pid) || !(player?.deck.length || player?.discard.length)) continue;
+            const options: PromptOption<{ draw: true } | { skip: true }>[] = [
+                { id: 'draw', label: '抽一张牌', labelKey: 'ui.base_great_library_draw', value: { draw: true } },
+                createSkipOption(),
+            ];
+            const interaction = createSimpleChoice(
+                `base_great_library_${ctx.baseIndex}_${ctx.now}_${pid}`, pid,
+                '大图书馆：是否抽一张牌？', options,
+                { sourceId: 'base_great_library', targetType: 'button', titleKey: 'ui.base_great_library_title' },
+            );
+            matchState = queueInteraction(matchState, interaction);
         }
-        for (const pid of playersWithMinions) {
-            events.push(...buildStandardDrawEvents(ctx.state, pid, 1, ctx.random, ctx.now));
-        }
-        return { events };
-    }, {
-    });
+        return { events: [], matchState };
+    }, { mandatory: true });
 
     // === 扩展包 (Awesome Level 9000) ===
 
@@ -2102,6 +2111,11 @@ export function registerBaseAbilities(): void {
 
 /** 注册基地能力的交互解决处理函数 */
 export function registerBaseInteractionHandlers(): void {
+    registerInteractionHandler('base_great_library', (state, playerId, value, _data, random, timestamp) => {
+        const draw = (value as { draw?: boolean }).draw === true;
+        return { state, events: draw ? buildStandardDrawEvents(state.core, playerId, 1, random, timestamp) : [] };
+    });
+
     // 鬼屋：选择弃哪张卡
     registerInteractionHandler('base_haunted_house_al9000', (state, playerId, value, _iData, _random, timestamp) => {
         const { cardUid, skip, __cancel__, __emergency_skip__ } = value as {

@@ -606,7 +606,7 @@ describe('圆桌骑士能力', () => {
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['noble-steed-1', 'good-deed-1']);
     });
 
-    it('阿瓦隆迷雾：选择至多三张弃牌堆角色放到牌库顶，不默认取前三张', () => {
+    it('阿瓦隆迷雾：选择至多三张弃牌堆随从洗入原牌库，不默认取前三张', () => {
         const state = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -638,9 +638,10 @@ describe('圆桌骑士能力', () => {
                 .filter(option => option.value?.cardUid === 'minion-b')
                 .map(option => option.id),
             '0',
-            defaultTestRandom,
+            { ...defaultTestRandom, shuffle: cards => [...cards].reverse() },
         );
 
+        expect(resolved.events.some(event => event.type === 'su:deck_reordered')).toBe(true);
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['minion-b', 'deck-a']);
         expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['minion-a', 'minion-c', 'mists-1']);
     });

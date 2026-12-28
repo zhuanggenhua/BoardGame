@@ -15,6 +15,7 @@ import { smashUpSystemsForTest } from '../../game';
 import { createInitialSystemState, executePipeline } from '../../../../engine/pipeline';
 import type { MatchState } from '../../../../engine/types';
 import {
+    expectNoPrompt,
     getPromptOption,
     getPromptOptions,
     getSimpleChoicePrompt,
@@ -787,119 +788,77 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect(finalCore.tempBreakpointModifiers?.[0]).toBe(-25);
     });
 
-    it('时髦镇会在影响本基地随从的战术后给该随从 +1 指示物', () => {
-        const state = makeState({
+    function playOnFunkyTown(target: string, spent = false) {
+        const state = makeMatchState(makeState({
             players: {
-                '0': makePlayer('0'),
+                '0': makePlayer('0', { hand: [makeCard('inferno', 'disco_dancers_disco_inferno', 'action', '0')],
+                    deck: [makeCard('draw', 'truckers_convoy', 'action', '0')] }),
                 '1': makePlayer('1'),
             },
             bases: [
                 makeBase('base_funky_town', [
                     makeMinion('target', 'truckers_good_buddy', '0', 2),
+                    makeMinion('other', 'truckers_good_buddy', '0', 2),
+                    makeMinion('enemy', 'truckers_good_buddy', '1', 2),
                 ]),
+                makeBase('base_a', [makeMinion('away', 'truckers_good_buddy', '0', 2)]),
             ],
-        });
+        }));
+        if (spent) state.core.usedBaseAbilitiesThisTurn = [{ playerId: '0', baseIndex: 0, baseDefId: 'base_funky_town' }];
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'inferno' } });
+        expect(played.success, played.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_disco_inferno');
+        const option = getPromptOption(prompt, o => o.value?.minionUid === target, '战术目标');
+        const hit = respondToPrompt(played.finalState, option.id, '0', defaultTestRandom);
+        expect(hit.success, hit.error).toBe(true);
+        return hit.finalState;
+    }
 
-        const result = triggerBaseAbilityWithMS('base_funky_town', 'onActionPlayed', {
-            state,
-            playerId: '0',
-            baseIndex: 0,
-            baseDefId: 'base_funky_town',
-            actionTargetBaseIndex: 0,
-            actionTargetType: 'minion',
-            actionTargetMinionUid: 'target',
-            random: defaultTestRandom,
-            now: 1000,
+    it('时髦镇只可复制给同基地另一己方随从，复制后消耗本回合次数', () => {
+        const hit = playOnFunkyTown('target');
+        const prompt = getSimpleChoicePrompt(hit, 'base_funky_town');
+        expect(prompt.options.map(o => o.value?.minionUid).filter(Boolean)).toEqual(['other']);
+        const option = getPromptOption(prompt, o => o.value?.minionUid === 'other', '复制给另一随从');
+        const copy = respondToPrompt(hit, option.id, '0', defaultTestRandom);
+        expect(copy.success, copy.error).toBe(true);
+        expectNoPrompt(copy.finalState);
+        expect(copy.finalState.core.bases[0].minions.map(m => m.powerCounters)).toEqual([1, 1, 0]);
+        expect(copy.finalState.core.usedBaseAbilitiesThisTurn).toContainEqual({
+            playerId: '0', baseIndex: 0, baseDefId: 'base_funky_town',
         });
-
-        expect(result.events.some(event =>
-            event.type === SU_EVENTS.POWER_COUNTER_ADDED
-            && (event as any).payload?.minionUid === 'target'
-            && (event as any).payload?.amount === 1,
-        )).toBe(true);
+        expect(copy.finalState.core.players['0'].hand.map(c => c.uid)).toEqual(['draw']);
     });
 
-    it('时髦镇在真实后处理顺序里，战术真正影响这里的随从后仍应再补 1 枚指示物', () => {
-        const core = makeState({
-            turnOrder: ['0', '1'],
-            currentPlayerIndex: 0,
-            players: {
-                '0': makePlayer('0'),
-                '1': makePlayer('1'),
-            },
-            bases: [
-                makeBase('base_funky_town', [
-                    makeMinion('target', 'truckers_good_buddy', '0', 2),
-                ]),
-            ],
-        });
-
-        const processed = SmashUpDomain.postProcessSystemEvents(
-            core,
-            [{
-                type: SU_EVENTS.ACTION_PLAYED,
-                payload: {
-                    playerId: '0',
-                    cardUid: 'inferno-1',
-                    defId: 'disco_dancers_disco_inferno',
-                    ownerId: '0',
-                },
-                timestamp: 1000,
-            } as any, {
-                type: SU_EVENTS.POWER_COUNTER_ADDED,
-                payload: {
-                    minionUid: 'target',
-                    baseIndex: 0,
-                    amount: 1,
-                    reason: 'disco_dancers_disco_inferno',
-                    sourcePlayerId: '0',
-                    sourceCardUid: 'inferno-1',
-                    sourceDefId: 'disco_dancers_disco_inferno',
-                    sourceControllerId: '0',
-                    sourceBaseIndex: 0,
-                },
-                timestamp: 1000,
-            } as any],
-            defaultTestRandom,
-            makeMatchState(core),
-        );
-
-        expect(processed.events.some(event =>
-            event.type === SU_EVENTS.POWER_COUNTER_ADDED
-            && (event as any).payload?.minionUid === 'target'
-            && (event as any).payload?.reason === 'base_funky_town',
-        )).toBe(true);
-        expect(processed.matchState!.core.bases[0].minions.find(minion => minion.uid === 'target')?.powerCounters).toBe(2);
+    it('时髦镇跳过不消耗次数，已发动或影响对方随从时不再弹窗', () => {
+        const hit = playOnFunkyTown('target');
+        const prompt = getSimpleChoicePrompt(hit, 'base_funky_town');
+        const skip = getPromptOption(prompt, o => o.value?.skip === true, '不复制');
+        const declined = respondToPrompt(hit, skip.id, '0', defaultTestRandom);
+        expect(declined.success, declined.error).toBe(true);
+        expectNoPrompt(declined.finalState);
+        expect(declined.finalState.core.usedBaseAbilitiesThisTurn ?? []).toEqual([]);
+        expect(declined.finalState.core.bases[0].minions.map(m => m.powerCounters)).toEqual([1, 0, 0]);
+        expectNoPrompt(playOnFunkyTown('target', true));
+        expectNoPrompt(playOnFunkyTown('enemy'));
     });
 
-    it('廉价小饭馆会在计分后让每位在这里有随从的玩家抓 1 张牌', () => {
-        const state = makeState({
-            players: {
-                '0': makePlayer('0', { deck: [makeCard('draw-0', 'test_action_a', 'action', '0')] }),
-                '1': makePlayer('1', { deck: [makeCard('draw-1', 'test_action_b', 'action', '1')] }),
-            },
-            bases: [
-                makeBase('base_the_greasy_spoon', [
-                    makeMinion('a', 'truckers_good_buddy', '0', 2),
-                    makeMinion('b', 'vigilantes_jacky_bill', '1', 4),
-                ]),
-            ],
-        });
-
-        const result = triggerBaseAbilityWithMS('base_the_greasy_spoon', 'afterScoring', {
-            state,
-            playerId: '0',
-            baseIndex: 0,
-            baseDefId: 'base_the_greasy_spoon',
-            rankings: [{ playerId: '0', power: 10, vp: 3 }],
-            random: defaultTestRandom,
-            now: 1000,
-        });
-
-        expect(result.events.filter(event => event.type === SU_EVENTS.CARDS_DRAWN)).toHaveLength(2);
+    it('廉价小饭馆把被摧毁的基地行动洗回拥有者牌库，转移与回手不洗牌', () => {
+        const action = { uid: 'road', defId: 'truckers_convoy', ownerId: '1' };
+        const core = makeState({ players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [{ ...makeBase('base_the_greasy_spoon'), ongoingActions: [action] }] });
+        for (const destination of ['discard', 'hand'] as const) {
+            const result = SmashUpDomain.postProcessSystemEvents(core, [{
+                type: SU_EVENTS.ONGOING_DETACHED,
+                payload: { cardUid: action.uid, defId: action.defId, ownerId: '1', reason: 'test', destination },
+                timestamp: 1,
+            }], defaultTestRandom, makeMatchState(core));
+            const end = result.events.reduce((state, event) => reduce(state, event), core);
+            expect(end.players['1'][destination === 'discard' ? 'deck' : 'hand'].map(c => c.uid)).toEqual(['road']);
+            expect(end.players['1'].discard).toEqual([]);
+        }
     });
 
-    it('廉价小饭馆会在真实计分命令链后让在场双方各抓 1 张牌', () => {
+    it('廉价小饭馆计分清场只洗回基地行动，随从正常弃置，对方不会额外抓牌', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -910,10 +869,10 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
                 }),
             },
             bases: [
-                makeBase('base_the_greasy_spoon', [
+                { ...makeBase('base_the_greasy_spoon', [
                     makeMinion('greasy-p0', 'truckers_good_buddy', '0', 18),
                     makeMinion('greasy-p1', 'disco_dancers_diva', '1', 8),
-                ]),
+                ]), ongoingActions: [{ uid: 'road', defId: 'truckers_convoy', ownerId: '1' }] },
                 makeBase('base_central_brain', []),
             ],
             baseDeck: ['base_the_factory'],
@@ -934,38 +893,38 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect(advance.success).toBe(true);
 
         const finalState = advance.state.core;
-        expect(finalState.players['0'].hand.some(card => card.uid === 'draw-0')).toBe(true);
-        expect(finalState.players['1'].hand.some(card => card.uid === 'draw-1')).toBe(true);
-        expect(finalState.players['0'].deck.some(card => card.uid === 'draw-0')).toBe(false);
-        expect(finalState.players['1'].deck.some(card => card.uid === 'draw-1')).toBe(false);
+        expect(finalState.players['1'].deck.map(c => c.uid).sort()).toEqual(['draw-1', 'road']);
+        expect(finalState.players['1'].hand).toEqual([]);
+        expect(finalState.players['1'].discard.map(c => c.uid)).toEqual(['greasy-p1']);
     });
 
-    it('卡车服务站会在计分后把这里的随从移到另一个基地', () => {
-        const state = makeState({
-            players: {
-                '0': makePlayer('0'),
-                '1': makePlayer('1'),
-            },
-            bases: [
-                makeBase('base_truck_stop', [
-                    makeMinion('a', 'truckers_good_buddy', '0', 2),
-                    makeMinion('b', 'disco_dancers_roller', '1', 2),
-                ]),
-                makeBase('base_a', []),
-            ],
+    it('卡车服务站回合开始可双向转移任意玩家的基地行动，允许跳过', () => {
+        const core = makeState({ players: { '0': makePlayer('0'), '1': makePlayer('1') }, bases: [
+            { ...makeBase('base_truck_stop'), ongoingActions: [{ uid: 'out', defId: 'truckers_convoy', ownerId: '1' }] },
+            { ...makeBase('base_the_greasy_spoon'), ongoingActions: [{ uid: 'in', defId: 'truckers_convoy', ownerId: '1' }] },
+            makeBase('base_a'),
+        ] });
+        const start = triggerBaseAbilityWithMS('base_truck_stop', 'onTurnStart', {
+            state: core, playerId: '0', baseIndex: 0, baseDefId: 'base_truck_stop', random: defaultTestRandom, now: 1000,
         });
-
-        const result = triggerBaseAbilityWithMS('base_truck_stop', 'afterScoring', {
-            state,
-            playerId: '0',
-            baseIndex: 0,
-            baseDefId: 'base_truck_stop',
-            rankings: [{ playerId: '0', power: 10, vp: 3 }],
-            random: defaultTestRandom,
-            now: 1000,
-        });
-
-        expect(result.events.some(event => event.type === SU_EVENTS.MINION_MOVED)).toBe(true);
+        const prompt = getSimpleChoicePrompt(start.matchState!, 'base_truck_stop');
+        for (const uid of ['out', 'in', 'skip']) {
+            const choice = getPromptOption(prompt, o => uid === 'skip' ? o.value?.skip : o.value?.actionUid === uid, uid);
+            let result = respondToPrompt(start.matchState!, choice.id, '0', defaultTestRandom);
+            expect(result.success, result.error).toBe(true);
+            if (uid === 'out') {
+                const destinations = getSimpleChoicePrompt(result.finalState, 'base_truck_stop_destination');
+                expect(destinations.options.map(o => o.value?.baseIndex)).toEqual([1, 2]);
+                result = respondToPrompt(result.finalState, destinations.options[1].id, '0', defaultTestRandom);
+                expect(result.success, result.error).toBe(true);
+            }
+            expectNoPrompt(result.finalState);
+            const end = result.finalState.core;
+            expect(end.bases.map(b => b.ongoingActions.map(a => a.uid))).toEqual(
+                uid === 'out' ? [[], ['in'], ['out']] : uid === 'in' ? [['out', 'in'], [], []] : [['out'], ['in'], []]);
+            expect(end.players['1'].deck).toEqual([]);
+            expect(end.players['1'].discard).toEqual([]);
+        }
     });
 
     it('摇摆仙境在回合开始时不会错误授予额外随从额度', () => {
@@ -1565,6 +1524,37 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect(resolved.success).toBe(true);
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'host')?.tempPowerModifier).toBe(2);
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'target')?.tempPowerModifier).toBe(2);
+    });
+
+    it('舞王同一回合可以分别复制两张普通战术，复制本身不再触发舞王', () => {
+        let state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: ['first', 'second'].map(uid => makeCard(uid, 'disco_dancers_get_down_tonight', 'action', '0')),
+                    actionLimit: 2,
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_a', [
+                makeMinion('king', 'disco_dancers_dancing_king', '0', 5),
+                makeMinion('target', 'truckers_good_buddy', '0', 2),
+                makeMinion('copy', 'truckers_good_buddy', '1', 2),
+            ])],
+        }));
+        for (const cardUid of ['first', 'second']) {
+            const played = runCommand(state, {
+                type: SU_COMMANDS.PLAY_ACTION, playerId: '0',
+                payload: { cardUid, targetBaseIndex: 0, targetMinionUid: 'target' },
+            }, defaultTestRandom);
+            expect(played.success, played.error).toBe(true);
+            const prompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_dancing_king');
+            const target = getPromptOption(prompt, o => o.value?.minionUid === 'copy', '舞王复制目标');
+            const result = respondToPrompt(played.finalState, target.id, '0', defaultTestRandom);
+            expect(result.success, result.error).toBe(true);
+            state = result.finalState;
+            expectNoPrompt(state);
+            expect(state.core.bases[0].minions[2].tempPowerModifier).toBe(cardUid === 'first' ? 2 : 4);
+        }
     });
 
     it('舞王会提示选择同基地另一个随从复制普通战术影响', () => {

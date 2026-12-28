@@ -1404,12 +1404,12 @@ export function registerNightmareBeforeChristmasAbilities(): void {
         .map(entry => entry.host.uid));
     registerBaseVpModifier(ZOMBIE_DUCK_TOY, zombieDuckToyVp);
     registerBaseAbility(BASE_HALLOWEEN_TOWN, 'afterScoring', halloweenTownAfterScoring, {
-        mandatory: false,
+        mandatory: true,
         canTrigger: ctx => collectCharacterModifiers(ctx.state, ctx.baseIndex)
             .some(entry => Boolean(ctx.state.players[getActionControllerId(entry.action)])),
     });
     registerBaseAbility(BASE_SPIRAL_HILL, 'afterScoring', spiralHillAfterScoring, {
-        mandatory: false,
+        mandatory: true,
         canTrigger: ctx => {
             const base = ctx.state.bases[ctx.baseIndex];
             if (!base?.minions.length) return false;

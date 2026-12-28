@@ -45,7 +45,7 @@ export type ReactionChoiceValue =
     | { kind: 'trigger'; triggerId: string }
     | { kind: 'play_action'; playerId: PlayerId; cardUid: string; targetBaseIndex?: number; targetMinionUid?: string }
     | { kind: 'play_minion'; playerId: PlayerId; cardUid: string; baseIndex: number }
-    | { kind: 'activate_special'; playerId: PlayerId; baseIndex: number; minionUid?: string; titanUid?: string; handCardUid?: string }
+    | { kind: 'activate_special'; playerId: PlayerId; baseIndex: number; ongoingCardUid?: string; minionUid?: string; titanUid?: string; handCardUid?: string }
     | { kind: 'pass' };
 
 export interface ReactionOption {
@@ -799,7 +799,7 @@ function withConsumedSpecialCardUid(
 }
 
 function buildReactionActivateSpecialOption(args: {
-    sourceType: 'minion' | 'titan';
+    sourceType: 'minion' | 'titan' | 'ongoing';
     sourceUid: string;
     sourceDefId: string;
     playerId: PlayerId;
@@ -817,7 +817,8 @@ function buildReactionActivateSpecialOption(args: {
         {
             kind: 'activate_special',
             playerId: args.playerId,
-            ...(args.sourceType === 'minion' ? { minionUid: args.sourceUid } : { titanUid: args.sourceUid }),
+            ...(args.sourceType === 'minion' ? { minionUid: args.sourceUid }
+                : args.sourceType === 'ongoing' ? { ongoingCardUid: args.sourceUid } : { titanUid: args.sourceUid }),
             baseIndex: args.baseIndex,
         },
     );
@@ -1009,6 +1010,16 @@ function buildPlayableCardOptions(
     for (const baseIndex of eligibleBaseIndices) {
         const base = state.core.bases[baseIndex];
         if (!base) continue;
+        for (const action of base.ongoingActions) {
+            if (session.consumedSpecialCardUids?.includes(action.uid)) continue;
+            const validation = validate(probeState, {
+                type: SU_COMMANDS.ACTIVATE_SPECIAL, playerId,
+                payload: { ongoingCardUid: action.uid, baseIndex }, timestamp: now,
+            }, validationOptions);
+            if (validation.valid) options.push(buildReactionActivateSpecialOption({
+                sourceType: 'ongoing', sourceUid: action.uid, sourceDefId: action.defId, playerId, baseIndex,
+            }));
+        }
         for (const minion of base.minions) {
             if (session.consumedSpecialCardUids?.includes(minion.uid)) continue;
             const validation = validate(probeState, {
@@ -1140,6 +1151,7 @@ function isSameReactionChoiceValue(left: ReactionChoiceValue, right: ReactionCho
         case 'activate_special':
             return left.playerId === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).playerId
                 && left.baseIndex === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).baseIndex
+                && left.ongoingCardUid === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).ongoingCardUid
                 && left.minionUid === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).minionUid
                 && left.titanUid === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).titanUid
                 && left.handCardUid === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).handCardUid;
@@ -1456,6 +1468,7 @@ function executeReactionCommand(
                 type: SU_COMMANDS.ACTIVATE_SPECIAL,
                 playerId: value.playerId,
                 payload: {
+                    ...(value.ongoingCardUid ? { ongoingCardUid: value.ongoingCardUid } : {}),
                     ...(value.minionUid ? { minionUid: value.minionUid } : {}),
                     ...(value.titanUid ? { titanUid: value.titanUid } : {}),
                     ...(value.handCardUid ? { handCardUid: value.handCardUid } : {}),
@@ -1897,7 +1910,7 @@ export function resolveSmashUpReactionChoice(
             passedPlayerIds: session.responseWindowType ? (session.passedPlayerIds ?? []) : [],
         };
     const continuationSession = liveValue.kind === 'activate_special'
-        ? withConsumedSpecialCardUid(baseContinuationSession, liveValue.minionUid ?? liveValue.titanUid ?? liveValue.handCardUid)
+        ? withConsumedSpecialCardUid(baseContinuationSession, liveValue.minionUid ?? liveValue.ongoingCardUid ?? liveValue.titanUid ?? liveValue.handCardUid)
         : baseContinuationSession;
 
     const workingState = stateAfterOriginInteraction;

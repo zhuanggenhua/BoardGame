@@ -130,13 +130,12 @@ export const VAMPIRE_POD_ACTIONS: ActionCardDef[] = [
     {
         id: 'vampire_mad_monster_party_pod',
         type: 'action',
-        subtype: 'special',
+        subtype: 'standard',
         name: '疯狂怪物派对',
         nameEn: 'Mad Monster Party',
         faction: 'vampires_pod',
-        // 注意：POD 疯狂怪物派对同样由 onMinionDestroyed 触发后创建交互并打出
-        // 不是通用计分响应窗口中的可手动 special，因此不能有 abilityTags: ['special']
-        specialTiming: 'triggered',
+        abilityTags: ['onPlay'],
+        playNeedsBase: true,
         count: 1,
         previewRef: { type: 'atlas', atlasId: SMASHUP_ATLAS_IDS.CARDS5, index: 27 },
     },

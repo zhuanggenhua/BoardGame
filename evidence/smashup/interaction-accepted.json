@@ -1,0 +1,1681 @@
+[
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":false,\"controller\":\"any\",\"exclude\":[],\"ownAction\":false,\"custom\":\"alien_invasion\"}]",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "alien_invasion",
+    "scope": "普通额度从手牌点选目标随从，交接到选择另一基地"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"none\",{\"fusion\":false}]",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "diy_konoha_final_valley_battle",
+    "scope": "普通行动额度下从手牌无目标打出，进入第一步选人"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"talent\"],[\"useLimit\",\"oncePerTurn\"],[\"userScope\",\"controller\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "diy_konoha_kakashi",
+    "scope": "控制者在出牌阶段发动场上随从的每回合一次天赋，进入选人"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "diy_konoha_kakashi",
+    "scope": "本人在场上单选随从并提交，覆盖复制、交换和决斗的普通单选步骤，不代替各来源的候选与效果验证"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "alien_invasion_choose_base",
+    "scope": "复用标准版入侵历史实测，棋盘直接单选另一基地并提交，不覆盖多选或额外按钮"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_MINION\",\"playCards\",\"base\",{\"fusion\":false}]",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "evidence/smashup/smashup-supplemental-audit-coverage-2026-11-22.md",
+    "representative": "alien_collector",
+    "scope": "从本人手牌单击普通随从，再点合法基地，确认落场。历史网页脚本 smashup-base-minion-selection.e2e.ts 第 2135 行起。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",true,\"buttons\",\"\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "evidence/smashup/smashup-supplemental-audit-coverage-2026-11-22.md",
+    "representative": "alien_collector",
+    "scope": "带跳过按钮的单选随从，确认可选与不可选高亮，点击合法随从后回到原拥有者手牌。仅覆盖选择，不覆盖跳过分支。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"beforeScoring\",\"scoringBase\",{\"fusion\":false,\"limited\":false}]",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "evidence/smashup/smashup-supplemental-audit-coverage-2026-11-22.md",
+    "representative": "avengers_repulsor_boots",
+    "scope": "e2e-1795447606260-bxz6c1 计分前选择本人手牌 Special，确认消耗并交接选随从。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":false,\"controller\":\"self\",\"exclude\":[],\"ownAction\":false}]",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "evidence/smashup/2026-07-12-cease-and-desist-full-object-audit.md",
+    "representative": "ignobles_repaying_debts",
+    "scope": "4785d09333 从手牌点击要求己方随从的普通行动，再点己方随从，交接到选择玩家。排除选玩家的命令注入。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"base\",{\"fusion\":false}]",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "evidence/smashup/2026-07-12-cease-and-desist-full-object-audit.md",
+    "representative": "changerbots_form_mergacon",
+    "scope": "4785d09333 从普通手牌打出行动，点选基地后核对己方随从力量。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"special\"],[\"window\",\"playCards\"],[\"zone\",\"hand\"]]]",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "representative": "geeks_fan",
+    "scope": "随从额度已用完，仅有手牌特殊能力合法时点牌后点基地，弃掉粉丝摸一张。未覆盖普通打出也合法时的仲裁。",
+    "evidence": "evidence/smashup/smashup-geeks-full-audit-2026-08-19.md"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "representative": "geeks_banned_list",
+    "scope": "禁卡表弹窗打开后，搜索无结果、改为合法名称、点击卡图、关闭并检查牌库底。初始出牌通过命令注入。",
+    "evidence": "evidence/smashup/smashup-geeks-full-audit-2026-08-19.md"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "base_truck_stop",
+    "scope": "回合开始的可跳过单选，实点异地基地行动转入，核对原拥有者和来源基地。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "base_funky_town",
+    "scope": "可跳过的场上随从单选，连续实点重叠牌中的另一己方随从，核对两枚指示物分布与交互关闭。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",false,\"cards\",\"card-pool\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "base_halloween_town_modifiers",
+    "scope": "两席依次选择修正牌，实点多选与确认，计分清场后核对归属。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"inferred\",\"card-pool\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "base_spiral_hill_modifier",
+    "scope": "两席依次在含跳过的修正牌面板中单选，从各自弃牌堆回手。"
+  },
+  {
+    "key": "[\"prompt\",\"player\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "evidence/smashup/2026-12-27-faction-audit.md",
+    "representative": "nightmare_before_christmas_christmas_will_be_ours_choose_player",
+    "scope": "实点对手席位后仅本人看到手牌，借打后回合末归还。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"conditional\",false,\"inferred\",\"\",false]",
+    "representative": "disney_four_factions_prompt",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "round_table_knights_the_questing_beast_transfer",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",false,\"buttons\",\"\",true]",
+    "representative": "smashup_action_counter_wil_base",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "steampunk_change_of_venue_choose_base",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",false,\"inferred\",\"\",true]",
+    "representative": "munchkin_warriors_ruckus_base",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",true,\"buttons\",\"\",false]",
+    "representative": "star_roamers_ships_engineer",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",true,\"buttons\",\"\",true]",
+    "representative": "munchkin_halflings_unexpected_party_choose_base",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "diy_killers_chainsaw_move",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "smashup_immediate_extra_minion_base",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"base\",\"default\",\"single\",true,\"mixed\",\"\",false]",
+    "representative": "diy_killers_laundry_room_escape_base",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"board\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "time_travelers_into_the_time_slip_choose",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"board\",\"default\",\"single\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_thieves_strip_bare_choose_treasure",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"board\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "bear_cavalry_bear_necessities",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"board\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "base_time_traveling_car",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"conditional\",false,\"buttons\",\"\",false]",
+    "representative": "penguins_a_wish_for_wings_that_work",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"conditional\",false,\"inferred\",\"\",false]",
+    "representative": "disney_four_factions_prompt",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "miskatonic_it_just_might_work_pod",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"buttons\",\"\",true]",
+    "representative": "munchkin_treasure_crossbow_choose_faction",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"buttons\",\"confirm-known-object\",false]",
+    "representative": "titan_explorers_very_large_boulder_move",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"buttons\",\"known-card-action\",false]",
+    "representative": "grimms_fairy_tales_teamwork_zones",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"buttons\",\"known-card-action\",true]",
+    "representative": "sheep_to_follow_or_not_resolve",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"buttons\",\"known-card-placement\",true]",
+    "representative": "titan_super_spies_moon_zero_three_resolve",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"buttons\",\"mode\",false]",
+    "representative": "mermaids_mermaid_queen_mode",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"buttons\",\"mode\",true]",
+    "representative": "munchkin_elves_helping_hands_choose_vp",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "itty_critters_evolution",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "smashup_branching_choice",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",false,\"inferred\",\"mode\",false]",
+    "representative": "anansi_tales_collecting_stories_fusion",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",true,\"buttons\",\"\",false]",
+    "representative": "base_miskatonic_university_base_pod",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",true,\"buttons\",\"\",true]",
+    "representative": "princesses_woodland_helpers",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",true,\"buttons\",\"confirm-known-object\",false]",
+    "representative": "goblins_blaster",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",true,\"buttons\",\"mode\",false]",
+    "representative": "base_concert_venue",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "itty_critters_critter_champion",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"button\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "base_goblin_caves_offer",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"card\",\"default\",\"multi\",false,\"cards\",\"\",false]",
+    "representative": "grannies_knitting_circle",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"card\",\"default\",\"multi\",true,\"cards\",\"\",false]",
+    "representative": "ancient_incas_golden_condor",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"card\",\"default\",\"single\",false,\"buttons\",\"\",true]",
+    "representative": "munchkin_dwarves_greed_is_good_choose_treasure",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"card\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "ancient_incas_ashlar_masonry",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"card\",\"default\",\"single\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_dwarves_gold_digger_choose_treasure",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"card\",\"default\",\"single\",false,\"mixed\",\"\",false]",
+    "representative": "beauty_and_the_beast_belle_talent",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"card\",\"default\",\"single\",true,\"buttons\",\"\",false]",
+    "representative": "grimms_fairy_tales_teamwork_card",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"card\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "polynesian_voyagers_tattoo_artist",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"deck_minion\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "mythic_horses_teaching_power",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"deck\",\"default\",\"multi\",false,\"cards\",\"\",false]",
+    "representative": "rock_stars_rock_of_luuv",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"deck\",\"default\",\"multi\",true,\"cards\",\"\",false]",
+    "representative": "russian_fairy_tales_fetch_i_know_not_what",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"deck\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "diy_clowns_clown_girl",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"deck\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "all_stars_sprout_search",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard_minion\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "zombie_lord_pick",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard_minion\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "zombie_they_keep_coming",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard_minion\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "grimms_fairy_tales_the_frog_prince",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard_minion\",\"default\",\"single\",true,\"mixed\",\"\",false]",
+    "representative": "ghost_the_dead_rise_play",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"conditional\",false,\"inferred\",\"\",false]",
+    "representative": "disney_four_factions_prompt",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"multi\",false,\"cards\",\"\",false]",
+    "representative": "hydra_hour_of_destiny_search",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"multi\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_halflings_spoiled_brats_choose_minions",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"multi\",true,\"cards\",\"\",false]",
+    "representative": "beauty_and_the_beast_ever_a_surprise",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "time_travelers_repeater_perfect_choose",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "round_table_knights_the_lady_of_the_lake",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "itty_critters_leafaroo",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "diy_clowns_silent_clown",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"discard\",\"default\",\"single\",true,\"mixed\",\"\",false]",
+    "representative": "base_ossuary",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-action\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "alien_scout_return",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-action\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "giant_ant_under_pressure_choose_source",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-action\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "huluwawa_liu_wa_before_scoring",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-action\",\"reaction\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "smashup_reaction_choose",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-target\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "titan_mega_troopers_megabot_move",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-target\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "titan_pirates_the_kraken_choose_minion",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-target\",\"default\",\"single\",true,\"buttons\",\"\",false]",
+    "representative": "pirate_first_mate_choose_base",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-target\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "ancient_egyptians_mummy_after_scoring",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"field-source-target\",\"default\",\"single\",true,\"inferred\",\"\",true]",
+    "representative": "munchkin_clerics_bin_and_gone_minion",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"conditional\",false,\"inferred\",\"card-pool\",false]",
+    "representative": "disney_four_factions_prompt",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"conditional\",true,\"buttons\",\"card-pool\",false]",
+    "representative": "wreck_it_ralph_choose_move_minions",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"distinct\",false,\"cards\",\"composite-context\",false]",
+    "representative": "russian_fairy_tales_foolish_magician",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",false,\"cards\",\"\",false]",
+    "representative": "hydra_hour_of_destiny_search",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",false,\"cards\",\"buried-card\",false]",
+    "representative": "skeletons_hearse_fleet_cards",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",false,\"cards\",\"composite-context\",false]",
+    "representative": "skeletons_place_em_down_cards",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",false,\"inferred\",\"\",false]",
+    "representative": "cyborg_apes_monkey_see_monkey_do_choose",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",false,\"inferred\",\"card-pool\",false]",
+    "representative": "vampire_cull_the_weak_pod_deck",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",true,\"buttons\",\"\",false]",
+    "representative": "mega_troopers_plan_for_more",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",true,\"inferred\",\"\",false]",
+    "representative": "superheroes_not_really_dead",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",true,\"inferred\",\"composite-context\",false]",
+    "representative": "teens_brunch_bunch_effects",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"multi\",true,\"mixed\",\"\",false]",
+    "representative": "cthulhu_it_begins_again",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"ordered\",false,\"cards\",\"\",false]",
+    "representative": "mythic_horses_teaching_power_order",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"ordered\",false,\"cards\",\"card-pool\",false]",
+    "representative": "backtimers_reorder_revealed_cards",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "polynesian_voyagers_volcanic_uprising_mode",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"buttons\",\"card-pool\",false]",
+    "representative": "nightmare_before_christmas_jack_skellington_trigger",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"buttons\",\"composite-context\",false]",
+    "representative": "round_table_knights_merlins_library",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"buttons\",\"definition-choice\",false]",
+    "representative": "wreck_it_ralph_research_lab_beacon",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_dwarves_salvage_choose_treasure",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"cards\",\"card-pool\",false]",
+    "representative": "backtimers_help_from_the_past_discard",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"cards\",\"composite-context\",false]",
+    "representative": "skeletons_spooky_scary_card",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"cards\",\"definition-choice\",false]",
+    "representative": "innsmouth_return_to_the_sea_choose_name",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "diy_killers_pinhead",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"inferred\",\"card-pool\",false]",
+    "representative": "teens_strange_science_discard",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"inferred\",\"mixed-card-and-control\",false]",
+    "representative": "goblins_bushwhacking",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",false,\"mixed\",\"\",false]",
+    "representative": "polynesian_voyagers_growth_of_the_tribes",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"buttons\",\"\",false]",
+    "representative": "mega_troopers_plan_for_more_pod",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"buttons\",\"card-pool\",false]",
+    "representative": "backtimers_lifelong_bully_deck",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "base_crystal_fortress",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"cards\",\"composite-context\",false]",
+    "representative": "ancient_incas_llama",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"inferred\",\"buried-card\",false]",
+    "representative": "ancient_egyptians_pharaoh_before_scoring",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"inferred\",\"composite-context\",false]",
+    "representative": "sheep_ewe_shall_pass",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"inferred\",\"mixed-card-and-control\",false]",
+    "representative": "goblins_blaster_destination",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"default\",\"single\",true,\"mixed\",\"\",false]",
+    "representative": "titan_sphinx_start_turn",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"generic\",\"reorder\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "base_isis_swingin_pad_reorder",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"conditional\",false,\"inferred\",\"\",false]",
+    "representative": "disney_four_factions_prompt",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"conditional\",true,\"buttons\",\"\",false]",
+    "representative": "miskatonic_field_trip",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"conditional\",true,\"inferred\",\"\",false]",
+    "representative": "beauty_and_the_beast_discard_hand",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"distinct\",true,\"inferred\",\"\",false]",
+    "representative": "anansi_tales_akye_the_turtle",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"multi\",false,\"cards\",\"\",false]",
+    "representative": "sumo_wrestlers_bulking_stew_discard",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"multi\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_thieves_fence_choose_treasures",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"multi\",false,\"inferred\",\"\",false]",
+    "representative": "ghost_spirit_discard",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"multi\",false,\"inferred\",\"\",true]",
+    "representative": "munchkin_mages_happy_zapper_discard",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"multi\",true,\"buttons\",\"\",false]",
+    "representative": "ghost_the_dead_rise_discard",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"multi\",true,\"mixed\",\"\",false]",
+    "representative": "cthulhu_madness_unleashed",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"ordered\",false,\"inferred\",\"\",false]",
+    "representative": "extramorphs_five_by_five_order",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "vampire_cull_the_weak_choose_card",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "miskatonic_librarian_pod_play_madness",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_halflings_last_call_choose_minion",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "ghost_ghost",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",false,\"mixed\",\"\",false]",
+    "representative": "frankenstein_angry_mob_choose_card",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",true,\"buttons\",\"\",false]",
+    "representative": "diy_clowns_colorful_scarf",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "base_alternate_present",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",true,\"cards\",\"\",true]",
+    "representative": "munchkin_clerics_word_of_recall_action",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "goblins_diviner",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"hand\",\"default\",\"single\",true,\"mixed\",\"\",false]",
+    "representative": "paladins_heavenly_soldiers_descend",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"conditional\",false,\"inferred\",\"\",false]",
+    "representative": "kaiju_radioactive_breath",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"conditional\",true,\"buttons\",\"\",false]",
+    "representative": "wreck_it_ralph_choose_move_minions",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"conditional\",true,\"inferred\",\"\",false]",
+    "representative": "mythic_greeks_favor_of_ares",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"distinct\",false,\"inferred\",\"\",false]",
+    "representative": "base_sewer_hideout",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"multi\",false,\"cards\",\"\",false]",
+    "representative": "backtimers_will_have_to_do_counters",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"multi\",false,\"inferred\",\"\",false]",
+    "representative": "truckers_dekotora_minions",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"multi\",false,\"inferred\",\"\",true]",
+    "representative": "munchkin_elves_run_away_more_choose_minions",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"multi\",true,\"inferred\",\"\",false]",
+    "representative": "base_gingerbread_house",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "titan_bear_cavalry_major_ursa_choose_minion",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "base_the_pasture",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_orcs_hammer_slammer_target",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",false,\"inferred\",\"\",true]",
+    "representative": "munchkin_orcs_dogpile_minion",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "diy_killers_laundry_room_destroy",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",true,\"inferred\",\"\",true]",
+    "representative": "munchkin_clerics_deep_friar_minion",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"minion\",\"default\",\"single\",true,\"mixed\",\"\",false]",
+    "representative": "base_mermaid_pool",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"monster\",\"default\",\"single\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_warriors_war_cry_monster",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"monster\",\"default\",\"single\",false,\"inferred\",\"\",true]",
+    "representative": "munchkin_warriors_berserker_monster",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"ongoing\",\"default\",\"conditional\",false,\"inferred\",\"\",false]",
+    "representative": "disney_four_factions_prompt",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"ongoing\",\"default\",\"multi\",false,\"cards\",\"\",false]",
+    "representative": "base_primate_park_return",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"ongoing\",\"default\",\"single\",false,\"cards\",\"\",false]",
+    "representative": "tornados_ripped_off",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"ongoing\",\"default\",\"single\",false,\"cards\",\"\",true]",
+    "representative": "munchkin_treasure_dungeon_rulebook_destroy",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"ongoing\",\"default\",\"single\",false,\"inferred\",\"\",false]",
+    "representative": "shield_superior_firepower",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"ongoing\",\"default\",\"single\",false,\"inferred\",\"\",true]",
+    "representative": "munchkin_orcs_gimme_action",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"ongoing\",\"default\",\"single\",true,\"cards\",\"\",false]",
+    "representative": "fairies_tinx",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"ongoing\",\"default\",\"single\",true,\"mixed\",\"\",false]",
+    "representative": "miskatonic_those_meddling_kids_select",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"player\",\"default\",\"multi\",false,\"buttons\",\"\",false]",
+    "representative": "super_spies_operative_players",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"player\",\"default\",\"single\",false,\"buttons\",\"\",false]",
+    "representative": "pirate_broadside_choose_player",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"player\",\"default\",\"single\",false,\"buttons\",\"\",true]",
+    "representative": "munchkin_treasure_potion_of_halitosis_choose_player",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"player\",\"default\",\"single\",false,\"inferred\",\"\",true]",
+    "representative": "munchkin_elves_helping_hands_choose_player",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"prompt\",\"player\",\"default\",\"single\",true,\"inferred\",\"\",false]",
+    "representative": "base_innsmouth_base_choose_player",
+    "revision": "9a2b164ad4e6dbfd8c98c43b61b5773e6bab47e1e95009b225d733926e4b4f12",
+    "evidence": "src/games/smashup/__tests__/PromptOverlay.groups.test.tsx",
+    "testDigest": "ea841637c5fc0116de73d0b1779813e1b481b53d20fd31f7cd5693d7fd3db121",
+    "scope": "控件组件。取该来源的分组键构造选项，核对点击、确认及提交载荷。仅测交互结构，不证明单卡实局与网页布局。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"afterScoring\",\"none\",{\"fusion\":false,\"limited\":false}]",
+    "representative": "action_heroes_walk_away_slowly",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"afterScoring\",\"scoringBase\",{\"fusion\":false,\"limited\":false}]",
+    "representative": "tornados_gone_with_the_wind",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"beforeScoring\",\"none\",{\"fusion\":false,\"limited\":false}]",
+    "representative": "pirate_full_sail",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"beforeScoring\",\"scoringBase\",{\"fusion\":false,\"limited\":true}]",
+    "representative": "ninja_hidden_ninja_pod",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"base\",{\"fusion\":false,\"gate\":\"requireNoCharacters\"}]",
+    "representative": "masters_of_evil_a_portent_of_doom",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"base\",{\"fusion\":false,\"gate\":\"requireNoOwnActionsOnBase\"}]",
+    "representative": "round_table_knights_the_grail",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"base\",{\"fusion\":false,\"gate\":\"requireOwnMinion\"}]",
+    "representative": "cthulhu_complete_the_ritual",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":false,\"controller\":\"any\",\"exclude\":[],\"ownAction\":false,\"custom\":\"mega_troopers_mega_attack\"}]",
+    "representative": "mega_troopers_mega_attack",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":false,\"controller\":\"any\",\"exclude\":[],\"ownAction\":false}]",
+    "representative": "goblins_bushwhacking",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":false,\"controller\":\"opponent\",\"exclude\":[],\"ownAction\":false}]",
+    "representative": "geeks_control_minion",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":true,\"controller\":\"any\",\"exclude\":[\"big_hero_6_microbot_swarm\"],\"ownAction\":false}]",
+    "representative": "big_hero_6_control_mask",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":true,\"controller\":\"any\",\"exclude\":[],\"ownAction\":false,\"custom\":\"extramorphs_head_grabber\"}]",
+    "representative": "extramorphs_head_grabber",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":true,\"controller\":\"any\",\"exclude\":[],\"ownAction\":false}]",
+    "representative": "ancient_egyptians_ancient_curse",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":true,\"controller\":\"any\",\"exclude\":[],\"ownAction\":true}]",
+    "representative": "luchadors_pin",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":true,\"controller\":\"opponent\",\"exclude\":[],\"ownAction\":false}]",
+    "representative": "luchadors_quick_set_up",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"attach\":true,\"controller\":\"self\",\"exclude\":[],\"ownAction\":false}]",
+    "representative": "changerbots_flighterizer",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"gate\":\"onlyCardInHand\",\"attach\":true,\"controller\":\"any\",\"exclude\":[],\"ownAction\":false}]",
+    "representative": "ghost_make_contact",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":false,\"gate\":\"requireOwnMinion\",\"attach\":true,\"controller\":\"self\",\"exclude\":[],\"ownAction\":false}]",
+    "representative": "ninja_smoke_bomb",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"minion\",{\"fusion\":true,\"attach\":true,\"controller\":\"any\",\"exclude\":[],\"ownAction\":false}]",
+    "representative": "diy_konoha_ninken",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_ACTION\",\"playCards\",\"none\",{\"fusion\":true}]",
+    "representative": "trickster_pixie_pod",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_MINION\",\"beforeScoring\",\"scoringBase\",{\"fusion\":false,\"own\":false,\"limited\":true}]",
+    "representative": "mega_troopers_green_trooper_pod",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_MINION\",\"beforeScoring\",\"scoringBase\",{\"fusion\":false,\"own\":true,\"limited\":false}]",
+    "representative": "spider_verse_miles_morales",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_MINION\",\"playCards\",\"base\",{\"fusion\":false,\"gate\":{\"type\":\"requireOwnPower\",\"minPower\":6}}]",
+    "representative": "elder_thing_shoggoth",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_MINION\",\"playCards\",\"base\",{\"fusion\":false,\"playAsAction\":true}]",
+    "representative": "mythic_greeks_argonaut",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"hand\",\"PLAY_MINION\",\"playCards\",\"base\",{\"fusion\":true}]",
+    "representative": "trickster_pixie_pod",
+    "revision": "5fd031b8de1e5490ecf4d2f1078053b36668322b9c1dcce66f75c33722020183",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"action\",[[\"kind\",\"special\"],[\"sourceScope\",\"scoringBase\"],[\"window\",\"afterScoring\"],[\"zone\",\"board\"]]]",
+    "representative": "big_hero_6_yokai",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。另核对计分响应生成、发动与去重。"
+  },
+  {
+    "key": "[\"activate\",\"action\",[[\"kind\",\"talent\"],[\"useLimit\",\"oncePerTurn\"],[\"useRequirement\",\"attachedToOwnMinionOrSourceInPlayAtStartOfTurn\"],[\"userScope\",\"controller\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "representative": "extramorphs_head_grabber",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"action\",[[\"kind\",\"talent\"],[\"useLimit\",\"oncePerTurn\"],[\"useRequirement\",\"sourceInPlayAtStartOfTurn\"],[\"userScope\",\"controller\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "representative": "extramorphs_nuke_it_from_orbit",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"action\",[[\"kind\",\"talent\"],[\"useLimit\",\"oncePerTurn\"],[\"userScope\",\"controller\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "representative": "huluwawa_purple_gold_gourd",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"action\",[[\"kind\",\"talent\"],[\"useLimit\",\"repeatable\"],[\"userScope\",\"currentPlayer\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "representative": "beauty_and_the_beast_gaston",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"special\"],[\"sourceScope\",\"anyBase\"],[\"window\",\"beforeScoring\"],[\"zone\",\"board\"]]]",
+    "representative": "mega_troopers_beta_6_pod",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"special\"],[\"sourceScope\",\"scoringBase\"],[\"window\",\"afterScoring\"],[\"zone\",\"board\"]]]",
+    "representative": "big_hero_6_baymax",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"special\"],[\"sourceScope\",\"scoringBase\"],[\"window\",\"beforeScoring\"],[\"zone\",\"board\"]]]",
+    "representative": "nightmare_before_christmas_lock_shock_and_barrel",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"special\"],[\"window\",\"afterScoring\"],[\"zone\",\"board\"]]]",
+    "representative": "mega_troopers_pink_trooper_pod",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"special\"],[\"window\",\"beforeScoring\"],[\"zone\",\"board\"]]]",
+    "representative": "mega_troopers_blue_trooper",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"special\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "representative": "ninja_acolyte",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"special\"],[\"window\",\"playCards\"],[\"zone\",\"discard\"]]]",
+    "representative": "skeletons_revenant",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"minion\",[[\"kind\",\"talent\"],[\"useLimit\",\"oncePerTurn\"],[\"useRequirement\",\"sourceInPlayAtStartOfTurn\"],[\"userScope\",\"controller\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "representative": "extramorphs_chestbreaker",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"titan\",[[\"kind\",\"ongoing\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "representative": "penguins_emperor_penguin",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"titan\",[[\"kind\",\"special\"],[\"window\",\"playCards\"],[\"zone\",\"setaside\"]]]",
+    "representative": "huluwawa_little_king_kong",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  },
+  {
+    "key": "[\"activate\",\"titan\",[[\"kind\",\"talent\"],[\"useLimit\",\"oncePerTurn\"],[\"userScope\",\"controller\"],[\"window\",\"playCards\"],[\"zone\",\"board\"]]]",
+    "representative": "dinosaurs_fort_titanosaurus",
+    "revision": "1f4aeffb2f378b0ea414daa6e4e6bcbba82e6adea1db73cdd6f0ecb73e191f92",
+    "evidence": "src/games/smashup/__tests__/abilities/shared-entry-contracts.test.ts",
+    "testDigest": "d599b4cd2ddfe790d119b4e581aad552a4ff93eedf44c04a444cbd174183f9ba",
+    "scope": "命令入口。验证代表的合法提交和非当前席位拒绝。不外推网页点击或卡牌结算。"
+  }
+]

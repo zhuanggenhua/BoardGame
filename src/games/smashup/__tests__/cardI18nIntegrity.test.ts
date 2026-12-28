@@ -460,4 +460,22 @@ describe('SmashUp 卡牌 i18n 完整性', () => {
       expect(typeof en.cards?.[baseId]?.abilityText).toBe('string');
     }
   });
+
+  it('两个语言的泰坦规则不能以通用力量与冲突说明代替卡牌能力', () => {
+    for (const [locale, data] of Object.entries({ en, zhCN })) {
+      for (const def of allCards) {
+        if (def.type !== 'titan') continue;
+        const text = data.cards?.[def.id]?.effectText;
+        expect(text?.trim(), `${locale} ${def.id}`).toBeTruthy();
+        expect(text, `${locale} ${def.id}`).not.toMatch(/Counts as your titan at this base for power and titan clashes|作为你的泰坦参与该基地的力量与泰坦冲突/);
+      }
+    }
+  });
+
+  it('经典浪人与 POD 的指示物数量须按版本区分', () => {
+    expect(zhCN.cards.samurai_ronin.abilityText).toContain('1 枚 +1');
+    expect(zhCN.cards.samurai_ronin_pod.abilityText).toContain('2 枚 +1');
+    expect(en.cards.samurai_ronin.abilityText).toContain('one +1');
+    expect(en.cards.samurai_ronin_pod.abilityText).toContain('two +1');
+  });
 });

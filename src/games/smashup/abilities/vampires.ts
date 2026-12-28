@@ -179,7 +179,7 @@ function registerVampirePodAbilities(): void {
     // Minions
     registerAbility('vampire_heavy_drinker_pod', 'onPlay', vampireHeavyDrinkerPod);
     registerAbility('vampire_buffet_pod', 'onPlay', vampireBuffetPod);
-    registerAbility('vampire_mad_monster_party_pod', 'special', vampireMadMonsterPartyPodSpecial);
+    registerAbility('vampire_mad_monster_party_pod', 'onPlay', vampireMadMonsterPartyPodSpecial);
     registerAbility('vampire_big_gulp_pod', 'onPlay', vampireBigGulpPod);
     registerAbility('vampire_cull_the_weak_pod', 'onPlay', vampireCullTheWeakPod);
     registerAbility('vampire_crack_of_dusk_pod', 'onPlay', vampireCrackOfDuskPod);
@@ -1186,7 +1186,7 @@ function playVampireTriggeredAction(state: MatchState<SmashUpCore>, playerId: Pl
         actionPlayOrdinal, isExtraAction: true, targetBaseIndex: context.baseIndex, timestamp });
     const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
         actionPlayOrdinal, targetBaseIndex: context.baseIndex, sourceBaseIndex: context.baseIndex,
-        ...(card.defId === 'vampire_mad_monster_party_pod' ? { resolutionKind: 'hand_special' as const } : {}), now: timestamp });
+        now: timestamp });
     const actionState = beginActionResolutionFrame(state, pending);
     const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
     if (counterState) return { events: [played], matchState: counterState };

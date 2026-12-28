@@ -7,7 +7,7 @@ import moderngl as gl
 SRC = Path(__file__).resolve().parent
 W, H, FPS = 1280, 720, 30
 TAKES = [('threshold', 'house', 6), ('crypt', 'vault', 6), ('oath', 'sun', 8),
-         ('seal', 'vault', 6), ('curse', 'wrath', 5)]
+         ('seal', 'seal', 6), ('curse', 'wrath', 5)]
 ctx = gl.create_standalone_context(require=330)
 print(ctx.info['GL_RENDERER'], flush=True)
 target = ctx.simple_framebuffer((W,H), components=3)
@@ -15,14 +15,20 @@ full = ctx.texture((2*W,2*H),3)
 hi = ctx.framebuffer([full])
 resolve = ctx.program(vertex_shader=(SRC/'vault.vert').read_text(), fragment_shader="""#version 330 core
 uniform sampler2D frame;
+uniform float radius;
 in vec2 st;
 out vec4 color;
-void main(){ color=texture(frame,st); }
+void main(){
+    // A separable tent across the 2x render removes subpixel glints on gold trim.
+    vec2 pixel=1./vec2(textureSize(frame,0));
+    color=vec4(0.);
+    for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
+        float w=(i==0?.5:.25)*(j==0?.5:.25);
+        color+=w*texture(frame,st+vec2(i,j)*pixel*radius);
+    }
+}
 """)
 downsample = ctx.vertex_array(resolve, [])
-clean = ctx.program(vertex_shader=(SRC/'vault.vert').read_text(),
-                    fragment_shader=(SRC/'clean.frag').read_text())
-prefilter = ctx.vertex_array(clean, [])
 
 def layer(name):
     p = ctx.program(vertex_shader=(SRC/(name+'.vert')).read_text(), fragment_shader=(SRC/(name+'.frag')).read_text())
@@ -37,19 +43,11 @@ Path('takes').mkdir(exist_ok=True)
 for index,(name,base,length) in enumerate(TAKES):
     if len(sys.argv)>2 and name not in sys.argv[2:]: continue
     with Image.open('plates/'+base+'.png') as im:
-        raw=ctx.texture(im.size,3,im.convert('RGB').tobytes(),alignment=1)
-        tex=ctx.texture(im.size,3)
-    raw.repeat_x=raw.repeat_y=False
-    raw.use(0)
-    plate=ctx.framebuffer([tex])
-    plate.use()
-    ctx.disable(gl.BLEND)
-    prefilter.render(vertices=3)
-    target.use()
-    plate.release()
-    raw.release()
+        tex=ctx.texture(im.size,3,im.convert('RGB').tobytes(),alignment=1)
     tex.build_mipmaps()
     tex.repeat_x=tex.repeat_y=False
+    # Slightly wider reconstruction for the mask’s thin specular contours.
+    resolve['radius']=1.85 if name=='seal' else 1.45
     for p in (shot,air):
         p['scene']=index
     def render(t):

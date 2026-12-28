@@ -175,7 +175,7 @@ describe('Audit D31: dino_tooth_and_claw（全副武装）', () => {
         expect(state.core.players['1'].hand.find(c => c.uid === 'm1')).toBeUndefined();
     });
 
-    it('D31: 不拦截己方操作 — 己方消灭自己的随从', () => {
+    it('D31: 原版拦截己方已结算的暗杀能力，消耗一张盾', () => {
         const runner = createRunner();
         
         runner.setState(wrapState({
@@ -221,11 +221,10 @@ describe('Audit D31: dino_tooth_and_claw（全副武装）', () => {
         runner.executeCommand('ADVANCE_PHASE', { playerId: '1' });
 
         state = runner.getState();
-        // 验证随从被消灭（tooth_and_claw 不拦截己方操作）
         minion = state.core.bases[0].minions.find(m => m.uid === 'm1');
-        expect(minion).toBeUndefined();
-        // 验证随从进入弃牌堆
-        expect(state.core.players['1'].discard.find(c => c.uid === 'm1')).toBeDefined();
+        expect(minion).toBeDefined();
+        expect(minion?.attachedActions.some(a => a.defId === 'dino_tooth_and_claw')).toBe(false);
+        expect(state.core.players['1'].discard.some(c => c.uid === 'm1')).toBe(false);
     });
 
     it('D31: POD版简单保护 — 只保护不自毁', () => {

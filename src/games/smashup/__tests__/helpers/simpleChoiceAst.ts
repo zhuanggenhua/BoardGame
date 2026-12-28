@@ -192,11 +192,11 @@ export function extractSimpleChoiceConfig(node: ts.CallExpression): SimpleChoice
     }
 
     const unwrapped = unwrapExpression(arg5);
-    const unwrappedCallName = ts.isCallExpression(unwrapped)
+    const unwrappedCallName = unwrapped && ts.isCallExpression(unwrapped)
         ? getExpressionName(unwrapped.expression)
         : undefined;
-    const configObject = unwrappedCallName === 'buildFieldSourceTargetPromptConfig'
-        || unwrappedCallName === 'buildFieldSourceActionPromptConfig'
+    const configObject = unwrapped && ts.isCallExpression(unwrapped) && (unwrappedCallName === 'buildFieldSourceTargetPromptConfig'
+        || unwrappedCallName === 'buildFieldSourceActionPromptConfig')
         ? unwrapExpression(unwrapped.arguments[0] as ts.Expression | undefined)
         : unwrapped;
     const forcedTargetType =
@@ -210,6 +210,7 @@ export function extractSimpleChoiceConfig(node: ts.CallExpression): SimpleChoice
         return {
             sourceId: 'unknown',
             targetType: forcedTargetType,
+            hasMulti: false,
             hasTargetType: false,
             hasButtonIntent: false,
             hasGenericIntent: false,

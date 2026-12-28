@@ -620,10 +620,13 @@ export function buildValidatedMoveEvents(
     const actingPlayerId = params.sourceControllerId ?? params.sourcePlayerId;
     const targetMoai = targetBase?.minions.find(candidate =>
         candidate.defId === 'polynesian_voyagers_moai'
-        && candidate.controller !== minion.controller,
+        && candidate.controller !== actingPlayerId
+        && minion.controller === actingPlayerId
+        && !isCardSuppressed(core, candidate.uid),
     );
     const isOtherPlayerMovingMoai = minion.defId === 'polynesian_voyagers_moai'
-        && minion.controller !== actingPlayerId;
+        && minion.controller !== actingPlayerId
+        && !isCardSuppressed(core, minion.uid);
     if (targetMoai || isOtherPlayerMovingMoai) {
         return [buildAbilityFeedback(params.sourcePlayerId, 'feedback.target_protected', params.now, undefined, 'warning')];
     }

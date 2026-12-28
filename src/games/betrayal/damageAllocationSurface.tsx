@@ -3,13 +3,10 @@ import { useTranslation } from "react-i18next";
 
 import { UI_Z_INDEX } from "../../core";
 import type {
-  BetrayalPendingDamageAllocationState, BetrayalExplorerSummary, BetrayalTraitKey, BetrayalCore,
+  BetrayalPendingDamageAllocationState,
 } from "./game";
 import { BetrayalConfirmButton } from "./confirmButtonSurface";
 
-import {
-  clampTraitTrackPosition, resolveExplorerTraitTrack, resolveTraitDamageFloorPosition, resolveTraitTrackValueAtPosition,
-} from "./traitPresentation";
 
 type BetrayalDamageKind = BetrayalPendingDamageAllocationState["damageKind"];
 
@@ -26,14 +23,6 @@ export interface BetrayalDamageAllocationSurfaceProps {
   canAct: boolean;
   ready: boolean;
   onToggleBrooch: () => void;
-  adjustment?: {
-    explorer: BetrayalExplorerSummary | null;
-    phase: BetrayalCore["phase"];
-    allowed: readonly BetrayalTraitKey[];
-    chosen: readonly BetrayalTraitKey[];
-    adjust: (trait: BetrayalTraitKey, delta: -1 | 1) => void;
-    canAdd: (trait: BetrayalTraitKey) => boolean;
-  };
   onUndo?: () => void;
   onResolve: () => void;
 }
@@ -65,7 +54,6 @@ export function BetrayalDamageAllocationSurface({
   ready,
   onToggleBrooch,
   onUndo,
-  adjustment,
   onResolve,
 }: BetrayalDamageAllocationSurfaceProps) {
   const { t } = useTranslation("game-betrayal");
@@ -109,7 +97,7 @@ export function BetrayalDamageAllocationSurface({
             data-testid="betrayal-damage-allocation-amount"
             className="text-[#ffd8d1]"
           >
-            {t(adjustment?.explorer ? "study.assign" : "board.status.damageAllocationRailGuide", {
+            {t("board.status.damageAllocationRailGuide", {
               amount: allocation.amount,
               kind: damageKindLabel,
             })}
@@ -188,27 +176,6 @@ export function BetrayalDamageAllocationSurface({
             </span>
           </div>
         ) : null}
-        {canAct && adjustment?.explorer && (
-          <div className="house-wounds">
-            {adjustment.allowed.map((trait) => {
-              const explorer = adjustment.explorer!;
-              const track = resolveExplorerTraitTrack(explorer, trait);
-              const taken = adjustment.chosen.filter(value => value === trait).length;
-              const after = Math.max(resolveTraitDamageFloorPosition(track, adjustment.phase), clampTraitTrackPosition(track) - taken);
-              const value = resolveTraitTrackValueAtPosition(track, after);
-              const name = t(`board.traits.${trait}`);
-              return <div key={trait} data-lethal={after === track.skullPosition}>
-                <button type="button" disabled={!taken} aria-label={t("study.restore",{name})}
-                  onClick={() => adjustment.adjust(trait, -1)}>−</button>
-                <button type="button" disabled={!adjustment.canAdd(trait)} data-testid={"betrayal-assign-" + trait}
-                  onClick={() => adjustment.adjust(trait, 1)}>
-                  <span>{name}<span className="ms-[1em]">{taken ? "−" + taken : "+"}</span></span>
-                  <strong aria-live="polite">{explorer.traits[trait]} → {after === track.skullPosition ? t("study.dead") : value}</strong>
-                </button>
-              </div>;
-            })}
-          </div>
-        )}
         <div data-ui-role="shared-action-dock" className="flex items-center gap-4">
           {canAct && onUndo && (
             <button type="button" className="manor-rewind"

@@ -3598,7 +3598,7 @@ function postProcessSystemEvents(
     // 每个扫描器都会重放同批事件前缀。只继承前一轮的系统状态，领域状态从该批起点开始。
     const afterReturnToHand = processReturnToHandTriggers(afterDestroyMove.events, { ...ms, core: state }, pid, random, now);
     if (afterReturnToHand.matchState) ms = afterReturnToHand.matchState;
-    const afterClydeChoice = processClydeDetachChoices(afterReturnToHand.events, { ...ms, core: state }, now);
+    const afterClydeChoice = processClydeDetachChoices(afterReturnToHand.events, { ...ms, core: state }, now, random);
     if (afterClydeChoice.matchState) ms = { ...ms, sys: afterClydeChoice.matchState.sys };
     // 杩斿洖鎵嬬墝/鏀剧墝搴撳簳淇濇姢杩囨护锛堜笌 execute() 鍚庡鐞嗗榻愶級
     const afterProtectedAffect = filterProtectedAffectEvents(afterClydeChoice.events, state, pid);
@@ -4185,7 +4185,7 @@ function postProcessSystemEvents(
         if (afterDerivedDestroyMove.matchState) ms = afterDerivedDestroyMove.matchState;
         const afterDerivedReturnToHand = processReturnToHandTriggers(afterDerivedDestroyMove.events, { ...ms, core: derivedCoreBeforeEvents }, pid, random, now);
         if (afterDerivedReturnToHand.matchState) ms = afterDerivedReturnToHand.matchState;
-        const afterDerivedClydeChoice = processClydeDetachChoices(afterDerivedReturnToHand.events, { ...ms, core: derivedCoreBeforeEvents }, now);
+        const afterDerivedClydeChoice = processClydeDetachChoices(afterDerivedReturnToHand.events, { ...ms, core: derivedCoreBeforeEvents }, now, random);
         if (afterDerivedClydeChoice.matchState) ms = { ...ms, sys: afterDerivedClydeChoice.matchState.sys };
         // 杩斿洖鎵嬬墝/鏀剧墝搴撳簳淇濇姢杩囨护锛堜笌 execute() 鍚庡鐞嗗榻愶級
         const afterDerivedProtectedAffect = filterProtectedAffectEvents(afterDerivedClydeChoice.events, derivedCoreBeforeEvents, pid);

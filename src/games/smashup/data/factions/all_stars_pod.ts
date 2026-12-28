@@ -19,7 +19,7 @@ export const ALL_STARS_POD_ACTIONS: ActionCardDef[] = [
 
 export const ALL_STARS_POD_MINIONS: MinionCardDef[] = [
     { id: 'all_stars_servitor_of_cthulhu_pod', type: 'minion', name: '克苏鲁仆从', nameEn: 'Servitor of Cthulhu', faction: ALL_STARS_POD_FACTION, power: 2, abilityTags: ['talent'], count: 1, previewRef: { type: 'atlas', atlasId: ALL_STARS_POD_ATLAS, index: 10 } },
-    { id: 'all_stars_fan_pod', type: 'minion', name: '粉丝', nameEn: 'Fan', faction: ALL_STARS_POD_FACTION, power: 2, abilityTags: ['special'], count: 1, previewRef: { type: 'atlas', atlasId: ALL_STARS_POD_ATLAS, index: 11 } },
+    { id: 'all_stars_fan_pod', type: 'minion', name: '粉丝', nameEn: 'Fan', faction: ALL_STARS_POD_FACTION, power: 2, abilityTags: ['special'], activatableAbilities: [{ kind: 'special', zone: 'hand', window: 'playCards' }], count: 1, previewRef: { type: 'atlas', atlasId: ALL_STARS_POD_ATLAS, index: 11 } },
     { id: 'all_stars_sprout_pod', type: 'minion', name: '萌芽', nameEn: 'Sprout', faction: ALL_STARS_POD_FACTION, power: 2, abilityTags: ['ongoing'], count: 1, previewRef: { type: 'atlas', atlasId: ALL_STARS_POD_ATLAS, index: 12 } },
     { id: 'all_stars_ensign_pod', type: 'minion', name: '少尉', nameEn: 'Ensign', faction: ALL_STARS_POD_FACTION, power: 2, abilityTags: ['ongoing'], count: 1, previewRef: { type: 'atlas', atlasId: ALL_STARS_POD_ATLAS, index: 13 } },
     { id: 'all_stars_puck_pod', type: 'minion', name: '帕克', nameEn: 'Puck', faction: ALL_STARS_POD_FACTION, power: 3, abilityTags: ['onPlay'], count: 1, previewRef: { type: 'atlas', atlasId: ALL_STARS_POD_ATLAS, index: 14 } },

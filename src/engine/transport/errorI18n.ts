@@ -10,7 +10,7 @@ import type { i18n as I18nInstance } from 'i18next';
 export const UI_HINT_ONLY_ERRORS = new Set(['请先完成当前选择']);
 const RAW_ERROR_CODES = new Set(['pipeline_error', 'command_failed']);
 
-export function resolveCommandError(i18n: I18nInstance, error: string, gameId?: string): string {
+export function resolveCommandError(i18n: I18nInstance, error: string, gameId?: string, fallbackError?: string): string {
     if (RAW_ERROR_CODES.has(error)) {
         return error;
     }
@@ -28,6 +28,11 @@ export function resolveCommandError(i18n: I18nInstance, error: string, gameId?: 
     // 2. fallback 到通用 game namespace（引擎级错误码）
     if (i18n.exists(key, { ns: 'game' })) {
         return i18n.t(key, { ns: 'game' });
+    }
+
+    // 前端预校验的未知原因码沿用调用方指定的拒绝原因，详细错误仍原样呈现。
+    if (fallbackError && fallbackError !== error && /^[A-Za-z0-9_.-]+$/.test(error)) {
+        return resolveCommandError(i18n, fallbackError, gameId);
     }
 
     // 3. 都没有，返回原始字符串

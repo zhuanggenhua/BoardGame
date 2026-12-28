@@ -1,7 +1,7 @@
 import { test, expect } from '../framework';
 
-test.describe('SmashUp - zhongguo 廉价小饭馆基地 afterScoring 链路', () => {
-    test('计分后廉价小饭馆应让在场双方各抓 1 张牌', async ({ page, game }, testInfo) => {
+test.describe('SmashUp - zhongguo 廉价小饭馆基地清场', () => {
+    test('廉价小饭馆清场将行动洗回拥有者牌库，不额外抽牌', async ({ page, game }, testInfo) => {
         test.setTimeout(90000);
 
         await game.openTestGame('smashup');
@@ -60,7 +60,7 @@ test.describe('SmashUp - zhongguo 廉价小饭馆基地 afterScoring 链路', ()
                                     attachedActions: [],
                                 },
                             ],
-                            ongoingActions: [],
+                            ongoingActions: [{ uid: 'road', defId: 'truckers_convoy', ownerId: '1' }],
                         },
                     ],
                 },
@@ -78,27 +78,21 @@ test.describe('SmashUp - zhongguo 廉价小饭馆基地 afterScoring 链路', ()
         await expect.poll(async () => {
             const state = await game.getState();
             return {
-                p0Hand: state.core.players['0'].hand.some((card: any) => card.uid === 'p0-draw'),
-                p1Hand: state.core.players['1'].hand.some((card: any) => card.uid === 'p1-draw'),
+                deck: state.core.players['1'].deck.map((c: any) => c.uid).sort(),
+                hand: state.core.players['1'].hand.map((c: any) => c.uid),
+                discard: state.core.players['1'].discard.map((c: any) => c.uid),
                 interactionOpen: Boolean(state.sys.interaction?.current),
                 responseWindowOpen: Boolean(state.sys.responseWindow?.current),
                 triggerQueueLength: state.core.triggerQueue?.length ?? 0,
             };
         }, { timeout: 20000 }).toEqual({
-            p0Hand: true,
-            p1Hand: true,
+            deck: ['p1-draw', 'road'],
+            hand: [],
+            discard: ['p1-minion'],
             interactionOpen: false,
             responseWindowOpen: false,
             triggerQueueLength: 0,
         });
-
-        const finalState = await game.getState();
-        const entries = finalState.sys.eventStream?.entries ?? [];
-        const drawEvents = entries.filter((entry: any) => entry.event?.type === 'su:cards_drawn');
-
-        expect(drawEvents.length).toBeGreaterThanOrEqual(2);
-        expect(finalState.core.players['0'].deck.some((card: any) => card.uid === 'p0-draw')).toBe(false);
-        expect(finalState.core.players['1'].deck.some((card: any) => card.uid === 'p1-draw')).toBe(false);
 
         await game.screenshot('zhongguo-greasy-spoon-final-state', testInfo);
     });

@@ -23,9 +23,9 @@ vec3 relic(vec2 p){
   vec3 h=ray*dot(n,center)/dot(n,ray)-center;
   vec2 q=vec2(dot(h,right),h.y);
   float r=length(q),a=atan(q.y,q.x), rough=stone(q*420.);
-  vec2 uv=q/(2.28*aspect)+vec2(.514,.415+.075*far);
+  vec2 uv=q/(2.28*aspect)+vec2(.402,.36+.07*far);
   vec3 memory=texture(art,uv).rgb;
-  float blaze=glow(uv,.514,.415,8.)*(.14+.07*sin(s*2.));
+  float blaze=glow(uv,.402,.317,8.)*(.14+.07*sin(s*2.));
   memory+=fire*(blaze+.09*stone(uv*19.+vec2(.29*s,0.))*max(0.,uv.y-.5));
   if(r<1.)return memory*(.68+.32*smoothstep(.0,1.65,s));
   if(r>1.18)return vec3(.018,.021,.035)+.16*fire*exp(-8.*(r-1.18));
@@ -39,7 +39,7 @@ vec3 door(vec2 p,vec3 inside){
   float open=.016+1.14*pow(smoothstep(.08,3.88,s),1.65);
   vec2 q=vec2(abs(p.x)-open,p.y);
   if(q.x<0.)return inside*(.42+.58*smoothstep(0.,.17,-q.x))+fire*.38*exp(q.x*50.);
-  float grit=stone(q*410.)*.26+stone(q*71.)*.23+stone(q*14.)*.35+stone(q*3.)*.16;
+  float grit=.35+stone(q*14.)*.18+stone(q*3.)*.12;
   float bevel=1.-smoothstep(.008,.055,q.x);
   float light=exp(-3.*length(q-vec2(.02,.25*sin(s))));
   float trim=ring(q.x,.074,.004)+ring(q.x,.22,.004);
@@ -59,31 +59,37 @@ void main(){
     float hit=scene==4?exp(-s*4.):smoothstep(4.15,4.29,s)*exp(-max(0.,s-4.3)*3.);
     vec2 shake=hit*.019*vec2(sin(66.*s),cos(42.*s));
     vec2 uv;
-    if(scene==0)uv=.5+p/aspect*(.993-.06*s)+vec2(.017,.016)*s/6.;
-    else if(scene==1)uv=.5+p/aspect*(.97-.062*s)+vec2(.01,.03)*s/6.;
-    else if(scene==3)uv=vec2(.51,mix(.495,.24,smoothstep(0.,5.4,s)))+p/aspect*(.64-.042*s)+shake;
-    else uv=vec2(.5+.146*(1.-exp(-s*2.)),.49-.052*s/5.)+p/aspect*(.97-.27*(1.-exp(-2.5*s))-.025*s)+shake;
+    if(scene==0)uv=.5+p/aspect*(.993-.039*s)+vec2(.005,-.025)*s/6.;
+    else if(scene==1)uv=.5+p/aspect*(.97-.041*s)-vec2(0.,.019)*s;
+    else if(scene==3)uv=vec2(.5,.5-.019*s)+p/aspect*(.98-.037*s)+shake;
+    else uv=vec2(.5+.098*(1.-exp(-s*2.)),.5-.016*s)+p/aspect*(.95-.155*(1.-exp(-2.5*s))-.009*s)+shake;
     c=texture(art,uv).rgb;
     if(scene==0){
       float beam=exp(-10.*abs(uv.x-.18-.49*uv.y-.04*sin(s)));
       c+=vec3(.25,.44,.68)*beam*(.32-.23*uv.y);
-      c+=fire*lantern()*(.47*glow(uv,.475,.596,19.)+.65*smoothstep(1.8,5.5,s)*exp(-124.*abs(uv.x-.522)-4.*abs(uv.y-.465)));
+      c+=fire*lantern()*(.47*glow(uv,.517,.58,19.)+.65*smoothstep(1.8,5.5,s)*exp(-124.*abs(uv.x-.505)-4.*abs(uv.y-.28)));
       c*=.57+.35*smoothstep(0.,2.,s);
       c+=fire*smoothstep(4.79,5.6,s)*exp(-2.8*length(p));
     }else if(scene==1){
-      c+=fire*.57*lantern()*glow(uv,.746,.665,13.);
-      c+=vec3(.29,.87,.82)*smoothstep(3.5,5.59,s)*glow(uv,.51,.53,8.);
+      c+=fire*.57*lantern()*(glow(uv,.157,.536,13.)+glow(uv,.846,.536,13.));
+      c+=vec3(.29,.87,.82)*smoothstep(3.5,5.59,s)*glow(uv,.5,.385,8.);
       c=door(p,c);
     }else if(scene==3){
       float awake=smoothstep(1.7,3.8,s);
       c*=mix(vec3(.58,.49,.45),vec3(.99,.94,.87),awake);
-      float crack=abs(uv.x-.51-.042*(stone(vec2(uv.y*20.,4.))-.5)-.016*(stone(vec2(uv.y*80.,1.))-.5));
-      c+=fire*smoothstep(.51-uv.y,.545-uv.y,s*.108)*exp(-490.*crack)*(.69+.3*lantern());
-      c+=fire*(awake*lantern()+hit)*(glow(uv,.476,.158,46.)+glow(uv,.535,.158,46.))*2.8;
+      float crack=abs(uv.x-.50-.042*(stone(vec2(uv.y*20.,4.))-.5)-.016*(stone(vec2(uv.y*80.,1.))-.5));
+      c+=fire*smoothstep(1.-uv.y,1.04-uv.y,s*.19)*exp(-490.*crack)*(.69+.3*lantern());
+      // Twin apertures open from the sculpted lids at the beat of the oath.
+      vec2 eye=vec2(abs(uv.x-.499)-.137,uv.y-.37);
+      float lid=max(0.,1.-pow(abs(eye.x)/.083,2.));
+      float lift=smoothstep(3.93,4.32,s);
+      float edge=abs(eye.y+.012*lift+.009*sin(eye.x*48.));
+      float slit=lid*(.004+.032*lift);
+      c+=fire*awake*(.4+lift)*(exp(-edge*43.)*lid+1.6*(1.-smoothstep(slit,slit+.004,edge))*smoothstep(0.,.16,lid));
       c+=.43*fire*hit;
       c*=1.-smoothstep(5.55,5.95,s);
     }else{
-      c+=fire*(hit+.55*lantern()*(glow(uv,.765,.307,29.)+glow(uv,.858,.37,29.)));
+      c+=fire*(hit+.55*lantern()*(glow(uv,.613,.294,29.)+glow(uv,.714,.262,29.)));
       c*=1.-smoothstep(3.52,4.97,s);
     }
   }

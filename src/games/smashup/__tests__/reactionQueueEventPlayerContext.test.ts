@@ -862,7 +862,7 @@ describe('reaction queue: preserves event player context', () => {
             event.type === SU_EVENTS.CARDS_DRAWN
             && (event as any).payload?.playerId === '0'
             && (event as any).payload?.cardUids?.includes('warrior-draw-a')
-            && (event as any).payload?.cardUids?.includes('warrior-draw-b')
+            && (event as any).payload?.cardUids?.length === 1
         )).toBe(true);
         expect(resolved?.events.some(event =>
             event.type === SU_EVENTS.CARDS_DRAWN
@@ -1001,7 +1001,7 @@ describe('reaction queue: preserves event player context', () => {
             event.type === SU_EVENTS.CARDS_DRAWN
             && (event as any).payload?.playerId === '0'
             && (event as any).payload?.cardUids?.includes('warrior-pod-draw-a')
-            && (event as any).payload?.cardUids?.includes('warrior-pod-draw-b')
+            && (event as any).payload?.cardUids?.length === 1
         )).toBe(true);
         expect(resolved?.events.some(event =>
             event.type === SU_EVENTS.CARDS_DRAWN

@@ -85,7 +85,7 @@ import type { AbilityContext } from './abilityRegistry';
 import { getActiveBaseAbilitySources, triggerActiveBaseAbilities } from './baseAbilities';
 import { collectExtendedBaseAbilityTriggers } from './baseAbilityQueue';
 import { actionInteractionIds, markActionEffectResult, markActionTriggerQueue, readActionAffectedMinion, readActionEffectOrigin, readActionResolutionOrigin } from './actionEffectProvenance';
-import { fireTriggers, collectTriggers } from './ongoingEffects';
+import { fireTriggers, collectTriggers, isBaseAbilitySuppressed } from './ongoingEffects';
 import { getEffectivePower } from './ongoingModifiers';
 import { maybeResolveReactionQueue } from './reactionQueue';
 import { applyTriggerQueueFactEvent } from './triggerQueueFacts';
@@ -373,7 +373,7 @@ export function execute(
     if (afterReturnToHand.matchState) {
         state.sys = afterReturnToHand.matchState.sys;
     }
-    const afterClydeChoice = processClydeDetachChoices(afterReturnToHand.events, state, now);
+    const afterClydeChoice = processClydeDetachChoices(afterReturnToHand.events, state, now, random);
     if (afterClydeChoice.matchState) {
         state.sys = afterClydeChoice.matchState.sys;
     }
@@ -971,6 +971,7 @@ function executeCommand(
         case SU_COMMANDS.ACTIVATE_SPECIAL: {
             const {
                 minionUid: spUid,
+                ongoingCardUid: spOngoingUid,
                 titanUid: spTitanUid,
                 discardCardUid: spDiscardUid,
                 handCardUid: spHandUid,
@@ -1079,18 +1080,20 @@ function executeCommand(
                 }
                 return { events: result.events };
             }
-            const spMinion = spBase?.minions.find(m => m.uid === spUid);
-            if (!spMinion) return { events: [] };
+            const specialSource = spOngoingUid
+                ? spBase?.ongoingActions.find(action => action.uid === spOngoingUid)
+                : spBase?.minions.find(m => m.uid === spUid);
+            if (!specialSource) return { events: [] };
 
-            const executor = resolveSpecial(spMinion.defId);
+            const executor = resolveSpecial(specialSource.defId);
             if (!executor) return { events: [] };
 
             const ctx: AbilityContext = {
                 state: core,
                 matchState: state,
                 playerId: command.playerId,
-                cardUid: spMinion.uid,
-                defId: spMinion.defId,
+                cardUid: specialSource.uid,
+                defId: specialSource.defId,
                 baseIndex: spIdx,
                 targetBaseIndex: spTargetBaseIndex,
                 targetMinionUid: spTargetMinionUid,
@@ -1268,15 +1271,39 @@ function findClydeDetachChoiceContext(
     return undefined;
 }
 
+// 只处理真正离开基地且将进弃牌堆的行动。转移时的临时拆卸不参与替代。
+function prepareBaseActionShuffle(core: SmashUpCore, event: SmashUpEvent, random: RandomFn, transfers: Set<string>): SmashUpEvent {
+    if (event.type !== SU_EVENTS.BASE_CLEARED && event.type !== SU_EVENTS.ONGOING_DETACHED) return event;
+    if (event.payload.baseActionDeckOrders) return event;
+    const detached = event.type === SU_EVENTS.ONGOING_DETACHED ? event.payload : undefined;
+    if (detached && (detached.destination === 'hand' || detached.isDestruction === false || transfers.has(detached.cardUid))) return event;
+    const index = event.type === SU_EVENTS.BASE_CLEARED ? event.payload.baseIndex
+        : core.bases.findIndex(b => b.ongoingActions.some(a => a.uid === event.payload.cardUid));
+    const base = core.bases[index];
+    if (base?.defId !== 'base_the_greasy_spoon' || isBaseAbilitySuppressed(core, index)) return event;
+    const orders: Record<string, string[]> = {};
+    for (const action of base.ongoingActions) {
+        if (detached && detached.cardUid !== action.uid) continue;
+        const owner = core.players[action.ownerId];
+        if (!owner) continue;
+        (orders[action.ownerId] ??= owner.deck.map(c => c.uid)).push(action.uid);
+    }
+    if (!Object.keys(orders).length) return event;
+    for (const id of Object.keys(orders)) orders[id] = random.shuffle(orders[id]);
+    return { ...event, payload: { ...event.payload, baseActionDeckOrders: orders } } as SmashUpEvent;
+}
+
 export function processClydeDetachChoices(
     events: SmashUpEvent[],
     state: MatchState<SmashUpCore>,
     now: number,
+    random?: RandomFn,
 ): PostProcessResult {
     let matchState = state;
     const result: SmashUpEvent[] = [];
-
-    for (const event of events) {
+    const transfers = new Set(events.flatMap(e => e.type === SU_EVENTS.ONGOING_ATTACHED ? [e.payload.cardUid] : []));
+    for (const original of events) {
+        const event = random ? prepareBaseActionShuffle(matchState.core, original, random, transfers) : original;
         if (event.type !== SU_EVENTS.ONGOING_DETACHED) {
             result.push(event);
             const advancedCore = applyPostProcessPrefixEvent(matchState.core, event);
@@ -1360,7 +1387,8 @@ function buildAffectRecordEventKey(event: SmashUpEvent, record: AffectRecord, re
         record.baseIndex ?? 'none',
         record.affectType,
         record.sourcePlayerId ?? 'unknown',
-        record.sourceCardUid ?? 'none',
+        // 同一时间戳下，同名战术的不同打出实例也要各结算一次。
+        readActionEffectOrigin(event)?.instanceId ?? record.sourceCardUid ?? 'none',
         record.sourceDefId ?? 'none',
         record.reason ?? 'none',
         recordIndex,
@@ -2691,9 +2719,12 @@ export function processAffectTriggers(
                 }
             }
 
-            const queued = collectTriggers(coreBeforeAffect, 'onMinionAffected', {
-                state: coreBeforeAffect,
-                matchState: stateBeforeAffect,
+            // 控制权交接后，随从自身的响应由新控制者处理。替代效果与原目标归属仍取事件前快照。
+            const triggerCore = event.type === SU_EVENTS.MINION_CONTROL_CHANGED
+                ? applyPostProcessPrefixEvent(coreBeforeAffect, event) : coreBeforeAffect;
+            const queued = collectTriggers(triggerCore, 'onMinionAffected', {
+                state: triggerCore,
+                matchState: triggerCore === coreBeforeAffect ? stateBeforeAffect : { ...stateBeforeAffect, core: triggerCore },
                 playerId: record.sourcePlayerId ?? playerId,
                 baseIndex: record.baseIndex,
                 frameId,

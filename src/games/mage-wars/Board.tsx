@@ -47,6 +47,8 @@ import { useGameMode } from '../../contexts/GameModeContext';
 import { HiddenEnchantmentControls } from './ui/HiddenEnchantmentControls';
 import { mageWarsKeywordExplanations } from './ui/keywordExplanations';
 import { useToast } from '../../contexts/ToastContext';
+import { dispatchEngineNotification } from '../../engine/notifications';
+import { resolveCommandError } from '../../engine/transport/errorI18n';
 import { UndoProvider } from '../../contexts/UndoContext';
 import { useTutorial, useTutorialBridge } from '../../contexts/TutorialContext';
 import { getMageWarsTutorialOutcomeKey } from './ui/tutorialOutcome';
@@ -4286,31 +4288,24 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         : undefined;
     const showDeniedActionToast = useCallback((reason?: string, fallbackReason = 'actionUnavailable', context?: ReturnType<typeof getObjectSpellFailureContext>) => {
         const normalizedReason = reason && reason.trim() ? reason.trim() : fallbackReason;
-        const isReasonKey = /^[A-Za-z0-9_.-]+$/.test(normalizedReason);
-        const primaryKey = `error.${normalizedReason}`;
-        const fallbackKey = `error.${fallbackReason}`;
-        const message = isReasonKey
-            ? (i18n?.isInitialized
-                ? (typeof i18n.exists === 'function' && !i18n.exists(primaryKey, { ns: 'game-mage-wars' })
-                    ? t(fallbackKey)
-                    : t(primaryKey))
-                : typeof i18n?.exists !== 'function'
-                    ? t(primaryKey, { defaultValue: t(fallbackKey) })
-                    : t(primaryKey))
-            : normalizedReason;
-        toast.warning(context ? t('error.objectSpellRestriction', { ...context, reason: message }) : message, undefined, {
-            ...(context ? { ttlMs: 12000 } : {}),
-            dedupeKey: `mage-wars.denied.${isReasonKey ? normalizedReason : fallbackReason}.${context?.sourceName ?? ''}.${context?.spellName ?? ''}`,
+        const message = context ? t('error.objectSpellRestriction', {
+            ...context,
+            reason: resolveCommandError(i18n, normalizedReason, 'mage-wars', fallbackReason),
+        }) : normalizedReason;
+        dispatchEngineNotification({
+            gameId: 'mage-wars',
+            error: message,
+            fallbackError: fallbackReason,
+            ttlMs: context ? 12000 : undefined,
         });
-    }, [i18n, t, toast]);
+    }, [i18n, t]);
     const showInvalidSpellTargetToast = useCallback(() => {
         showDeniedActionToast('invalidSpellTarget');
     }, [showDeniedActionToast]);
     const showPreparedSpellDenied = (reason?: string) => {
+        showDeniedActionToast(reason);
         if (reason === 'magePreparedInDeployment' && !boardTutorialActive) {
             setDeploymentNoticeCount((count) => count + 1);
-        } else {
-            showDeniedActionToast(reason);
         }
     };
     const readDeniedReasonFromTargets = useCallback((

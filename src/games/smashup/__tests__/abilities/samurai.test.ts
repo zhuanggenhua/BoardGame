@@ -232,7 +232,7 @@ describe('Samurai abilities', () => {
         expect(resolved.finalState.core.bases[0].minions.find(m => m.uid === 'ronin-pod-1')?.powerCounters).toBe(2);
     });
 
-    it('samurai_way_of_the_warrior 在阶段 3 弃置时仍会基于 LKI 结算抽 2', () => {
+    it('samurai_way_of_the_warrior 在阶段 3 弃置时仍会基于 LKI 结算抽 1', () => {
         const core = makeState({
             turnOrder: ['0', '1', '2'],
             currentPlayerIndex: 0,
@@ -282,7 +282,7 @@ describe('Samurai abilities', () => {
         const drawEvent = resolved!.events.find(event => event.type === SU_EVENTS.CARDS_DRAWN) as any;
         expect(drawEvent).toBeDefined();
         expect(drawEvent.payload.playerId).toBe('0');
-        expect(drawEvent.payload.count).toBe(2);
+        expect(drawEvent.payload.count).toBe(1);
     });
 
     it('samurai_yokai_attack 会消灭己方一个随从并给予额外随从与行动额度', () => {
@@ -863,9 +863,9 @@ describe('Samurai abilities', () => {
         const target = play.finalState.core.bases[0].minions.find(minion => minion.uid === 'ally-1');
         expect(target?.tempPowerModifier).toBe(3);
 
-        const result = fireTriggers(play.finalState.core, 'onMinionDestroyed', {
-            state: play.finalState.core,
-            matchState: play.finalState,
+        const trigger = (core: typeof play.finalState.core) => fireTriggers(core, 'onMinionDestroyed', {
+            state: core,
+            matchState: { ...play.finalState, core },
             playerId: '0',
             baseIndex: 0,
             triggerMinion: target,
@@ -876,6 +876,9 @@ describe('Samurai abilities', () => {
             random: defaultTestRandom,
             now: 1004,
         });
+        const result = trigger(play.finalState.core);
+        const nextTurn = trigger({ ...play.finalState.core, turnNumber: (play.finalState.core.turnNumber ?? 0) + 1, currentPlayerIndex: 1 });
+        expect(nextTurn.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN)).toBe(false);
 
         expect(result.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN)).toBe(true);
     });

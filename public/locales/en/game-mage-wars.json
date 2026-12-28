@@ -408,7 +408,7 @@
     "unsupportedCommand": "This command is not in the foundation implementation scope yet.",
     "actionUnavailable": "You cannot do that right now.",
     "wrongPhase": "You cannot do that during the current phase.",
-    "magePreparedInDeployment": "End Deployment, then cast your Mage's spell during an action phase.",
+    "magePreparedInDeployment": "Your Mage casts its own prepared spells without a Lair. Normally, cast creatures during the Mage's action in the Creature Action phase. Cast other spells at their permitted times after Deployment.",
     "tutorialBlocked": "The tutorial step does not allow that action yet. Follow the current prompt first.",
     "tooManyPreparedSpellCopies": "No more copies of this card are available in your spellbook.",
     "invalidSpellTarget": "That target cannot receive the selected spell.",

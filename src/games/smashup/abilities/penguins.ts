@@ -280,15 +280,22 @@ function queueChoiceFromBase<T>(
 }
 
 function surfingPenguin(ctx: AbilityContext): AbilityResult {
+    const targets = buildMinionTargetOptions(
+        (ctx.state.bases[ctx.baseIndex]?.minions ?? []).map(({ uid, defId }) => ({
+            uid, defId, baseIndex: ctx.baseIndex, label: cardName(defId),
+        })),
+        { state: ctx.state, sourcePlayerId: ctx.playerId, sourceDefId: 'penguins_surfing_penguin', effectType: 'move' },
+    );
+    if (!targets.length || ctx.state.bases.length < 2) return { events: [] };
     const options = [
-        createSkipOption('不移动伙伴', 'ui.penguins_surfing_penguin_skip_move_option'),
-        ...ownMinionTargetOptions(ctx.state, ctx.playerId, ctx.baseIndex),
+        createSkipOption(),
+        ...targets,
     ];
     return queueChoice<MinionChoice>(
         ctx.matchState,
         ctx.playerId,
         `penguins_surfing_penguin_${ctx.cardUid}_${ctx.now}`,
-        '冲浪企鹅：选择要移动的你的伙伴',
+        '冲浪企鹅：选择这里要移动的随从',
         options,
         {
             sourceId: 'penguins_surfing_penguin',

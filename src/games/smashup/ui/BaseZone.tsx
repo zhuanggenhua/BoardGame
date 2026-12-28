@@ -1721,9 +1721,10 @@ const MinionCard: React.FC<{
     const bottomOverlayDefId = getMinionBottomOverlayDefId(minion);
     const fullyExpandedSelectionStackOffset = Number((-(layout.minionCardWidth / CARD_ASPECT_RATIO) * 0.2).toFixed(4));
     const selectionStackOffset = Number(((layout.minionStackOffset + fullyExpandedSelectionStackOffset) / 2).toFixed(4));
+    const isSelectableMinion = isSelectionContext && !isDimmed;
     const stackStyle = {
         marginTop: index === 0 ? 0 : layoutInlineSize(isMinionSelectMode ? selectionStackOffset : layout.minionStackOffset, layout),
-        zIndex: isMinionSelectMode ? 100 + index : index + 1,
+        zIndex: isSelectableMinion ? 200 + index : isMinionSelectMode ? 100 + index : index + 1,
         width: layoutInlineSize(layout.minionCardWidth, layout),
         height: layoutCardHeight(layout.minionCardWidth, layout),
         aspectRatio: `${CARD_ASPECT_RATIO} / 1`,
@@ -1748,7 +1749,7 @@ const MinionCard: React.FC<{
         },
     });
 
-    const isSelectableMinion = isSelectionContext && !isDimmed;
+
 
     const handleSelectCapture = useCallback((e: React.MouseEvent) => {
         if (!isSelectableMinion || !onMinionSelect) return;
@@ -1816,7 +1817,7 @@ const MinionCard: React.FC<{
         showUsedMinionState;
     const hostAccessoryChromeClass = getAccessoryChromeClass(hostAccentHighlightActive, 'border border-white shadow-md');
     const hostPowerCounterSurfaceClass = getAccessorySurfaceClass(hostAccentHighlightActive, 'bg-amber-400', 'bg-gradient-to-br from-amber-300 to-amber-500');
-    const minionContainerClassName = `relative aspect-[0.714] group ${isAttachedOverlayVisible ? '!z-[1300]' : 'hover:!z-[999]'} ${
+    const minionContainerClassName = `relative aspect-[0.714] group ${isDimmed ? '' : isAttachedOverlayVisible ? '!z-[1300]' : 'hover:!z-[999]'} ${
         isSelectableMinion
             ? 'cursor-pointer -translate-y-[0.16vw] scale-[1.04]'
             : isSelectionContext

@@ -408,7 +408,7 @@
     "unsupportedCommand": "当前命令尚未进入基础流程实现范围。",
     "actionUnavailable": "现在不能执行这个操作。",
     "wrongPhase": "当前阶段不能执行这个操作。",
-    "magePreparedInDeployment": "先结束部署，再在行动阶段施放法师法术。",
+    "magePreparedInDeployment": "法师准备的牌由法师自己施放，无需巢穴。生物通常在生物行动阶段召唤，其他法术请在结束部署后的对应施法时机使用。",
     "tutorialBlocked": "教程当前步骤不允许这个操作，请先按提示完成当前步骤。",
     "tooManyPreparedSpellCopies": "法术书里没有更多这张牌了。",
     "invalidSpellTarget": "这个目标不能承接当前法术。",

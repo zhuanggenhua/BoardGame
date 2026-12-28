@@ -166,7 +166,7 @@ describe('Kaiju 代表性玩法行为', () => {
         expect(getPlayerEffectivePowerOnBase(nextTurn, nextTurn.bases[0], 0, '0')).toBe(4);
     });
 
-    it('The Folly of Men 阻止其他玩家跨派系行动摧毁己方随从，但不阻止非行动摧毁', () => {
+    it('The Folly of Men 阻止其他玩家行动和非行动卡摧毁己方随从', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0'),
@@ -196,7 +196,7 @@ describe('Kaiju 代表性玩法行为', () => {
         };
 
         expect(filterProtectedDestroyEvents([actionDestroy], core, '1')).toHaveLength(0);
-        expect(filterProtectedDestroyEvents([nonActionDestroy], core, '1')).toEqual([nonActionDestroy]);
+        expect(filterProtectedDestroyEvents([nonActionDestroy], core, '1')).toHaveLength(0);
     });
 
     it('Radioactive Breath 可选消灭任意数量不由你控制的力量 2 或以下随从，并持续给你在这里 +3 总力量', () => {

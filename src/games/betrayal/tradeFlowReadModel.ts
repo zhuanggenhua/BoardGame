@@ -269,7 +269,7 @@ export function resolveBetrayalTradeFlowReadModel({
           player: pendingTradeTargetName,
         })
     : tradeSelectionReady
-      ? instructionText
+      ? t("board.status.tradeBannerReady")
       : t(!selectedTradeTargetName && !dogTradeFlowActive
           ? "board.status.actionCueTradeTarget"
           : "board.status.tradeBannerDraft");

@@ -6,14 +6,7 @@ export function shouldRedirectDestroyedMinionToDeckBottom(
 ): boolean {
     const { fromBaseIndex } = event.payload;
     const base = core.bases[fromBaseIndex];
-    const destroyedAtBaseThisTurnCount = (core.turnDestroyedMinions ?? [])
-        .filter(record => record.baseIndex === fromBaseIndex)
-        .length;
-
-    return (
-        base?.defId === 'base_temple_of_goju_pod'
-        || (base?.defId === 'base_tar_pits' && destroyedAtBaseThisTurnCount === 0)
-    );
+    return base?.defId === 'base_temple_of_goju_pod' || base?.defId === 'base_tar_pits';
 }
 
 export function doesDestroyedMinionEnterOwnerDiscard(

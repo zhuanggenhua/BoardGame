@@ -365,7 +365,7 @@ function createRobotHoverbotContext(ctx: AbilityContext): RobotHoverbotContext {
     };
 }
 
-const robotHoverbotBasePromptProgram = createPromptProgram<RobotHoverbotBaseContext>({
+export const robotHoverbotBasePromptProgram = createPromptProgram<RobotHoverbotBaseContext>({
     sourceId: 'robot_hoverbot_base',
     buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
         `robot_hoverbot_base_${context.now}`,

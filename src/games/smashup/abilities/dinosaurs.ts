@@ -18,7 +18,8 @@ import {
     buildValidatedDestroyEvents,
 } from '../domain/abilityHelpers';
 import { buildOngoingDetachedEvent } from '../domain/ongoingDetach';
-import type { SmashUpEvent, SmashUpCore, OngoingDetachedEvent, MinionDestroyedEvent, MinionReturnedEvent, CardToDeckBottomEvent } from '../domain/types';
+import { buildAffectRecords } from '../domain/affect';
+import type { SmashUpEvent, SmashUpCore, OngoingDetachedEvent } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
 import { getCardDef, getBaseDef } from '../data/cards';
 import type { MinionCardDef } from '../domain/types';
@@ -964,51 +965,10 @@ const dinoRampageProgram = createBranchProgram<
 // 升级 (ongoing) - 已通过 ongoingModifiers 系统实现 +2 力量修正
 
 function dinoToothAndClawInterceptor(state: SmashUpCore, event: SmashUpEvent): SmashUpEvent | SmashUpEvent[] | null | undefined {
-    let targetUid: string | undefined;
-    let fromBaseIndex: number | undefined;
-    let sourcePlayerId: string | undefined;
-
-    if (event.type === SU_EVENTS.MINION_DESTROYED) {
-        const payload = (event as MinionDestroyedEvent).payload;
-        targetUid = payload.minionUid;
-        fromBaseIndex = payload.fromBaseIndex;
-        sourcePlayerId = payload.destroyerId;
-    } else if (event.type === SU_EVENTS.MINION_RETURNED) {
-        const payload = (event as MinionReturnedEvent).payload;
-        targetUid = payload.minionUid;
-        fromBaseIndex = payload.fromBaseIndex;
-        sourcePlayerId = payload.sourcePlayerId;
-    } else if (event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM) {
-        const payload = (event as CardToDeckBottomEvent).payload;
-        // CARD_TO_DECK_BOTTOM 的 cardUid 可能是随从
-        targetUid = payload.cardUid;
-        sourcePlayerId = payload.sourcePlayerId ?? payload.ownerId;
-        // 需要在所有基地中查找该随从
-        for (let i = 0; i < state.bases.length; i++) {
-            if (state.bases[i].minions.some(m => m.uid === targetUid)) {
-                fromBaseIndex = i;
-                break;
-            }
-        }
-    } else {
-        return undefined;
-    }
-
-    if (targetUid === undefined || fromBaseIndex === undefined) {
-        return undefined;
-    }
-    const base = state.bases[fromBaseIndex];
-    if (!base) {
-        return undefined;
-    }
-    const target = base.minions.find(m => m.uid === targetUid);
-    if (!target) {
-        return undefined;
-    }
-    const toothCard = target.attachedActions.find(a =>
-        a.defId === 'dino_tooth_and_claw'
-        && (sourcePlayerId === undefined || (((a.metadata?.sourceControllerId as string | undefined) ?? a.ownerId) !== sourcePlayerId))
-    );
+    // 直接附着/脱离是卡牌的放置和移除。能力产生的影响沿用领域的随从目标识别。
+    if (event.type === SU_EVENTS.ONGOING_ATTACHED || event.type === SU_EVENTS.ONGOING_DETACHED) return undefined;
+    const affected = buildAffectRecords(state, event).find(record => record.countsForOnMinionAffected);
+    const toothCard = affected?.triggerMinion?.attachedActions.find(a => a.defId === 'dino_tooth_and_claw');
     if (!toothCard) {
         return undefined;
     }
@@ -1023,7 +983,7 @@ function dinoToothAndClawInterceptor(state: SmashUpCore, event: SmashUpEvent): S
     return [detachEvt]; // 替换原事件为自毁事件，随从存活
 }
 
-/** 全副武装(原版) 保护检查：附着了此卡的随从不受其他玩家影响（affect 类型，触发拦截自毁） */
+/** 全副武装原版的对手选目标检查。已经进入结算的能力另由拦截器处理，不区分来源玩家。 */
 function dinoToothAndClawChecker(ctx: ProtectionCheckContext): boolean {
     return ctx.targetMinion.attachedActions.some(a =>
         a.defId === 'dino_tooth_and_claw'

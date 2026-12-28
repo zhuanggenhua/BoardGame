@@ -23,7 +23,7 @@ export type PromptSite = {
 const field = (node: ts.ObjectLiteralElementLike) =>
     node.name && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) ? node.name.text : undefined;
 
-function getOptionSource(expr: ts.Expression | undefined, call: ts.CallExpression, file: ts.SourceFile) {
+function getOptionSource(expr: ts.Expression | undefined, call: ts.CallExpression, file: ts.SourceFile): string {
     if (!expr) return '';
     // 只跟进当前文件的直接选项工厂。读取返回值，不把函数内其它提示的按钮算进来。
     if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)) {
@@ -43,7 +43,9 @@ function getOptionSource(expr: ts.Expression | undefined, call: ts.CallExpressio
     }
     const changes = scope.statements.filter(s => s.pos >= declaration.end && s.end <= call.getStart(file)
         && s.getText(file).includes(expr.text));
-    return [declaration.initializer?.getText(file), ...changes.map(s => s.getText(file))].join(' ');
+    const init = declaration.initializer;
+    const initial = init && ts.isCallExpression(init) ? getOptionSource(init, call, file) : init?.getText(file);
+    return [initial, ...changes.map(s => s.getText(file))].join(' ');
 }
 
 function getProgram(node: ts.Node, constants: Map<string, string>) {
@@ -116,12 +118,17 @@ export function readPromptSites(file: ts.SourceFile, constants: Map<string, stri
                 }
                 continue;
             }
-            const passed = arg && ts.isObjectLiteralExpression(arg) ? arg.properties.find(p => field(p) === 'targetType') : undefined;
-            const target = template.target ?? extractStringLiteral(passed && ts.isPropertyAssignment(passed)
-                ? passed.initializer : argument(call, 'targetType'), constants) ?? undefined;
-            const options = argument(call, 'options') ?? argument(call, 'targets');
-            const extra = argument(call, 'config');
-            const config = template.config.filter(c => c !== '...config');
+            // 既支持位置参数，也保留 { sourceId, options, config } 调用点的实际约束。
+            const property = (name: string) => {
+                if (param === ref || !arg || !ts.isObjectLiteralExpression(arg)) return;
+                const prop = arg.properties.find(p => field(p) === name);
+                if (prop && ts.isPropertyAssignment(prop)) return prop.initializer;
+                if (prop && ts.isShorthandPropertyAssignment(prop)) return prop.name;
+            };
+            const target = template.target ?? extractStringLiteral(property('targetType') ?? argument(call, 'targetType'), constants) ?? undefined;
+            const options = property('options') ?? property('targets') ?? argument(call, 'options') ?? argument(call, 'targets');
+            const extra = property('config') ?? argument(call, 'config');
+            const config = template.config.filter(c => c !== '...config' && c !== '...' + param.text + '.config');
             if (extra && ts.isObjectLiteralExpression(extra)) config.push(...extra.properties.map(p => p.getText(file)));
             // 同一工厂可以用开关决定候选或后续步骤，不能只按工厂正文合并。
             owner.parameters.forEach((p, i) => {
@@ -130,7 +137,8 @@ export function readPromptSites(file: ts.SourceFile, constants: Map<string, stri
                 const value = call.arguments[i] ?? p.initializer;
                 if (value) config.push('argument.' + name + '=' + value.getText(file));
             });
-            result.push({ ...template, source: id, target, config, location: locations(call),
+            const actor = property('playerId')?.getText(file) ?? template.actor;
+            result.push({ ...template, source: id, target, actor, config, location: locations(call),
                 options: options ? getOptionSource(options, call, file) : template.options,
                 dynamic: !target || !template.actor || !!extra && !ts.isObjectLiteralExpression(extra) });
         }
@@ -363,6 +371,7 @@ function surfaceKey(site: PromptSite) {
     const cards = /displayMode\s*:\s*['"]card/.test(options);
     const display = buttons && cards ? 'mixed' : buttons ? 'buttons' : cards ? 'cards' : 'inferred';
     const intent = site.target === 'generic' ? fields.match(/genericIntent\s*:\s*['"]([^'"]+)/)?.[1]
+        ?? fields.match(/genericIntent\s*:\s*[\w.]+\?\.genericIntent\s*\?\?\s*['"]([^'"]+)/)?.[1]
         : site.target === 'button' ? fields.match(/buttonIntent\s*:\s*['"]([^'"]+)/)?.[1] : undefined;
     return JSON.stringify(['prompt', site.target, getPromptVariant(site.source), selection, control, display, intent ?? '',
         /\bdisplayCard\s*:/.test(fields)]);

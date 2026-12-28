@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -113,6 +114,17 @@ export function BetrayalInventoryCardSurface({
   const isUnavailableThisTurn = !isUsedThisTurn && !isAvailableThisTurn;
   const tone = resolveInventoryFaceTone(item.kind);
   const frontVisual = resolvePossessionAtlasVisual(item);
+  const [reading, setReading] = React.useState<React.CSSProperties>();
+  const inspectFront = (element: HTMLElement) => {
+    if (!isCompact || !frontVisual) return;
+    const rect = element.getBoundingClientRect();
+    const width = Math.min(260, window.innerHeight * .34, window.innerWidth * .4);
+    setReading({
+      width, aspectRatio: BETRAYAL_POSSESSION_CARD_SHELL_ASPECT_RATIO,
+      left: Math.min(window.innerWidth - width - 12, Math.max(12, rect.left)),
+      bottom: Math.max(12, window.innerHeight - rect.top + 10),
+    });
+  };
   const backAsset = resolveInventoryCardBackAsset(item, deckAssets);
   const accentAsset = resolveInventoryCardAccentAsset(item, traitAssets);
   const rulesSummary = resolveInventoryRulesSummary(item, t);
@@ -166,7 +178,18 @@ export function BetrayalInventoryCardSurface({
     <div
       className={`group relative isolate ${isCompact ? "shrink-0" : "w-full"}`}
       style={{ ...cardWidthStyle, ...compactStackStyle }}
+      onPointerEnter={event => { if (event.pointerType === "mouse") inspectFront(event.currentTarget); }}
+      onPointerLeave={() => setReading(undefined)}
+      onPointerDown={() => setReading(undefined)}
+      onFocus={event => { if (event.target.matches(":focus-visible")) inspectFront(event.currentTarget); }}
+      onBlur={() => setReading(undefined)}
+      onKeyDown={event => { if (event.key === "Escape") setReading(undefined); }}
     >
+      {reading && frontVisual && createPortal(
+        <div aria-hidden="true" className="manor-loupe" style={reading}>
+          <PossessionAtlasFrame visual={frontVisual} locale={locale} alt="" />
+        </div>, document.body,
+      )}
       <button
         type="button"
         onClick={() => {

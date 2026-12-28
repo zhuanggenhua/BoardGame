@@ -936,10 +936,10 @@ describe('POD 基地专项行为', () => {
         expect(next.players['0'].deck.map((c: any) => c.uid)).toEqual(['m4']);
     });
 
-    it('base_tar_pits: 同基地同回合第二次销毁应进入弃牌堆（once per turn）', () => {
+    it('base_tar_pits: 同基地同回合第二次消灭仍放在已有牌的下方', () => {
         const state = {
             players: {
-                '0': { id: '0', vp: 0, hand: [], discard: [], deck: [], minionsPlayed: 0, minionLimit: 1, actionsPlayed: 0, actionLimit: 1, factions: [] },
+                '0': { id: '0', vp: 0, hand: [], discard: [], deck: [{ uid: "top" }], minionsPlayed: 0, minionLimit: 1, actionsPlayed: 0, actionLimit: 1, factions: [] },
             },
             turnOrder: ['0'],
             currentPlayerIndex: 0,
@@ -954,8 +954,8 @@ describe('POD 基地专项行为', () => {
             }],
         } as unknown as SmashUpCore;
         const next = reduce(state, makeMinionDestroyedEvent({minionUid: 'm5', minionDefId: 'test_minion', fromBaseIndex: 0, ownerId: '0', reason: 'test', timestamp: 3002 }) as any);
-        expect(next.players['0'].deck).toHaveLength(0);
-        expect(next.players['0'].discard.map((c: any) => c.uid)).toEqual(['m5']);
+        expect(next.players['0'].deck.map(c => c.uid)).toEqual(['top', 'm5']);
+        expect(next.players['0'].discard).toHaveLength(0);
     });
 
     it('base_mushroom_kingdom_pod: 手牌严格大于对手时才触发', () => {

@@ -73,3 +73,10 @@
   .folio-head{padding-right:12px}
   .folio-tail{padding-top:5px}
 }
+
+.folio-head b{padding:5px 8px;background:#783827;color:#ffe2ae;border-bottom:3px double #d8b779;font:600 17px Georgia}
+.folio-scroll h2{margin:1.2cqh 0 2cqh;letter-spacing:.1em}
+.folio-scroll h2:after{width:100%;height:4px;border-block:1px solid #986138;border-bottom-color:#98613855}
+.folio-scroll p{line-height:1.78;padding-bottom:1.35cqh}
+.folio-scroll section>p:first-of-type:not(:last-child){font-weight:600;color:#572e19}
+.folio-scroll section+section{margin-top:2.5cqh}

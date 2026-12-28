@@ -342,6 +342,9 @@
     "truckers_skinny_minnie_action_title": "Skinny Minnie: choose a base action to move with her",
     "truckers_skinny_minnie_base_title": "Skinny Minnie: choose a destination base",
     "vigilantes_brojak_follow_option": "Move and gain +1 power",
+    "base_truck_stop_title": "Truck Stop: Choose an action to transfer to or from here",
+    "base_truck_stop_destination_title": "Truck Stop: Choose a destination base",
+    "base_funky_town_title": "Funky Town: Choose another one of your minions here to copy the effect",
     "disco_dancers_dancing_king_title": "Dancing King: choose another minion here to copy this standard action effect",
     "disco_dancers_i_will_survive_title": "I Will Survive: return one of your minions there to its owner's hand",
     "card_search_empty": "No matching cards",
@@ -599,8 +602,6 @@
     "titan_mergacon_choose_base_title": "Mergacon: choose a base to move to",
     "titan_kraken_choose_minion_title": "The Kraken: move one of your minions here to another base instead of discarding it",
     "titan_kraken_choose_base_title": "The Kraken: choose a base to move to",
-    "titan_death_on_six_legs_transfer_option": "Transfer 1 counter",
-    "titan_death_on_six_legs_transfer_title": "Death on Six Legs: transfer one +1 power counter from {{minionName}} to this titan?",
     "titan_fort_titanosaurus_special_title": "Fort Titanosaurus: choose one of your minions to destroy",
     "titan_ancient_lord_keep_counter_option": "Keep it on the minion",
     "titan_ancient_lord_store_counter_option": "Place it on Ancient Lord",
@@ -933,7 +934,6 @@
     "titan_rainboroc_choose_discard_title": "Rainboroc: choose a minion with power 2 or less in your discard pile to shuffle into your deck",
     "titan_kraken_play_replacement_title": "The Kraken: play it on the replacement base?",
     "titan_kraken_play_replacement_option": "Play The Kraken",
-    "titan_death_on_six_legs_special_title": "Death on Six Legs: discard a card to play this titan",
     "titan_ancient_lord_talent_title": "Ancient Lord: choose one of your minions here that already has a +1 power counter",
     "titan_very_large_boulder_destroy_title": "Very Large Boulder: choose a minion to destroy",
     "titan_creampuff_man_play_direct_option": "Play it directly",
@@ -1019,6 +1019,19 @@
     "base_primate_park_return_title": "Primate Park: choose attached actions to return to hand",
     "base_isis_swingin_pad_reorder_title": "I.S.I. Swingin' Pad: choose the deck-top order",
     "base_mermaid_pool_title": "Mermaid Pool: you may move another player's minion here",
+    "base_boneyard_title": "Boneyard: Bury this minion here?",
+    "base_boneyard_bury": "Bury",
+    "base_goblin_caves_title": "Goblin Caves: Flip a coin?",
+    "base_goblin_caves_flip": "Flip a coin",
+    "ignobles_hostage_exchange": "Choose an opposing minion to exchange",
+    "changerbots_change_up_and_roll_on": "Choose minions to move to the scoring base",
+    "vigilantes_meaner_amount": "Choose how many power counters to place",
+    "vigilantes_meaner_recover": "Return A Whole Lot Meaner from your discard pile to your hand?",
+    "vigilantes_reveal_four": "What do you want to do with the revealed minion?",
+    "vigilantes_draw_four": "Draw it",
+    "vigilantes_play_four": "Play it as an extra minion",
+    "vigilantes_meaner_take": "Return to hand",
+    "ignobles_choose_give_minion": "Choose one of your minions to give away",
     "base_ossuary_title": "Ossuary: you may bury a minion with power 3 or less from the discard pile here",
     "base_arena_extra_action_option": "Play an extra action",
     "base_arena_draw_card_option": "Draw a card",
@@ -1095,6 +1108,8 @@
     "base_castle_blood_apply_counter_option": "Place a +1 power counter",
     "base_castle_blood_title": "Castle Blood: place a +1 power counter on that minion?",
     "base_temple_of_goju_tiebreak_title": "Temple of Goju: choose the highest-power minion to place on the bottom of the deck",
+    "base_great_library_title": "Great Library: Draw a card?",
+    "base_great_library_draw": "Draw a card",
     "base_haunted_house_al9000_title": "Haunted House: choose a card to discard",
     "base_crypt_title": "The Crypt: choose one of your minions to place a +1 power counter on",
     "base_the_hill_title": "The Hill: choose one of your minions to move here",
@@ -1874,6 +1889,7 @@
     "pearl_images_truly_outstanding_first_title": "Truly Outstanding: choose any number of other players minions to place +1 counters",
     "pearl_images_truly_outstanding_second_title": "Truly Outstanding: choose your minions to place the matching number of +1 counters",
     "munchkin_thieves_mugging_choose_minion_title": "Mugging: choose one of your minions",
+    "penguins_surfing_penguin_title": "Surfing Penguin: choose a minion here to move",
     "penguins_surfing_penguin_choose_base_title": "Surfing Penguin: choose a destination base",
     "all_stars_begin_the_summoning_title": "Begin the Summoning: choose a minion in your discard pile to place on top of your deck",
     "all_stars_its_astounding_title": "It's Astounding: choose an action to play from your discard pile",
@@ -1948,7 +1964,7 @@
     "round_table_knights_merlins_library_title": "Merlin's Library: choose the talent effect",
     "round_table_knights_noble_steed_move_title": "Noble Steed: choose a target base",
     "round_table_knights_galahad_title": "Galahad: choose an action from your deck that can be played on a base and put it on top of your deck",
-    "round_table_knights_the_mists_of_avalon_title": "The Mists of Avalon: choose up to three characters from your discard pile to put on top of your deck",
+    "round_table_knights_the_mists_of_avalon_title": "The Mists of Avalon: shuffle up to three minions from your discard pile into your deck",
     "round_table_knights_the_questing_beast_transfer_title": "The Questing Beast: choose a base to transfer to",
     "base_camelot_title": "Camelot: choose one of your minions and a target base to move it",
     "vampire_cull_the_weak_pod_deck_title": "Cull the Weak: choose up to two minions from your deck to discard",
@@ -2943,7 +2959,7 @@
     },
     "geeks_non_infinite_loop": {
       "name": "Non-Infinite Loop",
-      "effectText": "Play an action from the discard pile as an extra action. After it resolves, you may return it to your hand."
+      "effectText": "Play an extra standard action, then you may place it back into your hand instead of where it would normally go."
     },
     "geeks_min_maxing": {
       "name": "Min-Maxing",
@@ -3199,7 +3215,7 @@
     },
     "base_funky_town": {
       "name": "Funky Town",
-      "abilityText": "Once per turn, after your action directly affects one of your minions here, you may have another minion here be affected the same way."
+      "abilityText": "Once per turn, after your action directly affects one of your minions here, you may have another one of your minions here be affected the same way."
     },
     "base_the_greasy_spoon": {
       "name": "The Greasy Spoon",
@@ -3626,27 +3642,27 @@
     },
     "miskatonic_book_of_iter_the_unseen": {
       "name": "Jinkies!",
-      "effectText": "Look at any player's hand. Draw a Madness card and play two extra actions."
+      "effectText": "Consume up to two Madness cards from your hand and/or discard pile."
     },
     "miskatonic_mandatory_reading": {
       "name": "Things Best Not Known",
-      "effectText": "Choose a player. That player draws two Madness cards. You may play an extra action."
+      "effectText": "Special: Before a base scores, draw up to three Madness cards. Give a minion there +2 power until the end of the turn for each Madness card drawn."
     },
     "miskatonic_lost_knowledge": {
       "name": "Gate to Beyond",
-      "effectText": "If you have two Madness cards in hand, reveal them to draw two cards and play an extra minion and an extra action this turn."
+      "effectText": "Play on a base. Talent: Draw a Madness card. You may play an extra minion here."
     },
     "miskatonic_thing_on_the_doorstep": {
       "name": "Old Man Jenkins!?",
-      "effectText": "Search your deck for a minion or action and add it to your hand. Draw a Madness card. Shuffle your deck."
+      "effectText": "Special: Before a base scores, destroy a minion with the highest power there."
     },
     "miskatonic_psychological_profiling": {
       "name": "That's So Crazy...",
-      "effectText": "Draw two cards and draw a Madness card."
+      "effectText": "Draw a Madness card. Each of your minions gains +1 power until the end of the turn. You may play an extra action."
     },
     "miskatonic_it_might_just_work": {
       "name": "It Just Might Work",
-      "effectText": "Discard two Madness cards to destroy a minion."
+      "effectText": "Discard a Madness card to give each of your minions +1 power until the end of the turn."
     },
     "miskatonic_those_meddling_kids": {
       "name": "Those Meddling Kids",
@@ -4177,7 +4193,7 @@
       "abilityText": "Each minion here has +1 power."
     },
     "base_the_jungle": {
-      "name": "The Jungle"
+      "name": "Jungle Oasis"
     },
     "base_temple_of_goju": {
       "name": "Temple of Goju",
@@ -4581,7 +4597,7 @@
     },
     "giant_ant_soldier": {
       "name": "Ant Soldier",
-      "abilityText": "Place two +1 power counters on this minion. Talent: Remove two +1 power counters from this minion to move a minion to another base."
+      "abilityText": "Place two +1 power counters on this minion. Talent: Transfer one +1 power counter from this minion to another minion."
     },
     "giant_ant_the_show_must_go_on": {
       "name": "Ant The Show Must Go On",
@@ -5176,7 +5192,7 @@
     },
     "pirate_buccaneer_pod": {
       "name": "Buccaneer",
-      "abilityText": "Special: If this minion would be destroyed, move it to another base instead."
+      "abilityText": "Ongoing: Once per turn, if this minion would be destroyed, you may move it to another base instead."
     },
     "pirate_saucy_wench_pod": {
       "name": "Saucy Wench",
@@ -5906,7 +5922,7 @@
     },
     "samurai_ronin": {
       "name": "Ronin",
-      "abilityText": "If this is your only minion on this base, you may place two +1 power counters on it."
+      "abilityText": "If this is your only minion on this base, you may place one +1 power counter on it."
     },
     "samurai_bushi": {
       "name": "Bushi",
@@ -7118,7 +7134,7 @@
     },
     "mega_troopers_green_trooper": {
       "name": "Green Trooper",
-      "abilityText": "Special: Before a base scores, you may play this minion there as an extra minion."
+      "abilityText": "Special: Before this base scores, you may play an extra minion here."
     },
     "mega_troopers_yellow_trooper": {
       "name": "Yellow Trooper",
@@ -7938,7 +7954,7 @@
     },
     "all_stars_non_infinite_loop_pod": {
       "name": "Non-Infinite Loop",
-      "effectText": "Play an action from the discard pile as an extra action. After it resolves, you may return it to your hand."
+      "effectText": "Play an extra standard action, then you may place it back into your hand instead of where it would normally go."
     },
     "all_stars_friendship_power_pod": {
       "name": "Friendship Power",
@@ -7966,7 +7982,7 @@
     },
     "all_stars_fan_pod": {
       "name": "Fan",
-      "abilityText": "Special: After you destroy a minion on a base, play this minion there as an extra minion."
+      "abilityText": "Special: On your turn, you may discard this card from your hand to draw a card."
     },
     "all_stars_sprout_pod": {
       "name": "Sprout",
@@ -8049,7 +8065,7 @@
     },
     "paladins_seraphim": {
       "name": "Seraphim",
-      "effectText": "Titan: Counts as your titan at this base for power and titan clashes."
+      "effectText": "Draw two cards. Place a +1 power counter on this titan for each of your minions that used a talent this turn. Destroy a minion of power 4 or less here. Ongoing: At the end of your turn, remove this titan from play."
     },
     "base_paladins_monastery": {
       "name": "Monastery",
@@ -8628,10 +8644,12 @@
       "effectText": "Play an extra minion of power 2 or less."
     },
     "superheroes_mild_mannered_citizen_pod": {
-      "name": "Mild Mannered Citizen"
+      "name": "Mild Mannered Citizen",
+      "abilityText": "Ongoing: At the start of your turn, you may destroy this minion to search your deck for a minion of power 5 or more and play it here as an extra minion. Then shuffle your deck."
     },
     "superheroes_the_burst_pod": {
-      "name": "The Burst"
+      "name": "The Burst",
+      "abilityText": "Ongoing: After a minion is played on a base, you may move this minion to that base."
     },
     "superheroes_captain_amazing_pod": {
       "name": "Captain Amazing",
@@ -8642,7 +8660,8 @@
       "abilityText": "Choose another player's minion. Its ability is canceled until the start of your next turn."
     },
     "superheroes_awesome_guy_pod": {
-      "name": "Awesome Guy"
+      "name": "Awesome Guy",
+      "abilityText": "Ongoing: Your minions here cannot be destroyed by other players’ cards."
     },
     "skeletons_spooky_scary_pod": {
       "name": "Spooky, Scary...",

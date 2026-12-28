@@ -90,6 +90,24 @@ describe('引擎 error code 国际化完整性', () => {
         }
     });
 
+    describe('前端拒绝原因与命令拒绝共用翻译策略', () => {
+        const i18n = createMockI18n({
+            game: { 'error.actionUnavailable': '通用拒绝', 'error.invalid_phase': '通用阶段拒绝' },
+            'game-example': { 'error.invalid_phase': '游戏阶段拒绝' },
+        });
+
+        it('未知原因可指定已有原因作为替代，已知原因仍优先使用游戏翻译', () => {
+            expect(resolveCommandError(i18n, 'unknown_reason', 'example', 'actionUnavailable')).toBe('通用拒绝');
+            expect(resolveCommandError(i18n, 'invalid_phase', 'example', 'actionUnavailable')).toBe('游戏阶段拒绝');
+        });
+
+        it('没有指定替代原因时保持原行为，详细错误与内部故障不会被通用提示覆盖', () => {
+            expect(resolveCommandError(i18n, 'unknown_reason', 'example')).toBe('unknown_reason');
+            expect(resolveCommandError(i18n, '来源不满足动物类型要求', 'example', 'actionUnavailable')).toBe('来源不满足动物类型要求');
+            expect(resolveCommandError(i18n, 'pipeline_error', 'example', 'actionUnavailable')).toBe('pipeline_error');
+        });
+    });
+
     describe('resolveCommandError 泛化错误码展示策略', () => {
         const mockI18n = createMockI18n({
             game: {

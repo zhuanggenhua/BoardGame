@@ -691,6 +691,18 @@ function afterMinionExit(bases: SmashUpCore['bases'], modifiers: SmashUpCore['ti
     return { bases, timedPowerModifiers: remaining.length ? remaining : undefined };
 }
 
+// 随机顺序在生成事件时确定，重放和前缀求值均不重新取随机数。
+function placeBaseAction(players: SmashUpCore['players'], card: CardInstance, orders?: Record<string, string[]>) {
+    const owner = players[card.owner];
+    const order = orders?.[card.owner];
+    if (!order?.includes(card.uid)) {
+        return { ...players, [card.owner]: { ...owner, discard: [...owner.discard, card] } };
+    }
+    const positions = new Map(order.map((uid, index) => [uid, index]));
+    const deck = [...owner.deck, card].sort((a, b) => positions.get(a.uid)! - positions.get(b.uid)!);
+    return { ...players, [card.owner]: { ...owner, deck } };
+}
+
 export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEvent): SmashUpCore {
     const { baseIndex } = event.payload;
     const scoredBase = state.bases[baseIndex];
@@ -729,10 +741,7 @@ export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEve
                 owner: ongoing.ownerId,
                 ...(ongoing.provenance ? { provenance: ongoing.provenance } : {}),
             };
-            newPlayers = {
-                ...newPlayers,
-                [ongoing.ownerId]: { ...owner, discard: [...owner.discard, returnedCard] },
-            };
+            newPlayers = placeBaseAction(newPlayers, returnedCard, event.payload.baseActionDeckOrders);
         }
     }
     const removedStorageHosts = new Set([
@@ -1384,6 +1393,7 @@ export function reduceTurnStartedEvent(
         buccaneerPodUsedUids: undefined,
         tempBreakpointModifiers: undefined,
         tempBasePowerModifiers: undefined,
+        opposingMinionPowerUntilTurnStart: state.opposingMinionPowerUntilTurnStart?.filter(entry => entry.playerId !== playerId),
         suppressedBasesUntilTurnStart: (() => {
             const remaining = (state.suppressedBasesUntilTurnStart ?? [])
                 .filter(s => s.suppressorPlayerId !== playerId);
@@ -1845,6 +1855,14 @@ export function reduceTempBasePowerModifiedEvent(
     event: TempBasePowerModifiedEvent,
 ): SmashUpCore {
     const { baseIndex, baseInstanceId, playerId, amount } = event.payload;
+    if (event.payload.scope === 'opposingMinionsUntilTurnStart') {
+        const base = state.bases[baseIndex];
+        if (!base) return state;
+        return { ...state, opposingMinionPowerUntilTurnStart: [
+            ...(state.opposingMinionPowerUntilTurnStart ?? []),
+            { baseId: base.instanceId ?? base.defId, playerId, amount, reason: event.payload.reason },
+        ] };
+    }
     const prev = state.tempBasePowerModifiers ?? {};
     const basePrev = prev[baseIndex] ?? {};
     const resolvedBaseInstanceId = resolveBaseInstanceId(state, baseIndex, baseInstanceId);
@@ -2754,7 +2772,7 @@ export function reduceMinionDestroyedEvent(
             : b;
     });
     // POD 刚柔流寺庙：这里被消灭的随从始终改放拥有者牌库底。
-    // 焦油坑：只在同基地本回合第一次随从被消灭时改去向，后续照常进弃牌堆。
+    // 焦油坑每次消灭都改变去向，消灭事实仍保留。
     const shouldRedirectToDeckBottom = shouldRedirectDestroyedMinionToDeckBottom(state, event);
     let newPlayers = { ...state.players };
     const owner = newPlayers[ownerId];
@@ -3027,7 +3045,9 @@ export function reduceCardBuriedEvent(
             return attachedRemoved ? { ...base, minions } : base;
         });
     }
-    const buriedEntry = { uid: cardUid, defId, trueOwnerId, controllerId: playerId, buriedFrom } as any;
+    // 从结算中的行动转入埋葬区时交出该实体，结算收尾不得再次弃置它。
+    const resolving = buriedFrom === 'play' ? state.resolvingActions?.find(entry => entry.card.uid === cardUid) : undefined;
+    const buriedEntry = { uid: cardUid, defId, trueOwnerId: resolving?.card.owner ?? trueOwnerId, controllerId: playerId, buriedFrom } as any;
     const newBases = updatedBases.map((b, i) => i !== baseIndex ? b : ({
         ...b,
         buriedCards: [...(b.buriedCards ?? []), buriedEntry],
@@ -3035,6 +3055,7 @@ export function reduceCardBuriedEvent(
     return {
         ...state,
         players: updatedPlayers,
+        ...(resolving ? { resolvingActions: state.resolvingActions?.filter(entry => entry !== resolving) } : {}),
         ...afterMinionExit(newBases, state.timedPowerModifiers),
     };
 }
@@ -3272,6 +3293,10 @@ export function reduceOngoingDetachedEvent(
         }
     }
     const destinationZone = destination ?? 'discard';
+    if (detachedOngoing && destinationZone === 'discard') {
+        return { ...state, bases: newBases,
+            players: placeBaseAction(playersAfterStoredCleanup, detachedCard, event.payload.baseActionDeckOrders) };
+    }
     if (detachedAttachedAction && destinationZone === 'discard') {
         return {
             ...state,

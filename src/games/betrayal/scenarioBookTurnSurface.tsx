@@ -43,7 +43,9 @@ function Leaf({ page, side, caption, offset, copy }: LeafProps) {
           <section key={section.id} data-testid={mark("book-section-" + section.id)}
             data-cinematic-narration={isScenarioReaderCinematicSection(section.id) ? "opening" : undefined}>
             <h2 data-testid={mark("book-section-title-" + section.id)}>{t(section.labelKey)}</h2>
-            <p>{t(section.bodyKey)}</p>
+            {t(section.bodyKey).split(/\n\s*\n/).map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
           </section>
         ))}
         {!page && <div className="folio-end" aria-hidden="true">❦</div>}

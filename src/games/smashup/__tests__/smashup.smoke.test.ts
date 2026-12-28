@@ -4845,131 +4845,66 @@ describe('smashup', () => {
         expect(resolved.players['0'].baseLimitedMinionQuota?.[0]).toBe(1);
     });
 
-    it('六足死神在你的随从上共有 6 枚或更多 +1 标记时可弃 1 张牌进场', () => {
-        const titanDraft: SmashUpCommand[] = [
-            { type: SU_COMMANDS.SELECT_FACTION, playerId: '0', payload: { factionId: SMASHUP_FACTION_IDS.GIANT_ANTS } },
-            { type: SU_COMMANDS.SELECT_FACTION, playerId: '1', payload: { factionId: SMASHUP_FACTION_IDS.GHOSTS } },
-            { type: SU_COMMANDS.SELECT_FACTION, playerId: '1', payload: { factionId: SMASHUP_FACTION_IDS.TRICKSTERS } },
-            { type: SU_COMMANDS.SELECT_FACTION, playerId: '0', payload: { factionId: SMASHUP_FACTION_IDS.PIRATES } },
-        ];
+    it('六足死神空手牌时六枚标记不足，七枚标记直接进场，已在场不能再发动', () => {
+        const setup = (counters: number) => {
+            const promptCore = makeState({
+                players: {
+                    '0': makePlayer('0', {
+                        hand: [],
+                        factions: [SMASHUP_FACTION_IDS.GIANT_ANTS, SMASHUP_FACTION_IDS.PIRATES],
+                    }),
+                    '1': makePlayer('1', {
+                        factions: [SMASHUP_FACTION_IDS.GHOSTS, SMASHUP_FACTION_IDS.TRICKSTERS],
+                    }),
+                },
+                bases: [
+                    makeBase({
+                        minions: [
+                            makeMinion('ant-queen', 'giant_ant_queen', '0', 3, { powerCounters: counters }),
+                        ],
+                    }),
+                    makeBase(),
+                ],
+                titans: [{
+                    uid: 't-six-legs-stale',
+                    defId: 'giant_ants_death_on_six_legs',
+                    faction: SMASHUP_FACTION_IDS.GIANT_ANTS,
+                    ownerId: '0',
+                    controllerId: '0',
+                    powerCounters: 0,
+                    talentUsed: false,
+                    location: { zone: 'setaside' },
+                } satisfies TitanState],
+            });
 
-        const runner = createRunner();
-        const result = runner.run({
-            name: '六足死神进场',
-            commands: titanDraft,
-        });
+            const state = makeMatchState(promptCore);
+            const command: SmashUpCommand = {
+                type: SU_COMMANDS.ACTIVATE_SPECIAL,
+                playerId: '0',
+                payload: { titanUid: 't-six-legs-stale', baseIndex: 0 },
+                timestamp: 50.1,
+            };
 
-        const titan = (result.finalState.core.titans ?? []).find(candidate => candidate.defId === 'giant_ants_death_on_six_legs');
-        expect(titan).toBeDefined();
-
-        const stateWithCounters = {
-            ...result.finalState,
-            core: {
-                ...result.finalState.core,
-                bases: result.finalState.core.bases.map((base, index) => index === 0 ? {
-                    ...base,
-                    minions: [
-                        makeMinion('ant-queen', 'giant_ant_queen', '0', 3, { powerCounters: 7 }),
-                    ],
-                } : base),
-            },
+            return { state, command };
         };
-
-        const command: SmashUpCommand = {
-            type: SU_COMMANDS.ACTIVATE_SPECIAL,
-            playerId: '0',
-            payload: { titanUid: titan!.uid, baseIndex: 0 },
-            timestamp: 50,
-        };
-
-        const validation = SmashUpDomain.validate(stateWithCounters, command);
-        expect(validation.valid).toBe(true);
-
-        const events = SmashUpDomain.execute(stateWithCounters, command, FIXED_RANDOM);
-        // PR64+：该泰坦 special 需要弃 1 张牌，会创建交互，不会直接打出
-        expect(events.map(event => event.type)).toEqual([]);
-        expect(getPromptSourceId(getSimpleChoicePrompt(stateWithCounters, 'titan_giant_ants_death_on_six_legs_special')))
-            .toBe('titan_giant_ants_death_on_six_legs_special');
-    });
-
-    it('titan_giant_ants_death_on_six_legs_special 的 source titan 若在响应前已离开牌库旁，不应继续沿旧 prompt 弃牌或进场', () => {
-        const promptCore = makeState({
-            players: {
-                '0': makePlayer('0', {
-                    hand: [makeCard('six-legs-discard', 'wizard_summon', 'action', '0')],
-                    factions: [SMASHUP_FACTION_IDS.GIANT_ANTS, SMASHUP_FACTION_IDS.PIRATES],
-                }),
-                '1': makePlayer('1', {
-                    factions: [SMASHUP_FACTION_IDS.GHOSTS, SMASHUP_FACTION_IDS.TRICKSTERS],
-                }),
-            },
-            bases: [
-                makeBase({
-                    minions: [
-                        makeMinion('ant-queen', 'giant_ant_queen', '0', 3, { powerCounters: 7 }),
-                    ],
-                }),
-                makeBase(),
-            ],
-            titans: [{
-                uid: 't-six-legs-stale',
-                defId: 'giant_ants_death_on_six_legs',
-                faction: SMASHUP_FACTION_IDS.GIANT_ANTS,
-                ownerId: '0',
-                controllerId: '0',
-                powerCounters: 0,
-                talentUsed: false,
-                location: { zone: 'setaside' },
-            } satisfies TitanState],
-        });
-
-        const state = makeMatchState(promptCore);
-        const command: SmashUpCommand = {
-            type: SU_COMMANDS.ACTIVATE_SPECIAL,
-            playerId: '0',
-            payload: { titanUid: 't-six-legs-stale', baseIndex: 0 },
-            timestamp: 50.1,
-        };
-
+        const below = setup(6);
+        expect(SmashUpDomain.validate(below.state, below.command).valid).toBe(false);
+        const { state, command } = setup(7);
         expect(SmashUpDomain.validate(state, command).valid).toBe(true);
-        expect(SmashUpDomain.execute(state, command, FIXED_RANDOM)).toEqual([]);
-
-        const prompt = getSimpleChoicePrompt(state, 'titan_giant_ants_death_on_six_legs_special');
-        expect(getPromptOption(prompt, entry => entry.value?.cardUid === 'six-legs-discard')).toBeDefined();
-
-        const staleCore: SmashUpCore = {
-            ...state.core,
-            titans: (state.core.titans ?? []).map(titan => titan.uid !== 't-six-legs-stale' ? titan : {
-                ...titan,
-                location: { zone: 'base', baseIndex: 1, enteredAt: 1 },
-            }),
-        };
-
-        const resolved = respondToPromptOption(
-            { ...state, core: staleCore },
-            entry => entry.value?.cardUid === 'six-legs-discard',
-            'Six Legs stale discard option',
-            '0',
-            FIXED_RANDOM,
-        );
-
-        expect(resolved.success, resolved.error).toBe(true);
-        expect(resolved.events).toEqual(expect.not.arrayContaining([
-            expect.objectContaining({ type: SU_EVENTS.CARDS_DISCARDED }),
-            expect.objectContaining({ type: SU_EVENTS.TITAN_PLAYED }),
-        ]));
-        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toContain('six-legs-discard');
-        expect(resolved.finalState.core.titans?.find(candidate => candidate.uid === 't-six-legs-stale')?.location).toMatchObject({
-            zone: 'base',
-            baseIndex: 1,
-        });
+        const result = runCommand(state, command, FIXED_RANDOM);
+        expect(result.success, result.error).toBe(true);
+        expect(result.events.some(event => event.type === SU_EVENTS.TITAN_PLAYED)).toBe(true);
+        expect(result.events.some(event => event.type === SU_EVENTS.CARDS_DISCARDED)).toBe(false);
+        expect(result.finalState.core.titans?.[0].location).toMatchObject({ zone: 'base', baseIndex: 0 });
+        expectNoPrompt(result.finalState);
+        expect(SmashUpDomain.validate(result.finalState, command).valid).toBe(false);
     });
 
-    it('六足死神在随从将被消灭进弃牌堆前可选择转移 1 枚 +1 标记', () => {
+    it('六足死神在其他玩家的随从被消灭进弃牌堆时转移 1 枚 +1 标记', () => {
         const core = makeState({
             bases: [
                 makeBase({
-                    minions: [makeMinion('victim', 'giant_ant_worker', '0', 2, { powerCounters: 2 })],
+                    minions: [makeMinion('victim', 'giant_ant_worker', '1', 2, { powerCounters: 2 })],
                 }),
                 makeBase(),
             ],
@@ -4988,13 +4923,27 @@ describe('smashup', () => {
         const destroyEvent: SmashUpEvent = makeMinionDestroyedEvent({minionUid: 'victim',
                 minionDefId: 'giant_ant_worker',
                 fromBaseIndex: 0,
-                ownerId: '0',
+                ownerId: '1',
                 reason: 'test_destroy', timestamp: 51 });
 
         const matchState = makeMatchState(core, 'playCards', '0');
         const victim = core.bases[0]?.minions.find(minion => minion.uid === 'victim');
         expect(victim).toBeDefined();
 
+        const noCounters = fireTriggers(core, 'onMinionDestroyed', {
+            state: core,
+            matchState,
+            playerId: '0',
+            baseIndex: 0,
+            triggerMinionUid: 'victim',
+            triggerMinionDefId: 'giant_ant_worker',
+            triggerMinion: { ...victim!, powerCounters: 0 },
+            reason: 'test_destroy',
+            random: FIXED_RANDOM,
+            now: 51,
+        });
+
+        expect(noCounters.events).toEqual([]);
         const triggerResult = fireTriggers(core, 'onMinionDestroyed', {
             state: core,
             matchState,
@@ -5018,7 +4967,7 @@ describe('smashup', () => {
         expect(titan?.powerCounters).toBe(1);
     });
 
-    it('六足死神在基地计分弃置随从前也可选择转移 1 枚 +1 标记', () => {
+    it('六足死神在基地计分弃置随从时也转移 1 枚 +1 标记', () => {
         const scoredMinion = makeMinion('scored-ant', 'giant_ant_worker', '0', 2, { powerCounters: 3 });
         const core = makeState({
             bases: [

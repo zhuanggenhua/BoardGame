@@ -1,6 +1,6 @@
 # 《木乃伊横行》开场
 
-五段独立镜头由 OpenGL 绘制，Bloodshot 在 `waking.blood` 中编排两次叠化、两次硬切和 30 秒环境声。片中没有配音。原始布景是四幅为本片生成的插画。密室、护符、裂隙、眼部光照、扬尘与前景布条由着色器控制。
+五段独立镜头由 OpenGL 绘制，Bloodshot 在 `waking.blood` 中编排两次叠化、两次硬切和 30 秒环境声。片中没有配音。原始布景是五幅为本片生成的插画。密室、护符、裂隙、眼部光照、扬尘与前景布条由着色器控制。
 
 游戏播放无字版，`wakingCaptions.ts` 从当前玩家获准阅读的原文生成字幕。片中第 11 秒出现誓言，第 19 秒切回石棺，第 25 秒木乃伊扑出。英雄与叛徒的结尾各自使用对应译文。预览版单独烧录中文英雄字幕。
 
@@ -14,7 +14,8 @@ $src = "$repo/tools/betrayal/mummy"
 $inputs = "$repo/artifacts/betrayal-mummy/source"
 Set-Location "$repo/temp/manor/bloodshot-film"
 $env:PYTHONPATH = "$PWD/pydeps"
-if (!(Test-Path plates)) { Copy-Item -LiteralPath "$inputs/plates" -Destination . -Recurse }
+if (Test-Path plates) { throw "请先将旧 plates 移到独立位置" }
+Copy-Item -LiteralPath "$inputs/plates" -Destination . -Recurse
 if (!(Test-Path chamber.wav)) { Copy-Item -LiteralPath "$inputs/chamber.wav" -Destination . }
 python -B "$src/plates.py" scout
 python -B "$src/plates.py" render
@@ -32,7 +33,7 @@ ffmpeg -n -v error -ss 2.10 -i takes/crypt.mp4 -frames:v 1 -quality 91 "$repo/pu
 
 ## 颗粒与闪点检查
 
-原画只读。`clean.frag` 在运镜前对布景做一次保边双边滤波。五段镜头均按 2560×1440 渲染，扬尘尺寸按两倍分辨率计算，然后线性采样到 1280×720。字幕在此后叠加。可在工作目录执行 `& "$src/export.ps1" -Stage "$PWD/output"` 单独导出候选版。
+原画只读。使用 `prompts.json` 里的公共风格和各镜头描述分别生成五张 1672×941 底图。金面具特写单独取景。五段镜头均按 2560×1440 渲染，扬尘尺寸按两倍分辨率计算，然后用加权多点采样缩小到 1280×720。字幕在此后叠加。可在工作目录执行 `& "$src/export.ps1" -Stage "$PWD/output"` 单独导出候选版。
 
 用 `python "$src/check_sparks.py" output/films/waking.mp4` 检查五段各一秒的孤立亮点，需 NumPy 和 FFmpeg。它只用于同片、同机位的回归检查。金属高光也可能被计入，仍需回看门前的雾、石棺雕纹、太阳周围的暗部、面具裂缝和布条边缘。
 
@@ -43,3 +44,10 @@ ffmpeg -n -v error -ss 2.10 -i takes/crypt.mp4 -frames:v 1 -quality 91 "$repo/pu
 - [Darkest Dungeon II](https://store.steampowered.com/app/1940340/) 的战斗数值、行囊、战报和过场标题。把红色留给伤害及危险，区分物品和预兆，以单独一行显示结局。
 
 参考图仅用于分析布局，产品界面沿用本项目的人物、卡牌和本片的原创场景。
+
+## 第二版底图对照
+
+- A 使用 `source/原画第二版`。五张图各自采用 `prompts.json` 的 style 与对应分镜内容，参考[控噪示例](https://www.bilibili.com/video/BV18LsZ6yEJy/)。
+- B 使用 [gpt-anime-denoise](https://github.com/CXP-2024/gpt-anime-denoise) 执行 `python denoise.py raw --out clean --method esrgan60_l0 --l0 0.001`，五张输出保留于 `source/去噪第二版`。本次用 spandrel 0.4.2，denoise.py 的 SHA256 为 `6CE1A183A6A9337BD798E6A3BA3747A1D4411E33E8D9B42EF6FFCD11D77ED73A`，模型由上游脚本校验。
+- 对照版均在 2 倍尺寸渲染后用中心一次线性采样缩小。要复现对照时，将缩小着色器的 radius 设为零。两版对照取相同时间段、中央 640×640 区域，不含声音。
+- 最终版从 A 取老宅、密室、誓言、扑击，从 B 取面具。五张最终输入统一存入 `source/plates`。保留面具光滑反射和布带纤维，在最终降采样时压低细线闪烁。保留先前版本的亮点检测阈值，仅作为额外检查。

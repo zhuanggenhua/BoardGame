@@ -11,15 +11,17 @@ test.describe('SmashUp - zhongguo 车友聚会 beforeScoring 链路', () => {
             player0: {
                 hand: [
                     { uid: 'rally-card', defId: 'truckers_rally', type: 'action', owner: '0' },
+                    // 保留另一张合法响应，避免最后一次选择后自动计分清场。
+                    { uid: 'remaining-special', defId: 'disco_dancers_turn_the_beat_around', type: 'action', owner: '0' },
                 ],
-                factions: ['truckers', 'vigilantes'],
+                factions: ['truckers', 'disco_dancers'],
                 minionsPlayed: 0,
                 minionLimit: 1,
                 actionsPlayed: 0,
                 actionLimit: 1,
             },
             player1: {
-                factions: ['disco_dancers', 'kung_fu_fighters'],
+                factions: ['vigilantes', 'kung_fu_fighters'],
             },
             bases: [
                 {
@@ -75,50 +77,31 @@ test.describe('SmashUp - zhongguo 车友聚会 beforeScoring 链路', () => {
         const finishButton = page.getByTestId('su-end-turn-action-button');
         await expect(finishButton).toBeVisible();
         await finishButton.click();
-        await page.waitForTimeout(1000);
+        await page.getByRole('button', { name: '车友聚会 特殊能力', exact: true }).click();
 
-        await page.waitForFunction(
-            () => {
-                const state = (window as any).__BG_TEST_HARNESS__?.state?.get?.();
-                const windowType = state?.sys?.responseWindow?.current?.windowType;
-                return state?.sys?.phase === 'scoreBases' && (windowType === 'meFirst' || windowType === 'afterScoring');
-            },
-            { timeout: 10000, polling: 200 },
-        );
-
-        const meFirstVisible = await page.getByTestId('me-first-overlay').isVisible().catch(() => false);
-        if (meFirstVisible) {
-            await expect(page.getByTestId('me-first-pass-button')).toBeVisible();
-        }
-
-        await game.playCard('truckers_rally', { targetBaseIndex: 0 });
         await game.waitForInteraction('truckers_rally', 10000);
         await game.screenshot('zhongguo-rally-before-scoring-window', testInfo);
 
-        await game.selectInteractionOptionBy(
+        await game.clickRenderedInteractionOptionBy(
             (option: any) => option?.value?.minionUid === 'truck-target',
             '车友聚会选择己方随从',
         );
 
         await game.screenshot('zhongguo-rally-before-scoring-resolved-before-pass', testInfo);
 
-        for (let attempt = 0; attempt < 4; attempt += 1) {
-            const state = await game.getState();
-            if (!state.sys.responseWindow?.current && !state.sys.interaction?.current) {
-                break;
-            }
-            if (state.sys.interaction?.current) {
-                await page.waitForTimeout(300);
-                continue;
-            }
-            await game.passResponseWindow();
-        }
-        await game.waitForNoInteraction(10000);
-
-        const finalState = await game.getState();
-        const targetMinion = finalState.core.bases[0].minions.find((minion: any) => minion.uid === 'truck-target');
+        // 计分清场会移走随从，先在响应窗口中核对临时力量。
+        await expect(page.getByRole('button', { name: '节拍一转 特殊能力', exact: true })).toBeVisible();
+        const beforePass = await game.getState();
+        const targetMinion = beforePass.core.bases[0].minions.find((minion: any) => minion.uid === 'truck-target');
 
         expect(targetMinion?.tempPowerModifier).toBe(4);
+        await page.getByRole('button', { name: '让过', exact: true }).click();
+        await expect.poll(async () => {
+            const state = await game.getState();
+            return state.core.baseDiscard?.includes('base_the_greasy_spoon') && !state.sys.interaction?.current && !state.sys.responseWindow?.current;
+        }, { timeout: 15000 }).toBe(true);
+
+        const finalState = await game.getState();
         expect(finalState.core.pendingAfterScoringSpecials ?? []).toHaveLength(0);
         expect(finalState.core.triggerQueue ?? []).toHaveLength(0);
         expect(finalState.sys.interaction?.current ?? null).toBeNull();
@@ -188,7 +171,7 @@ test.describe('SmashUp - zhongguo 车友聚会 beforeScoring 链路', () => {
         await game.playCard('truckers_rally');
         await game.waitForInteraction('truckers_rally', 10000);
         await game.screenshot('zhongguo-rally-normal-window', testInfo);
-        await game.selectInteractionOptionBy(
+        await game.clickRenderedInteractionOptionBy(
             (option: any) => option?.value?.minionUid === 'rally-own-target',
             '车友聚会正常出牌选择己方随从',
         );

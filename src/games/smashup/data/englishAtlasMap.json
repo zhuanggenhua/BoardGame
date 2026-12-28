@@ -1856,7 +1856,7 @@
     "index": 8
   },
   "base_the_jungle": {
-    "atlasId": "tts_atlas_7",
+    "atlasId": "tts_atlas_a9e2eeadeb",
     "index": 9
   },
   "base_temple_of_goju": {
@@ -1924,16 +1924,36 @@
     "index": 4
   },
   "base_cat_fanciers_alley": {
-    "atlasId": "tts_atlas_52",
-    "index": 11
-  },
-  "base_house_of_nine_lives": {
     "atlasId": "tts_atlas_1219",
     "index": 3
   },
-  "base_beautiful_castle": {
+  "base_house_of_nine_lives": {
+    "atlasId": "tts_atlas_1219",
+    "index": 2
+  },
+  "base_enchanted_glade": {
+    "atlasId": "tts_atlas_1219",
+    "index": 0
+  },
+  "base_fairy_ring": {
+    "atlasId": "tts_atlas_1219",
+    "index": 1
+  },
+  "base_land_of_balance": {
+    "atlasId": "tts_atlas_1219",
+    "index": 4
+  },
+  "base_pony_paradise": {
+    "atlasId": "tts_atlas_1219",
+    "index": 5
+  },
+  "base_castle_of_ice": {
     "atlasId": "tts_atlas_1219",
     "index": 7
+  },
+  "base_beautiful_castle": {
+    "atlasId": "tts_atlas_1219",
+    "index": 6
   },
   "base_ritual_site": {
     "atlasId": "tts_atlas_bd2112e526",

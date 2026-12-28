@@ -1853,7 +1853,17 @@ function buildTimeTravelersWormholeEvents(
     return events;
 }
 
+function facelessCityUsed(state: SmashUpCore, playerId: string, baseIndex: number) {
+    return state.usedBaseAbilitiesThisTurn?.some(use => use.baseDefId === 'base_faceless_city'
+        && use.baseIndex === baseIndex && use.playerId === playerId);
+}
+
+function markFacelessCityUsed(playerId: string, baseIndex: number, timestamp: number): SmashUpEvent {
+    return { type: SU_EVENTS.BASE_ABILITY_USED, payload: { playerId, baseIndex, baseDefId: 'base_faceless_city' }, timestamp };
+}
+
 function baseFacelessCity(ctx: BaseAbilityContext): AbilityResult {
+    if (facelessCityUsed(ctx.state, ctx.playerId, ctx.baseIndex)) return { events: [] };
     if (!ctx.minionDefId) return { events: [] };
     const player = ctx.state.players[ctx.playerId];
     if (!player) return { events: [] };
@@ -1876,6 +1886,7 @@ function baseFacelessCity(ctx: BaseAbilityContext): AbilityResult {
         );
         interaction.data.allowedCardUids = matchingCards.map(card => card.uid);
         interaction.data.minionDefId = ctx.minionDefId;
+        interaction.data.facelessBaseIndex = ctx.baseIndex;
         return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
     }
     const matching = matchingCards[0];
@@ -1883,6 +1894,7 @@ function baseFacelessCity(ctx: BaseAbilityContext): AbilityResult {
     const remainingDeck = player.deck.filter(card => card.uid !== matching.uid);
     return {
         events: [
+            markFacelessCityUsed(ctx.playerId, ctx.baseIndex, ctx.now),
             revealDeckTop(ctx.playerId, 'all', [{ uid: matching.uid, defId: matching.defId }], 1, 'base_faceless_city', ctx.now, ctx.playerId),
             drawSpecificCards(ctx.playerId, [matching.uid], ctx.now),
             deckReordered(ctx.playerId, ctx.random?.shuffle(remainingDeck).map(card => card.uid) ?? remainingDeck.map(card => card.uid), ctx.now),
@@ -2981,7 +2993,7 @@ export function registerYuanhouAbilities(): void {
     );
     registerBaseAbility('base_faceless_city', 'onMinionPlayed', baseFacelessCity, {
         canTrigger: ctx => {
-            if (!ctx.minionDefId) return false;
+            if (!ctx.minionDefId || facelessCityUsed(ctx.state, ctx.playerId, ctx.baseIndex)) return false;
             const player = ctx.state.players[ctx.playerId];
             return player?.deck.some(card => isMinionCard(card) && isSameNameDefId(card.defId, ctx.minionDefId)) ?? false;
         },
@@ -3561,7 +3573,10 @@ export function registerYuanhouAbilities(): void {
             ? new Set(_iData.allowedCardUids.filter((uid): uid is string => typeof uid === 'string'))
             : undefined;
         const minionDefId = typeof _iData?.minionDefId === 'string' ? _iData.minionDefId : undefined;
-        if (!allowedCardUids || !minionDefId) return { state, events: [] };
+        const baseIndex = _iData?.facelessBaseIndex;
+        if (!allowedCardUids || !minionDefId || typeof baseIndex !== 'number'
+            || state.core.bases[baseIndex]?.defId !== 'base_faceless_city'
+            || facelessCityUsed(state.core, playerId, baseIndex)) return { state, events: [] };
         const card = player?.deck.find(candidate =>
             candidate.uid === selected.cardUid
             && isMinionCard(candidate)
@@ -3573,6 +3588,7 @@ export function registerYuanhouAbilities(): void {
         return {
             state,
             events: [
+                markFacelessCityUsed(playerId, baseIndex, timestamp),
                 revealDeckTop(playerId, 'all', [{ uid: card.uid, defId: card.defId }], 1, 'base_faceless_city', timestamp, playerId),
                 drawSpecificCards(playerId, [card.uid], timestamp),
                 deckReordered(playerId, random.shuffle(remainingDeck).map(candidate => candidate.uid), timestamp),

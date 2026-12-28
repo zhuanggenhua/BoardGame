@@ -126,7 +126,7 @@ describe('Vikings abilities', () => {
         )).toBe(true);
     });
 
-    it('vikings_viking_funeral 的 borrowed 宿主被自己控制时仍应移出其拥有者弃牌堆', () => {
+    it('vikings_viking_funeral 的 borrowed 宿主只受控制时保留在拥有者弃牌堆', () => {
         const preDiscardCore = makeState({
             players: {
                 '0': makePlayer('0'),
@@ -182,7 +182,7 @@ describe('Vikings abilities', () => {
                 reason: 'vikings_viking_funeral',
             }),
         }));
-        expect(resolved!.events).toContainEqual(expect.objectContaining({
+        expect(resolved!.events).not.toContainEqual(expect.objectContaining({
             type: SU_EVENTS.CARD_REMOVED_FROM_GAME,
             payload: expect.objectContaining({
                 cardUid: 'borrowed-host',
@@ -192,8 +192,8 @@ describe('Vikings abilities', () => {
         }));
 
         const finalCore = resolved!.events.reduce((acc, event) => reduce(acc, event), queuedCore);
-        expect(finalCore.players['1'].discard.some(card => card.uid === 'borrowed-host')).toBe(false);
-        expect(finalCore.players['1'].removedFromGame.some(card => card.uid === 'borrowed-host')).toBe(true);
+        expect(finalCore.players['1'].discard.some(card => card.uid === 'borrowed-host')).toBe(true);
+        expect((finalCore.players['1'].removedFromGame ?? []).some(card => card.uid === 'borrowed-host')).toBe(false);
     });
 
     it('vikings_cast_the_runes_order 排序 borrowed 揭示牌时应回到其拥有者牌库', () => {

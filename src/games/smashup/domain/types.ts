@@ -1098,6 +1098,9 @@ export interface SmashUpCore {
     /** 临时临界点修正（运行时基地实例 id → delta） */
     tempBreakpointModifiersByBaseId?: Record<string, number>;
     /** 临时玩家-基地总力量修正（回合开始自动清零，旧存档兼容：baseIndex → playerId → delta） */
+    opposingMinionPowerUntilTurnStart?: Array<{
+        baseId: string; playerId: PlayerId; amount: number; reason: string;
+    }>;
     tempBasePowerModifiers?: Record<number, Record<PlayerId, number>>;
     /** 临时玩家-基地总力量修正（运行时基地实例 id → playerId → delta） */
     tempBasePowerModifiersByBaseId?: Record<string, Record<PlayerId, number>>;
@@ -1431,6 +1434,7 @@ export interface ActivateSpecialCommand extends Command<typeof SU_COMMANDS.ACTIV
     payload: {
         minionUid?: string;
         titanUid?: string;
+        ongoingCardUid?: string;
         discardCardUid?: string;
         handCardUid?: string;
         baseIndex: number;
@@ -1812,6 +1816,8 @@ export interface BaseScoredEvent extends GameEvent<'su:base_scored'> {
 
 export interface BaseClearedEvent extends GameEvent<'su:base_cleared'> {
     payload: {
+        /** 基地行动弃置替代，按拥有者记录洗回后的牌库顺序。 */
+        baseActionDeckOrders?: Record<string, string[]>;
         baseIndex: number;
         baseDefId: string;
         baseInstanceId?: string;
@@ -2451,6 +2457,8 @@ export interface OngoingAttachedEvent extends GameEvent<typeof SU_EVENTS.ONGOING
 
 export interface OngoingDetachedEvent extends GameEvent<typeof SU_EVENTS.ONGOING_DETACHED> {
     payload: {
+        /** 基地行动弃置替代，按拥有者记录洗回后的牌库顺序。 */
+        baseActionDeckOrders?: Record<string, string[]>;
         cardUid: string;
         defId: string;
         ownerId: PlayerId;
@@ -2941,6 +2949,7 @@ export interface TempPowerAddedEvent extends GameEvent<typeof SU_EVENTS.TEMP_POW
 /** 临时玩家-基地总力量修正事件（回合开始自动清零） */
 export interface TempBasePowerModifiedEvent extends GameEvent<typeof SU_EVENTS.TEMP_BASE_POWER_MODIFIED> {
     payload: {
+        scope?: 'opposingMinionsUntilTurnStart';
         playerId: PlayerId;
         baseIndex: number;
         baseInstanceId?: string;

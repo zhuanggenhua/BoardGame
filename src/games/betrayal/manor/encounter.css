@@ -111,3 +111,12 @@ body:has([data-manor-roll]) :is([data-testid="betrayal-left-status-rail"],[data-
 .manor-skip-fall:is(:hover,:focus-visible){background:#342717;outline:1px solid #ebcc93}
 .manor-drop:has([data-phase=land]) .manor-skip-fall{visibility:hidden}
 .manor-drop:has([data-phase=land]) canvas+div{color:#ffdfa3!important}
+
+[data-manor-roll=attack] .manor-score{gap:0;justify-content:center;padding-block:4px}
+[data-manor-roll=attack] .manor-score div{
+  flex:1;justify-content:center;padding:4px 8px;background:linear-gradient(100deg,#561e17ef,#311817);
+  border-block:1px solid #c88165;color:#ffceb0;
+}
+[data-manor-roll=attack] .manor-score div:last-of-type{background:linear-gradient(110deg,#0a2327,#12423e);color:#c4f1df;border-color:#77b4ad}
+[data-manor-roll=attack] .manor-score div[data-winner=true]{box-shadow:inset 0 -3px #ebbf73}
+[data-manor-roll=attack] .manor-score em{padding-inline:14px;color:#ffe8ad;background:#100d0bec;align-self:stretch;display:flex;gap:6px;align-items:center}

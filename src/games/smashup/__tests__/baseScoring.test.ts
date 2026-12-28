@@ -1198,7 +1198,7 @@ describe('基地记分与力量计算', () => {
             )).toBe(false);
         });
 
-        it('scoreBaseViaFlow 会让 Way of the Warrior 标记的随从在计分弃牌后给施放者抽两张', () => {
+        it('scoreBaseViaFlow 会让 Way of the Warrior 标记的随从在计分弃牌后给施放者抽一张', () => {
             const state: SmashUpCore = {
                 players: {
                     '0': makePlayer('0', {
@@ -1246,11 +1246,11 @@ describe('基地记分与力量计算', () => {
                 event.type === SU_EVENTS.CARDS_DRAWN
                 && (event as any).payload?.playerId === '0'
                 && (event as any).payload?.cardUids?.includes('warrior-draw-a')
-                && (event as any).payload?.cardUids?.includes('warrior-draw-b')
+                && (event as any).payload?.cardUids?.length === 1
             )).toBe(true);
         });
 
-        it('scoreBaseViaFlow 会让 Way of the Warrior POD 标记的随从在计分弃牌后给施放者抽两张', () => {
+        it('scoreBaseViaFlow 会让 Way of the Warrior POD 标记的随从在计分弃牌后给施放者抽一张', () => {
             const state: SmashUpCore = {
                 players: {
                     '0': makePlayer('0', {
@@ -1298,7 +1298,7 @@ describe('基地记分与力量计算', () => {
                 event.type === SU_EVENTS.CARDS_DRAWN
                 && (event as any).payload?.playerId === '0'
                 && (event as any).payload?.cardUids?.includes('warrior-pod-draw-a')
-                && (event as any).payload?.cardUids?.includes('warrior-pod-draw-b')
+                && (event as any).payload?.cardUids?.length === 1
             )).toBe(true);
         });
 

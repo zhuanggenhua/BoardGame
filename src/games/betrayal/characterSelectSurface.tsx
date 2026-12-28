@@ -475,7 +475,7 @@ export function CharacterSelectScreen({
                   data-testid="betrayal-character-detail-content"
                   className="flex min-h-full w-full flex-col"
                 >
-                  <div className="flex justify-center px-2 pt-1">
+                  <div className="dossier-spotlight">
                     <ManorImage
                       src={selectedExplorer.portraitAsset}
                       locale={effectiveLocale}
@@ -636,7 +636,7 @@ export function CharacterSelectScreen({
               className="grid overflow-hidden"
               style={{
                 gridTemplateColumns:
-                  "124px repeat(6, minmax(92px, 1fr))",
+                  `124px repeat(${core.playerIds.length}, minmax(0, 1fr))`,
               }}
             >
               <div className="flex flex-col justify-center px-3 py-3 text-center">
@@ -647,8 +647,7 @@ export function CharacterSelectScreen({
                   {core.readyPlayerIds.length}/{core.playerIds.length}
                 </div>
               </div>
-              {Array.from({ length: 6 }).map((_, seatIndex) => {
-                const playerId = core.playerIds[seatIndex] ?? null;
+              {core.playerIds.map((playerId, seatIndex) => {
                 const selectedId = playerId
                   ? (core.selectedExplorerByPlayerId[playerId] ??
                     (playerId === viewerPlayerId ? selectedExplorerId : null))
@@ -797,12 +796,10 @@ export function CharacterSelectScreen({
               <div className="pointer-events-none absolute inset-2 border border-[rgba(214,191,129,0.16)]" />
               <div className="pointer-events-none absolute left-0 top-0 h-full w-2 bg-[linear-gradient(180deg,rgba(198,152,71,0.5),rgba(58,31,18,0.34))]" />
               <aside className="dossier-case" style={{
-                backgroundImage: `linear-gradient(0deg,#05090ef5,transparent 78%),url("${getDirectAssetPath(scenarioReaderDossier.id === "mummyRampage" ? "betrayal/films/crypt.webp" : "betrayal/films/waking.webp")}")`,
+                backgroundImage: `linear-gradient(0deg,#05090e80,transparent 32%),url("${getDirectAssetPath(scenarioReaderDossier.id === "mummyRampage" ? "betrayal/films/crypt.webp" : "betrayal/films/waking.webp")}")`,
               }}>
-                <small>{t("board.characterSelect.scenarioSelected")}</small>
-                <strong>{scenarioReaderTitle}</strong>
               </aside>
-              <div className="relative flex min-h-0 flex-1 flex-col">
+              <div className="case-file relative flex min-h-0 flex-1 flex-col">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-[12px] font-bold uppercase tracking-[0.26em] text-[#c9a35e]">

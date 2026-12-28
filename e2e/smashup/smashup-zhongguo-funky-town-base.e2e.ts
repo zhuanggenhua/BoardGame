@@ -27,7 +27,7 @@ type FunkyTownState = {
 };
 
 test.describe('SmashUp - zhongguo 时髦镇链路', () => {
-    test('在时髦镇打出影响本基地随从的战术后，应额外给该随从 1 枚力量指示物', async ({ game }, testInfo) => {
+    test('时髦镇可将己方随从受到的指示物效果复制给另一个己方随从', async ({ game }, testInfo) => {
         test.setTimeout(90000);
 
         await game.openTestGame('smashup');
@@ -71,6 +71,18 @@ test.describe('SmashUp - zhongguo 时髦镇链路', () => {
                             talentUsed: false,
                             attachedActions: [],
                         },
+                        {
+                            uid: 'other',
+                            defId: 'truckers_good_buddy',
+                            owner: '0',
+                            controller: '0',
+                            basePower: 2,
+                            powerModifier: 0,
+                            powerCounters: 0,
+                            tempPowerModifier: 0,
+                            talentUsed: false,
+                            attachedActions: [],
+                        },
                     ],
                     ongoingActions: [],
                 },
@@ -84,17 +96,24 @@ test.describe('SmashUp - zhongguo 时髦镇链路', () => {
         await game.waitForInteraction('disco_dancers_disco_inferno', 10000);
         await game.screenshot('zhongguo-funky-town-target', testInfo);
 
-        await game.selectInteractionOptionBy(
+        await game.clickRenderedInteractionOptionBy(
             (option: InteractionOption) => option?.value?.minionUid === 'target',
             '时髦镇目标随从',
         );
 
+        await game.waitForInteraction('base_funky_town', 10000);
+        await game.screenshot('zhongguo-funky-town-copy', testInfo);
+        await game.clickRenderedInteractionOptionBy(
+            (option: InteractionOption) => option?.value?.minionUid === 'other',
+            '时髦镇另一己方随从',
+        );
         await game.waitForNoInteraction(10000);
 
         await expect.poll(async () => {
             const state = await game.getState() as FunkyTownState;
             const player = state.core.players['0'];
             return {
+                copiedPowerCounters: state.core.bases[0].minions.find(minion => minion.uid === 'other')?.powerCounters ?? 0,
                 targetPowerCounters: state.core.bases[0].minions.find(minion => minion.uid === 'target')?.powerCounters ?? 0,
                 handHasDrawnCard: player.hand.some(card => card.uid === 'draw-1' && card.defId === 'truckers_convoy'),
                 deckLength: player.deck.length,
@@ -106,7 +125,8 @@ test.describe('SmashUp - zhongguo 时髦镇链路', () => {
                 triggerQueueLength: state.core.triggerQueue?.length ?? 0,
             };
         }, { timeout: 10000 }).toEqual({
-            targetPowerCounters: 2,
+            targetPowerCounters: 1,
+            copiedPowerCounters: 1,
             handHasDrawnCard: true,
             deckLength: 0,
             discoInfernoDiscarded: true,

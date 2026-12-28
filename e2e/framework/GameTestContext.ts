@@ -1872,12 +1872,11 @@ export class GameTestContext {
         }
 
         const optionId = String(option.id);
-        const renderedOptions = this.page.locator('[data-option-id]');
-        for (let index = 0; index < await renderedOptions.count(); index += 1) {
-            const candidate = renderedOptions.nth(index);
-            if (await candidate.getAttribute('data-option-id') !== optionId) continue;
-            if (!await candidate.isVisible()) continue;
-            await candidate.click();
+        // 上一个弹窗退场时，按索引逐个读取会等待已经消失的选项。
+        const escapedId = await this.page.evaluate(id => CSS.escape(id), optionId);
+        const rendered = this.page.locator(`[data-option-id="${escapedId}"]:visible`).first();
+        if (await rendered.isVisible()) {
+            await rendered.click();
             return;
         }
 

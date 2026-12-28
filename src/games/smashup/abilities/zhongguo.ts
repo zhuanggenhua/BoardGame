@@ -1,5 +1,6 @@
+import { robotHoverbotBasePromptProgram } from './robots';
 import { isRulesStandardAction } from '../domain/standardAction';
-import { markActionEffectEvents, readActionEffectOrigin } from '../domain/actionEffectProvenance';
+import { markActionEffectEvents, readActionAffectedMinion, readActionEffectOrigin } from '../domain/actionEffectProvenance';
 import type {
  MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import {
@@ -400,7 +401,6 @@ function createPromptContext<TExtra extends object>(
 }
 
 const DISCO_DANCERS_DIVA_TRIGGERED_TURN_META = 'discoDancersDivaTriggeredTurn';
-const DISCO_DANCERS_DANCING_KING_TRIGGERED_TURN_META = 'discoDancersDancingKingTriggeredTurn';
 const DISCO_DANCERS_WE_ARE_FAMILY_TRIGGERED_TURNS_META = 'discoDancersWeAreFamilyTriggeredTurns';
 const VIGILANTES_DEATH_WISHER_TRIGGERED_TURN_META = 'vigilantesDeathWisherTriggeredTurn';
 const KUNG_FU_FAST_AS_LIGHTNING_RETURN_TURN_META = 'kungFuFastAsLightningReturnTurn';
@@ -685,7 +685,7 @@ function collectVigilantesStreetJusticePodMoves(
 
 function collectOtherBases(state: SmashUpCore, baseIndex: number): Array<{ baseIndex: number; label: string }> {
     return state.bases
-        .map((base, index) => ({ baseIndex: index, label: getCardDef(base.defId)?.name ?? base.defId }))
+        .map((base, index) => ({ baseIndex: index, label: getBaseDef(base.defId)?.name ?? base.defId }))
         .filter(candidate => candidate.baseIndex !== baseIndex);
 }
 
@@ -700,7 +700,7 @@ function collectBaseOngoingActions(
     const results: BaseOngoingActionCandidate[] = [];
     for (let baseIndex = 0; baseIndex < state.bases.length; baseIndex += 1) {
         const base = state.bases[baseIndex];
-        const baseLabel = getCardDef(base.defId)?.name ?? base.defId;
+        const baseLabel = getBaseDef(base.defId)?.name ?? base.defId;
         for (const action of base.ongoingActions) {
             const candidate: BaseOngoingActionCandidate = {
                 uid: action.uid,
@@ -2564,6 +2564,58 @@ const truckersElBandidoTakeControlPromptProgram = createPromptProgram<ZhongguoPr
     },
 });
 
+type TruckStopContext = ZhongguoPromptContext & { stopIndex: number };
+
+const truckStopDestination = createPromptProgram<TruckStopContext & { actionUid: string }>({
+    sourceId: 'base_truck_stop_destination',
+    buildInteraction: ctx => createAbilityRuntimeSimpleChoice(
+        `base_truck_stop_destination_${ctx.now}`, ctx.playerId, '卡车服务站：选择转移目的地',
+        buildBaseTargetOptions(collectOtherBases(ctx.matchState.core, ctx.stopIndex), ctx.matchState.core),
+        { sourceId: 'base_truck_stop_destination', targetType: 'base', titleKey: 'ui.base_truck_stop_destination_title' },
+    ),
+    onResolve: ({ state, context, value, timestamp }) => {
+        const target = (value as BaseChoice)?.baseIndex;
+        const action = findBaseOngoingAction(state.core, context.actionUid, context.stopIndex);
+        if (!action || target === undefined || target === context.stopIndex || !state.core.bases[target]
+            || state.core.bases[context.stopIndex]?.defId !== 'base_truck_stop') return { events: [] };
+        return { events: buildBaseOngoingActionControlEvents(state, action, target, action.controllerId,
+            'base_truck_stop', timestamp, { talentUsed: action.talentUsed }) };
+    },
+});
+
+const truckStopProgram = createPromptProgram<TruckStopContext>({
+    sourceId: 'base_truck_stop',
+    buildInteraction: ctx => createAbilityRuntimeSimpleChoice(
+        `base_truck_stop_${ctx.now}`, ctx.playerId, '卡车服务站：选择转入或转出的基地战术',
+        [...buildBaseOngoingActionOptions(collectBaseOngoingActions(ctx.matchState.core)), createSkipOption()],
+        { sourceId: 'base_truck_stop', targetType: 'generic', titleKey: 'ui.base_truck_stop_title' },
+    ),
+    onResolve: ({ state, context, value, timestamp }) => {
+        const choice = value as BaseOngoingActionChoice | undefined;
+        if (!choice?.actionUid || choice.baseIndex === undefined
+            || state.core.bases[context.stopIndex]?.defId !== 'base_truck_stop') return { events: [] };
+        const action = findBaseOngoingAction(state.core, choice.actionUid, choice.baseIndex);
+        if (!action) return { events: [] };
+        if (action.baseIndex !== context.stopIndex) {
+            return { events: buildBaseOngoingActionControlEvents(state, action, context.stopIndex, action.controllerId,
+                'base_truck_stop', timestamp, { talentUsed: action.talentUsed }) };
+        }
+        return {
+            events: [],
+            continuation: createAbilityRuntimeContinuation(createPromptContext(state, context.playerId, timestamp, {
+                stopIndex: context.stopIndex, actionUid: action.uid,
+            }), truckStopDestination),
+        };
+    },
+});
+
+function truckStopTurnStart(ctx: BaseAbilityContext): AbilityResult {
+    if (!ctx.matchState || ctx.state.bases.length < 2 || !ctx.state.bases.some(b => b.ongoingActions.length)) return { events: [] };
+    const result = executeAbilityProgram(truckStopProgram,
+        createPromptContext(ctx.matchState, ctx.playerId, ctx.now, { stopIndex: ctx.baseIndex }));
+    return { events: result.events, matchState: result.matchState };
+}
+
 const truckersElBandidoTransferBasePromptProgram = createPromptProgram<TruckersElBandidoTransferContext>({
     sourceId: 'truckers_el_bandido_transfer_base',
     buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
@@ -2996,7 +3048,7 @@ function collectEverybodyWasBaseCandidates(state: SmashUpCore): Array<{ baseInde
             const controllers = new Set(base.minions.map(minion => minion.controller));
             return {
                 baseIndex,
-                label: getCardDef(base.defId)?.name ?? base.defId,
+                label: getBaseDef(base.defId)?.name ?? base.defId,
                 controllerCount: controllers.size,
             };
         })
@@ -4658,6 +4710,30 @@ function vigilantesStreetJusticePodTalent(ctx: AbilityContext): AbilityResult {
     return { events: result.events, ...(result.matchState ? { matchState: result.matchState } : {}) };
 }
 
+const vigilantesRevealChoice = createPromptProgram<ZhongguoPromptContext & { topUid: string }>({
+    sourceId: 'vigilantes_reveal_four',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `vigilantes_reveal_four_${context.now}`, context.playerId, '如何处理展示的随从？',
+        [
+            { id: 'draw', label: '抓到手牌', labelKey: 'ui.vigilantes_draw_four', value: { play: false }, displayMode: 'button' as const },
+            { id: 'play', label: '作为额外随从打出', labelKey: 'ui.vigilantes_play_four', value: { play: true }, displayMode: 'button' as const },
+        ],
+        { sourceId: 'vigilantes_reveal_four', titleKey: 'ui.vigilantes_reveal_four', targetType: 'button' },
+    ),
+    onResolve: args => {
+        const { state, playerId, timestamp, context, value } = args;
+        const top = state.core.players[playerId].deck[0];
+        if (top?.uid !== context.topUid) return { events: [] };
+        if (!(value as { play: boolean }).play) return { events: buildStandardDrawEventsFromRuntimeContext(args, playerId, 1) };
+        return {
+            events: [],
+            continuation: createAbilityRuntimeContinuation({
+                matchState: state, playerId, now: timestamp, cardUid: top.uid, defId: top.defId, power: 4, ownerId: top.owner,
+            }, robotHoverbotBasePromptProgram),
+        };
+    },
+});
+
 function vigilantesWhoLovesYaBabyPod(ctx: AbilityContext): AbilityResult {
     const top = ctx.state.players[ctx.playerId]?.deck[0];
     if (!top) return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.deck_empty', ctx.now)] };
@@ -4669,23 +4745,57 @@ function vigilantesWhoLovesYaBabyPod(ctx: AbilityContext): AbilityResult {
     if (topDef?.type !== 'minion' || topDef.power !== 4) {
         return { events: revealEvents };
     }
-    return {
-        events: [
-            ...revealEvents,
-            ...buildStandardDrawEvents(ctx.matchState, ctx.playerId, 1, ctx.random, ctx.now),
-        ],
-    };
+    const result = executeAbilityProgram(vigilantesRevealChoice, {
+        matchState: ctx.matchState, playerId: ctx.playerId, now: ctx.now, topUid: top.uid,
+    });
+    return { ...result, events: [...revealEvents, ...result.events] };
 }
 
+const meanerAmountPrompt = createPromptProgram<ZhongguoPromptContext>({
+    sourceId: 'vigilantes_meaner_amount',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `vigilantes_meaner_amount_${context.now}`, context.playerId, '选择放置的力量标记数量',
+        [0, 1, 2, 3].map(amount => ({ id: String(amount), label: String(amount), value: { amount }, displayMode: 'button' as const })),
+        { sourceId: 'vigilantes_meaner_amount', titleKey: 'ui.vigilantes_meaner_amount', targetType: 'button' },
+    ),
+    onResolve: ({ state, playerId, timestamp, value }) => {
+        const amount = (value as { amount?: number })?.amount;
+        const candidates = collectOwnMinions(state.core, playerId);
+        if (!amount || ![1, 2, 3].includes(amount) || !candidates.length) return { events: [] };
+        const next: SimpleMinionEffectContext = {
+            matchState: state, playerId, now: timestamp, sourceDefId: 'vigilantes_a_whole_lot_meaner_pod',
+            title: '选择放置力量标记的己方随从', candidates, effectKind: 'addCounter', amount,
+        };
+        return { events: [], continuation: createAbilityRuntimeContinuation(next, simpleMinionEffectPromptProgram) };
+    },
+});
+
 function vigilantesAWholeLotMeanerPod(ctx: AbilityContext): AbilityResult {
-    return runSimpleMinionEffect(ctx, {
-        sourceDefId: 'vigilantes_a_whole_lot_meaner_pod',
-        title: '凶恶百倍 POD：选择你的一个随从放置 3 个 +1 战力标记',
-        candidates: collectOwnMinions(ctx.state, ctx.playerId),
-        effectKind: 'addCounter',
-        amount: 3,
-        allowSkip: true,
-    });
+    if (!collectOwnMinions(ctx.state, ctx.playerId).length) return { events: [] };
+    const result = executeAbilityProgram(meanerAmountPrompt, { matchState: ctx.matchState, playerId: ctx.playerId, now: ctx.now });
+    return { events: result.events, matchState: result.matchState };
+}
+
+const meanerRecoveryPrompt = createPromptProgram<ZhongguoPromptContext & { cardUid: string }>({
+    sourceId: 'vigilantes_meaner_recover',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `vigilantes_meaner_recover_${context.now}`, context.playerId, '是否从弃牌堆拿回凶恶百倍？',
+        [{ id: 'recover', label: '拿回', labelKey: 'ui.vigilantes_meaner_take', value: { recover: true }, displayMode: 'button' as const }, createSkipOption()],
+        { sourceId: 'vigilantes_meaner_recover', titleKey: 'ui.vigilantes_meaner_recover', targetType: 'button' },
+    ),
+    onResolve: ({ state, context, value, timestamp }) => {
+        if (!(value as { recover?: boolean })?.recover) return { events: [] };
+        const card = state.core.players[context.playerId].discard.find(c => c.uid === context.cardUid);
+        if (card?.defId !== 'vigilantes_a_whole_lot_meaner_pod') return { events: [] };
+        return { events: [recoverCardsFromDiscard(context.playerId, [card.uid], card.defId, timestamp)] };
+    },
+});
+
+function canRecoverMeaner(ctx: TriggerContext): boolean {
+    const pid = ctx.sourceControllerId;
+    return !!pid && !!ctx.rankings?.length
+        && !ctx.rankings.some(r => r.playerId === pid && r.power === ctx.rankings![0].power)
+        && ctx.state.players[pid].discard.some(c => c.uid === ctx.sourceCardUid);
 }
 
 function vigilantesTheRevenge(ctx: AbilityContext): AbilityResult {
@@ -4937,6 +5047,69 @@ function discoDancersTurnTheBeatAround(ctx: AbilityContext): AbilityResult {
     return { events: result.events, matchState: result.matchState };
 }
 
+type FunkyTownContext = ZhongguoPromptContext & {
+    sourceBaseIndex: number;
+    affectedMinionUid: string;
+    affectEvent: SmashUpEvent;
+};
+
+function funkyTownTargets(core: SmashUpCore, playerId: PlayerId, index: number, affectedUid: string, event: SmashUpEvent, now: number) {
+    const base = core.bases[index];
+    if (base?.defId !== 'base_funky_town' || core.usedBaseAbilitiesThisTurn?.some(used =>
+        used.baseDefId === base.defId && used.baseIndex === index && used.playerId === playerId)) return [];
+    return base.minions.flatMap(minion => {
+        if (minion.controller !== playerId || minion.uid === affectedUid) return [];
+        const target = {
+            uid: minion.uid, defId: minion.defId, baseIndex: index,
+            ownerId: minion.owner, controllerId: minion.controller,
+        };
+        const events = buildDiscoMirrorEvents(core, event, target, base.defId, now);
+        return events.length ? [{ ...target, events }] : [];
+    });
+}
+
+const funkyTownProgram = createPromptProgram<FunkyTownContext>({
+    sourceId: 'base_funky_town',
+    buildInteraction: context => {
+        const { matchState, playerId, sourceBaseIndex, affectedMinionUid, affectEvent, now } = context;
+        const targets = funkyTownTargets(matchState.core, playerId, sourceBaseIndex, affectedMinionUid, affectEvent, now);
+        return createAbilityRuntimeSimpleChoice(
+            `base_funky_town_${now}`, playerId, '时髦镇：选择这里另一个己方随从复制效果',
+            [
+                ...buildMinionTargetOptions(targets.map(({ uid, defId, baseIndex }) => ({
+                    uid, defId, baseIndex, label: getCardDef(defId)?.name ?? defId,
+                })), { state: matchState.core, sourcePlayerId: playerId }),
+                createSkipOption(),
+            ],
+            { sourceId: 'base_funky_town', targetType: 'minion', titleKey: 'ui.base_funky_town_title' },
+        );
+    },
+    onResolve: ({ state, value, timestamp, context }) => {
+        const { playerId, sourceBaseIndex, affectedMinionUid, affectEvent } = context;
+        const selected = value as MinionChoice | undefined;
+        if (!selected?.minionUid || selected.baseIndex !== sourceBaseIndex) return { events: [] };
+        const target = funkyTownTargets(state.core, playerId, sourceBaseIndex, affectedMinionUid, affectEvent, timestamp)
+            .find(t => t.uid === selected.minionUid);
+        if (!target) return { events: [] };
+        return { events: [{
+            type: SU_EVENTS.BASE_ABILITY_USED,
+            payload: { playerId, baseIndex: sourceBaseIndex, baseDefId: 'base_funky_town' },
+            timestamp,
+        }, ...target.events] };
+    },
+});
+
+function funkyTownContext(ctx: TriggerContext) {
+    if (!ctx.matchState || ctx.baseIndex === undefined || !ctx.affectEvent || !ctx.triggerMinionUid) return;
+    const origin = readActionEffectOrigin(ctx.affectEvent);
+    const affected = readActionAffectedMinion(ctx.affectEvent);
+    if (!origin || (affected?.controllerId ?? ctx.triggerMinion?.controller) !== origin.playerId) return;
+    if (!funkyTownTargets(ctx.state, origin.playerId, ctx.baseIndex, ctx.triggerMinionUid, ctx.affectEvent, ctx.now).length) return;
+    return createPromptContext(ctx.matchState, origin.playerId, ctx.now, {
+        sourceBaseIndex: ctx.baseIndex, affectedMinionUid: ctx.triggerMinionUid, affectEvent: ctx.affectEvent,
+    });
+}
+
 const discoDancingKingPromptProgram = createPromptProgram<DiscoDancingKingContext>({
     sourceId: 'disco_dancers_dancing_king',
     buildInteraction: (context) => {
@@ -4997,18 +5170,8 @@ const discoDancingKingPromptProgram = createPromptProgram<DiscoDancingKingContex
         if (mirroredEvents.length === 0) {
             return { events: [] };
         }
-        return {
-            events: [
-                buildMinionMetadataUpdatedEvent(
-                    sourceMinion.uid,
-                    context.sourceBaseIndex,
-                    { [DISCO_DANCERS_DANCING_KING_TRIGGERED_TURN_META]: state.core.turnNumber },
-                    'disco_dancers_dancing_king_once_per_turn',
-                    timestamp,
-                ),
-                ...mirroredEvents,
-            ],
-        };
+        // 舞王对每次普通战术生效。复制事件的来源是舞王自身，不属于新的普通战术。
+        return { events: mirroredEvents };
     },
 });
 
@@ -5715,8 +5878,6 @@ function discoDancingKingTrigger(ctx: TriggerContext): SmashUpEvent[] | TriggerR
 
     const sourceMinion = ctx.state.bases[ctx.sourceBaseIndex]?.minions.find(minion => minion.uid === ctx.sourceCardUid);
     if (!sourceMinion) return [];
-    const usedTurn = Number(sourceMinion.metadata?.[DISCO_DANCERS_DANCING_KING_TRIGGERED_TURN_META] ?? -1);
-    if (usedTurn === ctx.state.turnNumber) return [];
 
     const affectedMinionUid = ctx.triggerMinionUid ?? ctx.triggerMinion?.uid;
     if (!affectedMinionUid) return [];
@@ -5746,8 +5907,6 @@ function canTriggerDiscoDancingKingTrigger(ctx: TriggerContext): boolean {
     const sourceMinion = ctx.state.bases[ctx.sourceBaseIndex]?.minions.find(minion => minion.uid === ctx.sourceCardUid);
     if (!sourceMinion) return false;
     if (ctx.sourceControllerId !== undefined && sourceMinion.controller !== ctx.sourceControllerId) return false;
-    const usedTurn = Number(sourceMinion.metadata?.[DISCO_DANCERS_DANCING_KING_TRIGGERED_TURN_META] ?? -1);
-    if (usedTurn === ctx.state.turnNumber) return false;
 
     const affectedMinionUid = ctx.triggerMinionUid ?? ctx.triggerMinion?.uid;
     if (!affectedMinionUid) return false;
@@ -5786,6 +5945,15 @@ function discoRollerTrigger(ctx: TriggerContext): SmashUpEvent[] {
 }
 
 export function registerZhongguoAbilities(): void {
+    registerAbilityProgram('vigilantes_shrug_it_off_pod', 'talent', {
+        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(ctx => ({
+            events: [{
+                type: SU_EVENTS.TEMP_BASE_POWER_MODIFIED, timestamp: ctx.now,
+                payload: { playerId: ctx.playerId, baseIndex: ctx.baseIndex, amount: -1,
+                    reason: ctx.defId, scope: 'opposingMinionsUntilTurnStart' },
+            }],
+        })),
+    });
     registerAbilityProgram('vigilantes_shrug_it_off', 'talent', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(vigilantesShrugItOffTalent),
     });
@@ -5829,8 +5997,14 @@ export function registerZhongguoAbilities(): void {
     registerAbilityProgram('vigilantes_a_whole_lot_meaner_pod', 'onPlay', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(vigilantesAWholeLotMeanerPod),
     });
-    registerAbilityProgram('vigilantes_a_whole_lot_meaner_pod', 'special', {
-        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(vigilantesAWholeLotMeanerPod),
+    registerTrigger('vigilantes_a_whole_lot_meaner_pod', 'afterScoring', ctx => {
+        if (!ctx.matchState || !ctx.sourceControllerId || !ctx.sourceCardUid || !canRecoverMeaner(ctx)) return [];
+        return runtimeResultToTriggerResult(executeAbilityProgram(meanerRecoveryPrompt, {
+            matchState: ctx.matchState, playerId: ctx.sourceControllerId, now: ctx.now, cardUid: ctx.sourceCardUid,
+        }), ctx.matchState);
+    }, {
+        global: true, globalZones: ['discard'], playerContext: 'sourceController', optional: true,
+        canTrigger: canRecoverMeaner,
     });
     registerAbilityProgram('vigilantes_stoneford', 'onPlay', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(vigilantesStoneford),
@@ -6050,6 +6224,7 @@ export function registerZhongguoAbilities(): void {
         canTrigger: canTriggerOhHohHohHoah,
     });
 
+    registerBaseAbility('base_truck_stop', 'onTurnStart', truckStopTurnStart);
     registerBaseAbility('base_ancient_dojo', 'onMinionPlayed', ancientDojoOnMinionPlayed);
     registerBaseVpModifier('base_tournament_site', (state, baseIndex, playerId, currentVp) => {
         if (currentVp <= 0) return 0;
@@ -6140,6 +6315,15 @@ export function registerZhongguoAbilities(): void {
         perInstance: true,
         playerContext: 'sourceHostController',
         sourceScope: 'triggerBase',
+    });
+    registerTrigger('base_funky_town', 'onMinionAffected', ctx => {
+        const context = funkyTownContext(ctx);
+        if (!context) return [];
+        return runtimeResultToTriggerResult(executeAbilityProgram(funkyTownProgram, context), context.matchState);
+    }, {
+        perInstance: false,
+        sourceScope: 'triggerBase',
+        canTrigger: ctx => !!funkyTownContext(ctx),
     });
     registerTrigger('disco_dancers_dancing_king', 'onMinionAffected', discoDancingKingTrigger, {
         perInstance: true,

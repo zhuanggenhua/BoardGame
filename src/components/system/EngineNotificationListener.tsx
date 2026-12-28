@@ -14,8 +14,11 @@ export const EngineNotificationListener = () => {
             if (!detail) return;
             if (isUiHintOnlyError(detail.error, i18n, detail.gameId)) return;
 
-            const translated = resolveCommandError(i18n, detail.error, detail.gameId);
-            toast.warning(translated, undefined, { dedupeKey: `engine.${detail.gameId}.${detail.error}` });
+            const translated = resolveCommandError(i18n, detail.error, detail.gameId, detail.fallbackError);
+            toast.warning(translated, undefined, {
+                dedupeKey: `engine.${detail.gameId}.${detail.error}`,
+                ttlMs: detail.ttlMs,
+            });
         };
 
         window.addEventListener(ENGINE_NOTIFICATION_EVENT, handler as EventListener);

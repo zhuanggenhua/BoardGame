@@ -3298,7 +3298,13 @@ export function registerDisneyFourFactionsAbilities(): void {
     registerSimpleAbility('big_hero_6_team_effort', 'onPlay', teamEffort);
     registerSimpleAbility('big_hero_6_upgrades', 'onPlay', upgrades);
     registerSimpleAbility('big_hero_6_version_2_0', 'onPlay', versionTwo);
-    registerSimpleAbility('big_hero_6_yokai', 'special', yokaiAfterScoring);
+    registerSimpleAbility('big_hero_6_yokai', 'special', {
+        execute: yokaiAfterScoring,
+        validateUse: ctx => ctx.state.bases[ctx.baseIndex]?.minions.some(source =>
+            source.controller === ctx.playerId && source.powerCounters > 0
+            && ctx.state.bases.some(base => base.minions.some(target => target.uid !== source.uid)))
+            ? null : '没有可转移的力量标记或接收角色',
+    });
 
     registerSimpleAbility('frozen_snowgie', 'onPlay', snowgie);
     registerSimpleAbility('frozen_olaf', 'talent', olaf);
@@ -3349,27 +3355,31 @@ export function registerDisneyFourFactionsAbilities(): void {
             && ctx.sourceCardUid === ctx.triggerMinionUid,
     });
     registerSimpleAbility('lion_king_mufasa', 'special', mufasaAfterDiscard);
-    registerSimpleAbility('lion_king_hyenas_den', 'special', (ctx) => {
-        if (!hasMufasaInDiscard(ctx.state, ctx.playerId)) return { events: [] };
-        const destinations = collectOtherBases(ctx.state, ctx.baseIndex);
-        const ongoing = ctx.state.bases[ctx.baseIndex]?.ongoingActions.find(action =>
-            action.uid === ctx.cardUid
-            && matchesDefId(action.defId, 'lion_king_hyenas_den')
-            && getActionController(action) === ctx.playerId,
-        );
-        if (!ongoing || destinations.length === 0) return { events: [] };
-        return runPrompt({
-            matchState: ctx.matchState,
-            playerId: ctx.playerId,
-            now: ctx.now,
-            sourceId: 'lion_king_hyenas_den',
-            sourceCardUid: ctx.cardUid,
-            sourceBaseIndex: ctx.baseIndex,
-            title: '鬣狗巢穴：将这张牌移动到另一个基地',
-            kind: 'baseMoveOngoingAction',
-            bases: destinations,
-            reason: 'lion_king_hyenas_den',
-        });
+    registerSimpleAbility('lion_king_hyenas_den', 'special', {
+        validateUse: ctx => hasMufasaInDiscard(ctx.state, ctx.playerId) && collectOtherBases(ctx.state, ctx.baseIndex).length
+            ? null : '需要弃牌堆中的木法沙和另一座基地',
+        execute: (ctx) => {
+            if (!hasMufasaInDiscard(ctx.state, ctx.playerId)) return { events: [] };
+            const destinations = collectOtherBases(ctx.state, ctx.baseIndex);
+            const ongoing = ctx.state.bases[ctx.baseIndex]?.ongoingActions.find(action =>
+                action.uid === ctx.cardUid
+                && matchesDefId(action.defId, 'lion_king_hyenas_den')
+                && getActionController(action) === ctx.playerId,
+            );
+            if (!ongoing || destinations.length === 0) return { events: [] };
+            return runPrompt({
+                matchState: ctx.matchState,
+                playerId: ctx.playerId,
+                now: ctx.now,
+                sourceId: 'lion_king_hyenas_den',
+                sourceCardUid: ctx.cardUid,
+                sourceBaseIndex: ctx.baseIndex,
+                title: '鬣狗巢穴：将这张牌移动到另一个基地',
+                kind: 'baseMoveOngoingAction',
+                bases: destinations,
+                reason: 'lion_king_hyenas_den',
+            });
+        },
     });
     registerSimpleAbility('lion_king_hyenas_den', 'talent', (ctx) => {
         const targets = collectMinions(ctx.state, (minion, baseIndex) =>

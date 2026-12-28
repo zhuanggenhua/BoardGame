@@ -1114,7 +1114,7 @@ describe('Property 18: Me First 窗口协议', () => {
             ['miskatonic_thing_on_the_doorstep', 'beforeScoring'],
             ['miskatonic_mandatory_reading', 'beforeScoring'],
             ['vampire_buffet', 'afterScoring'],
-            ['vampire_mad_monster_party_pod', 'triggered'],
+            ['geeks_cosplay', 'triggered'],
         ] as const;
 
         for (const [defId, timing] of explicitCases) {

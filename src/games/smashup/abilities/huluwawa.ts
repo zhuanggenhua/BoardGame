@@ -864,7 +864,7 @@ function huluwawaLittleKingKongSpecial(ctx: AbilityContext): AbilityResult {
     const base = ctx.state.bases[ctx.baseIndex];
     if (!titan || !base) return { events: [] };
     return {
-        events: [playTitan(titan, ctx.playerId, ctx.baseIndex, 'huluwawa_little_king_kong_special', ctx.now, base.defId)],
+        events: [playTitan(titan, ctx.playerId, ctx.baseIndex, 'huluwawa_little_king_kong_special', ctx.now, base.defId, 'minion')],
     };
 }
 

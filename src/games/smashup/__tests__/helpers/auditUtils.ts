@@ -486,7 +486,7 @@ export function hasSpecialSemanticsRegistration(
     if (!window) {
         const { triggerTimings, interceptor, baseVpModifier } = ongoing.registries;
         if (/弃牌堆/.test(descriptionText) && __getDiscardPlayProviderIdsForTest().includes(defId.replace(/_pod$/, ''))) return true;
-        if (/取消/.test(descriptionText) && getRegisteredActionCounter(defId)) return true;
+        if (/取消|对手打出行动.*效果不生效/.test(descriptionText) && getRegisteredActionCounter(defId)) return true;
         if (/决斗/.test(descriptionText) && isDeputyDefId(defId)) return true;
         if (/发掘|挖掘/.test(descriptionText) && (checkAbilityRegistration(defId, 'onUncover').registered
             || triggerTimings.includes('onMinionPlayed'))) return true;

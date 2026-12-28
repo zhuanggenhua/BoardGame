@@ -30,6 +30,8 @@ test('圣诞节将属于我们只给出牌者看牌，借打后在回合结束�
         await christmas.click();
         await christmas.click();
         const reveal = hostPage.getByTestId('reveal-overlay');
+        await expect(reveal).toHaveCount(0);
+        await hostPage.locator('[data-option-id="player-0"]:visible').click();
         await expect(reveal).toBeVisible();
         await expect(reveal.getByTestId('reveal-card')).toHaveCount(2);
         await expect(guestPage.getByTestId('reveal-overlay')).toHaveCount(0);
@@ -49,3 +51,61 @@ test('圣诞节将属于我们只给出牌者看牌，借打后在回合结束�
         await cleanupTwoPlayerMatch(match);
     }
 });
+
+for (const base of ['base_halloween_town', 'base_spiral_hill']) {
+    test(`${base} 计分后双方分别选择自己的修正牌`, async ({ browser }, testInfo) => {
+        test.setTimeout(150_000);
+        const match = await setupTwoPlayerMatch(browser, testInfo.project.use.baseURL as string, { skipImageGate: true });
+        if (!match) throw new Error('双人房间未建立');
+        const { hostPage, guestPage, matchId } = match;
+        try {
+            await completeFactionSelection(hostPage, guestPage, ['aliens', 'dinosaurs'], ['wizards', 'ninjas']);
+            await Promise.all([waitForHandArea(hostPage), waitForHandArea(guestPage)]);
+            const read = async () => await getMatchState(matchId, hostPage) as MatchState<SmashUpCore>;
+            const state = structuredClone(await read());
+            const town = base === 'base_halloween_town';
+            const seats = ['0', '1'];
+            Object.assign(state.core, { currentPlayerIndex: 0, turnOrder: seats, activePlayerId: '0', phase: 'playCards' });
+            Object.assign(state.sys, { currentPlayerIndex: 0, turnOrder: seats, phase: 'playCards' });
+            state.core.baseDeck = ['base_the_jungle', 'base_central_brain'];
+            state.core.bases = [{
+                defId: base, ongoingActions: [],
+                minions: seats.map(pid => ({
+                    uid: 'host-' + pid, defId: 'dino_king_rex', owner: pid, controller: pid,
+                    basePower: 7, powerCounters: 9, powerModifier: 0, tempPowerModifier: 0, talentUsed: false,
+                    attachedActions: town ? [{ uid: 'mod-' + pid, defId: 'nightmare_before_christmas_monster_garland', ownerId: pid }] : [],
+                })),
+            }];
+            for (const pid of seats) {
+                const player = state.core.players[pid];
+                player.hand = [];
+                player.discard = town ? [] : [{ uid: 'mod-' + pid, defId: 'nightmare_before_christmas_monster_garland', owner: pid, type: 'action' }];
+                player.deck = Array.from({ length: 6 }, (_, index) => ({
+                    uid: `deck-${pid}-${index}`, defId: 'dino_king_rex', type: 'minion' as const, owner: pid,
+                }));
+            }
+            await injectMatchState(matchId, state, hostPage);
+            await expect(hostPage.locator('[data-minion-uid="host-0"]').first()).toBeVisible();
+            await hostPage.getByTestId('su-end-turn-action-button').click();
+            const pages = [hostPage, guestPage];
+            const modifier = (pid: string) => pages[Number(pid)].getByTestId('prompt-card-grid').locator('[data-card-def-id="nightmare_before_christmas_monster_garland"]').first();
+            for (const pid of seats) {
+                const page = pages[Number(pid)];
+                await expect(modifier(pid)).toBeVisible({ timeout: 15000 });
+                await expect(modifier(pid === '0' ? '1' : '0')).toHaveCount(0);
+                await modifier(pid).click();
+                if (town) await page.getByRole('button', { name: '确认 (1)', exact: true }).click({ timeout: 10000 });
+            }
+            await expect.poll(async () => {
+                const current = await read();
+                return current.core.baseDiscard?.includes(base) && seats.every(pid => {
+                    const p = current.core.players[pid];
+                    const cards = town ? [...p.deck, ...p.hand] : p.hand;
+                    return cards.filter(c => c.uid === 'mod-' + pid && c.owner === pid).length === 1;
+                });
+            }, { timeout: 15000 }).toBe(true);
+        } finally {
+            await cleanupTwoPlayerMatch(match);
+        }
+    });
+}

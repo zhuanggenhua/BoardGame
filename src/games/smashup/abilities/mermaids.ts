@@ -18,6 +18,7 @@ import {
     getMinionPower,
     grantContextualExtraAction,
     grantContextualExtraMinion,
+    revealHand,
 } from '../domain/abilityHelpers';
 import { buildOngoingDetachedEvent } from '../domain/ongoingDetach';
 import { SU_EVENTS } from '../domain/types';
@@ -329,7 +330,8 @@ function advanceUltimateSongHandPrompt(
         const forcedPlayerId = pending.shift()!;
         const options = buildHandMinionOptions(state, forcedPlayerId, 3);
         if (options.length === 0) {
-            events.push(buildAbilityFeedback(forcedPlayerId, 'feedback.no_valid_targets', now));
+            events.push(revealHand(forcedPlayerId, 'all', state.players[forcedPlayerId].hand.map(({ uid, defId }) => ({ uid, defId })),
+                'mermaids_ultimate_song', now, casterPlayerId));
             continue;
         }
         return {
@@ -346,7 +348,7 @@ function advanceUltimateSongHandPrompt(
     return {
         events: [
             ...events,
-            grantContextualExtraMinion({ playerId: casterPlayerId, now, matchState }, 'mermaids_ultimate_song'),
+            grantContextualExtraMinion({ playerId: casterPlayerId, now, matchState }, 'mermaids_ultimate_song', targetBaseIndex),
             grantContextualExtraAction({ playerId: casterPlayerId, now, matchState }, 'mermaids_ultimate_song'),
         ],
     };
@@ -772,7 +774,13 @@ const mermaidsUltimateSongHandPromptProgram: AbilityProgram<MermaidsUltimateSong
             context.remainingPlayerIds,
             timestamp,
         );
-        return { ...advanced, events: [playedEvent, ...advanced.events] };
+        const suppressed: SmashUpEvent = {
+            type: SU_EVENTS.CARDS_SUPPRESSED_UNTIL_TURN_END,
+            payload: { cardUids: [selected.cardUid], baseIndex: context.targetBaseIndex,
+                reason: 'mermaids_ultimate_song', sourcePlayerId: context.casterPlayerId },
+            timestamp,
+        };
+        return { ...advanced, events: [playedEvent, suppressed, ...advanced.events] };
     },
 });
 

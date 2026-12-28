@@ -51,6 +51,8 @@ export function makeMinion(
         controller,
         owner: typeof ownerOrOpts === 'string' ? ownerOrOpts : controller,
         basePower: power,
+        powerCounters: 0,
+        tempPowerModifier: 0,
         powerModifier: 0,
         talentUsed: false,
         attachedActions: [],
@@ -69,6 +71,8 @@ export function makeMinionFromOverrides(overrides: Partial<MinionOnBase> = {}): 
         controller: '0',
         owner: '0',
         basePower: 3,
+        powerCounters: 0,
+        tempPowerModifier: 0,
         powerModifier: 0,
         talentUsed: false,
         attachedActions: [],
@@ -173,6 +177,7 @@ export function makeState(overrides?: Partial<SmashUpCore>): SmashUpCore {
         turnOrder: ['0', '1'],
         currentPlayerIndex: 0,
         bases: [{ defId: 'test_base', minions: [], ongoingActions: [] }],
+        baseDiscard: [],
         baseDeck: [],
         turnNumber: 1,
         nextUid: 100,
@@ -274,7 +279,7 @@ export function scoreBaseViaFlow(
 
     const phaseChangedAfterScoreIndex = allEvents.findIndex((event) =>
         event.type === 'SYS_PHASE_CHANGED'
-        && (event as GameEvent<{ from?: string }>).payload?.from === 'scoreBases',
+        && event.payload?.from === 'scoreBases',
     );
     const scoringEvents = phaseChangedAfterScoreIndex >= 0
         ? allEvents.slice(0, phaseChangedAfterScoreIndex)
@@ -507,7 +512,7 @@ import { triggerBaseAbility as _triggerBaseAbility } from '../domain/baseAbiliti
  */
 export function triggerBaseAbilityWithMS(
     baseDefId: string,
-    timing: 'onMinionPlayed' | 'onMinionDestroyed' | 'onTurnStart' | 'whenScoring' | 'afterScoring' | 'onActionPlayed',
+    timing: Parameters<typeof _triggerBaseAbility>[1],
     ctx: BaseAbilityContext,
 ): BaseAbilityResult {
     const ctxWithMS: BaseAbilityContext = {
@@ -912,7 +917,7 @@ export function invokeRegisteredInteractionHandlerContract(
     state: MatchState<SmashUpCore>,
     playerId: string,
     selectedValue: unknown,
-    data: unknown,
+    data: Record<string, unknown> | undefined,
     now: number,
     random: RandomFn = defaultTestRandom,
 ) {
@@ -935,7 +940,7 @@ export function invokeRegisteredRuntimePromptHandlerContract(
     state: MatchState<SmashUpCore>,
     playerId: string,
     selectedValue: unknown,
-    data: unknown,
+    data: Record<string, unknown> | undefined,
     now: number,
     random: RandomFn = defaultTestRandom,
 ) {

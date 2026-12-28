@@ -767,7 +767,7 @@ function queueMistsOfAvalonPrompt(ctx: AbilityContext, cards: CardInstance[]): A
     const interaction = createSimpleChoice(
         `${THE_MISTS_OF_AVALON}_${ctx.now}`,
         ctx.playerId,
-        '阿瓦隆迷雾：选择至多三张弃牌堆角色放到牌库顶',
+        '阿瓦隆迷雾：选择弃牌堆中至多三张随从洗入牌库',
         buildRoundTableDiscardCardOptions(cards),
         {
             titleKey: 'ui.round_table_knights_the_mists_of_avalon_title',
@@ -1251,7 +1251,7 @@ function registerRoundTableKnightInteractionHandlers(): void {
         };
     }, 'faction');
 
-    registerAbilityRuntimePrompt(THE_MISTS_OF_AVALON, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THE_MISTS_OF_AVALON, (state, playerId, value, _data, random, timestamp) => {
         const choices = (Array.isArray(value) ? value : [value]) as CardChoice[];
         const selectedUids = new Set(choices
             .map(choice => choice?.cardUid)
@@ -1261,7 +1261,17 @@ function registerRoundTableKnightInteractionHandlers(): void {
             .slice(0, 3);
         return {
             state,
-            events: cards.map(card => cardToDeckTop(card, playerId, THE_MISTS_OF_AVALON, timestamp)),
+            events: cards.length === 0 ? [] : [
+                ...cards.map(card => cardToDeckTop(card, playerId, THE_MISTS_OF_AVALON, timestamp)),
+                {
+                    type: SU_EVENTS.DECK_REORDERED,
+                    payload: {
+                        playerId,
+                        deckUids: random.shuffle([...state.core.players[playerId].deck, ...cards].map(card => card.uid)),
+                    },
+                    timestamp,
+                } as SmashUpEvent,
+            ],
         };
     }, 'faction');
 

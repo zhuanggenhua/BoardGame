@@ -40,7 +40,7 @@ type GoblinAfterCoinEffect =
     | { kind: 'chaos_lord'; sourceCardUid: string; sourceBaseIndex: number }
     | { kind: 'diviner_draw'; sourceCardUid: string; sourceBaseIndex: number }
     | { kind: 'recruiters'; sourceCardUid: string; sourceBaseIndex: number };
-type GoblinCoinStage = 'start' | 'after-luck' | 'after-change' | 'after-effects' | 'post-coin';
+type GoblinCoinStage = 'offer' | 'start' | 'after-luck' | 'after-change' | 'after-effects' | 'post-coin';
 type GoblinCoinPurpose =
     | { kind: 'a_little_help' }
     | { kind: 'blaster'; sourceCardUid: string; targetBaseIndex?: number }
@@ -68,6 +68,7 @@ type GoblinCoinProgramContext = {
 };
 
 type GoblinChoicePromptKind =
+    | 'caves_offer'
     | 'luck_change'
     | 'diviner_change_discard'
     | 'chaos_lord_counter_target'
@@ -271,6 +272,18 @@ function requireGoblinRandom(context: GoblinCoinProgramContext): RandomFn {
     return context.random;
 }
 
+function nextCavePlayer(context: GoblinCoinProgramContext): GoblinCoinProgramContext | undefined {
+    const { purpose } = context;
+    if (purpose.kind !== 'goblin_caves') return;
+    const index = purpose.index + 1;
+    const playerId = purpose.playerIds[index];
+    if (!playerId) return;
+    return {
+        matchState: context.matchState, random: context.random, playerId, now: context.now,
+        reason: context.reason, stage: 'offer', purpose: { ...purpose, index },
+    };
+}
+
 function continueGoblinCoin(
     context: GoblinCoinProgramContext,
     events: SmashUpEvent[],
@@ -337,21 +350,7 @@ function continueAfterPrompt(
     }
 
     if (purpose.kind === 'goblin_caves' && context.choiceKind === 'discard_hand_cards') {
-        if (purpose.index + 1 >= purpose.playerIds.length) {
-            return { events, matchState: state };
-        }
-        return {
-            events,
-            matchState: state,
-            continuation: createAbilityRuntimeContinuation({
-                ...baseContext,
-                stage: 'start' as const,
-                playerId: purpose.playerIds[purpose.index + 1],
-                heads: undefined,
-                afterEffects: undefined,
-                purpose: { ...purpose, index: purpose.index + 1 },
-            }, goblinCoinProgram),
-        };
+        return { ...continueGoblinCoin(baseContext, events, nextCavePlayer(baseContext)), matchState: state };
     }
 
     return {
@@ -474,10 +473,18 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
         'goblins_demolition',
         'goblins_he_who_smelt_it',
         'base_goblin_caves',
+        'base_goblin_caves_offer',
     ],
     buildInteraction: (context) => {
         const state = context.matchState!.core;
         switch (context.choiceKind) {
+            case 'caves_offer':
+                return createAbilityRuntimeSimpleChoice<{ confirm: true } | { skip: true }>(
+                    `base_goblin_caves_${context.now}_${context.playerId}`, context.playerId,
+                    '哥布林洞穴：是否掷硬币？',
+                    [{ id: 'flip', label: '掷硬币', labelKey: 'ui.base_goblin_caves_flip', value: { confirm: true } }, createSkipOption()],
+                    { sourceId: 'base_goblin_caves_offer', titleKey: 'ui.base_goblin_caves_title', targetType: 'button' },
+                );
             case 'luck_change':
                 return createAbilityRuntimeSimpleChoice(
                     `goblins_make_your_own_luck_${context.now}`, context.playerId,
@@ -682,6 +689,10 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
     onResolve: ({ context, state, value, random, timestamp }) => {
         const values = (Array.isArray(value) ? value : [value]) as Array<GoblinMinionChoice & GoblinCardChoice & GoblinBaseChoice & { confirm?: boolean; play?: boolean; cardUid?: string }>;
         const selected = values.find(entry => !entry?.skip);
+        if (context.choiceKind === 'caves_offer') {
+            const next = stripChoiceContext(context, state, timestamp);
+            return continueGoblinCoin(next, [], selected?.confirm ? { ...next, stage: 'start' } : nextCavePlayer(next));
+        }
         if (context.choiceKind === 'luck_change') {
             const next = stripChoiceContext(context, state, timestamp);
             if (selected?.play && selected.cardUid) return playGoblinLuck({ ...next, luckCardUid: selected.cardUid }, state, random, timestamp);
@@ -992,14 +1003,7 @@ function executeGoblinPostCoinPurpose(context: GoblinCoinProgramContext, state: 
                     type: SU_EVENTS.VP_AWARDED,
                     payload: { playerId, amount: 1, reason: 'base_goblin_caves_heads' },
                     timestamp: context.now,
-                } as SmashUpEvent], purpose.index + 1 < purpose.playerIds.length ? {
-                    ...context,
-                    stage: 'start',
-                    playerId: purpose.playerIds[purpose.index + 1],
-                    heads: undefined,
-                    afterEffects: undefined,
-                    purpose: { ...purpose, index: purpose.index + 1 },
-                } : undefined);
+                } as SmashUpEvent], nextCavePlayer(context));
             }
             const discardCount = Math.min(2, state.players[playerId]?.hand.length ?? 0);
             if (discardCount > 0) {
@@ -1013,14 +1017,7 @@ function executeGoblinPostCoinPurpose(context: GoblinCoinProgramContext, state: 
                     }, goblinChoicePromptProgram),
                 };
             }
-            return continueGoblinCoin(context, [], purpose.index + 1 < purpose.playerIds.length ? {
-                ...context,
-                stage: 'start',
-                playerId: purpose.playerIds[purpose.index + 1],
-                heads: undefined,
-                afterEffects: undefined,
-                purpose: { ...purpose, index: purpose.index + 1 },
-            } : undefined);
+            return continueGoblinCoin(context, [], nextCavePlayer(context));
         }
         default:
             return continueGoblinCoin(context, []);
@@ -1062,6 +1059,11 @@ const goblinCoinProgram: AbilityProgram<
     const matchState = requireGoblinMatchState(context);
     const random = requireGoblinRandom(context);
     const stage = context.stage ?? 'start';
+    if (stage === 'offer') {
+        return { events: [], continuation: createAbilityRuntimeContinuation(
+            { ...context, choiceKind: 'caves_offer' as const }, goblinChoicePromptProgram,
+        ) };
+    }
     if (stage === 'start') {
         if (context.initialEvents && context.initialEvents.length > 0) {
             return continueGoblinCoin(context, context.initialEvents, {
@@ -1357,13 +1359,16 @@ function goblinTownOnMinionPlayed(ctx: BaseAbilityContext) {
 }
 
 function goblinCavesAfterScoring(ctx: BaseAbilityContext) {
-    const playerIds = [...new Set((ctx.state.bases[ctx.baseIndex]?.minions ?? []).map(minion => minion.controller))];
+    const eligible = new Set(ctx.state.bases[ctx.baseIndex]?.minions.map(minion => minion.controller));
+    const { turnOrder, currentPlayerIndex } = ctx.state;
+    const playerIds = [...turnOrder.slice(currentPlayerIndex), ...turnOrder.slice(0, currentPlayerIndex)].filter(pid => eligible.has(pid));
     if (playerIds.length === 0) return { events: [] };
     return runGoblinCoin({
         matchState: ctx.matchState,
         random: ctx.random,
         playerId: playerIds[0],
         now: ctx.now,
+        stage: 'offer',
         reason: 'base_goblin_caves',
         purpose: { kind: 'goblin_caves', playerIds, baseIndex: ctx.baseIndex, index: 0 },
     });
@@ -1390,7 +1395,7 @@ export function registerGoblinAbilities(): void {
     });
     registerBaseAbility('base_goblin_town', 'onMinionPlayed', goblinTownOnMinionPlayed);
     registerBaseAbility('base_goblin_caves', 'afterScoring', goblinCavesAfterScoring, {
-        mandatory: false,
+        mandatory: true,
         canTrigger: ctx => (ctx.state.bases[ctx.baseIndex]?.minions ?? []).length > 0,
     });
 }
