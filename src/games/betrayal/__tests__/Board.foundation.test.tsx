@@ -8928,7 +8928,7 @@ describe('Betrayal Board foundation', () => {
         expect(screen.queryByTestId('betrayal-endgame-ending-narration')).not.toBeInTheDocument();
         expect(screen.getByTestId('betrayal-endgame-result-report')).toBeInTheDocument();
         expect(screen.getAllByText('幸存者逃脱').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Crimson Jack Returns').length).toBeGreaterThan(0);
+        expect(screen.getByTestId('betrayal-endgame-result-report')).toHaveTextContent('赤红杰克归来');
         expect(endgameMain).not.toHaveTextContent('总点数 8');
         expect(within(endgameMain).getByText('测试玩家')).toBeInTheDocument();
         expect(within(endgameMain).getByText('队友一')).toBeInTheDocument();

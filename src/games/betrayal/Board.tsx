@@ -3488,7 +3488,7 @@ export default function BetrayalBoard({
     );
   }, [core.phase]);
   const playManorEffect = useManorFeedback(
-    core, viewerPlayerId, coreRecentRollDisplayKey,
+    core, coreRecentRollDisplayKey,
     isCoreRecentRollReadable || isRecentRollDismissed, rollbackRevision,
   );
   useGameAudio({
@@ -7519,6 +7519,10 @@ export default function BetrayalBoard({
                   sceneTutorialTargets={isTutorialActive ? tutorialStep?.allowedTargets : undefined}
                   selectedSceneMonsterMoveId={previewState.selectedMonsterMoveMonsterId}
                   eventEntries={getEventStreamEntries(G)}
+                  banishedRoll={baseCore.endgameResult?.hauntId === "mummy-rampage"
+                    && baseCore.endgameResult.outcome === "survivors"
+                    && (isCoreRecentRollReadable || confirmedExorciseRollId === core.recentRoll?.id)
+                    ? core.recentRoll?.id : undefined}
                   combatMotion={combatMotion}
                   rollbackRevision={rollbackRevision}
                   onSceneMovementStart={beginVisualSequence}

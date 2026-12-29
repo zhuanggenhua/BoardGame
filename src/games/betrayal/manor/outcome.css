@@ -1,0 +1,30 @@
+.manor-outcome-fade {
+    position:fixed;inset:0;z-index:2147483646;background:#030507;cursor:progress;
+}
+@media (prefers-reduced-motion:no-preference) {
+    [data-testid=betrayal-roll-review-backdrop] { animation:manor-reveal .24s ease-out both }
+    [data-testid=betrayal-roll-review-backdrop] .manor-roll-heading { animation:manor-rise .34s ease-out both }
+    [data-roll-settled=true] [data-result-role=outcome-primary],
+    [data-roll-settled=true] [data-result-emphasis=primary-total] {
+        animation:manor-stamp .38s ease-out both;
+    }
+    [data-roll-settled=true] .manor-roll-heading h2 {
+        animation:manor-resonance .86s ease-out both;
+    }
+    [data-testid=betrayal-endgame-ending-stage], .house-report { animation:manor-reveal .44s ease-out both }
+    [data-testid=betrayal-endgame-screen] { background-color:#030507 }
+    .house-report .house-dossier, .house-report aside { animation:manor-rise .28s ease-out both }
+    .house-report nav button { transition:color .18s, background-color .18s, transform .18s }
+    .house-report nav button[aria-pressed=true] .report-medallion { animation:manor-stamp .29s ease-out }
+    .house-report header { animation:manor-rise .48s .1s ease-out both }
+    .house-report .house-stats { animation:manor-rise .42s .24s ease-out both }
+    .house-report button:active, .crypt-enter button:active { transform:translateY(1px) scale(.985) }
+}
+@keyframes manor-reveal { from { opacity:0 } to { opacity:1 } }
+@keyframes manor-rise { from { opacity:0;transform:translateY(9px) } to { opacity:1;transform:none } }
+@keyframes manor-stamp {
+    from { opacity:0; transform:scale(.92) }
+    54% { opacity:1; transform:scale(1.045); text-shadow:0 0 12px #ffcb7899 }
+    to { opacity:1; transform:none }
+}
+@keyframes manor-resonance { 25% { text-shadow:0 0 22px #eebf79,0 0 5px #ffe1b3 } }

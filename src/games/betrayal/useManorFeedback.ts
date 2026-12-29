@@ -12,21 +12,19 @@ const results = new Set<SoundKey>([
 ]);
 
 // The command resolves before the physical dice stop. Never announce a result during the throw.
-export function useManorFeedback(core: BetrayalCore, viewer: string, roll: string | null | undefined,
+export function useManorFeedback(core: BetrayalCore, roll: string | null | undefined,
     readable: boolean, revision: number) {
     const pending = useRef<{ roll: string; key: SoundKey; revision: number } | null>(null);
-    const previous = useRef({ phase: core.phase, dead: core.scenarioRuntime.deadExplorerPlayerIds, revision });
+    const previous = useRef({ dead: core.scenarioRuntime.deadExplorerPlayerIds, revision });
     useEffect(() => {
         const prior = previous.current;
         const dead = core.scenarioRuntime.deadExplorerPlayerIds;
-        previous.current = { phase: core.phase, dead, revision };
+        previous.current = { dead, revision };
         if (prior.revision !== revision) {
             pending.current = null;
             return;
         }
-        if (prior.phase !== 'endgame' && core.phase === 'endgame' && core.endgameResult) {
-            playSound(core.endgameResult.winners.includes(viewer) ? MANOR_SFX.win : MANOR_SFX.lose);
-        } else if (dead.some(id => !prior.dead.includes(id))) {
+        if (dead.some(id => !prior.dead.includes(id))) {
             playSound(MANOR_SFX.death);
         }
         const cue = pending.current;
@@ -36,7 +34,7 @@ export function useManorFeedback(core: BetrayalCore, viewer: string, roll: strin
             pending.current = null;
             playSound(cue.key);
         }
-    }, [core, viewer, roll, readable, revision]);
+    }, [core, roll, readable, revision]);
     return useCallback((key: SoundKey) => {
         if (roll && !readable && results.has(key)) pending.current = { roll, key, revision };
         else playSound(key);

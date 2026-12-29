@@ -18,6 +18,7 @@ export function landingX(x: number, z: number, upper: boolean) {
 }
 type Floor = BetrayalRoomNode['floor'];
 export interface ManorView {
+    banishment?: { id: string; target: string };
     originId?: string;
     preparing?: boolean;
     placement?: { id: string; entrance: import('../game').BetrayalRoomEdge };

@@ -100,6 +100,7 @@ export interface BetrayalRoomMapSurfaceProps {
   sceneTutorialTargets?: readonly string[];
   selectedSceneMonsterMoveId?: string | null;
   eventEntries: EventStreamEntry[];
+  banishedRoll?: string;
   combatMotion?: SceneCombatMotion;
   rollbackRevision: number;
   onSceneMovementStart: () => void;
@@ -269,6 +270,7 @@ export function BetrayalRoomMapSurface({
   sceneTutorialTargets,
   selectedSceneMonsterMoveId,
   eventEntries,
+  banishedRoll,
   combatMotion,
   rollbackRevision,
   onSceneMovementStart,
@@ -464,11 +466,13 @@ export function BetrayalRoomMapSurface({
         neighbours.set(sprite.id, { sprite, elevation: lower.elevation });
       }
     }
-    return { preparing, originId: core.currentExplorer.roomId,
+    const target = core.scenarioRuntime.mummy?.mummyMonsterId;
+    const banishment = banishedRoll && target ? { id: banishedRoll, target: 'monster:' + target } : undefined;
+    return { banishment, preparing, originId: core.currentExplorer.roomId,
       placement: pendingRoomPlacementPreview ? { id: pendingRoomPlacementPreview.slotId, entrance: resolveOppositeRoomEdge(pendingRoomPlacementPreview.entryEdge) } : undefined,
       rooms, floor: selectedFloor, layout: roomCanvasLayout, passengers, neighbours, trip: sceneMovement.trip,
       drops: sceneMovement.drops, stairs: sceneMovement.stairs, reduced: reducedSceneMotion };
-  }, [preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
+  }, [banishedRoll, core.scenarioRuntime.mummy?.mummyMonsterId, preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
   const sceneFigures = React.useMemo(() => {
     const figures = new Map<string, SceneFigureAsset>(
       getAllExplorers(core).map(explorer => [`player:${explorer.playerId}`, { id: explorer.explorerId }]),

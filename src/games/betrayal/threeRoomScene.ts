@@ -1,3 +1,4 @@
+import { createBanishment } from './manor/banishment';
 import { loadManorModel } from './manor/loadModel';
 import { createThresholds } from './manor/thresholds';
 import { createImpact } from './manor/impact';
@@ -261,6 +262,7 @@ export function createBetrayalThreeScene(
 ) {
     const scene = stage?.scene ?? new THREE.Scene();
     const thresholds = createThresholds(scene);
+    const banishment = createBanishment(scene);
     const impact = stage?.impact ?? createImpact(scene);
     let exits = new Set<string>();
     const nodes = new Map<string, SceneNode>();
@@ -689,6 +691,7 @@ export function createBetrayalThreeScene(
         const figureHighlights = new Map<THREE.Object3D, SceneHighlight>();
         progressRing.visible = false;
         revealGlow.visible = false;
+        banishment.begin(presentation.manor.banishment?.id);
         impact.hide();
         let impactTarget: string | undefined;
         thresholds.draw(camera, highlights, hovered, interactionBlocked || !!combat || sprites.some(s => !!s.motion));
@@ -792,6 +795,14 @@ export function createBetrayalThreeScene(
             manor.pose(sprite.id, node.root.position, Boolean(motion && presentation.manor.stairs.has(sprite.id)));
             // A tabletop close-up crops the miniature at the ankles. Cut it with the foreground wall.
             node.root.scale.setScalar(node.rim ? scale : scale * .72);
+            if (sprite.id === presentation.manor.banishment?.target) {
+                const progress = banishment.draw(node.root, now, sprite.width, presentation.manor.reduced);
+                moving ||= progress < 1;
+                const fade = THREE.MathUtils.smoothstep(progress, .14, .67);
+                opacity *= 1 - fade;
+                node.root.scale.multiplyScalar(1 - fade);
+                node.root.position.y += sprite.width * .16 * Math.sin(Math.PI * fade);
+            }
             for (const original of node.materials) {
                 original.material.opacity = original.opacity * opacity;
                 original.material.transparent = original.transparent || opacity < 1;
@@ -1065,6 +1076,7 @@ export function createBetrayalThreeScene(
         dispose() {
             disposed = true;
             thresholds.dispose();
+            banishment.dispose();
             impact.dispose();
             lighting.dispose();
             manor.dispose();

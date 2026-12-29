@@ -1,3 +1,6 @@
+import { playSound } from '../../../lib/audio/useGameAudio';
+import { MANOR_SFX } from '../audio.config';
+vi.mock('../../../lib/audio/useGameAudio', () => ({ playSound: vi.fn() }));
 /* @vitest-environment happy-dom */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -38,6 +41,14 @@ function renderScreen(options?: {
 }
 
 describe('山屋惊魂终局操作', () => {
+    it.each(['0', '1', '2'])('只在战报出现时按玩家 %s 的阵营播放一次胜负音', viewer => {
+        const core = playFirstScenarioToSurvivorVictory();
+        vi.mocked(playSound).mockClear();
+        render(<EndgameScreen core={core} viewerPlayerId={viewer} effectiveLocale="zh-CN" />);
+        expect(playSound).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByTestId('betrayal-endgame-ending-continue'));
+        expect(playSound).toHaveBeenCalledExactlyOnceWith(core.endgameResult!.winners.includes(viewer) ? MANOR_SFX.win : MANOR_SFX.lose);
+    });
     it('切换结算人物后显示对应档案，且没有提交重开', () => {
         const onClick = vi.fn();
         renderScreen({ rematch: { label: '再来一局', onClick } });

@@ -1,3 +1,6 @@
+import { playSound } from "../../lib/audio/useGameAudio";
+import { MANOR_SFX } from "./audio.config";
+import { OutcomeFade } from "./manor/OutcomeFade";
 import { scenarioFilm } from "./scenarioFilms";
 import { ScenarioProjection } from "./MummyProjection";
 import { scenarioArt } from "./scenarioArt";
@@ -133,6 +136,16 @@ export function EndgameScreen({
     React.useState(true);
   const [isCollapsed, setIsCollapsed] =
     React.useState(false);
+  const [leavingFilm, setLeavingFilm] = React.useState(false);
+  const announcedReport = React.useRef<string | null>(null);
+  const revealReport = () => {
+    setLeavingFilm(false);
+    setEndingNarrationOpen(false);
+    if (announcedReport.current !== endgameNarrationIdentity && viewerWon !== null) {
+      announcedReport.current = endgameNarrationIdentity;
+      playSound(viewerWon ? MANOR_SFX.win : MANOR_SFX.lose);
+    }
+  };
   const endingActions = (
     <div className="flex flex-wrap items-center justify-center gap-3">
       <button
@@ -148,7 +161,8 @@ export function EndgameScreen({
       <button
         type="button"
         data-testid="betrayal-endgame-ending-continue"
-        onClick={() => setEndingNarrationOpen(false)}
+        disabled={leavingFilm}
+        onClick={() => setLeavingFilm(true)}
         style={{ ...REPORT_ACTION_SIZE, minWidth: "max(168px, " + REPORT_ACTION_SIZE.minWidth + ")" }}
         className="inline-flex items-center justify-center gap-2 border border-[rgba(242,207,130,0.42)] bg-[rgba(8,10,9,0.82)] px-6 font-black uppercase tracking-[0.14em] text-[#f5e6c7] shadow-[0_16px_38px_rgba(0,0,0,0.58)] transition hover:border-[#f2cf82] hover:bg-[rgba(18,20,16,0.92)]"
       >
@@ -161,6 +175,7 @@ export function EndgameScreen({
   React.useEffect(() => {
     setFocusId(null);
     setReadId(null);
+    setLeavingFilm(false);
     setEndingNarrationOpen(true);
     setIsCollapsed(false);
   }, [endgameNarrationIdentity]);
@@ -205,6 +220,7 @@ export function EndgameScreen({
       data-tutorial-id="betrayal-endgame-screen"
       className="absolute inset-0 z-[240] flex h-full min-h-full flex-col overflow-hidden bg-transparent text-[#f1e8d4]"
     >
+      {leavingFilm && <OutcomeFade onCovered={revealReport} />}
       {endingNarrationOpen ? (
         <section
           data-testid="betrayal-endgame-ending-stage"
@@ -270,7 +286,7 @@ export function EndgameScreen({
                   <button key={card.id} type="button" aria-pressed={card.id === held?.id}
                     onClick={() => setReadId(card.id)}>{card.name}</button>)}</div>
               </div>
-              <aside>{held && visual ? <DiscoveryCard visual={visual} alt={held.name} locale={effectiveLocale}
+              <aside key={held?.id}>{held && visual ? <DiscoveryCard visual={visual} alt={held.name} locale={effectiveLocale}
                 presentationId={held.id} testId="betrayal-endgame-held-card" /> :
                 <small>{held?.name ?? t("study.noCards")}</small>}
               </aside>

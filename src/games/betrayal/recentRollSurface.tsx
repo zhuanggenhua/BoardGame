@@ -770,7 +770,7 @@ export function StandardRecentRollOverlay({
     return (
       <HudPortal>
         <div
-          data-testid={backdropTestId}
+          data-roll-settled={resultReadable} data-testid={backdropTestId}
           data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
           data-render-layer="viewport-portal"
           className={"pointer-events-auto fixed inset-0 flex items-center px-3 py-2 " + (roll.attack || roll.roomEndTurn
@@ -814,7 +814,7 @@ export function StandardRecentRollOverlay({
   const ritual = roll.kind === "hauntActionTraitCheck";
   const overlay = (
     <div
-      data-testid={backdropTestId}
+      data-roll-settled={resultReadable} data-testid={backdropTestId}
       data-manor-roll={roll.attack ? "attack" : roll.roomEndTurn ? "check" : ritual ? "rite" : undefined}
       data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
       data-render-layer="board-stage"

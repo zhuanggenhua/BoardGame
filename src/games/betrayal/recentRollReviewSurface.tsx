@@ -1,3 +1,4 @@
+import { OutcomeFade } from "./manor/OutcomeFade";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -41,6 +42,11 @@ export function BetrayalRecentRollReviewSurface({
 }: BetrayalRecentRollReviewSurfaceProps) {
   const { t } = useTranslation("game-betrayal");
 
+  const [leaving, setLeaving] = React.useState<string | null>(null);
+  const advance = () => {
+    if (!isEndgameExorciseRollReview) return onConfirmExorciseRollReview();
+    if (resultReadable && roll) setLeaving(roll.id);
+  };
   if (!visible || !roll) {
     return null;
   }
@@ -66,7 +72,7 @@ export function BetrayalRecentRollReviewSurface({
     <StandardRecentRollOverlay
       roll={roll}
       canDismissByBackdrop={canDismissByBackdrop}
-      onDismiss={isExorciseRollReview ? onConfirmExorciseRollReview : onDismiss}
+      onDismiss={isExorciseRollReview ? advance : onDismiss}
       effectiveLocale={effectiveLocale}
       rerollSelection={rerollSelection}
       actorLabel={actorLabel}
@@ -87,14 +93,18 @@ export function BetrayalRecentRollReviewSurface({
       zIndexClass="z-50"
       actionSlot={
         isEndgameExorciseRollReview ? (
+          <>
+          {leaving === roll.id && <OutcomeFade onCovered={onConfirmExorciseRollReview} />}
           <BetrayalConfirmButton
             type="button"
             data-testid="betrayal-exorcise-roll-continue"
             className="pointer-events-auto min-w-[168px] shadow-[0_10px_22px_rgba(0,0,0,0.34)]"
-            onClick={onConfirmExorciseRollReview}
+            disabled={!resultReadable || leaving === roll.id}
+            onClick={advance}
           >
             {t("board.endgame.enterEndgame")}
           </BetrayalConfirmButton>
+          </>
         ) : (
           actionSlot ?? (
             <BetrayalConfirmButton
