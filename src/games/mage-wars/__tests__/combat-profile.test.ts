@@ -39,6 +39,7 @@ describe('mage-wars structured combat profiles', () => {
             id: 'defense-0',
             index: 0,
             minRoll: 8,
+            rangeKind: 'melee',
             usesPerRound: 1,
             ignoresStatus: true,
             line: '',
@@ -152,7 +153,7 @@ describe('mage-wars structured combat profiles', () => {
         expect(profiles.map(({ id: _id, index: _index, line: _line, sourceObjectId: _sourceObjectId, ...profile }) => profile)).toEqual([
             { minRoll: 8, usesPerRound: 1 },
             { minRoll: 7, usesPerRound: 1 },
-            { minRoll: 8, usesPerRound: 1, ignoresStatus: true },
+            { minRoll: 8, usesPerRound: 1, ignoresStatus: true, rangeKind: 'melee' },
         ]);
     });
 
@@ -207,7 +208,7 @@ describe('mage-wars structured combat profiles', () => {
             anchoredToPlayerId: '1',
         };
         const creature = { id: 'creature-attacker', kind: 'creature' } as MageWarsArenaObjectState;
-        const equipment = { id: 'equipment-attacker', kind: 'equipment' } as MageWarsArenaObjectState;
+        const equipment = { id: 'equipment-attacker', ownerId: '0', kind: 'equipment' } as MageWarsArenaObjectState;
         const core = {
             turnNumber: 4,
             players: { '1': { id: '1' } },
@@ -231,7 +232,7 @@ describe('mage-wars structured combat profiles', () => {
             equipment,
             '1',
             { rangeKind: 'melee' },
-        )).toEqual([]);
+        )).toEqual([{ objectId: cloak.id, sourceSpellCardId: 3705, value: 2 }]);
         expect(resolveMageWarsObjectMeleeAttackManaTaxSources(
             core,
             creature,

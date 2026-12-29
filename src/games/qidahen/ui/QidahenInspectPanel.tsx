@@ -5,6 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { CardPreview } from '../../../components/common/media/CardPreview';
 import { UI_Z_INDEX } from '../../../core';
 import type { QidahenArmamentState, QidahenCore, QidahenFactionId } from '../domain/types';
+import {
+    countQidahenControlledRuntimeRegions,
+    getQidahenEffectiveVpByFaction,
+    getQidahenPrestigeBonusByFaction,
+    QIDAHEN_VICTORY_TARGETS,
+} from '../domain/victoryResolution';
 import { QidahenStatReadout } from './QidahenStatReadout';
 import { getQidahenArmamentInspectView, listQidahenDevelopedArmaments } from './setupCardPreviews';
 
@@ -118,6 +124,7 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
     }
 
     const faction = target.kind === 'faction' ? core.factions[target.factionId] : null;
+    const prestigeBonus = faction ? getQidahenPrestigeBonusByFaction(core)[faction.id] : 0;
     const developedArmaments = faction ? listQidahenDevelopedArmaments(faction.armaments) : [];
 
     return createPortal(
@@ -128,7 +135,7 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
             onClick={onClose}
         >
             <div
-                className="relative max-h-[86vh] w-[min(720px,92vw)] overflow-hidden border-[3px] pr-16"
+                className="qh-archive relative max-h-[86vh] w-[min(850px,92vw)] overflow-hidden border-[3px] pr-16"
                 data-testid="qidahen-inspect-panel"
                 data-inspect-kind={target.kind}
                 role="dialog"
@@ -163,6 +170,16 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
                                 tone={{ label: PANEL_SKIN.muted, value: PANEL_SKIN.titleColor }}
                                 items={[
                                     {
+                                        testId: 'qidahen-inspect-stat-prestige',
+                                        label: t('board.player.prestige'),
+                                        value: `${getQidahenEffectiveVpByFaction(core, faction.id)}/${QIDAHEN_VICTORY_TARGETS.prestige}`,
+                                    },
+                                    {
+                                        testId: 'qidahen-inspect-stat-territories',
+                                        label: t('board.player.territories'),
+                                        value: `${countQidahenControlledRuntimeRegions(core.regions, faction.id)}/${QIDAHEN_VICTORY_TARGETS.hegemony}`,
+                                    },
+                                    {
                                         testId: 'qidahen-inspect-stat-vp',
                                         label: t('board.inspect.statVp', { defaultValue: '胜利点' }),
                                         value: String(faction.vp),
@@ -184,6 +201,14 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
                                     },
                                 ]}
                             />
+                            <div className="mt-3 text-sm" style={{ color: PANEL_SKIN.muted }}>
+                                {prestigeBonus > 0 && (
+                                    <span className="mr-4">
+                                        {t('board.player.prestige')} {t('board.player.prestigeBonus', { bonus: prestigeBonus })}
+                                    </span>
+                                )}
+                                {t('board.player.territoriesTip')}
+                            </div>
                         </div>
                         <section className="mt-4" data-testid={`qidahen-inspect-armaments-${faction.id}`}>
                             <div className="text-[12px] font-black tracking-[0.12em]" style={{ color: PANEL_SKIN.muted }}>
@@ -210,7 +235,11 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
                                 {t('board.inspect.charactersTitle', { defaultValue: '人物' })}
                             </div>
                             <div className="mt-2 text-[13px] font-black">
-                                {faction.characters.filter((character) => character.inPlay).map((character) => character.name).join('、')
+                                {faction.characters.filter((character) => character.inPlay)
+                                    .map(({ name, number, defeatMarkers: count }) => count > 0
+                                        ? t('board.player.characterDefeatMarkers', { name, number, count })
+                                        : name)
+                                    .join('、')
                                     || t('board.inspect.charactersEmpty', { defaultValue: '场上暂无人物' })}
                             </div>
                         </section>

@@ -1,3 +1,5 @@
+import { isSpectatorPlayerId } from '../../../engine/playerView';
+import { QIDAHEN_TURN_RESOLUTION_FRAME, type QidahenTurnResolutionFrame } from './turnResolutionTypes';
 import type { GameEvent, MatchState, RandomFn } from '../../../engine/types';
 import { INTERACTION_COMMANDS, INTERACTION_EVENTS } from '../../../engine/systems/InteractionSystem';
 import { QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID } from './interactionSources';
@@ -64,6 +66,36 @@ export function createQidahenInteractionSystem(): EngineSystem<QidahenCore> {
         id: 'qidahen-interaction-bridge',
         name: '七大恨交互桥接',
         priority: 22,
+        playerView: ({ core, sys }, playerId) => ({
+            // 通用旁观者默认可以浏览选择列表，暗棋的候选项含手牌及尚未投入的兵块。
+            ...(isSpectatorPlayerId(playerId) ? {
+                interaction: { current: undefined, queue: [], isBlocked: !!sys.interaction?.current },
+            } : {}),
+            ...(sys.resolution && { resolution: {
+                ...sys.resolution,
+                frames: sys.resolution.frames.map(frame => {
+                    if (frame.kind !== QIDAHEN_TURN_RESOLUTION_FRAME) return frame;
+                    const data = (frame as QidahenTurnResolutionFrame).metadata.qidahenTurn;
+                    if (core.factions[data.factionId].playerId === playerId) return frame;
+                    return { ...frame, metadata: { ...frame.metadata, qidahenTurn: {
+                        ...data, paymentCardIds: [], selectedPieceIds: [],
+                    } } };
+                }),
+            } }),
+            // 选择事件可能携带完整候选兵栈及支付牌。客户端只消费事件类型及公开战报。
+            ...(sys.eventStream && { eventStream: {
+                ...sys.eventStream,
+                entries: sys.eventStream.entries.map(entry => {
+                    if (entry.event.type === QIDAHEN_BATTLE_ROLLED) return entry;
+                    const data = entry.event.payload as { sourceId?: string; playerId?: string; optionId?: string } | null;
+                    const publicChoice = entry.event.type === INTERACTION_EVENTS.RESOLVED
+                        && data?.sourceId === QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID;
+                    const payload = publicChoice
+                        ? { sourceId: data.sourceId, playerId: data.playerId, optionId: data.optionId } : {};
+                    return { ...entry, event: { ...entry.event, payload } };
+                }),
+            } }),
+        }),
 
         beforeCommand: ({ state, command }) => {
             if (command.type !== INTERACTION_COMMANDS.RESPOND) return;

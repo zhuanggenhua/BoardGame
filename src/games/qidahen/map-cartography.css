@@ -1,0 +1,73 @@
+/* 地名直接落在地形上。选中与主战场先于腹地，人口和军力不再各套一层框。 */
+[data-campaign-view] .qh-place {
+    font-family: 'STZhongsong', 'Source Han Serif SC', 'SimSun', serif;
+    font-weight: 700;
+    color: #faf1d9;
+    letter-spacing: 0.1em;
+    -webkit-text-stroke: 0.065em #25241c99;
+    text-shadow:
+        0 0.07em 0.075em #131d1c,
+        0 0.025em 0.28em #151c16,
+        0 0 0.42em #201a15;
+}
+[data-campaign-view] .qh-place[data-tier='0'] {
+    color: #fff5d7;
+    letter-spacing: 0.13em;
+}
+[data-campaign-view] .qh-place[data-tier='3'] {
+    color: #eee7d8;
+    font-weight: 600;
+}
+[data-campaign-view='control'] .qh-place {
+    color: #30211a;
+    -webkit-text-stroke: 0.018em #30211a;
+    text-shadow:
+        0 1px 0 #f4debb,
+        0 0 0.25em #f7e6bd,
+        0 0 0.5em #eed9b8;
+}
+[data-campaign-view='control'] .qh-place[data-tier='0'] {
+    color: #271f18;
+    letter-spacing: 0.16em;
+}
+[data-campaign-view='control'] .qh-place[data-tier='3'] {
+    color: #6a2418;
+    letter-spacing: 0.03em;
+}
+[data-campaign-view] .qh-place[data-active='true'] {
+    color: #fff4aa;
+    text-shadow:
+        0 1px 1px #3d1c0b,
+        0 0 0.25em #3d1407,
+        0 0 0.7em #3d1407;
+}
+[data-campaign-view] [data-qidahen-map-population] {
+    border: none !important;
+    background: none !important;
+    box-shadow: none !important;
+    text-shadow:
+        0 1px 1px #16221d,
+        0 0 3px #15221d;
+    filter: drop-shadow(0 0.5px 1px #19221d);
+}
+[data-campaign-view] .qh-unit-rank,
+.qh-strength {
+    color: #ffebb9;
+    font-family: Georgia, serif;
+    font-weight: 700;
+    line-height: 1;
+    border: none;
+    background: none;
+    text-shadow:
+        0 1px 1px #23150b,
+        0 0 2px #23150b,
+        0 0 4px #150d07;
+}
+[data-campaign-view] [data-testid='qidahen-map-region-tip'] {
+    border: 0;
+    border-left: 2px solid #e8bd72 !important;
+    background: linear-gradient(100deg, #0b1d1dfa 10%, #11201eee 80%, #13211e08) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: 0 1px 2px #0f1917;
+}

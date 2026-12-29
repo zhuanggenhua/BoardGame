@@ -33,6 +33,11 @@ export interface MageWarsCastSpellCommand extends Command<typeof MAGE_WARS_COMMA
     payload: {
         spellCardId: number;
         manaCost: number;
+        /** 两种行动都可用时，选择用快速施法召唤。 */
+        useQuickSummon?: boolean;
+        useMageAction?: boolean;
+        /** 区分魔杖中的副本与法师准备的同名牌。 */
+        boundSourceObjectId?: string;
         casterObjectId?: string;
         targetPlayerId?: PlayerId;
         targetObjectId?: string;
@@ -43,6 +48,7 @@ export interface MageWarsCastSpellCommand extends Command<typeof MAGE_WARS_COMMA
         newTargetObjectId?: string;
         newTargetZoneId?: ArenaZoneId;
         pushToZoneId?: ArenaZoneId;
+        equipmentSlot?: import('./equipment').EquipmentSlot;
         boundSpellCardId?: number;
         targetSpellCardId?: number;
         statusTokenIds?: StatusTokenId[];
@@ -82,6 +88,7 @@ export interface MageWarsUseArenaObjectAbilityCommand extends Command<typeof MAG
         abilityId: MageWarsObjectAbilityId;
         manaCost: number;
         targetObjectId?: string;
+        targetPlayerId?: string;
         mode?: 'melee-bonus' | 'armor-bonus' | 'heal';
         boundSpellCardId?: number;
     };
@@ -111,9 +118,9 @@ export interface MageWarsCreatureNoActionCommand extends Command<typeof MAGE_WAR
 }
 
 export interface MageWarsDeclareAttackCommand extends Command<typeof MAGE_WARS_COMMANDS.DECLARE_ATTACK> {
-    payload: {
-        targetPlayerId: PlayerId;
-    };
+    payload:
+        | { targetPlayerId: PlayerId; targetObjectId?: never }
+        | { targetObjectId: string; targetPlayerId?: never };
 }
 
 export interface MageWarsDeclareObjectAttackCommand extends Command<typeof MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK> {

@@ -20,7 +20,12 @@ import type {
     MageWarsPhase,
 } from './domain/types';
 import { MAGE_WARS_MAX_PREPARED_SPELLS } from './domain/constants';
-import { getMageWarsSpellCardFromConfig } from './data/configPackage';
+import { buildMageWarsMageAbilityActivationOpportunity } from './domain/mageAbilityRuntime';
+import { buildMageWarsObjectAbilityActivationOpportunity } from './domain/objectAbilityRuntime';
+import { MAGE_WARS_MAGE_ABILITY_IDS, MAGE_WARS_OBJECT_ABILITY_IDS } from './domain/ids';
+import { attackTarget, combatObjects } from './domain/wallTargets';
+import { canUseArcaneZap } from './domain/spellCasting';
+import { ARCANE_ZAP, getMageWarsSpellCardFromConfig } from './data/configPackage';
 import { getMageWarsAvailableSpellbookCardIds } from './domain/spellbook';
 import { resolveMageWarsMageEquipmentArmor } from './domain/damageRules';
 import {
@@ -30,6 +35,8 @@ import {
     isMageWarsCreatureSpell,
     resolveMageWarsSpellCastChoiceFamily,
     getMageWarsZoneDistance,
+    resolveMageWarsBasicMeleeDice,
+    resolveMageWarsObjectEffectiveLife,
     resolveMageWarsObjectEffectiveArmor,
     resolveMageWarsSpellRawCostTotal,
     resolveMageWarsManaFailureCosts,
@@ -376,56 +383,13 @@ function buildPlanningActions(state: MageWarsState, playerId: PlayerId): AiLegal
     ];
 }
 
-function resolveSpellManaCost(spellCardId: number, availableMana: number): number {
-    const spell = getMageWarsSpellCardFromConfig(spellCardId);
-    if (!spell) return 0;
-    const manaFailureCast = resolveMageWarsManaFailureCosts(spell)?.cast;
-    if (manaFailureCast !== undefined) return manaFailureCast;
-    if (typeof spell.manaCost === 'number') return spell.manaCost;
-    return Math.min(availableMana, resolveMageWarsSpellRawCostTotal(spell) ?? availableMana);
-}
-
-function buildCastPayloads(
-    state: MageWarsState,
-    playerId: PlayerId,
-    spellCardId: number,
-    casterObject?: MageWarsArenaObjectState,
-): Record<string, unknown>[] {
-    const player = state.core.players[playerId];
-    if (!player) return [];
-    const opponentId = getOpponentId(state.core, playerId);
-    const casterMana = casterObject
-        ? (casterObject.mana ?? 0) + player.mana
-        : player.mana;
-    const manaCost = resolveSpellManaCost(spellCardId, casterMana);
-    const basePayload = {
-        ...(casterObject ? { casterObjectId: casterObject.id } : {}),
-        spellCardId,
-        manaCost,
-    };
-    const ownObjects = Object.values(state.core.objects)
-        .filter((object) => object.ownerId === playerId)
-        .sort((left, right) => left.id.localeCompare(right.id));
-    const enemyObjects = Object.values(state.core.objects)
-        .filter((object) => object.ownerId !== playerId)
-        .sort((left, right) => left.id.localeCompare(right.id));
-
-    return [
-        basePayload,
-        { ...basePayload, targetZoneId: casterObject?.zoneId ?? player.mageZoneId },
-        { ...basePayload, targetPlayerId: opponentId },
-        { ...basePayload, targetPlayerId: playerId },
-        ...enemyObjects.map((object) => ({ ...basePayload, targetObjectId: object.id })),
-        ...ownObjects.map((object) => ({ ...basePayload, targetObjectId: object.id })),
-    ];
-}
-
 function appendCastActions(
     actions: AiLegalAction[],
     state: MageWarsState,
     playerId: PlayerId,
     spellCardId: number,
     casterObject?: MageWarsArenaObjectState,
+    boundSourceObjectId?: string,
 ): void {
     const spell = getMageWarsSpellCardFromConfig(spellCardId);
     if (!spell) return;
@@ -453,67 +417,37 @@ function appendCastActions(
         ...(casterObject ? { casterObjectId: casterObject.id } : {}),
     };
 
-    if (!casterObject) {
-        const opportunity = buildMageWarsSpellCastOpportunity({
-            state,
-            playerId,
-            spellCardId,
-        });
-        for (const candidate of opportunity?.choice?.candidates ?? []) {
-            if (candidate.disabled || candidate.stale || candidate.commands?.length !== 1) continue;
-            const command = candidate.commands[0];
-            if (!command || typeof command.payload !== 'object' || command.payload === null) continue;
-            const payload = command.payload as Record<string, unknown>;
-            const targetObjectId = typeof payload.targetObjectId === 'string'
-                ? payload.targetObjectId
-                : undefined;
-            const targetPlayerId = typeof payload.targetPlayerId === 'string'
-                ? payload.targetPlayerId
-                : undefined;
-            const targetZoneId = typeof payload.targetZoneId === 'string'
-                ? payload.targetZoneId
-                : undefined;
-            appendIfValid(actions, state, playerId, createAction({
-                kind: 'cast-spell',
-                label: `施放 ${spell.name}${candidate.label ? `：${candidate.label}` : ''}`,
-                commandType: MAGE_WARS_COMMANDS.CAST_SPELL,
-                payload,
-                keyParts: [spellCardId, candidate.id],
-                metadata: {
-                    ...spellMetadata,
-                    ...(typeof payload.manaCost === 'number' ? { spellManaCost: payload.manaCost } : {}),
-                    ...(candidate.metadata ?? {}),
-                    ...healingMetadata(payload),
-                    ...(targetObjectId ? {
-                        targetObjectId,
-                        targetValue: getMageWarsTargetValue(state.core, targetObjectId),
-                    } : {}),
-                    ...(targetPlayerId ? {
-                        targetPlayerId,
-                        targetValue: getMageWarsTargetValue(state.core, undefined, targetPlayerId),
-                    } : {}),
-                    ...(targetZoneId ? { targetZoneId } : {}),
-                },
-            }));
-        }
-        return;
-    }
-
-    const seenPayloads = new Set<string>();
-    for (const payload of buildCastPayloads(state, playerId, spellCardId, casterObject)) {
-        const key = JSON.stringify(payload);
-        if (seenPayloads.has(key)) continue;
-        seenPayloads.add(key);
-        const targetObjectId = typeof payload.targetObjectId === 'string' ? payload.targetObjectId : undefined;
-        const targetPlayerId = typeof payload.targetPlayerId === 'string' ? payload.targetPlayerId : undefined;
+    const opportunity = buildMageWarsSpellCastOpportunity({
+        state,
+        playerId,
+        spellCardId,
+        boundSourceObjectId,
+        casterObjectId: casterObject?.id,
+    });
+    for (const candidate of opportunity?.choice?.candidates ?? []) {
+        if (candidate.disabled || candidate.stale || candidate.commands?.length !== 1) continue;
+        const command = candidate.commands[0];
+        if (!command || typeof command.payload !== 'object' || command.payload === null) continue;
+        const payload = command.payload as Record<string, unknown>;
+        const targetObjectId = typeof payload.targetObjectId === 'string'
+            ? payload.targetObjectId
+            : undefined;
+        const targetPlayerId = typeof payload.targetPlayerId === 'string'
+            ? payload.targetPlayerId
+            : undefined;
+        const targetZoneId = typeof payload.targetZoneId === 'string'
+            ? payload.targetZoneId
+            : undefined;
         appendIfValid(actions, state, playerId, createAction({
             kind: casterObject ? 'cast-object-spell' : 'cast-spell',
-            label: `${casterObject.name} 施放 ${spell.name}`,
+            label: `${casterObject?.name ?? ""}施放 ${spell.name}${candidate.label ? `：${candidate.label}` : ''}`,
             commandType: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload,
-            keyParts: [casterObject?.id, spellCardId, key],
+            keyParts: casterObject ? [casterObject.id, spellCardId, candidate.id] : boundSourceObjectId ? [boundSourceObjectId, spellCardId, candidate.id] : [spellCardId, candidate.id],
             metadata: {
                 ...spellMetadata,
+                ...(typeof payload.manaCost === 'number' ? { spellManaCost: payload.manaCost } : {}),
+                ...(candidate.metadata ?? {}),
                 ...healingMetadata(payload),
                 ...(targetObjectId ? {
                     targetObjectId,
@@ -523,6 +457,7 @@ function appendCastActions(
                     targetPlayerId,
                     targetValue: getMageWarsTargetValue(state.core, undefined, targetPlayerId),
                 } : {}),
+                ...(targetZoneId ? { targetZoneId } : {}),
             },
         }));
     }
@@ -536,18 +471,47 @@ function appendCastableSpellActions(
     const player = state.core.players[playerId];
     if (!player) return;
 
+    if (canUseArcaneZap(state.core,playerId)) appendCastActions(actions,state,playerId,ARCANE_ZAP);
     for (const spellCardId of player.preparedSpellCardIds) {
         appendCastActions(actions, state, playerId, spellCardId);
     }
     for (const object of Object.values(state.core.objects)) {
+        if (object.ownerId !== playerId) continue;
+        if (object.boundSpellCardId !== undefined) {
+            appendCastActions(actions, state, playerId, object.boundSpellCardId, undefined, object.id);
+        }
         if (
-            object.ownerId !== playerId
-            || object.preparedSpellCardId === undefined
+            object.preparedSpellCardId === undefined
             || object.spellcastingSource?.phase !== state.sys.phase
         ) {
             continue;
         }
         appendCastActions(actions, state, playerId, object.preparedSpellCardId, object);
+    }
+}
+
+function appendAbilityActions(actions: AiLegalAction[], state: MageWarsState, playerId: PlayerId) {
+    const add = (source: string, abilityId: string,
+        opportunity: ReturnType<typeof buildMageWarsMageAbilityActivationOpportunity>
+            | ReturnType<typeof buildMageWarsObjectAbilityActivationOpportunity>) => {
+        for (const candidate of opportunity?.choice?.candidates ?? []) {
+            if (candidate.disabled || candidate.stale || candidate.commands?.length !== 1) continue;
+            const command = candidate.commands[0];
+            appendIfValid(actions,state,playerId,createAction({
+                kind: 'activate-ability', label: candidate.label ?? abilityId, commandType: command.type,
+                payload: command.payload as Record<string, unknown>, keyParts:[source,abilityId,candidate.id],
+                metadata: { ...candidate.metadata, abilityId },
+            }));
+        }
+    };
+    for (const abilityId of Object.values(MAGE_WARS_MAGE_ABILITY_IDS)) {
+        add(playerId,abilityId,buildMageWarsMageAbilityActivationOpportunity({state,playerId,abilityId}));
+    }
+    for (const object of Object.values(state.core.objects)) {
+        if (object.ownerId !== playerId) continue;
+        for (const abilityId of Object.values(MAGE_WARS_OBJECT_ABILITY_IDS)) {
+            add(object.id,abilityId,buildMageWarsObjectAbilityActivationOpportunity({state,playerId,objectId:object.id,abilityId}));
+        }
     }
 }
 
@@ -563,9 +527,9 @@ function appendAttackActions(
 
     if (opponent?.mageZoneId === player.mageZoneId) {
         const targetValue = getMageWarsTargetValue(state.core, undefined, opponentId);
-        const targetLife = Math.max(0, opponent.life - opponent.damage);
+        const targetLife = Math.max(0, resolveMageWarsObjectEffectiveLife(state.core, opponent) - opponent.damage);
         const targetArmor = resolveMageWarsMageEquipmentArmor(state.core, opponentId);
-        const expectedDamage = Math.max(0, player.baseMeleeDice * 2 - targetArmor);
+        const expectedDamage = Math.max(0, resolveMageWarsBasicMeleeDice(state.core, player, opponent) * 2 - targetArmor);
         appendIfValid(actions, state, playerId, createAction({
             kind: 'attack',
             label: '法师基础攻击',
@@ -583,11 +547,25 @@ function appendAttackActions(
         }));
     }
 
-    const enemyObjects = Object.values(state.core.objects)
+    const enemyObjects = combatObjects(state.core,player.mageZoneId)
         .filter((object) => object.ownerId !== playerId)
         .sort((left, right) => left.id.localeCompare(right.id));
+    for (const target of enemyObjects) {
+        if (target.zoneId !== player.mageZoneId) continue;
+        const targetArmor = resolveMageWarsObjectEffectiveArmor(state.core, target);
+        const targetLife = Math.max(0, resolveMageWarsObjectEffectiveLife(state.core, target) - target.damage);
+        const expectedDamage = Math.max(0, resolveMageWarsBasicMeleeDice(state.core, player, target) * 2 - targetArmor);
+        appendIfValid(actions, state, playerId, createAction({
+            kind: 'attack', label: '法师基础攻击', commandType: MAGE_WARS_COMMANDS.DECLARE_ATTACK,
+            payload: { targetObjectId: target.id }, keyParts: [target.id],
+            metadata: {
+                targetObjectId: target.id, targetValue: getMageWarsTargetValue(state.core, target.id),
+                targetLife, targetArmor, expectedDamage, lethalLikely: expectedDamage >= targetLife,
+            },
+        }));
+    }
     for (const object of Object.values(state.core.objects)
-        .filter((candidate) => candidate.ownerId === playerId && candidate.kind === 'creature')
+        .filter((candidate) => candidate.ownerId === playerId && (candidate.kind === 'creature' || candidate.kind === 'equipment'))
         .sort((left, right) => left.id.localeCompare(right.id))) {
         const targets: Array<{ targetPlayerId: string } | { targetObjectId: string }> = [
             { targetPlayerId: opponentId },
@@ -598,7 +576,7 @@ function appendAttackActions(
                 const targetObjectId = 'targetObjectId' in target ? target.targetObjectId : undefined;
                 const targetPlayerId = 'targetPlayerId' in target ? target.targetPlayerId : undefined;
                 const targetObject = targetObjectId
-                    ? state.core.objects[targetObjectId]
+                    ? attackTarget(state.core,targetObjectId,object.zoneId,attackProfile.range?.min)
                     : undefined;
                 const targetValue = getMageWarsTargetValue(
                     state.core,
@@ -606,11 +584,11 @@ function appendAttackActions(
                     targetPlayerId,
                 );
                 const targetLife = targetObject
-                    ? Math.max(0, targetObject.life - targetObject.damage)
+                    ? Math.max(0, resolveMageWarsObjectEffectiveLife(state.core, targetObject) - targetObject.damage)
                     : targetPlayerId
                         ? Math.max(
                             0,
-                            state.core.players[targetPlayerId]?.life
+                            resolveMageWarsObjectEffectiveLife(state.core, state.core.players[targetPlayerId])
                                 - state.core.players[targetPlayerId]?.damage,
                         )
                         : 0;
@@ -626,15 +604,15 @@ function appendAttackActions(
                 appendIfValid(actions, state, playerId, createAction({
                     kind: 'object-attack',
                     label: `${object.name} 使用 ${attackProfile.attackName ?? attackProfile.id} 攻击`,
-                    commandType: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK,
+                    commandType: object.kind === 'equipment' ? MAGE_WARS_COMMANDS.DECLARE_EQUIPMENT_ATTACK : MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK,
                     payload: {
-                        attackerObjectId: object.id,
+                        ...(object.kind === 'equipment' ? {equipmentObjectId:object.id} : {attackerObjectId:object.id}),
                         attackProfileId: attackProfile.id,
                         ...target,
                     },
                     keyParts: [object.id, attackProfile.id, targetPlayerId ?? targetObjectId],
                     metadata: {
-                        attackerObjectId: object.id,
+                        ...(object.kind === 'equipment' ? {equipmentObjectId:object.id} : {attackerObjectId:object.id}),
                         attackProfileId: attackProfile.id,
                         attackerValue: getMageWarsObjectValue(state.core, object),
                         targetValue,
@@ -689,7 +667,7 @@ function appendMovementAndGuardActions(
         keyParts: ['mage'],
         metadata: {
             actor: 'mage',
-            remainingLife: Math.max(0, player.life - player.damage),
+            remainingLife: Math.max(0, resolveMageWarsObjectEffectiveLife(state.core, player) - player.damage),
         },
     }));
 
@@ -744,6 +722,7 @@ function buildPhaseActions(state: MageWarsState, playerId: PlayerId): AiLegalAct
     }
 
     appendCastableSpellActions(actions, state, playerId);
+    appendAbilityActions(actions, state, playerId);
     if (state.sys.phase === 'creatureAction') {
         appendAttackActions(actions, state, playerId);
         appendMovementAndGuardActions(actions, state, playerId);
@@ -896,7 +875,7 @@ const mageWarsSpellIntentScorer: LocalAiActionScorer = {
             return { score: -200, reason: '治疗范围内没有受伤的友方，保留法力和施法机会' };
         }
         if (action.metadata?.hasHealingBenefit === true) {
-            const damageRatio = player.life > 0 ? player.damage / player.life : 0;
+            const damageRatio = resolveMageWarsObjectEffectiveLife(state.core, player) > 0 ? player.damage / resolveMageWarsObjectEffectiveLife(state.core, player) : 0;
             score += action.metadata.healsMage ? (damageRatio > 0.3 ? 100 : 46) : 18;
             reasons.push('目标有可恢复的伤害');
         }
@@ -917,8 +896,8 @@ const mageWarsSafetyScorer: LocalAiActionScorer = {
         const state = context.visibleState as MageWarsState;
         const player = state.core.players[context.playerId];
         if (!player) return null;
-        const remainingLife = Math.max(0, player.life - player.damage);
-        const dangerRatio = player.life > 0 ? remainingLife / player.life : 0;
+        const remainingLife = Math.max(0, resolveMageWarsObjectEffectiveLife(state.core, player) - player.damage);
+        const dangerRatio = resolveMageWarsObjectEffectiveLife(state.core, player) > 0 ? remainingLife / resolveMageWarsObjectEffectiveLife(state.core, player) : 0;
         if (dangerRatio > 0.38) return null;
 
         if (action.kind === 'guard') {

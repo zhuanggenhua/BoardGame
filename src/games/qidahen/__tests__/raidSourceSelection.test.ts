@@ -8,8 +8,8 @@ import { resolveQidahenPreviewActionConfirmedEvent, resolveQidahenPreviewActionC
 import { getQidahenMapSelectionCandidateIds } from '../ui/mapSelectionCandidates';
 
 // 本文件只验证大明行动窗口内的合法选择；完整开局顺位由年度自然链验证。
-const opening = () => ({ ...QidahenDomain.setup(['0','1','2'], createSeededRandom(81), buildQidahenTutorialSetupData('basic-opening', true)!.setupData), currentPlayer: '0' });
-const preview = () => resolveQidahenPreviewActionConfirmedEvent(opening(), { type: 'PREVIEW_ACTION_CONFIRMED', timestamp: 1, payload: { actionId: 'raid' } });
+const opening = () => ({ ...QidahenDomain.setup(['0','1','2'], createSeededRandom('81'), buildQidahenTutorialSetupData('basic-opening', true)!.setupData), currentPlayer: '0' });
+const preview = () => resolveQidahenPreviewActionConfirmedEvent(opening(), { type: 'PREVIEW_ACTION_CONFIRMED', timestamp: 1, payload: { playerId: '0', actionId: 'raid' } });
 describe('突袭的军源与目标属于玩家决定', () => {
     it('先显示己方军源，未选来源不能通过目标反推军队', () => {
         const core=preview();
@@ -30,7 +30,7 @@ describe('突袭的军源与目标属于玩家决定', () => {
     });
     it('取消后不残留来源，下一次必须重新选择', () => {
         const core=reduceQidahenRegionSelected(preview(),'city-region-15',2);
-        const cancelled=resolveQidahenPreviewActionCancelledEvent(core,{type:'PREVIEW_ACTION_CANCELLED',timestamp:3,payload:{}});
+        const cancelled=resolveQidahenPreviewActionCancelledEvent(core,{type:'PREVIEW_ACTION_CANCELLED',timestamp:3,payload:{playerId:'0'}});
         expect(cancelled.regionFocusState.lockedSourceRegionId).toBeNull();
     });
 });

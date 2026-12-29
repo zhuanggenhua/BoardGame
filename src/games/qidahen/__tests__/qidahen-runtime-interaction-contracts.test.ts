@@ -1,22 +1,37 @@
-import { describe, expect, it } from 'vitest';import { getQidahenDriveTigerConsentSelectionForCore, getQidahenFortificationMaintenanceSelectionForCore, QidahenDomain } from '../domain';
+import { start,move,choose,frame,ids,respond } from './helpers/turnPipeline';
+import { battlefield,dispatchStart,dispatch,fight,source,target } from './helpers/dispatchPipeline';
+import { getQidahenTurnResolutionFrame } from '../domain/turnResolutionOpportunities';
+import { mingTurn } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { getQidahenDriveTigerConsentSelectionForCore, QidahenDomain } from '../domain';
 
-import { resolveQidahenInternalDispatchInteractionChoice, resolveQidahenWheelDispatchInteractionChoice } from '../domain/actionWindowDispatch';import { resolveQidahenDriveTigerConsentInteractionChoice, resolveQidahenKhanEdictInteractionChoice, resolveQidahenMaShiTradeInteractionChoice, resolveQidahenRecruitInteractionChoice } from '../domain/actionWindowChoices';
+import { resolveQidahenInternalDispatchInteractionChoice, resolveQidahenWheelDispatchInteractionChoice } from '../domain/actionWindowDispatch';
+import { resolveQidahenDriveTigerConsentInteractionChoice, resolveQidahenKhanEdictInteractionChoice, resolveQidahenMaShiTradeInteractionChoice, resolveQidahenRecruitInteractionChoice } from '../domain/actionWindowChoices';
 
 import { syncQidahenCurrentCoreSelections } from '../domain/coreDerivedState';
-import { QIDAHEN_COMMANDS } from '../domain/commands';import { getQidahenCurrentWheelDispatchSelectionForCore } from '../domain/dispatchSelectionBuilders';
+import { QIDAHEN_COMMANDS } from '../domain/commands';
+import { getQidahenCurrentWheelDispatchSelectionForCore } from '../domain/dispatchSelectionBuilders';
 
 import { getActionChoicesForFaction } from '../domain/factionActionWindow';
 import { resolveQidahenPostBattleInteractionChoice } from '../domain/pendingBattleFlow';
-import { syncQidahenRuntimeInteractionState } from '../domain/runtimeInteractions';import type { QidahenCore, QidahenDriveTigerConsentSelection, QidahenInternalDispatchSelection } from '../domain/types';
+import { syncQidahenRuntimeInteractionState } from '../domain/runtimeInteractions';
+import type { QidahenCore, QidahenDriveTigerConsentSelection, QidahenInternalDispatchSelection } from '../domain/types';
 import type { MatchState } from '../../../engine/types';
 import { createInitialSystemState } from '../../../engine/pipeline';
 import { getPromptOptions } from '../../../engine/testing/interactionTestFacade';
 
-import { engineConfig } from '../game';import { random, apply, getDriveTigerConsentSelection, getRecruitSelection, getMaShiTradeSelection, getKhanEdictSelection, getDiplomacySelection, getInternalDispatchSelection, getWheelDispatchSelection, applyPipeline, getPromptSummary, getPromptData, getPromptSourceId, respondToPrompt, expectNoPrompt, factionHandCards, clearRuntimeBattleFixture, setRegionCavalry } from './helpers/paymentSelectionHarness';
+import { engineConfig } from '../game';
+import { random, apply, getDriveTigerConsentSelection, getRecruitSelection, getMaShiTradeSelection, getKhanEdictSelection, getDiplomacySelection, getInternalDispatchSelection, getWheelDispatchSelection, applyPipeline, getPromptSummary, getPromptData, getPromptSourceId, respondToPrompt, expectNoPrompt, factionHandCards, clearRuntimeBattleFixture, setRegionCavalry } from './helpers/paymentSelectionHarness';
+
+function finishWheel(core: QidahenCore) {
+    let next=choose(move(start(core)), 'finish-slot');
+    if(frame(next)?.step==='finish-hand') next=choose(next,'skip-hand');
+    return next;
+}
 
 describe('七大恨运行时交互合同', () => {
 it('轮盘和势力行动都完成后会推进到下一位势力玩家', () => {
-        const recruiting = apply(QidahenDomain.setup(['0', '1', '2'], random), {
+        const recruiting = apply(mingTurn(random), {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '0',
             payload: { actionId: 'recruit' },
@@ -31,14 +46,10 @@ it('轮盘和势力行动都完成后会推进到下一位势力玩家', () => {
         expect(recruited.factionActionUsed).toBe(true);
         expect(recruited.wheelActionUsed).toBe(false);
 
-        const next = apply(recruited, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        });
+        const next = finishWheel(recruited).core;
 
         expect(next.currentPlayer).toBe('1');
-        expect(next.roundNumber).toBe(1);
+        expect(next.roundNumber).toBe(2);
         expect(next.turnPhase).toBe('action-window');
         expect(next.selectedRegionId).toBe('city-region-14');
         expect(next.factionActionUsed).toBe(false);
@@ -52,7 +63,7 @@ it('轮盘和势力行动都完成后会推进到下一位势力玩家', () => {
     });
 
 it('进入势力行动窗口时会要求玩家选择超限弃牌', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const mongolCards = factionHandCards(core, 'mongol');
         const extraMongolCards = Array.from({ length: 6 }, (_, index) => ({
             ...mongolCards[index % mongolCards.length],
@@ -85,11 +96,7 @@ it('进入势力行动窗口时会要求玩家选择超限弃牌', () => {
             playerId: '0',
             payload: { choiceId: 'level-2-troops' },
         });
-        const next = apply(recruited, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        });
+        const next = finishWheel(recruited).core;
 
         expect(next.currentPlayer).toBe('1');
         expect(next.turnPhase).toBe('hand-limit-discard');
@@ -129,14 +136,14 @@ it('进入势力行动窗口时会要求玩家选择超限弃牌', () => {
         expect(resolved.selectedRegionId).toBe('city-region-14');
         expect(resolved.handLimitDiscardSelection).toBeNull();
         expect(resolved.factions.mongol.handCount).toBe(10);
-        expect(resolved.factions.mongol.discardPileCount).toBe(3);
+        expect(resolved.factions.mongol.discardPileCount).toBe(2);
         expect(factionHandCards(resolved, 'mongol')).toHaveLength(10);
         expect(factionHandCards(resolved, 'mongol').some((card) => card.id === firstCard || card.id === secondCard)).toBe(false);
         expect(resolved.actionLog.map((log) => log.text).join(' | ')).toContain('已按手牌上限弃掉 2 张牌');
     });
 
 it('超限弃牌现在会正式挂到交互提示，并通过提示响应收口', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const mongolCards = factionHandCards(core, 'mongol');
         const extraMongolCards = Array.from({ length: 6 }, (_, index) => ({
             ...mongolCards[index % mongolCards.length],
@@ -170,11 +177,7 @@ it('超限弃牌现在会正式挂到交互提示，并通过提示响应收口'
         expect(recruitInteraction.kind).toBe('simple-choice');
         expect(recruitInteraction.sourceId).toBe('qidahen:recruit');
         state = respondToPrompt(state, '0', { optionId: 'level-2-troops' });
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        }).state;
+        state = finishWheel(state.core);
 
         const interaction = getPromptSummary(state);
         expect(interaction.kind).toBe('simple-choice');
@@ -192,7 +195,7 @@ it('超限弃牌现在会正式挂到交互提示，并通过提示响应收口'
 
 it('征召军队选择现在会正式挂到交互提示，并通过提示响应收口', () => {
         let state: MatchState<QidahenCore> = {
-            core: QidahenDomain.setup(['0', '1', '2'], random),
+            core: mingTurn(random),
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
         };
 
@@ -213,7 +216,6 @@ it('征召军队选择现在会正式挂到交互提示，并通过提示响应�
         expect(getPromptOptions(state).map((option) => option.id)).toEqual([
             'level-2-troops',
             'level-4-chuanbing',
-            'level-1-artillery',
         ]);
         expect(getRecruitSelection(state.core)).toMatchObject({
             targetRegionId: 'song-jin',
@@ -221,7 +223,7 @@ it('征召军队选择现在会正式挂到交互提示，并通过提示响应�
 
         state = respondToPrompt(state, '0', { optionId: 'level-2-troops' });
 
-        expectNoPrompt(state);
+        expect(frame(state)?.step).toBe('menu');
         expect(state.core.recruitSelection).toBeNull();
         expect(state.core.selectedRegionId).toBe('song-jin');
         expect(state.core.turnPhase).toBe('action-window');
@@ -242,7 +244,7 @@ it('征召军队选择现在会正式挂到交互提示，并通过提示响应�
     });
 
 it('征召军队选择挂到 sys.interaction 后，仍可继续点地图切换建军目标区', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'song-jin';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -312,7 +314,7 @@ it('征召军队选择挂到 sys.interaction 后，仍可继续点地图切换�
 
 it('征召军队 resolver 现在可以直接吃 interaction 快照，而不是硬依赖 core.recruitSelection 留在宿主上', () => {
         let state: MatchState<QidahenCore> = {
-            core: QidahenDomain.setup(['0', '1', '2'], random),
+            core: mingTurn(random),
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
         };
 
@@ -372,7 +374,7 @@ it('征召军队 resolver 现在可以直接吃 interaction 快照，而不是�
 
 it('征召军队 runtime interaction 在 core.recruitSelection 为空时，仍会按当前等待态重建', () => {
         let state: MatchState<QidahenCore> = {
-            core: QidahenDomain.setup(['0', '1', '2'], random),
+            core: mingTurn(random),
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
         };
 
@@ -404,13 +406,12 @@ it('征召军队 runtime interaction 在 core.recruitSelection 为空时，仍�
         expect(interactionData?.qidahenRecruitSelection?.choices.map((choice) => choice.id)).toEqual([
             'level-2-troops',
             'level-4-chuanbing',
-            'level-1-artillery',
         ]);
     });
 
 it('征召军队 legacy host 字段单独残留时，不会再被当成正式等待态重开 interaction', () => {
         let state: MatchState<QidahenCore> = {
-            core: QidahenDomain.setup(['0', '1', '2'], random),
+            core: mingTurn(random),
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
         };
 
@@ -432,7 +433,7 @@ it('征召军队 legacy host 字段单独残留时，不会再被当成正式等
             core: {
                 ...state.core,
                 turnPhase: 'action-window',
-                selectedActionId: null,
+                selectedActionId: 'recruit',
                 recruitSelection: legacySelection,
             },
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
@@ -442,1042 +443,66 @@ it('征召军队 legacy host 字段单独残留时，不会再被当成正式等
         expect(getPromptSummary(rebuilt).id).toBeUndefined();
     });
 
-it('轮盘调度目标选择现在会正式挂到交互提示，并通过提示响应收口', () => {
-        const core = setRegionCavalry(clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random)), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
 
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        const interaction = getPromptSummary(state);
-        expect(interaction?.kind).toBe('simple-choice');
-        expect(getPromptSourceId(state)).toBe('qidahen:dispatch-targeting');
-        expect(getPromptOptions(state).map((option) => option.id)).toContain('city-region-20');
-        expect(getWheelDispatchSelection(state.core)).toMatchObject({
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-        });
-
-        state = respondToPrompt(state, '0', { optionId: 'city-region-20' });
-
-        expect((getPromptData(state) as { sourceId?: string } | undefined)?.sourceId).toBe('qidahen:pending-target');
+    it.each(['source','target','pieces','battle','occupation'] as const)('在 %s 保存再恢复，只保留当前命令的交互对象', step=>{
+        const restore = (input: MatchState<QidahenCore>) => JSON.parse(JSON.stringify(input)) as typeof input;
+        let state = dispatchStart(battlefield());
+        expect(frame(state)?.step).toBe('dispatch-source');
+        if(step==='source') state=restore(state);
+        state=choose(state,source);
+        if(step==='target') state=restore(state);
+        expect(frame(state)).toMatchObject({step:'dispatch-target',sourceRegionId:source});
+        expect(getPromptSourceId(state)).toBe('qidahen:turn-resolution-choice');
         expect(state.core.wheelDispatchProgress).toBeNull();
-        expect(state.core.turnPhase).toBe('resolve-pending');
-        expect(state.core.selectedRegionId).toBe('city-region-20');
-        expect(state.core.pendingTargetAction).toMatchObject({
-            actionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-            targetRuntimeRegionId: 'city-region-20',
-            targetRegionName: '土默特部',
-        });
-    });
-
-it('轮盘调度目标选择挂到 sys.interaction 后，仍可继续点地图锁定目标区', () => {
-        const core = setRegionCavalry(clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random)), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        expect(getPromptSourceId(state)).toBe('qidahen:dispatch-targeting');
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-
-        expect((getPromptData(state) as { sourceId?: string } | undefined)?.sourceId).toBe('qidahen:pending-target');
-        expect(state.core.turnPhase).toBe('resolve-pending');
-        expect(state.core.selectedRegionId).toBe('city-region-20');
-        expect(state.core.wheelDispatchProgress).toBeNull();
-        expect(state.core.pendingTargetAction).toMatchObject({
-            actionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            targetRuntimeRegionId: 'city-region-20',
-        });
-    });
-
-it('轮盘调度 resolver 现在可以直接吃 interaction 快照，而不是硬依赖 core.wheelDispatchProgress 留在宿主上', () => {
-        const core = setRegionCavalry(
-            clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random)),
-            'city-region-24',
-            'ming',
-            2,
-        );
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        const interactionData = getPromptData(state) as {
-            sourceId?: string;
-            qidahenWheelDispatchSelection?: QidahenCore['wheelDispatchProgress'];
-        } | undefined;
-        expect(interactionData?.sourceId).toBe('qidahen:dispatch-targeting');
-        expect(interactionData?.qidahenWheelDispatchSelection).toMatchObject({
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-        });
-
-        const resolved = resolveQidahenWheelDispatchInteractionChoice(
-            {
-                ...state.core,
-                wheelDispatchProgress: null,
-            },
-            'city-region-20',
-            100,
-            interactionData?.qidahenWheelDispatchSelection ?? null,
-        );
-
-        expect(resolved.turnPhase).toBe('resolve-pending');
-        expect(resolved.selectedRegionId).toBe('city-region-20');
-        expect(resolved.pendingTargetAction).toMatchObject({
-            actionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-            targetRuntimeRegionId: 'city-region-20',
-            targetRegionName: '土默特部',
-        });
-    });
-
-it('轮盘调度 resolver 在 core 残留旧 selection 时，仍优先吃 interaction 快照', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        const interactionData = getPromptData(state) as {
-            sourceId?: string;
-            qidahenWheelDispatchSelection?: QidahenCore['wheelDispatchProgress'];
-        } | undefined;
-        const freshSelection = interactionData?.qidahenWheelDispatchSelection ?? null;
-        expect(freshSelection?.sourceRegionId).toBe('city-region-24');
-
-        const resolved = resolveQidahenWheelDispatchInteractionChoice(
-            {
-                ...state.core,
-                wheelDispatchProgress: freshSelection ? {
-                    ...freshSelection,
-                    sourceRegionId: 'song-jin',
-                    sourceRegionName: '皮岛',
-                    candidates: [],
-                } : null,
-            },
-            'city-region-20',
-            100,
-            freshSelection,
-        );
-
-        expect(resolved.turnPhase).toBe('resolve-pending');
-        expect(resolved.selectedRegionId).toBe('city-region-20');
-        expect(resolved.pendingTargetAction).toMatchObject({
-            actionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-            targetRuntimeRegionId: 'city-region-20',
-        });
-    });
-
-it('轮盘调度 runtime interaction 在 core.wheelDispatchProgress 为空时，仍可沿当前 interaction data 续建', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        const rebuilt = syncQidahenRuntimeInteractionState({
-            ...state,
-            core: {
-                ...state.core,
-                wheelDispatchProgress: null,
-            },
-        });
-
-        const interactionData = getPromptData(rebuilt) as {
-            sourceId?: string;
-            qidahenWheelDispatchSelection?: QidahenCore['wheelDispatchProgress'];
-        } | undefined;
-
-        expect(interactionData?.sourceId).toBe('qidahen:dispatch-targeting');
-        expect(interactionData?.qidahenWheelDispatchSelection).toMatchObject({
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-        });
-        expect(interactionData?.qidahenWheelDispatchSelection?.candidates.some((candidate) => candidate.targetRuntimeRegionId === 'city-region-20')).toBe(true);
-    });
-
-it('current core selection 同步不会把可派生的轮盘调度等待态重新写回 core.wheelDispatchProgress', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        expect(state.core.turnPhase).toBe('dispatch-targeting');
-        expect(state.core.wheelDispatchProgress).toBeNull();
-        expect(getQidahenCurrentWheelDispatchSelectionForCore(state.core)).toMatchObject({
-            sourceActionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-        });
-
-        const synced = syncQidahenCurrentCoreSelections(state.core);
-
-        expect(synced.turnPhase).toBe('dispatch-targeting');
-        expect(synced.wheelDispatchProgress).toBeNull();
-        expect(getQidahenCurrentWheelDispatchSelectionForCore(synced)).toMatchObject({
-            sourceActionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-        });
-    });
-
-it('轮盘调度重新点地图时，现在可以优先吃 REGION_SELECTED 事件里的 interaction carry，而不是硬依赖 core.wheelDispatchProgress', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        const rebuilt = applyPipeline({
-            ...state,
-            core: {
-                ...state.core,
-                wheelDispatchProgress: null,
-            },
-        }, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-
-        expect(rebuilt.core.turnPhase).toBe('resolve-pending');
-        expect(rebuilt.core.selectedRegionId).toBe('city-region-20');
-        expect(rebuilt.core.pendingTargetAction).toMatchObject({
-            actionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-            targetRuntimeRegionId: 'city-region-20',
-            targetRegionName: '土默特部',
-        });
-    });
-
-it('轮盘调度误点后重建 dispatch-targeting 时，不会因为 interaction carry 又把可派生等待态写回 core.wheelDispatchProgress', () => {
-        const core = setRegionCavalry(setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 1), 'jinzhou', 'ming', 3);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.isLogicalRegion) {
-                return region;
-            }
-            if (region.id === 'city-region-14') {
-                return {
-                    ...region,
-                    controller: 'ming',
-                    controlLabel: '大明',
-                    troops: 2,
-                    specialTroops: [
-                        {
-                            id: 'ming-city-region-14-infantry-lv2',
-                            label: '大明步兵',
-                            faction: 'ming',
-                            troopKind: 'infantry',
-                            count: 2,
-                            level: 2,
-                        },
-                    ],
-                    diplomacyMarkerFaction: null,
-                    diplomacyMarkerSide: null,
-                    cityState: null,
-                    siegeState: null,
-                };
-            }
-            if (region.controller === 'ming' && region.id !== 'city-region-24' && region.id !== 'jinzhou' && region.id !== 'city-region-14') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                    specialTroops: [],
-                    cityState: null,
-                    siegeState: null,
-                    diplomacyMarkerFaction: null,
-                    diplomacyMarkerSide: null,
-                };
-            }
-            return region;
-        });
-
-        const targeting = apply(core, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        });
-
-        expect(targeting.turnPhase).toBe('dispatch-targeting');
-        expect(targeting.wheelDispatchProgress).toBeNull();
-        expect(getWheelDispatchSelection(targeting)).toMatchObject({
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-        });
-
-        const rebound = apply(targeting, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-14' },
-        });
-
-        expect(rebound.turnPhase).toBe('dispatch-targeting');
-        expect(rebound.selectedRegionId).toBe('city-region-24');
-        expect(rebound.explicitRegionId).toBe('city-region-14');
-        expect(rebound.wheelDispatchProgress).toBeNull();
-        expect(getWheelDispatchSelection(rebound)).toMatchObject({
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-            displayAnchorRegionId: 'city-region-24',
-            displayAnchorRegionName: '宁远',
-        });
-    });
-
-it('轮盘调度 runtime interaction 在 core 残留旧 selection 时，仍优先沿当前 interaction data 续建', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        const rebuilt = syncQidahenRuntimeInteractionState({
-            ...state,
-            core: {
-                ...state.core,
-                wheelDispatchProgress: getWheelDispatchSelection(state.core)
-                    ? {
-                        ...getWheelDispatchSelection(state.core)!,
-                        sourceRegionId: 'song-jin',
-                        sourceRegionName: '皮岛',
-                        candidates: [],
-                    }
-                    : null,
-            },
-        });
-
-        const interactionData = getPromptData(rebuilt) as {
-            sourceId?: string;
-            qidahenWheelDispatchSelection?: QidahenCore['wheelDispatchProgress'];
-        } | undefined;
-        expect(interactionData?.sourceId).toBe('qidahen:dispatch-targeting');
-        expect(interactionData?.qidahenWheelDispatchSelection).toMatchObject({
-            sourceRegionId: 'city-region-24',
-            sourceRegionName: '宁远',
-        });
-        expect(interactionData?.qidahenWheelDispatchSelection?.candidates.some((candidate) => candidate.targetRuntimeRegionId === 'city-region-20')).toBe(true);
-    });
-
-it('轮盘调度在清空 host 与 interaction 后，仍可只靠轮盘 phase 与当前选区重建并锁定目标区', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        state = applyPipeline({
-            core: {
-                ...state.core,
-                wheelDispatchProgress: null,
-            },
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        }, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-
-        expect((getPromptData(state) as { sourceId?: string } | undefined)?.sourceId).toBe('qidahen:pending-target');
-        expect(state.core.turnPhase).toBe('resolve-pending');
-        expect(state.core.selectedRegionId).toBe('city-region-20');
-        expect(state.core.pendingTargetAction).toMatchObject({
-            actionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            targetRuntimeRegionId: 'city-region-20',
-        });
-    });
-
-it('轮盘调度 legacy host 字段单独残留时，不会再被当成正式等待态重开 interaction', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-
-        const legacySelection = getWheelDispatchSelection(state.core);
-        expect(legacySelection?.sourceRegionId).toBe('city-region-24');
-
-        const rebuilt = syncQidahenRuntimeInteractionState({
-            core: {
-                ...state.core,
-                turnPhase: 'action-window',
-                wheelDispatchProgress: legacySelection,
-            },
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        });
-
-        expect(getPromptSummary(rebuilt).id).toBeUndefined();
-    });
-
-it('战后处理选择现在会正式挂到交互提示，并通过提示响应收口', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: {},
-        }).state;
-
-        const interaction = getPromptSummary(state);
-        expect(interaction?.kind).toBe('simple-choice');
+        state=choose(state,target);
+        if(step==='pieces') state=restore(state);
+        expect(frame(state)).toMatchObject({step:'dispatch-troops',targetRegionId:target});
+        const pieces=state.core.pieces.filter(p=>p.regionId===source).map(p=>p.id);
+        expect(pieces).toHaveLength(2);
+        state=choose(state,pieces);
+        if(step==='battle') state=restore(state);
+        expect(state.core.pendingTargetAction).toMatchObject({sourceRegionId:source,targetRuntimeRegionId:target,committedTroops:2});
+        expect(getPromptSourceId(state)).toBe('qidahen:pending-target');
+        state=fight(state);
+        if(step==='occupation') state=restore(state);
         expect(getPromptSourceId(state)).toBe('qidahen:post-battle');
-        expect(getPromptOptions(state).map((option) => option.id)).toContain('occupy');
-        expect(state.core.turnPhase).toBe('post-battle-decision');
-        expect(state.core.postBattleSelection).toMatchObject({
-            targetRuntimeRegionId: 'city-region-20',
-            committedTroops: 2,
-        });
-
-        state = respondToPrompt(state, '0', { optionId: 'occupy' });
-
-        expect(getPromptSummary(state).id).toBeUndefined();
-        expect(state.core.postBattleSelection).toBeNull();
-        expect(state.core.turnPhase).toBe('action-window');
-        expect(state.core.selectedRegionId).toBe('city-region-20');
-        expect(state.core.regions.find((region) => region.id === 'city-region-20')).toMatchObject({
-            controller: 'ming',
-            controlLabel: '大明附庸',
-            diplomacyMarkerFaction: 'ming',
-            diplomacyMarkerSide: 'vassal',
-            troops: 2,
-        });
+        expect(state.core.postBattleSelection).toMatchObject({targetRuntimeRegionId:target,committedTroops:2});
+        const occupy=state.core.postBattleSelection!.choices.find(c=>c.mode==='occupy'&&!c.plunderPopulation)!;
+        const next=choose(state,occupy.id);
+        expect(next.core.postBattleSelection).toBeNull();
+        expect(next.core.regions.find(r=>r.id===target)?.controller).toBe('ming');
+        expect(next.core.pieces.filter(p=>p.regionId===target).map(p=>p.id).sort()).toEqual(pieces.sort());
+        expect(frame(next)?.step).toBe('menu');
     });
-
-it('战后处理 resolver 现在可以直接吃 interaction 快照，而不是硬依赖 core.postBattleSelection 留在宿主上', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: {},
-        }).state;
-
-        const interactionData = getPromptData(state) as {
-            sourceId?: string;
-            qidahenPostBattleSelection?: QidahenCore['postBattleSelection'];
-        } | undefined;
-        expect(interactionData?.sourceId).toBe('qidahen:post-battle');
-        expect(interactionData?.qidahenPostBattleSelection).toMatchObject({
-            targetRuntimeRegionId: 'city-region-20',
-            committedTroops: 2,
-        });
-
-        const resolved = resolveQidahenPostBattleInteractionChoice(
-            {
-                ...state.core,
-                postBattleSelection: null,
-            },
-            'occupy',
-            100,
-            interactionData?.qidahenPostBattleSelection ?? null,
-        );
-
-        expect(resolved.turnPhase).toBe('action-window');
-        expect(resolved.selectedRegionId).toBe('city-region-20');
-        expect(resolved.regions.find((region) => region.id === 'city-region-20')).toMatchObject({
-            controller: 'ming',
-            controlLabel: '大明附庸',
-            diplomacyMarkerFaction: 'ming',
-            diplomacyMarkerSide: 'vassal',
-            troops: 2,
-        });
+    it.each(['source','target','pieces','battle','occupation'] as const)('%s 拒绝越权、过期和不属于当前步骤的回复',step=>{
+        let state=dispatchStart(battlefield());
+        if(step!=='source') state=choose(state,source);
+        if(step==='pieces') state=choose(state,target);
+        if(step==='battle'||step==='occupation') state=dispatch();
+        if(step==='occupation') state=fight(state);
+        const before=JSON.stringify(state.core);
+        expect(respond(state,ids(state)[0],'2').success).toBe(false);
+        expect(respond(state,'not-a-current-option').success).toBe(false);
+        expect(JSON.stringify(state.core)).toBe(before);
     });
-
-it('战后处理 legacy host 字段单独残留时，不会再被当成正式等待态重开 interaction', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: {},
-        }).state;
-
-        const legacySelection = state.core.postBattleSelection;
-        expect(legacySelection?.targetRuntimeRegionId).toBe('city-region-20');
-
-        const rebuilt = syncQidahenRuntimeInteractionState({
-            core: {
-                ...state.core,
-                turnPhase: 'action-window',
-                postBattleSelection: legacySelection,
-            },
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        });
-
-        expect(getPromptSummary(rebuilt).id).toBeUndefined();
+    it.each(['target','pieces'])('从 %s 返回上一步清空对应目标，不会二次扣费',step=>{
+        let state=choose(dispatchStart(battlefield()),source);
+        if(step==='pieces')state=choose(state,target);
+        const next=choose(state,'back');
+        expect(frame(next)?.step).toBe(step==='pieces'?'dispatch-target':'dispatch-source');
+        expect(frame(next)?.targetRegionId).toBeUndefined();
+        expect(next.core.factions.ming.discardPileCount).toBe(1);
+        expect(next.core.pendingTargetAction).toBeNull();
     });
-
-it('战后处理 resolver 在 core 残留旧 selection 时，仍优先吃 interaction 快照', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: {},
-        }).state;
-
-        const interactionData = getPromptData(state) as {
-            sourceId?: string;
-            qidahenPostBattleSelection?: QidahenCore['postBattleSelection'];
-        } | undefined;
-        const freshSelection = interactionData?.qidahenPostBattleSelection ?? null;
-        expect(freshSelection?.targetRuntimeRegionId).toBe('city-region-20');
-
-        const resolved = resolveQidahenPostBattleInteractionChoice(
-            {
-                ...state.core,
-                postBattleSelection: freshSelection ? {
-                    ...freshSelection,
-                    targetRuntimeRegionId: 'song-jin',
-                    targetRegionName: '皮岛',
-                } : null,
-            },
-            'occupy',
-            100,
-            freshSelection,
-        );
-
-        expect(resolved.selectedRegionId).toBe('city-region-20');
-        expect(resolved.regions.find((region) => region.id === 'city-region-20')).toMatchObject({
-            controller: 'ming',
-            controlLabel: '大明附庸',
-            diplomacyMarkerFaction: 'ming',
-            diplomacyMarkerSide: 'vassal',
-            troops: 2,
-        });
-    });
-
-it('战后处理 runtime interaction 在 core 残留旧 selection 时，仍优先沿当前 interaction data 续建', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: {},
-        }).state;
-
-        const rebuilt = syncQidahenRuntimeInteractionState({
-            ...state,
-            core: {
-                ...state.core,
-                postBattleSelection: state.core.postBattleSelection
-                    ? {
-                        ...state.core.postBattleSelection,
-                        targetRuntimeRegionId: 'song-jin',
-                        targetRegionName: '皮岛',
-                    }
-                    : null,
-            },
-        });
-
-        const interactionData = getPromptData(rebuilt) as {
-            sourceId?: string;
-            qidahenPostBattleSelection?: QidahenCore['postBattleSelection'];
-        } | undefined;
-        expect(interactionData?.sourceId).toBe('qidahen:post-battle');
-        expect(interactionData?.qidahenPostBattleSelection).toMatchObject({
-            targetRuntimeRegionId: 'city-region-20',
-            targetRegionName: '土默特部',
-        });
-    });
-
-it('待结算选择现在会正式挂到交互提示，并通过提示响应把合并值收口进战后选择', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-
-        const interaction = getPromptSummary(state);
-        expect(interaction?.kind).toBe('simple-choice');
-        expect(getPromptSourceId(state)).toBe('qidahen:pending-target');
-        expect(getPromptOptions(state).map((option) => option.id)).toContain('rear-guard');
-        expect(state.core.turnPhase).toBe('resolve-pending');
-        expect(state.core.pendingTargetAction).toMatchObject({
-            actionId: 'wheel-dispatch',
-            sourceRegionId: 'city-region-24',
-            targetRuntimeRegionId: 'city-region-20',
-            committedTroops: 2,
-        });
-
-        state = respondToPrompt(state, '0', {
-            optionId: 'rear-guard',
-            mergedValue: {
-                committedTroops: 1,
-                attackerCasualtyPriority: 'lowest-level',
-                defenderCasualtyPriority: 'highest-level',
-            },
-        });
-
-        expect((getPromptData(state) as { sourceId?: string } | undefined)?.sourceId).toBe('qidahen:post-battle');
-        expect(state.core.turnPhase).toBe('post-battle-decision');
-        expect(state.core.pendingTargetAction).toBeNull();
-        expect(state.core.postBattleSelection).toMatchObject({
-            targetRuntimeRegionId: 'city-region-20',
-            committedTroops: 1,
-        });
-    });
-
-it('待结算选择挂到 sys.interaction 后，仍可继续通过 RESOLVE_PENDING_ACTION 走真实结算链', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-
-        const interaction = getPromptSummary(state);
-        expect(interaction?.kind).toBe('simple-choice');
-        expect(getPromptSourceId(state)).toBe('qidahen:pending-target');
-        expect((getPromptData(state) as { allowedCommands?: string[] }).allowedCommands).toContain(QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION);
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: {
-                committedTroops: 1,
-                attackerCasualtyPriority: 'lowest-level',
-                defenderCasualtyPriority: 'highest-level',
-            },
-        }).state;
-
-        expect((getPromptData(state) as { sourceId?: string } | undefined)?.sourceId).toBe('qidahen:post-battle');
-        expect(state.core.turnPhase).toBe('post-battle-decision');
-        expect(state.core.pendingTargetAction).toBeNull();
-        expect(state.core.postBattleSelection).toMatchObject({
-            targetRuntimeRegionId: 'city-region-20',
-            committedTroops: 1,
-        });
-    });
-
-it('待结算旧命令在 core 残留旧 pending 时，仍优先吃 interaction 快照', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 0,
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-
-        const interactionData = getPromptData(state) as {
-            sourceId?: string;
-            qidahenPendingTargetAction?: QidahenCore['pendingTargetAction'];
-        } | undefined;
-        expect(interactionData?.sourceId).toBe('qidahen:pending-target');
-        expect(interactionData?.qidahenPendingTargetAction).toMatchObject({
-            targetRuntimeRegionId: 'city-region-20',
-            targetRegionName: '土默特部',
-        });
-
-        state = applyPipeline({
-            ...state,
-            core: {
-                ...state.core,
-                pendingTargetAction: state.core.pendingTargetAction
-                    ? {
-                        ...state.core.pendingTargetAction,
-                        targetRuntimeRegionId: 'song-jin',
-                        targetRegionName: '皮岛',
-                    }
-                    : null,
-            },
-        }, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: {
-                committedTroops: 1,
-                attackerCasualtyPriority: 'lowest-level',
-                defenderCasualtyPriority: 'highest-level',
-            },
-        }).state;
-
-        expect((getPromptData(state) as { sourceId?: string } | undefined)?.sourceId).toBe('qidahen:post-battle');
-        expect(state.core.turnPhase).toBe('post-battle-decision');
-        expect(state.core.pendingTargetAction).toBeNull();
-        expect(state.core.postBattleSelection).toMatchObject({
-            targetRuntimeRegionId: 'city-region-20',
-            targetRegionName: '土默特部',
-            committedTroops: 1,
-        });
-    });
-
-it('待结算 legacy host 字段单独残留时，不会再被当成正式等待态重开 interaction', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-
-        const legacyPendingTargetAction = state.core.pendingTargetAction;
-        expect(legacyPendingTargetAction?.targetRuntimeRegionId).toBe('city-region-20');
-
-        const rebuilt = syncQidahenRuntimeInteractionState({
-            core: {
-                ...state.core,
-                turnPhase: 'action-window',
-                pendingTargetAction: legacyPendingTargetAction,
-            },
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        });
-
-        expect(getPromptSummary(rebuilt).id).toBeUndefined();
-    });
-
-it('待结算 runtime interaction 在 core 残留旧 selection 时，仍优先沿当前 interaction data 续建', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'city-region-24', 'ming', 2);
-        core.selectedRegionId = 'city-region-24';
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-3-all-opponents' },
-        }).state;
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        }).state;
-
-        const rebuilt = syncQidahenRuntimeInteractionState({
-            ...state,
-            core: {
-                ...state.core,
-                pendingTargetAction: state.core.pendingTargetAction
-                    ? {
-                        ...state.core.pendingTargetAction,
-                        targetRuntimeRegionId: 'song-jin',
-                        targetRegionName: '皮岛',
-                    }
-                    : null,
-            },
-        });
-
-        const interactionData = getPromptData(rebuilt) as {
-            sourceId?: string;
-            qidahenPendingTargetAction?: QidahenCore['pendingTargetAction'];
-        } | undefined;
-        expect(interactionData?.sourceId).toBe('qidahen:pending-target');
-        expect(interactionData?.qidahenPendingTargetAction).toMatchObject({
-            sourceRegionId: 'city-region-24',
-            targetRuntimeRegionId: 'city-region-20',
-            targetRegionName: '土默特部',
-        });
+    it('守方先声明，攻方才可以掷骰，过期待结算快照不能替代当前席位',()=>{
+        const battle=dispatch(battlefield(1));
+        expect(getPromptSummary(battle).playerId).toBe('2');
+        expect(respond(battle,'fight','0').success).toBe(false);
+        const declared=choose(battle,'defender-fight');
+        expect(getPromptSummary(declared).playerId).toBe('0');
+        expect(respond(declared,'defender-fight','2').success).toBe(false);
+        expect(declared.core.pendingTargetAction?.battleStep).toBe('tactics');
+        expect(fight(declared).core.postBattleSelection).not.toBeNull();
     });
 
 it('马市贸易选择现在会正式挂到交互提示，并通过提示响应收口', () => {
@@ -1503,7 +528,7 @@ it('马市贸易选择现在会正式挂到交互提示，并通过提示响应�
 
         state = respondToPrompt(state, '1', { optionId: '3' });
 
-        expect(getPromptSummary(state).id).toBeUndefined();
+        expect(frame(state)?.step).toBe('menu');
         expect(state.core.maShiTradeSelection).toBeNull();
         expect(state.core.turnPhase).toBe('action-window');
         expect(state.core.regions.find((region) => region.id === 'song-jin')).toMatchObject({ troops: 3 });
@@ -1617,7 +642,7 @@ it('马市贸易 legacy host 字段单独残留时，不会再被当成正式等
             core: {
                 ...state.core,
                 turnPhase: 'action-window',
-                selectedActionId: null,
+                selectedActionId: 'recruit',
                 maShiTradeSelection: legacySelection,
             },
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
@@ -1875,7 +900,7 @@ it('大汗令箭 legacy host 字段单独残留时，不会再被当成正式等
             core: {
                 ...state.core,
                 turnPhase: 'action-window',
-                selectedActionId: null,
+                selectedActionId: 'recruit',
                 khanEdictSelection: legacySelection,
             },
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
@@ -1886,7 +911,7 @@ it('大汗令箭 legacy host 字段单独残留时，不会再被当成正式等
     });
 
 it('驱虎吞狼同意选择现在会正式挂到交互提示，并通过提示响应进入指挥调度', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2);
+        const core = setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2);
         core.selectedRegionId = 'jinzhou';
         let state: MatchState<QidahenCore> = {
             core,
@@ -1910,7 +935,7 @@ it('驱虎吞狼同意选择现在会正式挂到交互提示，并通过提示�
     });
 
 it('驱虎吞狼同意等待现在可以只靠当前 core 重建，而不是硬依赖 core.wheelDispatchProgress 留在宿主上', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2);
+        const core = setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2);
         core.selectedRegionId = 'jinzhou';
         let state: MatchState<QidahenCore> = {
             core,
@@ -1960,7 +985,7 @@ it('驱虎吞狼同意等待现在可以只靠当前 core 重建，而不是硬�
     });
 
 it('驱虎吞狼同意 resolver 现在可以直接吃 interaction 快照，而不是硬依赖 core.driveTigerConsentSelection 留在宿主上', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2);
+        const core = setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2);
         core.selectedRegionId = 'jinzhou';
         let state: MatchState<QidahenCore> = {
             core,
@@ -2000,7 +1025,7 @@ it('驱虎吞狼同意 resolver 现在可以直接吃 interaction 快照，而�
     });
 
 it('驱虎吞狼同意后进入 dispatch-targeting 时，current core selection 同步不会把可派生调度态重新写回 core.wheelDispatchProgress', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2);
+        const core = setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2);
         core.selectedRegionId = 'jinzhou';
         let state: MatchState<QidahenCore> = {
             core,
@@ -2037,7 +1062,7 @@ it('驱虎吞狼同意后进入 dispatch-targeting 时，current core selection 
     });
 
 it('驱虎吞狼同意后误点重建 dispatch-targeting 时，不会把可派生调度态写回 core.wheelDispatchProgress', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'city-region-14';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -2143,7 +1168,7 @@ it('驱虎吞狼同意后误点重建 dispatch-targeting 时，不会把可派�
     });
 
 it('驱虎吞狼同意 runtime interaction 在 core 宿主清空后，仍会按当前 interaction data 重建', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2);
+        const core = setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2);
         core.selectedRegionId = 'jinzhou';
         let state: MatchState<QidahenCore> = {
             core,
@@ -2175,7 +1200,7 @@ it('驱虎吞狼同意 runtime interaction 在 core 宿主清空后，仍会按�
     });
 
 it('驱虎吞狼同意 legacy host 字段单独残留时，不会再被当成正式等待态重开 interaction', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2);
+        const core = setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2);
         core.selectedRegionId = 'jinzhou';
         let state: MatchState<QidahenCore> = {
             core,
@@ -2196,7 +1221,7 @@ it('驱虎吞狼同意 legacy host 字段单独残留时，不会再被当成正
         } = {
             ...state.core,
             turnPhase: 'action-window',
-            selectedActionId: null,
+            selectedActionId: 'recruit',
             driveTigerConsentSelection: legacySelection,
             wheelDispatchProgress: null,
         };
@@ -2210,53 +1235,19 @@ it('驱虎吞狼同意 legacy host 字段单独残留时，不会再被当成正
         expect(getPromptSummary(rebuilt).id).toBeUndefined();
     });
 
-it('新年防线维护现在会正式挂到交互提示，并通过提示响应收口损耗优先级', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
-        core.actionWheelPosition = 'wheel-midyear';
-        core.factions = {
-            ...core.factions,
-            ming: {
-                ...core.factions.ming,
-                handCount: 6,
-            },
-        };
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'xian-xing') {
-                return { ...region, controller: 'ming', controlLabel: '大明' };
-            }
-            if (region.id === 'city-region-18' || region.id === 'city-region-29') {
-                return { ...region, controller: 'neutral', controlLabel: '中立' };
-            }
-            if (region.id === 'song-jin') {
-                return { ...region, troops: 3, population: 1 };
-            }
-            return region;
-        });
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        }).state;
-
-        expect(getPromptSourceId(state)).toBe('qidahen:fortification-maintenance');
-
-        state = respondToPrompt(state, '0', {
-            optionId: 'auto-pay',
-            mergedValue: { attritionPriority: 'highest-level' },
-        });
-
-        expect(getPromptSummary(state).id).toBeUndefined();
-        expect(state.core.currentYearIndex).toBe(1);
-        expect(state.core.lastSeasonSummary?.title).toBe('新年结算');
+it('新年各防线按顺序维护，选择放弃只破败当前防线',()=>{
+        const core=mingTurn();
+        core.actionWheelPosition='wheel-diplomacy-hire-2';
+        const before=choose(move(start(core)),'finish-slot');
+        expect(frame(before)?.step).toBe('maintenance');
+        const after=choose(before,'abandon');
+        expect(after.core.fortifications[0].ruined).toBe(true);
+        expect(after.core.fortifications.slice(1)).toEqual(before.core.fortifications.slice(1));
+        expect(frame(after)?.maintenanceIndex).toBe(1);
     });
 
 it('新年防线维护在 action-window 空壳态下不会误重开 interaction', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.actionWheelPosition = 'wheel-midyear';
         core.factions = {
             ...core.factions,
@@ -2280,12 +1271,12 @@ it('新年防线维护在 action-window 空壳态下不会误重开 interaction'
             core: {
                 ...state.core,
                 turnPhase: 'action-window',
-                selectedActionId: null,
+                selectedActionId: 'recruit',
             },
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
         });
 
-        expect(getQidahenFortificationMaintenanceSelectionForCore(rebuilt.core)).toBeNull();
+        expect(getQidahenTurnResolutionFrame(rebuilt)).toBeNull();
         expect(getPromptSummary(rebuilt).id).toBeUndefined();
     });
 
@@ -2589,11 +1580,9 @@ it('内部调度 legacy host 字段单独残留时，不会再被当成正式等
     });
 
 it('超限弃牌等待选择时点逻辑区辽西，不会把 selectedRegionId 漂离当前焦点', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const extraMongolCards = Array.from({ length: 4 }, (_, index) => ({
-            id: `mongol-overflow-card-${index + 1}`,
-            faction: 'mongol' as const,
-            status: 'available' as const,
+            ...core.handCards.find(card=>card.faction==='mongol')!, id: 'mongol-overflow-card-'+index,
         }));
         const overloadedCore: QidahenCore = {
             ...core,
@@ -2618,11 +1607,7 @@ it('超限弃牌等待选择时点逻辑区辽西，不会把 selectedRegionId �
             playerId: '0',
             payload: { choiceId: 'level-2-troops' },
         });
-        const pending = apply(recruited, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        });
+        const pending = finishWheel(recruited).core;
 
         expect(pending.turnPhase).toBe('hand-limit-discard');
         const anchoredRegionId = pending.selectedRegionId;
@@ -2642,7 +1627,7 @@ it('超限弃牌等待选择时点逻辑区辽西，不会把 selectedRegionId �
     });
 
 it('进入下一势力行动窗口时若该势力仍有 siegeState 围城军，会优先选中被围城城市', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
                 return region;
@@ -2695,11 +1680,7 @@ it('进入下一势力行动窗口时若该势力仍有 siegeState 围城军，�
             playerId: '0',
             payload: { choiceId: 'level-2-troops' },
         });
-        const next = apply(recruited, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        });
+        const next = finishWheel(recruited).core;
 
         expect(next.currentPlayer).toBe('1');
         expect(next.turnPhase).toBe('action-window');
@@ -2712,7 +1693,7 @@ it('进入下一势力行动窗口时若该势力仍有 siegeState 围城军，�
     });
 
 it('进入下一势力行动窗口时不会默认选中己方被围城市，而会优先落到可操作的非围城控制区', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
                 return region;
@@ -2777,11 +1758,7 @@ it('进入下一势力行动窗口时不会默认选中己方被围城市，而�
             playerId: '0',
             payload: { choiceId: 'level-2-troops' },
         });
-        const next = apply(recruited, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        });
+        const next = finishWheel(recruited).core;
 
         expect(next.currentPlayer).toBe('1');
         expect(next.turnPhase).toBe('action-window');
@@ -2849,11 +1826,7 @@ it('进入下一势力行动窗口时不会默认选中己方附庸区，而会�
             return region;
         });
 
-        const next = apply(core, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '2',
-            payload: { moveId: 'move-1-free' },
-        });
+        const next = finishWheel(core).core;
 
         expect(next.currentPlayer).toBe('0');
         expect(next.turnPhase).toBe('action-window');
@@ -2868,7 +1841,7 @@ it('进入下一势力行动窗口时不会默认选中己方附庸区，而会�
     });
 
 it('进入下一势力行动窗口时若该势力只剩被围城市，会按 cityState 守军优先选中较强控制区', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.factions = {
             ...core.factions,
             mongol: {
@@ -2952,11 +1925,7 @@ it('进入下一势力行动窗口时若该势力只剩被围城市，会按 cit
             playerId: '0',
             payload: { choiceId: 'level-2-troops' },
         });
-        const next = apply(recruited, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        });
+        const next = finishWheel(recruited).core;
 
         expect(next.currentPlayer).toBe('1');
         expect(next.turnPhase).toBe('action-window');

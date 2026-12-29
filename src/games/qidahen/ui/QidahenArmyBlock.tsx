@@ -1,38 +1,85 @@
+import { useEffect, useRef, useState } from 'react';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
+import type { QidahenMapToken } from '../domain/types';
+import type { Miniature } from './armySculpture';
 
 type Props = {
-    imageSrc: string;
-    rotation?: number;
-    quantity: number;
-    className: string;
-};
-
-export function QidahenArmyStackFaces({ imageSrc, rotation = 0, quantity, scale = 1, backColor, faceOutline }: {
+    faction: QidahenMapToken['faction'];
+    kind: Miniature;
     imageSrc?: string;
     rotation?: number;
-    quantity: number;
-    scale?: number;
-    backColor?: string;
-    faceOutline?: string;
-}) {
-    if (quantity < 2) return null;
-    const offsets = quantity === 2 ? [[5, 4]] : [[6, 5], [3, 2.5]];
-    return <span aria-hidden="true" data-qidahen-army-stack-layers="true"
-        className="pointer-events-none absolute inset-0 -z-10">
-        {offsets.map(([x, y]) => <span key={x} className="absolute inset-0 rounded-md"
-            style={{ backgroundColor: backColor, transform: `translate(${x * scale}px, ${y * scale}px)` }}>
-            {imageSrc ? <OptimizedImage src={imageSrc} alt="" draggable={false} placeholder={false}
-                className="size-full rounded-md object-cover brightness-90" style={{ transform: `rotate(${rotation}deg)` }} /> : null}
-            {faceOutline ? <span className="absolute inset-0 rounded-md" style={{ boxShadow: faceOutline }} /> : null}
-        </span>)}
-    </span>;
-}
+    level?: number;
+    quantity?: number;
+    className: string;
+    showcase?: boolean;
+};
 
-/** Overlap copies of the same public face to show a stack. */
-export function QidahenArmyBlock({ imageSrc, rotation = 0, quantity, className }: Props) {
-    return <span className={`relative isolate block shrink-0 ${className}`} data-qidahen-army-block="flat" aria-hidden="true">
-        <QidahenArmyStackFaces imageSrc={imageSrc} rotation={rotation} quantity={quantity} />
-        <OptimizedImage src={imageSrc} alt="" placeholder={false} draggable={false}
-            className="absolute inset-0 size-full rounded-md object-contain" style={{ transform: `rotate(${rotation}deg)` }} />
-    </span>;
+export function QidahenArmyBlock({
+    faction,
+    kind,
+    imageSrc,
+    rotation,
+    level,
+    quantity = 1,
+    className,
+    showcase = false,
+}: Props) {
+    const ref = useRef<HTMLCanvasElement>(null);
+    const [failed, setFailed] = useState(false);
+    const visibleLevel = kind === 'standard' || kind === 'population' ? undefined : level;
+    useEffect(() => {
+        const target = ref.current;
+        if (!target) return;
+        let alive = true,
+            release: (() => void) | undefined;
+        import('./armySculpture')
+            .then(({ mountFigure }) => {
+                if (!alive) return;
+                release = mountFigure(target, kind, faction, showcase, visibleLevel, imageSrc);
+            })
+            .catch((error) => {
+                if (alive) {
+                    console.error('七大恨棋子渲染失败', error);
+                    setFailed(true);
+                }
+            });
+        return () => {
+            alive = false;
+            release?.();
+            delete target.dataset.rendered;
+        };
+    }, [kind, faction, showcase, visibleLevel, imageSrc]);
+    const size = showcase ? 480 : 192;
+    return (
+        <span
+            className={`qh-piece relative isolate block shrink-0 ${className}`}
+            data-qidahen-army-block={failed ? 'unavailable' : 'miniature'}
+            aria-hidden="true"
+        >
+            {quantity > 1 && <span data-qidahen-army-stack-layers="true" className="qh-base" />}
+            {!failed ? (
+                <canvas
+                    key={faction + kind}
+                    ref={ref}
+                    data-figure={kind}
+                    data-model-level={visibleLevel}
+                    width={size}
+                    height={size}
+                    className="size-full"
+                />
+            ) : imageSrc && kind !== 'standard' ? (
+                <OptimizedImage
+                    src={imageSrc}
+                    alt=""
+                    placeholder={false}
+                    draggable={false}
+                    className="absolute inset-0 size-full object-contain"
+                    style={{ transform: `rotate(${rotation ?? 0}deg)` }}
+                />
+            ) : (
+                <span className="qh-insignia">{{ ming: '明', jin: '金', mongol: '蒙', neutral: '兵' }[faction]}</span>
+            )}
+            {visibleLevel != null && <span className="qh-rank">{visibleLevel}</span>}
+        </span>
+    );
 }

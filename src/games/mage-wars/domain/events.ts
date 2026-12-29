@@ -20,6 +20,10 @@ export const MAGE_WARS_EVENTS = {
     MANA_CHANNELED: 'MW_MANA_CHANNELED',
     MANA_SPENT: 'MW_MANA_SPENT',
     ENCHANTMENT_REVEAL_WINDOW: 'MW_ENCHANTMENT_REVEAL_WINDOW',
+    COUNTER_ORDER: 'MW_COUNTER_ORDER',
+    TRAP_ORDER: 'MW_TRAP_ORDER',
+    TRAP_SELECTED: 'MW_TRAP_SELECTED',
+    UPKEEP_REMAINING: 'MW_UPKEEP_REMAINING',
     UPKEEP_COST_AVAILABLE: 'MW_UPKEEP_COST_AVAILABLE',
     UPKEEP_HEAL_TRANSFER_AVAILABLE: 'MW_UPKEEP_HEAL_TRANSFER_AVAILABLE',
     UPKEEP_HEAL_TRANSFER_DAMAGE_AVAILABLE: 'MW_UPKEEP_HEAL_TRANSFER_DAMAGE_AVAILABLE',
@@ -30,6 +34,14 @@ export const MAGE_WARS_EVENTS = {
     UPKEEP_EQUIPMENT_DIRECT_DAMAGE_AVAILABLE: 'MW_UPKEEP_EQUIPMENT_DIRECT_DAMAGE_AVAILABLE',
     MANA_DRAINED: 'MW_MANA_DRAINED',
     MANA_TRANSFERRED: 'MW_MANA_TRANSFERRED',
+    STRIKE_PROGRESS: 'MW_STRIKE_PROGRESS',
+    SWEEP_AVAILABLE: 'MW_SWEEP_AVAILABLE',
+    SWEEP_RETARGETED: 'MW_SWEEP_RETARGETED',
+    SHIELD_SPENT: 'MW_SHIELD_SPENT',
+    TAUNTED: 'MW_TAUNTED',
+    MAGE_GIFT_AVAILABLE: 'MW_MAGE_GIFT_AVAILABLE',
+    MAGE_GIFT_CHOSEN: 'MW_MAGE_GIFT_CHOSEN',
+    ATTACK_MARKER_GAINED: 'MW_ATTACK_MARKER_GAINED',
     AREA_CONJURATION_MANA_GAINED: 'MW_AREA_CONJURATION_MANA_GAINED',
     ARENA_OBJECT_ATTACK_MANA_DRAIN_AVAILABLE: 'MW_ARENA_OBJECT_ATTACK_MANA_DRAIN_AVAILABLE',
     ARENA_OBJECT_ATTACK_STATUS_EFFECT_AVAILABLE: 'MW_ARENA_OBJECT_ATTACK_STATUS_EFFECT_AVAILABLE',
@@ -61,6 +73,7 @@ export const MAGE_WARS_EVENTS = {
     DEFEATED_CREATURE_CARD_CONSUMED: 'MW_DEFEATED_CREATURE_CARD_CONSUMED',
     ARENA_OBJECT_ROUSED: 'MW_ARENA_OBJECT_ROUSED',
     ARENA_OBJECT_RESTRAINED: 'MW_ARENA_OBJECT_RESTRAINED',
+    CHAIN_JUMP_AVAILABLE: 'MW_CHAIN_JUMP_AVAILABLE',
     SPELL_ATTACK_ROLLED: 'MW_SPELL_ATTACK_ROLLED',
     SPELL_DIRECT_DAMAGE_ROLLED: 'MW_SPELL_DIRECT_DAMAGE_ROLLED',
     SPELL_HEALING_ROLLED: 'MW_SPELL_HEALING_ROLLED',
@@ -90,6 +103,7 @@ export const MAGE_WARS_EVENTS = {
     MENTAL_CALM_TRIGGERED: 'MW_MENTAL_CALM_TRIGGERED',
     MELEE_ATTACK_MANA_TAX_TRIGGERED: 'MW_MELEE_ATTACK_MANA_TAX_TRIGGERED',
     ARENA_OBJECT_ATTACK_DECLARED: 'MW_ARENA_OBJECT_ATTACK_DECLARED',
+    BATTLE_FURY_PENDING: 'MW_BATTLE_FURY_PENDING',
     BATTLE_FURY_AVAILABLE: 'MW_BATTLE_FURY_AVAILABLE',
     BATTLE_FURY_CONSUMED: 'MW_BATTLE_FURY_CONSUMED',
     ARENA_OBJECT_BANISHED: 'MW_ARENA_OBJECT_BANISHED',
@@ -106,6 +120,7 @@ export const MAGE_WARS_EVENTS = {
     DAMAGE_BARRIER_AVAILABLE: 'MW_DAMAGE_BARRIER_AVAILABLE',
     DAMAGE_BARRIER_TRIGGERED: 'MW_DAMAGE_BARRIER_TRIGGERED',
     MAGE_DEFEATED: 'MW_MAGE_DEFEATED',
+    MATCH_FINISHED: 'MW_MATCH_FINISHED',
     PHASE_WINDOW_COMPLETED: 'MW_PHASE_WINDOW_COMPLETED',
     TURN_ADVANCED: 'MW_TURN_ADVANCED',
     ACTION_READINESS_RESET: 'MW_ACTION_READINESS_RESET',
@@ -117,10 +132,27 @@ export interface MageWarsFoundationReadyEvent extends GameEvent<typeof MAGE_WARS
     };
 }
 
+export interface StrikeProgress {
+    attackerObjectId: string;
+    attackProfileId: string;
+    targetObjectId?: string;
+    targetPlayerId?: PlayerId;
+    index: number;
+    hit: boolean;
+    barrierResolved?: boolean;
+}
+
+export interface SweepContinuation {
+    attackerObjectId: string;
+    attackProfileId: string;
+    firstTargetId: string;
+}
+
 export interface MageWarsCreatureActionStartedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.CREATURE_ACTION_STARTED> {
     payload: {
         playerId: PlayerId;
         objectId?: string;
+        sweep?: SweepContinuation;
         deferredStatusTokenCounts: Partial<Record<StatusTokenId, number>>;
     };
 }
@@ -231,26 +263,20 @@ export interface MageWarsUpkeepBurnRollAvailableEvent extends GameEvent<typeof M
     };
 }
 
+type UpkeepDamagePayload = {
+    sourceObjectId: string;
+    sourceSpellCardId: number;
+    sourcePlayerId: PlayerId;
+    amount: number;
+    damageType: MageWarsDamageType;
+} & ({ targetObjectId: string; targetPlayerId?: never } | { targetPlayerId: PlayerId; targetObjectId?: never });
+
 export interface MageWarsUpkeepEnchantmentDirectDamageAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.UPKEEP_ENCHANTMENT_DIRECT_DAMAGE_AVAILABLE> {
-    payload: {
-        sourceObjectId: string;
-        sourceSpellCardId: number;
-        sourcePlayerId: PlayerId;
-        targetObjectId: string;
-        amount: number;
-        damageType: MageWarsDamageType;
-    };
+    payload: UpkeepDamagePayload;
 }
 
 export interface MageWarsUpkeepAreaConjurationDirectDamageAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.UPKEEP_AREA_CONJURATION_DIRECT_DAMAGE_AVAILABLE> {
-    payload: {
-        sourceObjectId: string;
-        sourceSpellCardId: number;
-        sourcePlayerId: PlayerId;
-        targetObjectId: string;
-        amount: number;
-        damageType: MageWarsDamageType;
-    };
+    payload: UpkeepDamagePayload;
 }
 
 export interface MageWarsUpkeepEquipmentDirectDamageAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.UPKEEP_EQUIPMENT_DIRECT_DAMAGE_AVAILABLE> {
@@ -285,6 +311,10 @@ export interface MageWarsManaTransferredEvent extends GameEvent<typeof MAGE_WARS
         sourceAbilityId: string;
         spellCardId: number;
     };
+}
+
+export interface MageWarsAttackMarkerGainedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ATTACK_MARKER_GAINED> {
+    payload: { objectId: string; marker: 'wrath' | 'rage'; roundNumber: number };
 }
 
 export interface MageWarsAreaConjurationManaGainedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.AREA_CONJURATION_MANA_GAINED> {
@@ -419,7 +449,7 @@ export interface MageWarsSpellObjectDestructionAvailableEvent extends GameEvent<
 export interface MageWarsArenaObjectAttackVampiricHealingAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_VAMPIRIC_HEALING_AVAILABLE> {
     payload: {
         playerId: PlayerId;
-        attackerObjectId: string;
+        attackerObjectId?: string;
         spellCardId: number;
         sourceAbilityId: string;
         damagedTargetPlayerId?: PlayerId;
@@ -476,7 +506,7 @@ export interface MageWarsSpellDiscardedEvent extends GameEvent<typeof MAGE_WARS_
     payload: {
         playerId: PlayerId;
         spellCardId: number;
-        reason: 'cast-countered' | 'enchantment-destroyed';
+        reason: 'cast-countered' | 'cast-cancelled' | 'enchantment-destroyed';
     };
 }
 
@@ -502,6 +532,7 @@ export interface MageWarsArenaObjectAbilityResolvedEvent extends GameEvent<typeo
         abilityName: string;
         manaCost: number;
         targetObjectId?: string;
+        targetPlayerId?: string;
         mode?: 'melee-bonus' | 'armor-bonus' | 'heal';
         boundSpellCardId?: number;
         actionTrack?: 'quickcast' | 'action';
@@ -516,7 +547,7 @@ export interface MageWarsArenaObjectAbilityResolvedEvent extends GameEvent<typeo
 export interface MageWarsArenaObjectTemporaryTraitsGainedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_GAINED> {
     payload: {
         ownerId: PlayerId;
-        objectId: string;
+        knockedDown?: boolean;
         sourceAbilityId: string;
         spellCardId?: number;
         grants?: MageWarsTemporaryTraitGrantId[];
@@ -529,7 +560,7 @@ export interface MageWarsArenaObjectTemporaryTraitsGainedEvent extends GameEvent
         nextMeleePierceModifier?: number;
         nextMeleeUnavoidable?: boolean;
         battleFuryRoundNumber?: number;
-    };
+    } & ({ objectId: string; targetPlayerId?: never } | { targetPlayerId: PlayerId; objectId?: never });
 }
 
 export interface MageWarsArenaObjectTemporaryTraitsClearedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_CLEARED> {
@@ -562,6 +593,7 @@ export interface MageWarsArenaObjectAttackTemporaryTraitsClearAvailableEvent ext
 export interface MageWarsArenaObjectSummonedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ARENA_OBJECT_SUMMONED> {
     payload: {
         object: MageWarsArenaObjectState;
+        returnedEquipmentIds?: string[];
     };
 }
 
@@ -627,9 +659,22 @@ export interface MageWarsArenaObjectRestrainedEvent extends GameEvent<typeof MAG
     };
 }
 
+export interface ChainPath {
+    visited: string[];
+    from: ArenaZoneId;
+    flying: boolean;
+    casterObjectId?: string;
+}
+
+export interface MageWarsChainJumpAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.CHAIN_JUMP_AVAILABLE> {
+    payload: { playerId: PlayerId; path: ChainPath };
+}
+
 export interface MageWarsSpellAttackRolledEvent extends GameEvent<typeof MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED> {
     payload: {
         wallPassageId?: string;
+        deathMarkSourceObjectIds?: string[];
+        casterObjectId?: string;
         playerId: PlayerId;
         spellCardId: number;
         sourceAbilityId: string;
@@ -802,6 +847,7 @@ export interface MageWarsStatusTokenRemovalAvailableEvent extends GameEvent<type
 export interface MageWarsMageMovedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.MAGE_MOVED> {
     payload: {
         playerId: PlayerId;
+        actionCost?: 'normal' | 'none' | 'standard';
         fromZoneId: ArenaZoneId;
         toZoneId: ArenaZoneId;
     };
@@ -829,9 +875,11 @@ export interface MageWarsGuardGainedEvent extends GameEvent<typeof MAGE_WARS_EVE
 export interface MageWarsGuardRemovedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.GUARD_REMOVED> {
     payload: {
         ownerId: PlayerId;
-        targetObjectId: string;
         sourceAbilityId: string;
-    };
+    } & (
+        | { targetObjectId: string; targetPlayerId?: never }
+        | { targetPlayerId: PlayerId; targetObjectId?: never }
+    );
 }
 
 export interface MageWarsArenaObjectAttackGuardRemovalAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_GUARD_REMOVAL_AVAILABLE> {
@@ -863,6 +911,7 @@ export interface MageWarsFearHelmetAvailableEvent extends GameEvent<typeof MAGE_
         allowCounterstrikeOpportunity: boolean;
         removeGuardAfterMelee: boolean;
         counterstrikeSourceObjectId?: string;
+        sweepFirstTargetId?: string;
         strikeIndex: number;
         strikeCount: number;
         effectDieResult: number;
@@ -872,13 +921,17 @@ export interface MageWarsFearHelmetAvailableEvent extends GameEvent<typeof MAGE_
 export interface MageWarsCounterstrikeAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.COUNTERSTRIKE_AVAILABLE> {
     payload: {
         ownerId: PlayerId;
-        attackerObjectId: string;
-        defenderObjectId: string;
         incomingAttackProfileId: string;
         counterstrikeAttackProfileId: string;
         sourceAbilityId: string;
         counterstrikeSourceObjectId?: string;
-    };
+    } & (
+        | { attackerObjectId: string; attackerId?: never }
+        | { attackerId: PlayerId; attackerObjectId?: never }
+    ) & (
+        | { defenderObjectId: string; defenderId?: never }
+        | { defenderId: PlayerId; defenderObjectId?: never }
+    );
 }
 
 export interface MageWarsDefenseAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.DEFENSE_AVAILABLE> {
@@ -898,6 +951,7 @@ export interface MageWarsDefenseAvailableEvent extends GameEvent<typeof MAGE_WAR
         isCounterstrike?: boolean;
         counterstrikeSourceObjectId?: string;
         spellCardId?: number;
+        chainPath?: ChainPath;
         spellPayload?: MageWarsCastSpellCommand['payload'];
     };
 }
@@ -906,6 +960,7 @@ export interface MageWarsAttackDeclaredEvent extends GameEvent<typeof MAGE_WARS_
     payload: {
         attackerId: PlayerId;
         defenderId: PlayerId;
+        deathMarkSourceObjectIds?: string[];
         diceResults: number[];
         diceCritical?: boolean[];
         effectDieResult?: number;
@@ -1021,7 +1076,7 @@ export interface MageWarsArenaObjectAttackDeclaredEvent extends GameEvent<typeof
 export interface MageWarsBattleFuryAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.BATTLE_FURY_AVAILABLE> {
     payload: {
         ownerId: PlayerId;
-        attackerObjectId: string;
+        attackerObjectId?: string;
         sourceAbilityId: string;
         spellCardId: number;
         roundNumber: number;
@@ -1031,7 +1086,7 @@ export interface MageWarsBattleFuryAvailableEvent extends GameEvent<typeof MAGE_
 export interface MageWarsBattleFuryConsumedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.BATTLE_FURY_CONSUMED> {
     payload: {
         ownerId: PlayerId;
-        attackerObjectId: string;
+        attackerObjectId?: string;
         sourceAbilityId: string;
         spellCardId: number;
     };
@@ -1114,7 +1169,7 @@ export interface MageWarsEnchantmentRevealedEvent extends GameEvent<typeof MAGE_
 
 export interface MageWarsSpellCounteredEvent extends GameEvent<typeof MAGE_WARS_EVENTS.SPELL_COUNTERED> {
     payload: {
-        responseCardId: MageWarsSpellCounterResponseCardId;
+        responseCardId: MageWarsSpellCounterResponseCardId | MageWarsTargetSpellRedirectResponseCardId;
         responseObjectId: string;
         spellCardId: number;
         spellOwnerId: PlayerId;
@@ -1211,7 +1266,33 @@ export interface MageWarsActionReadinessResetEvent extends GameEvent<typeof MAGE
     };
 }
 
+export type CounterOrder = { ownerId: PlayerId; sources: string[] } & (
+    | { command: import('./commands').MageWarsCastSpellCommand; payment: MageWarsSpellCastStartedEvent['payload'] }
+    | { continuation: Exclude<import('./enchantmentRevealWindow').MageWarsRevealContinuation, {kind:'cast'}> }
+);
+
+export interface TrapOrder {
+    entry: {
+        objectId?: string;
+        playerId?: PlayerId;
+        fromZoneId: ArenaZoneId;
+        toZoneId: ArenaZoneId;
+        movementMode: 'normal' | 'teleport' | 'push';
+    };
+    ownerId: PlayerId;
+    sources: string[];
+}
+
+export interface UpkeepRemainder {
+    keys: string[];
+    choice?: { playerId: PlayerId; options: { id: string; label: string; name: string }[] };
+}
+
 export type MageWarsEvent =
+    | (GameEvent<typeof MAGE_WARS_EVENTS.COUNTER_ORDER> & { payload: CounterOrder })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.TRAP_ORDER> & { payload: TrapOrder })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.TRAP_SELECTED> & { payload: TrapOrder & { selected: string } })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.UPKEEP_REMAINING> & { payload: UpkeepRemainder })
     | MageWarsFoundationReadyEvent
     | MageWarsCreatureActionStartedEvent
     | MageWarsCreatureActionEndedEvent
@@ -1232,6 +1313,14 @@ export type MageWarsEvent =
     | MageWarsUpkeepEquipmentDirectDamageAvailableEvent
     | MageWarsManaDrainedEvent
     | MageWarsManaTransferredEvent
+    | (GameEvent<typeof MAGE_WARS_EVENTS.MAGE_GIFT_AVAILABLE> & { payload: import('./standardMageChoices').MageGift })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.MAGE_GIFT_CHOSEN> & { payload: import('./standardMageChoices').MageGiftChoice })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.TAUNTED> & { payload: { sourceId: string; targetId: string } })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.SHIELD_SPENT> & { payload: { playerId: string; absorbed: number } })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.SWEEP_RETARGETED> & { payload: { firstTargetId?: string } })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.STRIKE_PROGRESS> & { payload: { strike?: StrikeProgress } })
+    | (GameEvent<typeof MAGE_WARS_EVENTS.SWEEP_AVAILABLE> & { payload: SweepContinuation })
+    | MageWarsAttackMarkerGainedEvent
     | MageWarsAreaConjurationManaGainedEvent
     | MageWarsArenaObjectAttackManaDrainAvailableEvent
     | MageWarsArenaObjectAttackStatusEffectAvailableEvent
@@ -1264,6 +1353,7 @@ export type MageWarsEvent =
     | MageWarsWallPassageDamageTriggeredEvent
     | MageWarsArenaObjectRousedEvent
     | MageWarsArenaObjectRestrainedEvent
+    | MageWarsChainJumpAvailableEvent
     | MageWarsSpellAttackRolledEvent
     | MageWarsSpellDirectDamageRolledEvent
     | MageWarsSpellHealingRolledEvent
@@ -1292,6 +1382,7 @@ export type MageWarsEvent =
     | MageWarsDamageBarrierAvailableEvent
     | MageWarsDamageBarrierTriggeredEvent
     | MageWarsArenaObjectAttackDeclaredEvent
+    | (GameEvent<typeof MAGE_WARS_EVENTS.BATTLE_FURY_PENDING> & { payload: MageWarsBattleFuryAvailableEvent["payload"] })
     | MageWarsBattleFuryAvailableEvent
     | MageWarsBattleFuryConsumedEvent
     | MageWarsArenaObjectBanishedEvent
@@ -1307,6 +1398,7 @@ export type MageWarsEvent =
     | MageWarsAttackMissedEvent
     | MageWarsDamageDealtEvent
     | MageWarsMageDefeatedEvent
+    | (GameEvent<typeof MAGE_WARS_EVENTS.MATCH_FINISHED> & { payload: { draw: true } | { winner: PlayerId } })
     | MageWarsPhaseWindowCompletedEvent
     | MageWarsTurnAdvancedEvent
     | MageWarsActionReadinessResetEvent;

@@ -142,8 +142,8 @@ const execute = (
     state: MatchState<QidahenCore>,
     command: Command,
 ): MatchState<QidahenCore> => {
-    const result = executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+    const result = executePipeline<QidahenCore>(
+        { domain: QidahenDomain, systems: engineConfig.systems },
         state,
         command,
         random,
@@ -303,7 +303,7 @@ describe('七大恨诈败诱敌', () => {
         let diceCalls = 0;
         const counted: RandomFn = { ...random, d: () => { diceCalls += 1; return 4; } };
         const run = (state: MatchState<QidahenCore>, command: Command) => {
-            const result = executePipeline({ domain: engineConfig.domain, systems: engineConfig.systems as any },
+            const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems },
                 state, command, counted, ['0', '1', '2']);
             expect(result.success).toBe(true);
             return result.state;
@@ -331,7 +331,7 @@ describe('七大恨诈败诱敌', () => {
         expect(getOptionIds(state)).toContain('cavalry-plunder-attacker');
         let diceCalls = 0;
         const counted: RandomFn = { ...random, d: () => { diceCalls += 1; return 4; } };
-        const result = executePipeline({ domain: engineConfig.domain, systems: engineConfig.systems as any }, state,
+        const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state,
             createRespondToPromptCommand(state, { playerId: '0', optionId: 'cavalry-plunder-attacker' }), counted, ['0', '1', '2']);
         expect(result.success).toBe(true);
         expect(result.state.core.feignedRetreatSelection).not.toBeNull();

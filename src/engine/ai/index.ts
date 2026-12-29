@@ -8,6 +8,7 @@ export * from './localRunner';
 export * from './onlineDecisionView';
 export * from './scoring';
 export * from './lookahead';
+export * from './sequenceSearch';
 export * from './strategy';
 export * from './semantics';
 export * from './actionOutcome';

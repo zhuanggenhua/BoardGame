@@ -20,7 +20,7 @@ describe('年度教程对手耗损交互', () => {
             sys: createInitialSystemState(players, engineConfig.systems, 'qidahen-season-opponent'),
         };
         const send = (type: string, payload: unknown = {}, playerId = state.core.currentPlayer) => {
-            const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state,
+            const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state,
                 { type, payload, playerId, timestamp: 100 } as QidahenCommand, random, players);
             expect(result.success, JSON.stringify({ type, payload, error: result.error })).toBe(true);
             state = result.state;

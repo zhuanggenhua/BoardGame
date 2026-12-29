@@ -16,6 +16,7 @@ import type {
     QidahenVictoryStatus,
 } from './types';
 
+export const QIDAHEN_VICTORY_TARGETS = { prestige: 3, hegemony: 16 } as const;
 const QIDAHEN_VICTORY_FACTION_ORDER: readonly QidahenFactionId[] = ['ming', 'mongol', 'jin'];
 
 const canApplyPrestigeCardBonus = (state: QidahenCore, regionId: string): boolean => {
@@ -77,7 +78,7 @@ const findPrestigeWinner = (state: QidahenCore): QidahenVictoryStatus | null => 
     for (const factionId of QIDAHEN_VICTORY_FACTION_ORDER) {
         const faction = state.factions[factionId];
         const effectiveVp = faction.vp + bonusByFaction[factionId];
-        if (effectiveVp >= 3) {
+        if (effectiveVp >= QIDAHEN_VICTORY_TARGETS.prestige) {
             const bonusDetail = bonusByFaction[factionId] > 0
                 ? `（含汉城等区域加成 ${bonusByFaction[factionId]}）`
                 : '';
@@ -98,7 +99,7 @@ const findMilitaryWinner = (state: QidahenCore): QidahenVictoryStatus | null => 
             continue;
         }
         const capitalOwner = resolveQidahenRuleRegionConfig(region.id).capitalOf;
-        if (!capitalOwner || region.controller === capitalOwner) {
+        if (!capitalOwner || region.controller === capitalOwner || !state.playerIds.includes(state.factions[capitalOwner].playerId)) {
             continue;
         }
         return {
@@ -112,9 +113,16 @@ const findMilitaryWinner = (state: QidahenCore): QidahenVictoryStatus | null => 
 };
 
 const findHegemonyWinner = (state: QidahenCore): QidahenVictoryStatus | null => {
+    if (state.scenarioId === 'dingmao-rebellion-1627') {
+        const korea = state.regions.filter(region => !region.isLogicalRegion && isQidahenKoreaRuntimeRegionId(region.id));
+        const owner = korea[0]?.controller;
+        if (korea.length !== 3 || (owner !== 'ming' && owner !== 'jin') || !korea.every(region => region.controller === owner)) return null;
+        return { winnerFactionId: owner, winnerName: state.factions[owner].name,
+            condition: 'hegemony', detail: `${state.factions[owner].name} 在新年阶段控制朝鲜三地。` };
+    }
     for (const factionId of QIDAHEN_VICTORY_FACTION_ORDER) {
         const controlled = countQidahenControlledRuntimeRegions(state.regions, factionId);
-        if (controlled >= 16) {
+        if (controlled >= QIDAHEN_VICTORY_TARGETS.hegemony) {
             return {
                 winnerFactionId: factionId,
                 winnerName: state.factions[factionId].name,

@@ -189,8 +189,8 @@ const execute = (
     state: MatchState<QidahenCore>,
     command: Command,
 ): MatchState<QidahenCore> => {
-    const result = executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+    const result = executePipeline<QidahenCore>(
+        { domain: QidahenDomain, systems: engineConfig.systems },
         state,
         command,
         random,

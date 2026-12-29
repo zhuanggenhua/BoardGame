@@ -2,7 +2,7 @@ import "./manor/flow.css";
 import "./manor/dossiers.css";
 import { scenarioArt } from "./scenarioArt";
 import React from "react";
-import { ChevronRight } from "lucide-react";
+import { BookOpen, Check, ChevronRight, Dices, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { HudPortal, UI_Z_INDEX } from "../../core";
 import { ManorImage } from "./atlasFrameSurface";
@@ -624,158 +624,61 @@ export function CharacterSelectScreen({
             </section>
           </main>
 
-          <footer
-            data-testid="betrayal-character-player-footer"
-            className="grid shrink-0 border-t border-[#6a5637] bg-[linear-gradient(180deg,rgba(10,16,14,0.98),rgba(9,15,13,0.94))]"
-            style={{
-              gridTemplateColumns:
-                "minmax(0, 1fr) 520px",
-            }}
-          >
-            <div
-              className="grid overflow-hidden"
-              style={{
-                gridTemplateColumns:
-                  `124px repeat(${core.playerIds.length}, minmax(0, 1fr))`,
-              }}
-            >
-              <div className="flex flex-col justify-center px-3 py-3 text-center">
-                <div className="text-[11px] uppercase tracking-[0.2em] text-[#d8bf81]">
-                  {t("board.characterSelect.playersLabel")}
-                </div>
-                <div className="mt-1 text-[16px] font-semibold text-[#a8e850]">
-                  {core.readyPlayerIds.length}/{core.playerIds.length}
-                </div>
-              </div>
+          <footer data-testid="betrayal-character-player-footer" className="manor-party">
+            <ol aria-label={t("board.characterSelect.playersLabel")} className="party-seats"
+              data-large={core.playerIds.length > 4}>
               {core.playerIds.map((playerId, seatIndex) => {
-                const selectedId = playerId
-                  ? (core.selectedExplorerByPlayerId[playerId] ??
-                    (playerId === viewerPlayerId ? selectedExplorerId : null))
-                  : null;
-                const playerName = playerId
-                  ? resolvePlayerName(
-                      playerId,
-                      `玩家${seatIndex + 1}`,
-                      matchData,
-                    )
-                  : "—";
-                const ready = playerId ? readySet.has(playerId) : false;
-                const seatExplorer = selectedId
-                  ? (EXPLORER_CATALOG.find(
-                      (explorer) => explorer.explorerId === selectedId,
-                    ) ?? null)
-                  : null;
+                const selectedId = core.selectedExplorerByPlayerId[playerId] ??
+                  (playerId === viewerPlayerId ? selectedExplorerId : null);
+                const explorer = EXPLORER_CATALOG.find(item => item.explorerId === selectedId);
+                const name = resolvePlayerName(playerId, `玩家${seatIndex + 1}`, matchData);
+                const ready = readySet.has(playerId);
                 return (
-                  <div
-                    key={playerId ?? `empty-seat-${seatIndex}`}
-                    className={`flex min-w-0 flex-col items-center justify-center px-2 py-2 text-center ${
-                      selectedId
-                        ? "bg-[rgba(75,116,59,0.08)] text-[#d9f0b8]"
-                        : "bg-[rgba(9,13,12,0.22)] text-[#8d8678]"
-                    }`}
-                  >
-                    <div
-                      className={`grid h-[66px] w-[66px] place-items-center overflow-hidden ${
-                        selectedId
-                          ? "bg-[rgba(13,19,16,0.78)]"
-                          : "bg-[rgba(13,17,15,0.56)]"
-                      }`}
-                    >
-                      {seatExplorer ? (
-                        <ManorImage
-                          src={seatExplorer.portraitAsset}
-                          locale={effectiveLocale}
-                          alt={seatExplorer.displayName}
-                          className="h-full w-full object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.34)]"
-                        />
-                      ) : (
-                        <span className="text-[24px] text-[#3f473f]">—</span>
-                      )}
-                    </div>
-                    <div className="mt-1 text-[11px] font-semibold tracking-[0.12em] text-[#d7bf85]">
-                      P{seatIndex + 1}
-                    </div>
-                    <div className="mt-0.5 max-w-[82px] truncate text-[11px]">
-                      {playerName}
-                    </div>
-                    <div
-                      className={`mt-1 inline-flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-[10px] ${
-                        ready
-                          ? "bg-[rgba(39,57,28,0.42)] text-[#e8bf77]"
-                          : selectedId
-                            ? "bg-[rgba(39,31,18,0.28)] text-[#d8bf81]"
-                            : "bg-transparent text-[#676253]"
-                      }`}
-                    >
-                      {ready
-                        ? t("board.characterSelect.ready")
-                        : selectedId
-                          ? t("board.characterSelect.pending")
-                          : t("board.characterSelect.emptySeat")}
-                    </div>
-                  </div>
+                  <li key={playerId} data-ready={ready} data-self={playerId === viewerPlayerId}>
+                    <span className="party-face">
+                      {explorer ? <ManorImage src={explorer.portraitAsset} locale={effectiveLocale}
+                        alt={explorer.displayName} className="dossier-original" /> : <UserRound aria-hidden="true" />}
+                      <small>P{seatIndex + 1}</small>
+                    </span>
+                    <span className="party-player">
+                      <strong title={name}>{name}</strong>
+                      <span key={String(ready)} className="party-state">
+                        {ready && <Check aria-hidden="true" />}
+                        {ready ? t("board.characterSelect.ready") : explorer
+                          ? t("board.characterSelect.pending") : t("board.characterSelect.emptySeat")}
+                      </span>
+                    </span>
+                  </li>
                 );
               })}
-            </div>
-            <div
-              className="grid"
-              style={{
-                gridTemplateColumns:
-                  "120px minmax(170px, 0.75fr) minmax(0, 1fr)",
-              }}
-            >
-              <button
-                type="button"
-                disabled={!alternatives.length}
-                onClick={() => {
-                  const pick = alternatives[Math.floor(Math.random() * alternatives.length)];
-                  if (pick) onSelectExplorer(pick.explorerId);
-                }}
-                className="relative inline-flex min-h-[126px] items-center justify-center gap-3 px-1 text-[16px] font-semibold uppercase tracking-[0.18em] text-[#d8bf81] transition hover:bg-[rgba(214,191,129,0.06)]"
-              >
-                {t("board.characterSelect.random")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setScenarioSelectionOpen(true)}
-                data-testid="betrayal-character-scenario-button"
-                aria-haspopup="dialog"
-                aria-expanded={scenarioSelectionOpen}
-                className="relative inline-flex min-h-[126px] min-w-0 flex-col items-center justify-center gap-0.5 px-3 text-center transition hover:bg-[rgba(214,191,129,0.06)]"
-              >
-                <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c9a35e]">
-                  {t("board.characterSelect.scenarioSelected")}
-                </span>
-                <span className="max-w-full truncate text-[17px] font-bold tracking-[0.04em] text-[#fff0b8]">
-                  {proposedScenarioCardTitle}
-                </span>
-                <span className="mt-0.5 max-w-full truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9fb98b]">
-                  {quickStart ? t("board.characterSelect.scenarioDossier") : scenarioCardConfirmed
-                    ? t("board.characterSelect.scenarioConfirmed")
-                    : t("board.characterSelect.scenarioNeedsConfirmation")}
-                </span>
-                <span
-                  data-testid="betrayal-scenario-confirmation-count"
-                  className="mt-0.5 max-w-full truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-[#d6b56d]"
-                >
-                  {scenarioConfirmationStatusLabel}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={entry ? () => setEntry(null) : quickStart ? enter : handlePrimaryAction}
-                disabled={quickStart ? selectionTaken || !proposedScenarioIsPlayable : primaryActionDisabled}
-                data-testid="betrayal-character-confirm"
-                data-tutorial-id="betrayal-character-confirm"
-                className={`relative inline-flex min-h-[126px] items-center justify-center gap-2 px-2 text-[26px] font-semibold uppercase tracking-[0.18em] transition ${
-                  primaryActionDisabled
-                    ? "cursor-not-allowed bg-[linear-gradient(180deg,rgba(78,72,58,0.22),rgba(31,30,25,0.72))] text-[#9b9178]"
-                    : "bg-[linear-gradient(180deg,rgba(95,135,44,0.24),rgba(54,81,22,0.76))] text-[#ffdd9b] hover:bg-[linear-gradient(180deg,rgba(108,149,51,0.3),rgba(61,91,25,0.82))]"
-                }`}
-              >
-                {entry ? t("study.stopEntry") : quickStart ? t("study.enter") : primaryActionLabel}
-              </button>
-            </div>
+            </ol>
+            <button type="button" className="party-random" disabled={!alternatives.length}
+              onClick={() => {
+                const pick = alternatives[Math.floor(Math.random() * alternatives.length)];
+                if (pick) onSelectExplorer(pick.explorerId);
+              }}>
+              <Dices aria-hidden="true" />{t("board.characterSelect.random")}
+            </button>
+            <button type="button" className="party-story" onClick={() => setScenarioSelectionOpen(true)}
+              data-testid="betrayal-character-scenario-button" aria-haspopup="dialog" aria-expanded={scenarioSelectionOpen}>
+              <BookOpen aria-hidden="true" />
+              <span>
+                <strong>{proposedScenarioCardTitle}</strong>
+                {quickStart ? <small>{t("board.characterSelect.scenarioDossier")}</small> : <>
+                  <span className="sr-only">{t(scenarioCardConfirmed
+                    ? "board.characterSelect.scenarioConfirmed" : "board.characterSelect.scenarioNeedsConfirmation")}</span>
+                  <small data-testid="betrayal-scenario-confirmation-count">{scenarioConfirmationStatusLabel}</small>
+                </>}
+              </span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+            <button type="button" className="party-enter"
+              onClick={entry ? () => setEntry(null) : quickStart ? enter : handlePrimaryAction}
+              disabled={quickStart ? selectionTaken || !proposedScenarioIsPlayable : primaryActionDisabled}
+              data-testid="betrayal-character-confirm" data-tutorial-id="betrayal-character-confirm">
+              <span>{entry ? t("study.stopEntry") : quickStart ? t("study.enter") : primaryActionLabel}</span>
+              {quickStart && <small data-testid="betrayal-scenario-confirmation-count">{scenarioConfirmationStatusLabel}</small>}
+            </button>
           </footer>
         </div>
       </div>

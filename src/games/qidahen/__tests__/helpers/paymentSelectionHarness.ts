@@ -1,3 +1,9 @@
+import { syncQidahenCorePieceCollections } from '../../domain/coreDerivedState';
+import { getQidahenPendingBattleActingFaction } from '../../domain/battleState';
+import { buildQidahenActionWindowEntryState } from '../../domain/actionWindowEntryState';
+import { createQidahenTurnData } from '../../domain/turnResolutionOpportunities';
+import { QIDAHEN_TURN_RESOLUTION_FRAME } from '../../domain/turnResolutionTypes';
+import { upsertActiveResolutionFrame } from '../../../../engine/systems/resolutionStack';
 import { expect } from 'vitest';
 import { getQidahenDiplomacySelectionForCore, getQidahenDriveTigerConsentSelectionForCore, getQidahenDriveTigerConsentSelectionFromInteraction, getQidahenKhanEdictSelectionForCore, getQidahenMaShiTradeSelectionForCore, getQidahenRecruitSelectionForCore, QidahenDomain } from '../../domain';
 
@@ -6,9 +12,11 @@ import { getQidahenCurrentWheelDispatchSelectionForCore, getQidahenInternalDispa
 import { getCurrentFactionId } from '../../domain/factionTurnAccessors';
 import { isQidahenWheelDispatchPaymentPending } from '../../domain/wheelDispatchPayment';
 import { getQidahenGrantPardonSelectionForCore } from '../../domain/selectionBuilders';
-import { syncQidahenRuntimeInteractionState } from '../../domain/runtimeInteractions';import type { QidahenCommand, QidahenCore, QidahenEvent, QidahenFactionId } from '../../domain/types';
+import { syncQidahenRuntimeInteractionState } from '../../domain/runtimeInteractions';
+import type { QidahenCommand, QidahenCore, QidahenEvent, QidahenFactionId } from '../../domain/types';
 
-import type { MatchState, RandomFn } from '../../../../engine/types';import { executePipeline } from '../../../../engine/pipeline';
+import type { MatchState, RandomFn } from '../../../../engine/types';
+import { executePipeline } from '../../../../engine/pipeline';
 import { createRespondToPromptCommand, getCurrentInteractionSummary } from '../../../../engine/testing/interactionTestFacade';
 
 import { engineConfig } from '../../game';
@@ -62,8 +70,24 @@ export const lindanInfluenceRegionIds = new Set([
     'city-region-26',
 ]);
 
+/** 交互、战斗、卡牌单元用例指定明方行动窗口。剧本先手另由正式开局测试覆盖。 */
+export function mingTurn(randomFn: RandomFn = random): QidahenCore {
+    const core = QidahenDomain.setup(['0', '1', '2'], randomFn);
+    return { ...core, ...buildQidahenActionWindowEntryState('ming', { selectedRegionId: 'song-jin' }),
+        currentPlayer: core.factions.ming.playerId };
+}
+
+/** 仅供测试独立手牌效果。正式轮盘到手牌的顺序由 turnResolution.test.ts 通过管线执行。 */
+export function handWindow(state: MatchState<QidahenCore>): MatchState<QidahenCore> {
+    const data = createQidahenTurnData(state.core);
+    return upsertActiveResolutionFrame(state, {
+        id: 'test-hand-action', kind: QIDAHEN_TURN_RESOLUTION_FRAME, ordering: 'stack', status: 'running',
+        metadata: { qidahenTurn: { ...data, step: 'await-hand', handReturnStep: 'menu' } },
+    });
+}
+
 export function stateOf(core: QidahenCore): MatchState<QidahenCore> {
-    const normalizedCore = core.turnPhase === 'action-window'
+    const normalizedCore: QidahenCore = core.turnPhase === 'action-window'
         ? (
             core.postBattleSelection ? { ...core, turnPhase: 'post-battle-decision' }
                 : core.pendingTargetAction ? { ...core, turnPhase: 'resolve-pending' }
@@ -83,9 +107,11 @@ export function stateOf(core: QidahenCore): MatchState<QidahenCore> {
 }
 
 export function applyUnchecked(core: QidahenCore, command: QidahenCommand, randomFn: RandomFn = testRandom): QidahenCore {
-    const validation = QidahenDomain.validate(stateOf(core), command);
+    const state = command.type === 'EXECUTE_SELECTED_ACTION' || command.type === 'EXECUTE_ACTION'
+        ? handWindow(stateOf(core)) : stateOf(core);
+    const validation = QidahenDomain.validate(state, command);
     expect(validation.valid, `${command.type}: ${validation.error ?? 'invalid'}`).toBe(true);
-    return QidahenDomain.execute(stateOf(core), command, randomFn).reduce(
+    return QidahenDomain.execute(state, command, randomFn).reduce(
         (next, event) => QidahenDomain.reduce(next, event as QidahenEvent),
         core,
     );
@@ -270,8 +296,8 @@ function payWheelDispatchDiscardPipeline(
     expect(paymentCard).toBeTruthy();
     const selected = state.core.selectedPaymentCardIds.length >= 1
         ? state
-        : executePipeline(
-            { domain: engineConfig.domain, systems: engineConfig.systems as any },
+        : executePipeline<QidahenCore, QidahenCommand, QidahenEvent>(
+            { domain: QidahenDomain, systems: engineConfig.systems as any },
             state,
             {
                 type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
@@ -281,8 +307,8 @@ function payWheelDispatchDiscardPipeline(
             testRandom,
             playerIds,
         ).state;
-    return executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+    return executePipeline<QidahenCore, QidahenCommand, QidahenEvent>(
+        { domain: QidahenDomain, systems: engineConfig.systems as any },
         selected,
         {
             type: QIDAHEN_COMMANDS.CONFIRM_WHEEL_DISPATCH_PAYMENT,
@@ -304,9 +330,10 @@ export function applyPipeline(
         && isQidahenWheelDispatchPaymentPending(state.core)
         ? payWheelDispatchDiscardPipeline(state, command.playerId, playerIds)
         : state;
-    const result = executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
-        paidState,
+    const result = executePipeline<QidahenCore, QidahenCommand, QidahenEvent>(
+        { domain: QidahenDomain, systems: engineConfig.systems as any },
+        command.type === QIDAHEN_COMMANDS.EXECUTE_ACTION || command.type === QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION
+            ? handWindow(paidState) : paidState,
         command as any,
         testRandom,
         playerIds,
@@ -485,4 +512,24 @@ export function setRegionInfantry(
             : region
     ));
     return core;
+}
+
+/** 旧用例的一场完整战斗，逐步提交守方宣告、攻方结算和败方撤退。 */
+export function resolveBattle(core: QidahenCore, command: Extract<QidahenCommand, { type: 'RESOLVE_PENDING_ACTION' }>, randomFn: RandomFn = testRandom): QidahenCore {
+    let state = syncQidahenCorePieceCollections(core);
+    for (const step of ['defender-declaration', 'tactics', 'retreat'] as const) {
+        const pending = state.pendingTargetAction;
+        if (!pending || (pending.battleStep ?? 'tactics') !== step) continue;
+        const playerId = state.factions[getQidahenPendingBattleActingFaction(pending)].playerId;
+        if (step === 'tactics') expect(playerId).toBe(command.playerId);
+        state = applyUnchecked(state, { ...command, playerId }, randomFn);
+    }
+    return state;
+}
+
+export function grantPardonFixture(core = mingTurn(), receiver: 'ming' | 'mongol' = 'ming'): QidahenCore {
+    setRegionInfantry(core, 'jinzhou', 'jin', 2, 2);
+    setRegionInfantry(core, 'city-region-25', receiver, 2);
+    setRegionInfantry(core, 'city-region-24', 'ming', 1);
+    return syncQidahenCorePieceCollections(core);
 }

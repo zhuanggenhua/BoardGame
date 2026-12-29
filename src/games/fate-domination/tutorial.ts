@@ -1,7 +1,7 @@
 import type { TutorialManifest, MatchState, Command, TutorialAiAction } from '../../engine/types';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../engine';
 import { applyPlayerViewToState } from '../../engine/ai/playerView';
-import type { AiDecisionContext } from '../../engine/ai';
+import { resolveAiActionDecision, type AiDecisionContext } from '../../engine/ai';
 import { FateDominationDomain } from './domain';
 import type { FateDominationCore } from './domain';
 import { buildFateAiLegalActions, chooseFateAiAction } from './ai';
@@ -136,7 +136,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
     let publicCardsTaught = false;
     while (!state.sys.gameover && commands.length < 700) {
         const playerId = state.sys.interaction.current?.playerId ?? state.core.currentPlayerId;
-        const visibleState = applyPlayerViewToState({gameId:engineConfig.gameId,domain:engineConfig.domain,systems:engineConfig.systems}, state, playerId);
+        const visibleState = applyPlayerViewToState(engineConfig, state, playerId);
         const legalActions = buildFateAiLegalActions({ playerId, state: visibleState });
         // 首次战后恢复令咒课程依赖 E12 留在场上。教学编排保留该目标，正式对局仍可按局面换牌。
         const policyActions = planned.has('E12-restore') ? legalActions : legalActions.filter(action =>
@@ -168,6 +168,16 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         const chosenDeployment=playerId==='0'&&state.core.phase==='outpost'&&!player.locationId ? choices.find(choice=>choice.round===state.core.round) : undefined;
         const chosenOverride=chosenDeployment ? legalActions.find(action=>{const command=action.commands[0],payload=command.payload as {locationId?:string;deploymentSlot?:number};return command.type==='DEPLOY_MASTER'&&payload.locationId===chosenDeployment.locationId&&payload.deploymentSlot===chosenDeployment.deploymentSlot;}) : undefined;
         if(chosenDeployment&&!chosenOverride)throw new Error(`教程部署选择在第${state.core.round}回合已不合法`);
+        // 同一步只请求一次决策。遍历候选时重复搜索，预算截断可能给出不同 ID，导致一个都匹配不到。
+        const policyChoice = () => {
+            const decisionContext = playerId === '0' && !awaitingReward ? {
+                ...ctx, legalActions: policyActions.filter(({ commands: [command] }) =>
+                    command.type !== 'USE_COMMAND_SPELL'
+                    && !(!['miyama', 'shinto'].includes(player.locationId ?? '') && command.type === 'PLAY_SKILL'
+                        && String((command.payload as { skillId?: string }).skillId).startsWith('sc_iskandar_1'))),
+            } : ctx;
+            return resolveAiActionDecision(decisionContext, chooseFateAiAction(decisionContext));
+        };
         const normalChoice = firstDeployment
             ? first('opening-deployment',(type,payload)=>type==='DEPLOY_MASTER'&&payload.locationId===openingDeploymentLocation)
             : opponentWorkshopOpening
@@ -199,7 +209,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
             // 留在 E12 战场直到首次实际获得战后令咒选择，避免教程在结算前用令咒移动离场。
             ?? (protectFirstRewardResolution ? legalActions.find(action=>action.commands[0].type==='PASS_ACTION') : undefined)
             // 学员保留令咒应付真正的费用缺口和事件战场，不为每次小幅威力增量消耗。
-            ?? legalActions.find(action => action.actionId === chooseFateAiAction(playerId==='0'&&!awaitingReward?{...ctx,legalActions:policyActions.filter(action=>action.commands[0].type!=='USE_COMMAND_SPELL' && !(!['miyama','shinto'].includes(player.locationId??'') && action.commands[0].type==='PLAY_SKILL' && String((action.commands[0].payload as {skillId?:string}).skillId).startsWith('sc_iskandar_1')))}:ctx)?.actionId);
+            ?? policyChoice();
         const chosen=chosenOverride ?? normalChoice;
         if (!chosen) throw new Error(`Fate教程缺合法动作：${state.core.round}/${state.core.phase}/${playerId}`);
         if(firstOpponentWorkshopDeployment)planned.add('opponent-opening-workshop');

@@ -49,6 +49,9 @@ describe('qidahen runtime region ownership', () => {
         ];
         expect(getQidahenRuntimeRegionBounds(ownership, 4, 3, ['a'])).toEqual({ left: 0, top: 0, width: 2, height: 3 });
         expect(getQidahenRuntimeRegionBounds(ownership, 4, 3, ['missing'])).toBeNull();
+        expect(getQidahenRuntimeRegionBounds(ownership, 4, 3, ['b'])).toEqual({ left: 1, top: 1, width: 1, height: 1 });
+        expect(getQidahenRuntimeRegionBounds(ownership, 4, 3, ['b', 'a'])).toEqual({ left: 0, top: 0, width: 2, height: 3 });
+        expect(getQidahenRuntimeRegionBounds(ownership, 3, 4, ['b'])).toEqual({ left: 2, top: 1, width: 1, height: 1 });
         const pixels = buildRegionOwnershipOverlayPixels(ownership, 4, 3, new Map([['a', 'tutorialPrimary']]));
         ownership.forEach((owner, index) => {
             expect(pixels[index * 4 + 3] > 0).toBe(owner === 'a');

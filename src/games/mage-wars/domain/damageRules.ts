@@ -1,7 +1,15 @@
+import { createDamageCalculation, type DamageCalculationConfig } from '../../../engine/primitives/damageCalculation';
+import { MAGE_WARS_EVENTS as E, type MageWarsEvent } from './events';
 import type { DamageContext } from '../../../engine/primitives/damageCalculation';
 import type { ModifierDef } from '../../../engine/primitives/modifier';
 import type { PlayerId } from '../../../engine/types';
 import type { MageWarsConfigDamageType, MageWarsConfigSpellCard } from '../data/configPackage';
+import {
+    isMageWarsLimitedLifeArenaObject,
+    resolveMageWarsAttachedVisibleEnchantmentModifierValue,
+    resolveMageWarsAttachedVisibleEnchantmentTraitSources,
+    resolveMageWarsSameZoneFriendlyRegenerationAura,
+} from './spellRules';
 import type { MageWarsCore } from './types';
 
 export interface MageWarsMageEquipmentRegeneration {
@@ -144,6 +152,17 @@ export function resolveMageWarsMageEquipmentRegeneration(
         }))
         .filter((source) => source.value > 0);
 
+    const mage = core.players[playerId];
+    if (mage) {
+        if (isMageWarsLimitedLifeArenaObject(core, mage)) return { value: 0, sourceObjectIds: [] };
+        for (const grant of resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, mage, 'regeneration')) {
+            if (grant.value) regenerationSources.push({ objectId: grant.objectId, value: grant.value });
+        }
+        for (const source of Object.values(core.objects)) {
+            const value = resolveMageWarsSameZoneFriendlyRegenerationAura(source, { ownerId: mage.id, zoneId: mage.mageZoneId });
+            if (value > 0) regenerationSources.push({ objectId: source.id, value });
+        }
+    }
     if (regenerationSources.length === 0) {
         return { value: 0, sourceObjectIds: [] };
     }
@@ -157,12 +176,13 @@ export function resolveMageWarsMageEquipmentRegeneration(
 
 export function resolveMageWarsMageEquipmentArmor(core: MageWarsCore, playerId: PlayerId): number {
     return Object.values(core.objects).reduce((total, object) => {
-        if (object.kind !== 'equipment' || object.anchoredToPlayerId !== playerId) return total;
+        if (object.kind !== 'equipment' || object.anchoredToPlayerId !== playerId || object.sourceSpellCardId === 3712) return total;
         return total + Math.max(
             parseMageWarsArmorBonus(object.attackOrTraitLine),
             parseMageWarsArmorBonus(object.rulesText),
         );
-    }, 0);
+    }, core.players[playerId] ? resolveMageWarsAttachedVisibleEnchantmentModifierValue(core, core.players[playerId], 'armor')
+        + (core.players[playerId].temporaryTraits?.armorModifier ?? 0) : 0);
 }
 
 export function createMageWarsMageEquipmentArmorDamageModifiers(
@@ -190,11 +210,35 @@ export function createMageWarsMageEquipmentArmorDamageModifiers(
 
 export function resolveMageWarsTargetTraitAttackBonus(
     spell: Pick<MageWarsConfigSpellCard, 'spellCardId' | 'attackOrTraitLine'>,
-    target: { targetObjectId?: string; nonliving?: boolean; flying?: boolean },
+    target: { targetObjectId?: string; nonliving?: boolean; incorporeal?: boolean; flying?: boolean },
 ): number {
     if (!target.targetObjectId) return 0;
     const line = spell.attackOrTraitLine ?? '';
     const nonliving = target.nonliving ? Number(/对抗非活体(?:生物)?\+?(\d+)/.exec(line)?.[1] ?? 0) : 0;
     const flying = target.flying ? Number(/对抗飞行\+?(\d+)/.exec(line)?.[1] ?? 0) : 0;
-    return nonliving + flying;
+    const incorporeal = target.incorporeal ? Number(/对抗虚体\+?(\d+)/.exec(line)?.[1] ?? 0) : 0;
+    return nonliving + flying + incorporeal;
+}
+
+// 法师战争第 36 页。只处理攻击，先算护甲，第一次仍有伤害时才让护盾耗尽。
+// 连击的后续打击可能在同一批事件中产生，须一并检查尚未归约的耗盾记录。
+export function attackDamage(core: MageWarsCore, pending: readonly MageWarsEvent[],
+    config: DamageCalculationConfig & { damageScope: 'attack' }): MageWarsEvent[] {
+    const playerId = config.target.playerId;
+    const calculation = createDamageCalculation(config);
+    if (core.players[playerId]?.shieldRound !== core.turnNumber
+        || pending.some(e => e.type === E.SHIELD_SPENT && e.payload.playerId === playerId)) {
+        return calculation.toEvents() as MageWarsEvent[];
+    }
+    const damage = calculation.resolve().actualDamage;
+    if (damage <= 0) return calculation.toEvents() as MageWarsEvent[];
+    const absorbed = Math.min(3,damage);
+    const reduced = createDamageCalculation({ ...config,
+        additionalModifiers: [...(config.additionalModifiers ?? []), {
+            id:'voltaric-shield', type:'flat', value:-absorbed, priority:110,
+            source:'mw.mage.wizard.voltaric', description:'伏特力盾',
+        }],
+    });
+    return [{ type:E.SHIELD_SPENT, payload:{playerId,absorbed}, timestamp:config.timestamp ?? 0 },
+        ...reduced.toEvents() as MageWarsEvent[]];
 }

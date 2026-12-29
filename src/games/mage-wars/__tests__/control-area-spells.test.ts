@@ -1,3 +1,5 @@
+import { getCurrentPrompt as readCurrentMageWarsPrompt } from './helpers/domainFlowHarness';
+import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import { describe, expect, it } from 'vitest';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { MAGE_WARS_COMMANDS } from '../domain';
@@ -213,10 +215,6 @@ describe('mage-wars control and area spells', () => {
                 spellCardId: attackSpellId,
                 manaCost: 12,
                 targetObjectId: firstTarget.id,
-                chainLightningTargets: [
-                    { targetObjectId: secondTarget.id },
-                    { targetObjectId: thirdTarget.id },
-                ],
             },
         };
         const rawChainEvents = executeMageWarsSpellAbility({
@@ -231,8 +229,16 @@ describe('mage-wars control and area spells', () => {
         const rawChainStatusAvailableEvents = rawChainEvents.filter((event) => (
             event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_STATUS_EFFECT_AVAILABLE
         ));
-        const chained = runCommand(chainState, chainCommand, chainRandom);
-
+        const first = runCommand(chainState, chainCommand, chainRandom);
+        const next = (state: typeof chainState, id: string) => runCommand(state, {
+            type: INTERACTION_COMMANDS.RESPOND, playerId: '0',
+            payload: { interactionId: readCurrentMageWarsPrompt(state)!.id, optionId: 'jump:' + id },
+        }, chainRandom);
+        expect(first.success, first.error).toBe(true);
+        const second = next(first.state, secondTarget.id);
+        expect(second.success, second.error).toBe(true);
+        const third = next(second.state, thirdTarget.id);
+        const chained = { ...third, events: [...first.events, ...second.events, ...third.events] };
         const attackRolls = chained.events.filter((event) => event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED);
         const damageEvents = chained.events.filter((event) => event.type === 'DAMAGE_DEALT');
         const statusAvailableEvents = chained.events.filter((event) => (
@@ -245,7 +251,7 @@ describe('mage-wars control and area spells', () => {
         ));
 
         expect(planned.success).toBe(true);
-        expect(rawChainStatusAvailableEvents).toHaveLength(3);
+        expect(rawChainStatusAvailableEvents).toHaveLength(1);
         expect(rawChainEvents.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED);
         expect(chained.success).toBe(true);
         expect(attackRolls).toHaveLength(3);
@@ -370,7 +376,7 @@ describe('mage-wars control and area spells', () => {
                 manaCost: 12,
                 targetPlayerId: '1',
             },
-        })).toBe('invalidTargetMode');
+        })).toBe('targetOutOfRange');
 
         expect(validateCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
@@ -381,7 +387,7 @@ describe('mage-wars control and area spells', () => {
                 targetObjectId: firstTarget.id,
                 chainLightningTargets: [{ targetObjectId: farTarget.id }],
             },
-        })).toBe('chainLightningTargetOutOfRange');
+        })).toBe('invalidTargetMode');
 
         expect(validateCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
@@ -392,7 +398,7 @@ describe('mage-wars control and area spells', () => {
                 targetObjectId: firstTarget.id,
                 chainLightningTargets: [{ targetObjectId: firstTarget.id }],
             },
-        })).toBe('duplicateChainLightningTarget');
+        })).toBe('invalidTargetMode');
     });
 
     it('casts Dazzling Flash as a same-zone area attack excluding only the caster', () => {

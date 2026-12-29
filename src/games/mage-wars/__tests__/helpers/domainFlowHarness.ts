@@ -1,3 +1,5 @@
+import { INTERACTION_COMMANDS } from '../../../../engine/systems/InteractionSystem';
+import { UNDO_COMMANDS } from '../../../../engine/systems/UndoSystem';
 import { createInitialSystemState, executePipeline } from '../../../../engine/pipeline';
 import { FLOW_COMMANDS, type PhaseExitResult } from '../../../../engine/systems/FlowSystem';
 import {
@@ -310,7 +312,9 @@ export function makeDemonCuirassEquipmentObject(
 
 export function runCommand(
     state: MatchState<MageWarsCore>,
-    command: MageWarsCommand | Command<typeof FLOW_COMMANDS.ADVANCE_PHASE, Record<string, never>>,
+    command: MageWarsCommand | Command<typeof FLOW_COMMANDS.ADVANCE_PHASE, Record<string, never>>
+        | Command<(typeof UNDO_COMMANDS)[keyof typeof UNDO_COMMANDS], Record<string, never>>
+        | Command<typeof INTERACTION_COMMANDS.RESPOND, { interactionId: string; optionId: string }>,
     random: RandomFn = fixedRandom,
 ) {
     return executePipeline(
@@ -340,7 +344,7 @@ export function castAndRevealEnchantment(state: MatchState<MageWarsCore>, comman
     if (!cast.success) throw new Error(`Enchantment cast failed: ${cast.error}`);
     const object = Object.values(cast.state.core.objects).find((item) => item.sourceSpellCardId === spellCardId && item.revealed === false);
     if (!object) throw new Error(`Hidden enchantment missing: ${spellCardId}`);
-    const reveal = runCommand(cast.state, { type: MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT, playerId: object.ownerId, payload: { objectId: object.id } });
+    const reveal = runCommand(cast.state, { type: MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT, playerId: object.ownerId, timestamp: command.timestamp, payload: { objectId: object.id } });
     if (!reveal.success) throw new Error(`Enchantment reveal failed: ${reveal.error}`);
     return { ...cast, state: reveal.state, events: [...cast.events, ...reveal.events] };
 }

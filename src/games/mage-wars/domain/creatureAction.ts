@@ -8,7 +8,7 @@ import { getOpponentId } from './utils';
 /** 活动状态由行动标记决定；昏迷等状态不改变是否需要激活。 */
 export function countMageWarsActiveCreatures(core: MageWarsCore, playerId: PlayerId): number {
     const mage = core.players[playerId];
-    const activeMage = mage && mage.actionReady && mage.damage < mage.life ? 1 : 0;
+    const activeMage = mage && mage.actionReady && mage.damage < resolveMageWarsObjectEffectiveLife(core, mage) ? 1 : 0;
     const activeCreatures = Object.values(core.objects).filter((object) => (
         object.ownerId === playerId
         && object.kind === 'creature'

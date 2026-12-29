@@ -1,84 +1,35 @@
-import { describe, expect, it } from 'vitest';import { QidahenDomain } from '../domain';
+import { battlefield,dispatch,fight,source,target } from './helpers/dispatchPipeline';
+import { mingTurn } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { QidahenDomain } from '../domain';
 
 import { QIDAHEN_COMMANDS } from '../domain/commands';
 import { createQidahenStructuredBattleRolls } from '../domain/battleRollMath';
-import { syncQidahenMapTokensFromRegions } from '../domain/mapTokens';import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
+import { syncQidahenMapTokensFromRegions } from '../domain/mapTokens';
+import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
 
 import { getQidahenPendingTargetActionFromInteraction } from '../domain/interactionSelectionAccessors';
 import { syncQidahenRuntimeInteractionState } from '../domain/runtimeInteractions';
-import { syncPiecesFromRegions } from '../domain/troopCompat';import type { QidahenCore } from '../domain/types';
+import { syncPiecesFromRegions } from '../domain/troopCompat';
+import type { QidahenCore } from '../domain/types';
 import { createInitialSystemState } from '../../../engine/pipeline';
 
-import { engineConfig } from '../game';import { random, testRandom, stateOf, apply, applyPipeline, setFactionCharactersInPlay, clearRuntimeBattleFixture } from './helpers/paymentSelectionHarness';
+import { engineConfig } from '../game';
+import { random, testRandom, stateOf, apply, applyPipeline, setFactionCharactersInPlay, clearRuntimeBattleFixture } from './helpers/paymentSelectionHarness';
 
 describe('七大恨战斗结算与进攻战术', () => {
-it('战斗双方剩余兵力相同时守方获胜，攻方必须撤退', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
-        core.actionWheelPosition = 'wheel-recruit-train';
-        core.selectedRegionId = 'xuan-fu';
-        core.regions = core.regions.map((region) => {
-            if (region.isLogicalRegion) {
-                return region;
-            }
-            if (region.id === 'xuan-fu') {
-                return {
-                    ...region,
-                    controller: 'ming',
-                    controlLabel: '大明',
-                    troops: 4,
-                    specialTroops: [],
-                };
-            }
-            if (region.id === 'city-region-20') {
-                return {
-                    ...region,
-                    controller: 'neutral',
-                    controlLabel: '中立',
-                    troops: 4,
-                    specialTroops: [],
-                    population: 0,
-                };
-            }
-            return region;
-        });
-
-        const targeting = apply(core, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        });
-        const pending = apply(targeting, {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'city-region-20' },
-        });
-        const resolved = apply(pending, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: {},
-        });
-
-        expect(resolved.turnPhase).toBe('action-window');
-        expect(resolved.selectedRegionId).toBe('xuan-fu');
-        expect(resolved.postBattleSelection).toBeNull();
-        expect(resolved.regions.find((region) => region.id === 'city-region-20')).toMatchObject({
-            controller: 'neutral',
-            controlLabel: '中立',
-            troops: 1,
-        });
-        expect(resolved.regions.find((region) => region.id === 'xuan-fu')).toMatchObject({
-            controller: 'ming',
-            controlLabel: '大明',
-            troops: 0,
-        });
-        expect(resolved.factions.ming.defeatMarkers).toBe(1);
-        expect(resolved.actionLog[0]?.text).toContain('守军减员 3，攻方损失 3');
-        expect(resolved.actionLog[0]?.text).toContain('撤退断后损失 1');
-        expect(resolved.actionLog[0]?.text).not.toContain('战斗掷骰');
-    });
+it('战斗双方剩余兵力相同时守方获胜，攻方必须撤退',()=>{
+    const core=battlefield(1);
+    core.regions.find(r=>r.id===target)!.specialTroops[0].level=3;
+    const result=fight(dispatch(core,source,target,1));
+    expect(result.core.postBattleSelection).toBeNull();
+    expect(result.core.regions.find(r=>r.id===target)?.controller).toBe('jin');
+    expect(result.core.factions.ming.defeatMarkers).toBe(1);
+    expect(result.core.regions.find(r=>r.id===source)?.troops).toBe(1);
+});
 
 it('结构化川兵会按兵种阶段掷骰结算战斗损伤，而不是只按总兵力处理', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
@@ -153,7 +104,7 @@ it('结构化川兵会按兵种阶段掷骰结算战斗损伤，而不是只按�
             attackerLosses: 0,
         });
         expect(resolved.actionLog[0]?.text).toContain('战斗掷骰（野战）');
-        expect(resolved.actionLog[0]?.text).toContain('攻方造成 4 损伤，守方造成 4 损伤');
+        expect(resolved.actionLog[0]?.text).toContain('攻方造成 3 损伤，守方造成 4 损伤');
         expect(resolved.regions.find((region) => region.id === 'city-region-14')?.note).toContain('撤退断后损失 1');
     });
 
@@ -721,7 +672,7 @@ it('步骑联合打出后会让本次野战攻方步兵和骑兵掷骰等级 +1'
     });
 
 it('鸳鸯阵打出后会让本次野战攻方步兵掷骰等级 +1', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -824,7 +775,7 @@ it('鸳鸯阵打出后会让本次野战攻方步兵掷骰等级 +1', () => {
             }),
         ]);
         expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('鸳鸯阵：本次野战中攻方步兵骰子等级 +1');
-        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4->5=5');
+        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4=4');
         expect(resolved.postBattleSelection?.battleRolls?.stages.find((stage) => stage.phase === 'infantry')?.attackerRolls)
             .toEqual(expect.arrayContaining([
                 expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
@@ -844,7 +795,7 @@ it.each([
         playerId,
         defenderFactionId,
     }) => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.pendingTargetAction = {
             actionId: 'raid',
             title: '突袭作战待结算',
@@ -1155,7 +1106,7 @@ it('箭如雨下战斗掷骰层会让野战攻方步兵先结算并压制守方�
     });
 
 it('拒马战斗掷骰层会让对手箭如雨下先结算修正失效', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -1256,7 +1207,7 @@ it('拒马战斗掷骰层会让对手箭如雨下先结算修正失效', () => {
         expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守');
         expect(resolved.actionLog[0]?.text).not.toContain('箭如雨下指定步兵先掷');
         expect(resolved.actionLog[0]?.text).toContain('攻方造成 2 损伤');
-        expect(resolved.actionLog[0]?.text).toContain('守方造成 3 损伤');
+        expect(resolved.actionLog[0]?.text).toContain('守方造成 2 损伤');
     });
 
 it('箭如雨下与拒马会按打出先后结算，并在同一时点发动时两者都生效', () => {
@@ -1688,7 +1639,7 @@ it('骑马步兵只把攻方参战附兵视为步兵，并承接步兵战术与�
     });
 
 it('偷袭与伏击战斗掷骰层会让被指定兵种骰子等级 -1', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -1790,7 +1741,7 @@ it('偷袭与伏击战斗掷骰层会让被指定兵种骰子等级 -1', () => {
         expect(infantryStage?.defenderRolls).toEqual([
             expect.objectContaining({ troopKind: 'infantry', level: 1, dieSides: 6 }),
         ]);
-        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4->5=5');
+        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4=4');
     });
 
 it('乌真超哈特殊牌战斗掷骰层底座会让一个步兵提前在炮兵阶段攻击且不重复攻击', () => {
@@ -2027,7 +1978,7 @@ it('骑兵冲锋打出后会让本次野战攻方每个骑兵额外掷 2 颗骰'
     });
 
 it('战车阵打出后会让本次战斗攻方步兵防御等级 +1', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -2128,13 +2079,13 @@ it('战车阵打出后会让本次战斗攻方步兵防御等级 +1', () => {
                 label: '战车阵',
                 side: 'attacker',
                 troopKind: 'infantry',
-                levelBonus: 1,
+                defenseBonus: 1,
             }),
         ]);
         expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('战车阵：本次战斗中攻方步兵防御等级 +1');
-        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4->5=5');
+        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4=4');
         expect(infantryStage?.attackerRolls).toEqual(expect.arrayContaining([
-            expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
+            expect.objectContaining({ troopKind: 'infantry', level: 2, dieSides: 8 }),
         ]));
         expect(infantryStage?.defenderRolls).toEqual(expect.arrayContaining([
             expect.objectContaining({ troopKind: 'infantry', level: 2, dieSides: 8 }),

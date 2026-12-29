@@ -41,12 +41,13 @@
 .crypt-control button,.crypt-enter button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:var(--gold);border:1px solid transparent}
 .crypt-control button{width:44px;height:44px;flex:none}
 .crypt-control svg{height:20px}
-.crypt-control input{
-  flex:1;min-width:44px;cursor:pointer;height:44px;appearance:none;
-  background:linear-gradient(#ffd699,#d7a059) no-repeat center left,
-   linear-gradient(#a1866266,#a1866266) no-repeat center left;background-size:0% 2px,100% 2px
+.crypt-film[data-controls=hidden]:not(:has(:focus-visible)) {cursor:none}
+.crypt-film[data-controls=hidden]:not(:has(:focus-visible)) :is(.crypt-control,.crypt-enter,.crypt-rule) {
+  opacity:0;pointer-events:none;
 }
-.crypt-control input::-webkit-slider-thumb {appearance:none;width:9px;height:9px;transform:rotate(45deg);background:#ead2a1;box-shadow:0 0 8px #fc3a}
+@media (prefers-reduced-motion:no-preference) {
+  .crypt-film :is(.crypt-control,.crypt-enter,.crypt-rule) {transition:opacity .22s ease}
+}
 .crypt-enter button{gap:16px;font-size:17px;min-width:180px;height:58px;padding-inline:24px;border:1px solid #c5975e88;letter-spacing:.18em;background:#0b1010b8;border-radius:1px}
 .crypt-film button:hover,.crypt-film button:focus-visible{background:#88603040;color:#fff6d6;border-color:#d0a46f}
 .crypt-film[data-reading=true] .crypt-letter{top:16%;height:60%;width:45%}

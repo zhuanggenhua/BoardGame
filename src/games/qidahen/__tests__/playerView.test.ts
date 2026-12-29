@@ -87,3 +87,29 @@ describe('QidahenDomain.playerView', () => {
         });
     });
 });
+
+it('三个席位及旁观重连均只取得自己的兵面，野外、城内、围城保留公开数量', () => {
+    const core = QidahenDomain.setup(['0', '1', '2'], fakeRandom);
+    const original = JSON.stringify(core);
+    for (const viewer of ['ming', 'mongol', 'jin', null] as const) {
+        const partial = viewer ? QidahenDomain.playerView!(core, core.factions[viewer].playerId)
+            : QidahenDomain.spectatorView!(core);
+        const view = { ...core, ...partial };
+        expect(view.pieces).toEqual(core.pieces.filter(p => p.faction === viewer));
+        expect(view.mapTokens).toHaveLength(core.mapTokens.length);
+        const ids = new Set(view.mapTokens.map(t => t.id));
+        expect(ids.size).toBe(view.mapTokens.length);
+        for (const token of view.mapTokens) {
+            if (token.type !== 'army' || token.faction === viewer) continue;
+            expect(token.id).toMatch(/^back-/);
+            for (const key of ['troopKind', 'pieceId', 'imageSrc', 'rotationDeg', 'value']) expect(token).not.toHaveProperty(key);
+        }
+        for (const [index, region] of view.regions.entries()) {
+            expect(region.troops).toBe(core.regions[index].troops);
+            const stacks = [...region.specialTroops, ...region.cityState?.specialTroops ?? [], ...region.siegeState?.attackerSpecialTroops ?? []];
+            expect(stacks.every(stack => stack.faction === viewer)).toBe(true);
+        }
+        if (!viewer) expect(view.handCards).toEqual([]);
+    }
+    expect(JSON.stringify(core)).toBe(original);
+});

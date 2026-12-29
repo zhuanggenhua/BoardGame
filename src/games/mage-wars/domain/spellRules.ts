@@ -24,7 +24,7 @@ import {
     getMageWarsSpellCardFromConfig,
     requireMageWarsStatusTokenFromConfig,
 } from '../data/configPackage';
-import { MAGE_WARS_OBJECT_ABILITY_IDS, STATUS_TOKEN_IDS, type ArenaZoneId, type MageWarsWallEdgeId, type StatusTokenId } from './ids';
+import { MAGE_IDS, MAGE_WARS_OBJECT_ABILITY_IDS, STATUS_TOKEN_IDS, type ArenaZoneId, type MageWarsWallEdgeId, type StatusTokenId } from './ids';
 import type { MageWarsArenaObjectState, MageWarsCore, MageWarsPhase, MageWarsPlayerState, MageWarsWallPassageDamage } from './types';
 import { getArenaZone, getMageWarsWallBetweenZones, resolveMageWarsWallEdgeZones, resolveTargetZoneForObjectOrPlayer } from './utils';
 import { getStatusTokenAmount, hasStatusToken } from './statusTokens';
@@ -93,7 +93,7 @@ const MAGE_WARS_DAMAGE_TYPES: readonly MageWarsDamageType[] = [
 ];
 const IMPLEMENTED_WALL_SPELL_CARD_IDS = new Set([2500, 25700]);
 const WALL_PASSAGE_DAMAGE_BY_SPELL_CARD_ID: Record<number, MageWarsWallPassageDamage> = {
-    2500: { amount: 3, damageTypes: ['火焰'] },
+    2500: { amount: 5, damageTypes: ['火焰'], kind: 'fire-attack' },
     25700: { amount: 2, damageTypes: ['穿越墙体'], kind: 'level-based-attack' },
 };
 const MAGE_WARS_MAGEBANE_CURSE_SPELL_CARD_ID = 1804;
@@ -112,6 +112,8 @@ export interface MageWarsObjectAttackProfile {
     range?: { min: number; max: number };
     reach?: boolean;
     statusEffects?: MageWarsConfigAttackStatusEffect[];
+    sweeping?: boolean;
+    tauntMinEffectDie?: number;
     manaDrain?: number;
     line: string;
 }
@@ -153,6 +155,7 @@ export interface MageWarsObjectDefenseProfile {
     index: number;
     minRoll: number;
     usesPerRound: number | null;
+    rangeKind?: 'melee' | 'ranged';
     ignoresStatus?: boolean;
     resolution?: MageWarsConfigDefenseResolution;
     consumesSource?: boolean;
@@ -253,6 +256,7 @@ export interface MageWarsBloodthirstTargetCarrier {
 }
 
 export interface MageWarsDazeStatusCarrier {
+    temporaryTraits?: MageWarsArenaObjectState['temporaryTraits'];
     statusTokens: Partial<Record<StatusTokenId, number>>;
     restrainedByObjectId?: string;
 }
@@ -328,17 +332,9 @@ function matchesMageWarsEquipmentSpellCostReduction(
     timing: 'cast' | 'reveal',
 ): boolean {
     if (reduction.spellType !== undefined && reduction.spellType !== spell.spellType) return false;
-    const spellClassificationText = [spell.typeLine, spell.schoolLine]
-        .filter((part): part is string => Boolean(part))
-        .join('；');
-    if (
-        reduction.typeLineIncludes?.length
-        && !reduction.typeLineIncludes.some((term) => spellClassificationText.includes(term))
-    ) return false;
-    if (
-        reduction.schoolLineIncludes?.length
-        && !reduction.schoolLineIncludes.some((term) => spellClassificationText.includes(term))
-    ) return false;
+    if (reduction.allowedSpellTypes && !reduction.allowedSpellTypes.includes(spell.spellType)) return false;
+    if (reduction.typeLineIncludes?.length && !reduction.typeLineIncludes.some(term => spell.typeLine?.includes(term))) return false;
+    if (reduction.schoolLineIncludes?.length && !reduction.schoolLineIncludes.some(term => spell.schoolLine?.includes(term))) return false;
     if (
         reduction.revealOnlyForEnchantments
         && spell.spellType === '结界'
@@ -441,6 +437,14 @@ export function resolveMageWarsSpellTargetZoneId(
     return resolveTargetZoneForObjectOrPlayer(core, payload);
 }
 
+export function isMageWarsDirectAttackTargetObject(object: MageWarsArenaObjectState): boolean {
+    return object.kind === 'creature' || object.kind === 'conjuration';
+}
+
+export function isMageWarsZoneExclusive(spell: Pick<MageWarsConfigSpellCard, 'spellType' | 'attackOrTraitLine'>): boolean {
+    return spell.spellType === '魔物' && spell.attackOrTraitLine?.includes('区域独占') === true;
+}
+
 export function isMageWarsAreaTargetSpell(spell: MageWarsConfigSpellCard): boolean {
     return spell.targetRule === '区域';
 }
@@ -540,13 +544,18 @@ export function resolveMageWarsBoundSpellSource(
     core: MageWarsCore,
     playerId: PlayerId,
     spellCardId: number,
+    sourceId?: string,
 ): MageWarsArenaObjectState | undefined {
-    return Object.values(core.objects).find((object) => (
-        object.kind === 'equipment'
+    const player = core.players[playerId];
+    if (sourceId === undefined && player.preparedSpellCardIds.includes(spellCardId)) return undefined;
+    const sources = sourceId === undefined ? Object.values(core.objects) : [core.objects[sourceId]];
+    const matches = sources.filter((object) => (
+        object?.kind === 'equipment'
         && object.ownerId === playerId
         && object.anchoredToPlayerId === playerId
         && object.boundSpellCardId === spellCardId
     ));
+    return matches.find(object => object.boundSpellLastCastRound !== core.turnNumber) ?? matches[0];
 }
 
 export function isMageWarsEpicSpell(spell: Pick<MageWarsConfigSpellCard, 'tags'>): boolean {
@@ -568,7 +577,7 @@ export function isMageWarsSpellBindingBindableSpell(
 }
 
 export function isMageWarsPassiveArmorEquipmentSpell(spell: MageWarsConfigSpellCard): boolean {
-    return [3702, 3703, 3707, 3708, 3709, 3711, 3712, 3721].includes(spell.spellCardId);
+    return [3702, 3703, 3707, 3708, 3709, 3711, 3721].includes(spell.spellCardId);
 }
 
 export function isMageWarsImplementedPassiveArmorEquipmentSpell(spell: MageWarsConfigSpellCard): boolean {
@@ -576,7 +585,7 @@ export function isMageWarsImplementedPassiveArmorEquipmentSpell(spell: MageWarsC
 }
 
 export function isMageWarsWeaponAttackEquipmentSpell(spell: MageWarsConfigSpellCard): boolean {
-    return [3701, 3704, 3706, 3722].includes(spell.spellCardId);
+    return isMageWarsEquipmentSpell(spell) && (spell.combatProfiles?.attacks.length ?? 0) > 0;
 }
 
 export function isMageWarsDamageTypeAttackBonusEquipmentSpell(spell: MageWarsConfigSpellCard): boolean {
@@ -625,7 +634,8 @@ export function isMageWarsImplementedSpellBindingStaffSpell(spell: MageWarsConfi
 }
 
 export function isMageWarsImplementedEquipmentSpell(spell: MageWarsConfigSpellCard): boolean {
-    return isMageWarsImplementedEquipmentTraitSpell(spell)
+    return ([3712, 3720].includes(spell.spellCardId) && spell.spellType === '装备' && !spell.requiresCodeSupport)
+        || isMageWarsImplementedEquipmentTraitSpell(spell)
         || isMageWarsImplementedPassiveArmorEquipmentSpell(spell)
         || isMageWarsImplementedWeaponAttackEquipmentSpell(spell)
         || isMageWarsImplementedDamageTypeAttackBonusEquipmentSpell(spell)
@@ -1040,10 +1050,12 @@ export function isMageWarsMagebaneCurseSpell(spell: MageWarsConfigSpellCard): bo
 }
 
 export function resolveMageWarsMagebaneCurseDamageSource(
-    source: Pick<MageWarsArenaObjectState, 'id' | 'kind' | 'ownerId' | 'sourceSpellCardId' | 'anchoredToObjectId' | 'revealed'>,
-    targetObjectId: string,
+    source: Pick<MageWarsArenaObjectState, 'id' | 'kind' | 'ownerId' | 'sourceSpellCardId' | 'anchoredToObjectId' | 'anchoredToPlayerId' | 'revealed'>,
+    target: EnchantmentHost,
 ): MageWarsMagebaneCurseDamageSource | undefined {
-    if (source.kind !== 'enchantment' || source.revealed !== true || source.anchoredToObjectId !== targetObjectId) return undefined;
+    if (source.kind !== 'enchantment' || source.revealed !== true || (
+        'mageZoneId' in target ? source.anchoredToPlayerId !== target.id : source.anchoredToObjectId !== target.id
+    )) return undefined;
     const spell = getMageWarsSpellCardFromConfig(source.sourceSpellCardId);
     if (!spell || !isMageWarsMagebaneCurseSpell(spell)) return undefined;
     return {
@@ -1099,7 +1111,8 @@ export function isMageWarsChainLightningSpell(spell: MageWarsConfigSpellCard): b
 }
 
 export function isMageWarsChainLightningTargetObject(object: MageWarsArenaObjectState): boolean {
-    return object.kind === 'creature' || object.kind === 'conjuration';
+    return isMageWarsDirectAttackTargetObject(object) && !isMageWarsTanglevineArenaObject(object)
+        && !isMageWarsBanishedArenaObject(object);
 }
 
 export function resolveMageWarsChainLightningEffectDieResult(
@@ -1333,40 +1346,44 @@ export function isMageWarsBanishedArenaObject(object: MageWarsArenaObjectState):
 export function isMageWarsNonlivingArenaObject(object: MageWarsArenaObjectState): boolean {
     if (object.kind !== 'creature') return false;
     const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
-    return rulesText.includes('非活体');
+    return isMageWarsIncorporealObject(object) || rulesText.includes('非活体');
 }
 
 export function isMageWarsUncontainableArenaObject(object: MageWarsArenaObjectState): boolean {
     if (object.kind !== 'creature') return false;
     const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
-    return rulesText.includes('不羁');
+    return isMageWarsIncorporealObject(object) || rulesText.includes('不羁');
 }
+
+type EnchantmentHost = MageWarsArenaObjectState | MageWarsPlayerState;
 
 function resolveMageWarsVisibleEnchantmentsAttachedToObject(
     core: MageWarsCore,
-    objectId: string,
+    host: EnchantmentHost | string,
 ): MageWarsArenaObjectState[] {
     return Object.values(core.objects).filter((candidate) => (
         isMageWarsVisibleEnchantmentArenaObject(candidate)
-        && candidate.anchoredToObjectId === objectId
+        && (typeof host === 'string' ? candidate.anchoredToObjectId === host
+            : 'mageZoneId' in host ? candidate.anchoredToPlayerId === host.id : candidate.anchoredToObjectId === host.id)
     ));
 }
 
 export function resolveMageWarsToxinEnchantmentsAttachedToObject(
     core: MageWarsCore,
-    objectId: string,
+    host: EnchantmentHost | string,
 ): MageWarsArenaObjectState[] {
-    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, objectId)
+    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, host)
         .filter(isMageWarsToxinEnchantmentArenaObject);
 }
 
 export function resolveMageWarsEnchantmentsAttachedToObject(
     core: MageWarsCore,
-    objectId: string,
+    host: EnchantmentHost | string,
 ): MageWarsArenaObjectState[] {
     return Object.values(core.objects).filter((candidate) => (
         candidate.kind === 'enchantment'
-        && candidate.anchoredToObjectId === objectId
+        && (typeof host === 'string' ? candidate.anchoredToObjectId === host
+            : 'mageZoneId' in host ? candidate.anchoredToPlayerId === host.id : candidate.anchoredToObjectId === host.id)
     ));
 }
 
@@ -1424,22 +1441,6 @@ export function isMageWarsPentagramArenaObject(object: MageWarsArenaObjectState)
     return object.kind === 'conjuration' && object.sourceSpellCardId === 2209;
 }
 
-export function resolveMageWarsPentagramForObjectAttack(
-    core: MageWarsCore,
-    attacker: MageWarsArenaObjectState,
-    target: MageWarsArenaObjectState,
-): MageWarsArenaObjectState | undefined {
-    if (attacker.kind !== 'creature' || target.kind !== 'creature' || attacker.ownerId === target.ownerId) {
-        return undefined;
-    }
-
-    return Object.values(core.objects)
-        .filter((object) => isMageWarsPentagramArenaObject(object) && object.ownerId === attacker.ownerId)
-        .sort((left, right) => (
-            (left.createdAtSequence ?? Number.MAX_SAFE_INTEGER) - (right.createdAtSequence ?? Number.MAX_SAFE_INTEGER)
-            || left.id.localeCompare(right.id)
-        ))[0];
-}
 
 function resolveMageWarsVisibleObjectEnchantmentSemantics(
     object: MageWarsArenaObjectState,
@@ -1457,9 +1458,9 @@ function resolveMageWarsVisibleAreaEnchantmentSemantics(
 
 export function resolveMageWarsAttachedVisibleEnchantmentUpkeepDirectDamage(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): MageWarsObjectUpkeepDirectDamage[] {
-    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object.id)
+    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object)
         .flatMap((enchantment) => (
             resolveMageWarsVisibleObjectEnchantmentSemantics(enchantment)?.upkeepEffects
                 ?.filter((effect) => effect.kind === 'direct-damage')
@@ -1475,9 +1476,9 @@ export function resolveMageWarsAttachedVisibleEnchantmentUpkeepDirectDamage(
 
 export function resolveMageWarsEquipmentUpkeepDirectDamage(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): MageWarsEquipmentUpkeepDirectDamage[] {
-    if (object.kind !== 'creature' || !isMageWarsLivingArenaObject(object)) return [];
+    if ('kind' in object && (object.kind !== 'creature' || isMageWarsBanishedArenaObject(object))) return [];
 
     const equipmentSources = Object.values(core.objects)
         .filter((equipment) => (
@@ -1490,7 +1491,7 @@ export function resolveMageWarsEquipmentUpkeepDirectDamage(
         ));
 
     return equipmentSources.flatMap((equipment) => {
-        const hasControlledCurse = resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object.id)
+        const hasControlledCurse = resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object)
             .some((enchantment) => (
                 enchantment.ownerId === equipment.ownerId
                 && getMageWarsSpellCardFromConfig(enchantment.sourceSpellCardId)?.typeLine?.includes('诅咒') === true
@@ -1539,9 +1540,9 @@ export function parseMageWarsManaDrainDiceCount(spell: MageWarsConfigSpellCard):
 
 export function resolveMageWarsAttachedVisibleEnchantmentMovementDirectDamage(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): MageWarsObjectMovementDirectDamage[] {
-    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object.id)
+    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object)
         .flatMap((enchantment) => (
             resolveMageWarsVisibleObjectEnchantmentSemantics(enchantment)?.movementEffects
                 ?.filter((effect) => effect.kind === 'direct-damage')
@@ -1575,10 +1576,10 @@ export function resolveMageWarsAttachedVisibleEnchantmentUpkeepHealTransfers(
 
 export function resolveMageWarsObjectDeathMarkAttackDiceModifier(
     core: MageWarsCore,
-    attacker: MageWarsArenaObjectState,
-    target: MageWarsArenaObjectState,
+    attacker: EnchantmentHost,
+    target: EnchantmentHost,
 ): MageWarsDeathMarkAttackModifier {
-    if (attacker.kind !== 'creature' || target.kind !== 'creature') {
+    if (('kind' in attacker && attacker.kind !== 'creature') || ('kind' in target && target.kind !== 'creature')) {
         return { value: 0, sourceObjectIds: [] };
     }
 
@@ -1598,13 +1599,14 @@ export function resolveMageWarsObjectDeathMarkAttackDiceModifier(
 
 export function resolveMageWarsObjectAegisValue(
     core: MageWarsCore,
-    target: MageWarsArenaObjectState,
+    target: EnchantmentHost,
 ): number {
-    if (!isMageWarsLivingArenaObject(target)) return 0;
+    if ('kind' in target && !isMageWarsLivingArenaObject(target)) return 0;
 
+    const printedAegis = 'kind' in target ? Number(/庇护(\d+)/.exec(target.attackOrTraitLine ?? '')?.[1] ?? 0) : 0;
     const attachedSources = resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, target, 'aegis');
-    const areaSources = resolveMageWarsVisibleEnchantmentsAttachedToZone(core, target.zoneId)
-        .filter((enchantment) => enchantment.ownerId === target.ownerId)
+    const areaSources = resolveMageWarsVisibleEnchantmentsAttachedToZone(core, 'mageZoneId' in target ? target.mageZoneId : target.zoneId)
+        .filter((enchantment) => enchantment.ownerId === ('mageZoneId' in target ? target.id : target.ownerId))
         .flatMap((enchantment) => (
             resolveMageWarsVisibleAreaEnchantmentSemantics(enchantment)?.grants
                 ?.filter((grant) => grant.trait === 'aegis')
@@ -1613,22 +1615,22 @@ export function resolveMageWarsObjectAegisValue(
         ));
 
     return [...attachedSources, ...areaSources]
-        .reduce((highest, source) => Math.max(highest, source.value ?? 1), 0);
+        .reduce((highest, source) => Math.max(highest, source.value ?? 1), printedAegis);
 }
 
 export function resolveMageWarsObjectAegisAttackDiceModifier(
     core: MageWarsCore,
-    target: MageWarsArenaObjectState,
+    target: EnchantmentHost,
 ): number {
     return -resolveMageWarsObjectAegisValue(core, target);
 }
 
 function resolveMageWarsAttachedVisibleEnchantmentModifierSources(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     stat: MageWarsConfigSpellContinuousModifierStat,
 ): Array<{ objectId: string; value: number }> {
-    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object.id)
+    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object)
         .flatMap((enchantment) => (
             resolveMageWarsVisibleObjectEnchantmentSemantics(enchantment)?.continuousModifiers
                 ?.filter((modifier) => modifier.stat === stat && modifier.operation === 'add')
@@ -1637,20 +1639,37 @@ function resolveMageWarsAttachedVisibleEnchantmentModifierSources(
         ))
 }
 
-function resolveMageWarsAttachedVisibleEnchantmentModifierValue(
+export function resolveMageWarsAttachedVisibleEnchantmentModifierValue(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     stat: MageWarsConfigSpellContinuousModifierStat,
 ): number {
     return resolveMageWarsAttachedVisibleEnchantmentModifierSources(core, object, stat)
         .reduce((total, source) => total + source.value, 0);
 }
 
+export function resolveMageWarsMageMeleeModifier(core: MageWarsCore, mage: MageWarsPlayerState): number {
+    const trained = mage.mageId === MAGE_IDS.BEASTMASTER_APPRENTICE || mage.mageId === MAGE_IDS.WARLOCK_APPRENTICE;
+    return (trained ? 1 : 0) + getTemporaryMeleeDiceModifier(mage) + resolveMageWarsAttachedVisibleEnchantmentModifierValue(core, mage, 'meleeDice')
+        + (hasTemporaryMovedThisAction(mage) ? getTemporaryChargeDiceModifier(mage) : 0);
+}
+
+export function resolveMageWarsBasicMeleeDice(
+    core: MageWarsCore, attacker: MageWarsPlayerState, defender: EnchantmentHost,
+): number {
+    return resolveMageWarsModifiedAttackDiceCount(attacker.baseMeleeDice + resolveMageWarsWeakAttackDiceModifier(attacker), {
+        attackDiceModifier: resolveMageWarsMageMeleeModifier(core, attacker)
+            + resolveMageWarsObjectAttackDiceModifier(core, attacker).value
+            + resolveMageWarsObjectDeathMarkAttackDiceModifier(core, attacker, defender).value
+            + resolveMageWarsObjectAegisAttackDiceModifier(core, defender),
+    });
+}
+
 export function resolveMageWarsObjectAttackDiceModifier(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): MageWarsAttackDiceModifier {
-    if (object.kind !== 'creature') return { value: 0, sourceObjectIds: [] };
+    if ('kind' in object && object.kind !== 'creature') return { value: 0, sourceObjectIds: [] };
     const sources = resolveMageWarsAttachedVisibleEnchantmentModifierSources(core, object, 'attackDice');
     return {
         value: sources.reduce((total, source) => total + source.value, 0),
@@ -1660,9 +1679,9 @@ export function resolveMageWarsObjectAttackDiceModifier(
 
 export function resolveMageWarsObjectRangedDiceModifier(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): MageWarsAttackDiceModifier {
-    if (object.kind !== 'creature') return { value: 0, sourceObjectIds: [] };
+    if ('kind' in object && object.kind !== 'creature') return { value: 0, sourceObjectIds: [] };
     const sources = resolveMageWarsAttachedVisibleEnchantmentModifierSources(core, object, 'rangedDice');
     return {
         value: sources.reduce((total, source) => total + source.value, 0),
@@ -1670,9 +1689,9 @@ export function resolveMageWarsObjectRangedDiceModifier(
     };
 }
 
-function resolveMageWarsAttachedVisibleEnchantmentTraitSources(
+export function resolveMageWarsAttachedVisibleEnchantmentTraitSources(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     trait: MageWarsConfigSpellGrantedTraitId,
 ): Array<{
     objectId: string;
@@ -1680,7 +1699,7 @@ function resolveMageWarsAttachedVisibleEnchantmentTraitSources(
     createdAtSequence?: number;
     createdAtTimestamp?: number;
 }> {
-    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object.id)
+    return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object)
         .flatMap((enchantment) => (
             resolveMageWarsVisibleObjectEnchantmentSemantics(enchantment)?.grants
                 ?.filter((grant) => grant.trait === trait)
@@ -1696,7 +1715,7 @@ function resolveMageWarsAttachedVisibleEnchantmentTraitSources(
 
 export function resolveMageWarsObjectLimitedLifeSources(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): Array<{ objectId: string; createdAtSequence?: number; createdAtTimestamp?: number }> {
     return resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, object, 'limited-life')
         .map((source) => ({
@@ -1708,9 +1727,16 @@ export function resolveMageWarsObjectLimitedLifeSources(
 
 export function isMageWarsLimitedLifeArenaObject(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): boolean {
-    return resolveMageWarsObjectLimitedLifeSources(core, object).length > 0;
+    return ('kind' in object && isMageWarsNonlivingArenaObject(object))
+        || resolveMageWarsObjectLimitedLifeSources(core, object).length > 0;
+}
+
+// 规则书第 46 页。治疗骰结果、可实际移除的伤害量分开，后者驱动伤害转移。
+export function actualMageWarsHealing(core: MageWarsCore, host: EnchantmentHost, rolled: number) {
+    return ('mageZoneId' in host && host.defeated) || isMageWarsLimitedLifeArenaObject(core, host)
+        ? 0 : Math.min(host.damage, rolled);
 }
 
 export function resolveMageWarsObjectMentalCalmSources(
@@ -1731,17 +1757,18 @@ export function resolveMageWarsObjectMentalCalmSources(
 
 export function resolveMageWarsObjectMeleeAttackManaTaxSources(
     core: MageWarsCore,
-    attacker: MageWarsArenaObjectState,
+    attacker: EnchantmentHost,
     targetPlayerId: PlayerId | undefined,
     attackProfile: Pick<MageWarsObjectAttackProfile, 'rangeKind'>,
     isCounterstrike = false,
 ): MageWarsMeleeAttackManaTaxSource[] {
     if (
         !targetPlayerId
-        || attacker.kind !== 'creature'
+        || ('kind' in attacker && attacker.kind !== 'creature' && attacker.kind !== 'equipment')
         || attackProfile.rangeKind !== 'melee'
     ) return [];
 
+    const actorId = 'kind' in attacker && attacker.kind === 'equipment' ? attacker.ownerId : attacker.id;
     return Object.values(core.objects)
         .filter((equipment) => (
             equipment.kind === 'equipment'
@@ -1755,7 +1782,7 @@ export function resolveMageWarsObjectMeleeAttackManaTaxSources(
 
             const alreadyTriggered = tax.oncePerAttackerPerRound
                 && equipment.meleeAttackManaTaxRoundNumber === core.turnNumber
-                && (equipment.meleeAttackManaTaxAttackerObjectIdsThisRound ?? []).includes(attacker.id);
+                && (equipment.meleeAttackManaTaxAttackerObjectIdsThisRound ?? []).includes(actorId);
             if (alreadyTriggered) return [];
 
             return [{
@@ -1832,9 +1859,9 @@ export function resolveMageWarsArenaObjectActiveTraitText(
 
 export function resolveMageWarsObjectEffectiveLife(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): number {
-    const effects = resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object.id)
+    const effects = resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object)
         .flatMap((enchantment, index) => {
             const semantics = resolveMageWarsVisibleObjectEnchantmentSemantics(enchantment);
             if (!semantics) return [];
@@ -1868,7 +1895,7 @@ export function resolveMageWarsObjectEffectiveLife(
             || left.index - right.index
         ));
 
-    let effectiveLife = object.life;
+    let effectiveLife = object.life + ('kind' in object ? object.bond?.bonusLife ?? 0 : 0);
     let limitedLifeActive = false;
     for (const effect of effects) {
         if (effect.kind === 'limited-life') {
@@ -1928,19 +1955,31 @@ export function resolveMageWarsPlayerChanneling(
             total + (getMageWarsEquipmentTraitsFromConfig(object.sourceSpellCardId)?.channeling ?? 0)
         ), 0);
 
-    return player.channeling + grantedChanneling + equipmentChanneling;
+    const enchantmentChanneling = resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, player, 'channeling')
+        .reduce((total, grant) => total + (grant.value ?? 1), 0);
+    return player.channeling + grantedChanneling + equipmentChanneling + enchantmentChanneling;
+}
+
+function redclawBonus(core: MageWarsCore, target: MageWarsArenaObjectState): number {
+    if (target.kind !== 'creature' || !target.typeLine?.includes('犬科')) return 0;
+    return Object.values(core.objects).some(source => source.sourceSpellCardId === 2806
+        && source.id !== target.id && source.kind === 'creature' && !isMageWarsBanishedArenaObject(source)
+        && source.zoneId === target.zoneId && source.ownerId === target.ownerId) ? 1 : 0;
 }
 
 export function resolveMageWarsObjectEffectiveArmor(
     core: MageWarsCore,
     object: MageWarsArenaObjectState,
 ): number {
-    return object.armor
+    if (isMageWarsIncorporealObject(object)) return 0;
+    return object.armor + (object.armorMarkers ?? 0) + (object.bond?.kind === 'pet' ? 1 : 0)
+        + redclawBonus(core, object)
         + getTemporaryArmorModifier(object)
         + resolveMageWarsAttachedVisibleEnchantmentModifierValue(core, object, 'armor');
 }
 
-export function isMageWarsSlowArenaObject(core: MageWarsCore, object: MageWarsArenaObjectState): boolean {
+export function isMageWarsSlowArenaObject(core: MageWarsCore, object: EnchantmentHost): boolean {
+    if ('mageZoneId' in object) return !!core && resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, object, 'slow').length > 0;
     if (object.kind !== 'creature') return false;
     const rulesText = resolveMageWarsArenaObjectActiveTraitText(object) ?? '';
     return rulesText.includes('迟缓')
@@ -1948,19 +1987,21 @@ export function isMageWarsSlowArenaObject(core: MageWarsCore, object: MageWarsAr
 }
 
 export function isMageWarsSwiftArenaObject(
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     core?: MageWarsCore,
 ): boolean {
+    if ('mageZoneId' in object) return !!core && resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, object, 'swift').length > 0;
     if (object.kind !== 'creature') return false;
-    const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
+    const rulesText = object.attackOrTraitLine ?? '';
     return rulesText.includes('迅捷')
         || (core ? resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, object, 'swift').length > 0 : false);
 }
 
 export function isMageWarsElusiveArenaObject(
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     core?: MageWarsCore,
 ): boolean {
+    if ('mageZoneId' in object) return hasTemporaryElusive(object) || !!core && resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, object, 'elusive').length > 0;
     if (object.kind !== 'creature') return false;
     const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
     return rulesText.includes('遁逸')
@@ -1983,7 +2024,7 @@ export function isMageWarsLegendarySpellObjectInPlay(
     ));
 }
 
-function resolveMageWarsAreaConjurationGrantSources(
+function resolveMageWarsAnimalTotemGrantSources(
     core: MageWarsCore,
     object: MageWarsArenaObjectState,
     trait: MageWarsConfigSpellGrantedTraitId,
@@ -1995,8 +2036,9 @@ function resolveMageWarsAreaConjurationGrantSources(
 }> {
     if (object.kind !== 'creature') return [];
 
-    return resolveMageWarsVisibleAreaConjurationsAttachedToZone(core, object.zoneId)
-        .filter((source) => source.ownerId === object.ownerId)
+    return Object.values(core.objects)
+        .filter(source => source.kind === 'conjuration' && !isMageWarsBanishedArenaObject(source)
+            && (source.sourceSpellCardId === 2206 || source.sourceSpellCardId === 2207))
         .flatMap((source) => (
             getMageWarsSpellCardFromConfig(source.sourceSpellCardId)?.semantics?.grants
                 ?.filter((grant) => grant.trait === trait)
@@ -2012,11 +2054,15 @@ function resolveMageWarsAreaConjurationGrantSources(
 
 export function resolveMageWarsAreaConjurationUpkeepDirectDamage(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): MageWarsAreaConjurationUpkeepDirectDamage[] {
-    if (!isMageWarsLivingArenaObject(object)) return [];
+    if ('kind' in object && !isMageWarsLivingArenaObject(object)) return [];
 
-    return resolveMageWarsVisibleAreaConjurationsAttachedToZone(core, object.zoneId)
+    const zoneId = 'mageZoneId' in object ? object.mageZoneId : object.zoneId;
+    const auras = Object.values(core.objects).filter(source => source.kind === 'creature'
+        && source.zoneId === zoneId && !isMageWarsBanishedArenaObject(source)
+        && getMageWarsSpellCardFromConfig(source.sourceSpellCardId)?.semantics?.abilityKind === 'creature-aura');
+    return [...auras, ...resolveMageWarsVisibleAreaConjurationsAttachedToZone(core, zoneId)]
         .flatMap((source) => (
             getMageWarsSpellCardFromConfig(source.sourceSpellCardId)?.semantics?.upkeepEffects
                 ?.filter((effect) => effect.kind === 'direct-damage')
@@ -2067,19 +2113,19 @@ export function resolveMageWarsZoneMaxMovementActionsPerTurn(
 
 export function resolveMageWarsObjectMaxMovementActionsPerTurn(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): number | undefined {
-    if (!isMageWarsLivingArenaObject(object)) return undefined;
+    if ('kind' in object && !isMageWarsLivingArenaObject(object)) return 2;
     const limits = [
-        object.movementActionsLimitThisTurn,
-        resolveMageWarsZoneMaxMovementActionsPerTurn(core, object.zoneId),
+        2, object.movementActionsLimitThisTurn,
+        resolveMageWarsZoneMaxMovementActionsPerTurn(core, 'kind' in object ? object.zoneId : object.mageZoneId),
     ].filter((value): value is number => value !== undefined);
     return limits.length > 0 ? Math.min(...limits) : undefined;
 }
 
 export function isMageWarsObjectMovementLimitReached(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): boolean {
     const maxActions = resolveMageWarsObjectMaxMovementActionsPerTurn(core, object);
     return maxActions !== undefined
@@ -2094,8 +2140,11 @@ export function canMageWarsObjectContinueMovement(core: MageWarsCore, object: Ma
 
 export function isMageWarsCorporealCreatureArenaObject(object: MageWarsArenaObjectState): boolean {
     if (object.kind !== 'creature') return false;
-    const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
-    return !rulesText.includes('虚体');
+    return !isMageWarsIncorporealObject(object);
+}
+
+export function isMageWarsIncorporealObject(object: MageWarsArenaObjectState): boolean {
+    return /(?:^|[；·、])虚体(?:[；·、]|$)/.test(object.attackOrTraitLine ?? '');
 }
 
 export function isMageWarsMentalImmuneArenaObject(object: MageWarsArenaObjectState): boolean {
@@ -2128,8 +2177,10 @@ export function isMageWarsFearHelmetAttackBlocked(
     attackerObjectId: string,
 ): boolean {
     const helmet = resolveMageWarsFearHelmetForMage(core, targetPlayerId);
-    return helmet?.fearHelmetRoundNumber === core.turnNumber
-        && helmet.fearHelmetAttackerObjectIdsThisRound?.includes(attackerObjectId) === true;
+    const source = core.objects[attackerObjectId];
+    const actorId = source?.kind === 'equipment' ? source.anchoredToPlayerId : attackerObjectId;
+    return actorId !== undefined && helmet?.fearHelmetRoundNumber === core.turnNumber
+        && helmet.fearHelmetAttackerObjectIdsThisRound?.includes(actorId) === true;
 }
 
 export function isMageWarsFearHelmetImmuneAttacker(object: MageWarsArenaObjectState): boolean {
@@ -2309,19 +2360,20 @@ export function resolveMageWarsVisibleEnchantmentZoneId(
     return resolveMageWarsEnchantmentZoneId(core, object);
 }
 
-export function resolveMageWarsEnchantmentTotalManaCost(object: MageWarsArenaObjectState): number | undefined {
+export function resolveMageWarsEnchantmentTotalManaCost(object: MageWarsArenaObjectState, onMage = object.anchoredToPlayerId !== undefined): number | undefined {
     if (object.kind !== 'enchantment') return undefined;
     const sourceSpell = getMageWarsSpellCardFromConfig(object.sourceSpellCardId);
     const rawCost = sourceSpell?.rawCost;
     if (!rawCost) return undefined;
     const parts = [...rawCost.matchAll(/\d+/g)].map((match) => Number(match[0]));
     if (parts.length === 0 || parts.some((part) => !Number.isInteger(part) || part < 0)) return undefined;
-    return parts.reduce((total, part) => total + part, 0);
+    return parts.reduce((total, part) => total + part, 0) + (onMage ? sourceSpell?.semantics?.magebind ?? 0 : 0);
 }
 
-export function resolveMageWarsStealEnchantmentManaCost(object: MageWarsArenaObjectState): number | undefined {
-    const enchantmentTotalManaCost = resolveMageWarsEnchantmentTotalManaCost(object);
-    return enchantmentTotalManaCost === undefined ? undefined : enchantmentTotalManaCost * 2;
+export function resolveMageWarsStealEnchantmentManaCost(object: MageWarsArenaObjectState, newMage = false): number | undefined {
+    const oldCost = resolveMageWarsEnchantmentTotalManaCost(object);
+    const newCost = resolveMageWarsEnchantmentTotalManaCost(object, newMage);
+    return oldCost === undefined || newCost === undefined ? undefined : oldCost + newCost;
 }
 
 export function resolveMageWarsVisibleEnchantmentTargetZoneId(
@@ -2350,6 +2402,20 @@ export function resolveMageWarsStealEnchantmentNewTargetZoneId(
     if (payload.newTargetObjectId) return core.objects[payload.newTargetObjectId]?.zoneId;
     if (payload.newTargetPlayerId) return core.players[payload.newTargetPlayerId]?.mageZoneId;
     return undefined;
+}
+
+// 暗置牌只在其控制者自己的施法校验中可知，不能通过命令拒绝泄露对方牌名。
+export function hasMageWarsKnownEnchantment(
+    core: MageWarsCore, spellName: string, target: MageWarsSpellTargetPayload,
+    viewerId?: PlayerId, exceptObjectId?: string,
+): boolean {
+    return Object.values(core.objects).some(source => source.kind === 'enchantment'
+        && source.id !== exceptObjectId
+        && (source.revealed === true || source.ownerId === viewerId)
+        && ((target.targetObjectId !== undefined && source.anchoredToObjectId === target.targetObjectId)
+            || (target.targetPlayerId !== undefined && source.anchoredToPlayerId === target.targetPlayerId)
+            || (target.targetZoneId !== undefined && source.anchoredToZoneId === target.targetZoneId))
+        && getMageWarsSpellCardFromConfig(source.sourceSpellCardId)?.name === spellName);
 }
 
 export function isMageWarsSameEnchantmentAnchor(
@@ -2483,10 +2549,6 @@ export function isMageWarsTanglevineTarget(object: MageWarsArenaObjectState, cor
         && !isMageWarsUncontainableArenaObject(object);
 }
 
-export function isMageWarsForceGripTarget(object: MageWarsArenaObjectState): boolean {
-    return object.kind === 'creature' && !isMageWarsUncontainableArenaObject(object);
-}
-
 export function isMageWarsUnmovableArenaObject(object: MageWarsArenaObjectState): boolean {
     const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
     return object.kind === 'conjuration'
@@ -2502,10 +2564,10 @@ export function isMageWarsStableArenaObject(object: MageWarsArenaObjectState): b
 
 export function resolveMageWarsTeleportSpellManaCostForTargetZone(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    fromZoneId: ArenaZoneId,
     targetZoneId: ArenaZoneId,
 ): { manaCost: number; distance: number } | undefined {
-    const distance = getMageWarsZoneDistance(core, object.zoneId, targetZoneId);
+    const distance = getMageWarsZoneDistance(core, fromZoneId, targetZoneId);
     if (distance === undefined) return undefined;
 
     return {
@@ -2516,7 +2578,7 @@ export function resolveMageWarsTeleportSpellManaCostForTargetZone(
 
 export function isMageWarsCannotBurnArenaObject(object: MageWarsArenaObjectState): boolean {
     const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
-    return rulesText.includes('无法燃烧') || rulesText.includes('虚体');
+    return rulesText.includes('无法燃烧') || isMageWarsIncorporealObject(object);
 }
 
 export function isMageWarsToxinStatusToken(statusTokenId: StatusTokenId): boolean {
@@ -2568,11 +2630,11 @@ export function hasMageWarsSleepStatus(object: MageWarsDazeStatusCarrier): boole
 }
 
 export function isMageWarsIncapacitated(object: MageWarsDazeStatusCarrier): boolean {
-    return hasMageWarsStunStatus(object) || hasMageWarsSleepStatus(object);
+    return hasMageWarsStunStatus(object) || hasMageWarsSleepStatus(object) || object.temporaryTraits?.knockedDown === true;
 }
 
 export function isMageWarsDefenseDisabledByStatus(defender: MageWarsDazeStatusCarrier): boolean {
-    if (hasMageWarsSleepStatus(defender)) return true;
+    if (hasMageWarsSleepStatus(defender) || defender.temporaryTraits?.knockedDown) return true;
     if (!hasStatusToken(defender, STATUS_TOKEN_IDS.STUN)) return false;
 
     const stunToken = requireMageWarsStatusTokenFromConfig(STATUS_TOKEN_IDS.STUN);
@@ -2589,7 +2651,9 @@ export function resolveMageWarsDefenseUsesThisRound(
 export function isMageWarsObjectDefenseProfileReady(
     defender: Pick<MageWarsArenaObjectState, 'defenseUsesThisRound'>,
     defenseProfile: MageWarsObjectDefenseProfile,
+    rangeKind?: 'melee' | 'ranged',
 ): boolean {
+    if (rangeKind && defenseProfile.rangeKind && defenseProfile.rangeKind !== rangeKind) return false;
     return defenseProfile.usesPerRound === null || resolveMageWarsDefenseUsesThisRound(defender, defenseProfile.id) < defenseProfile.usesPerRound;
 }
 
@@ -2634,6 +2698,7 @@ export function isMageWarsSmallArenaObject(object: MageWarsArenaObjectState): bo
 export function isMageWarsGuardingArenaObjectCanProtect(core: MageWarsCore, object: MageWarsArenaObjectState): boolean {
     return object.kind === 'creature'
         && object.guarding
+        && !isMageWarsBanishedArenaObject(object)
         && object.damage < resolveMageWarsObjectEffectiveLife(core, object)
         && !isMageWarsIncapacitated(object)
         && !isMageWarsArenaObjectRestrained(object)
@@ -2641,47 +2706,53 @@ export function isMageWarsGuardingArenaObjectCanProtect(core: MageWarsCore, obje
 }
 
 export function isMageWarsFlyingArenaObject(object: MageWarsArenaObjectState, core?: MageWarsCore): boolean {
-    if (object.kind !== 'creature') return false;
+    if (object.kind !== 'creature' || object.guarding) return false;
     if (isMageWarsIncapacitated(object)) return false;
     if (isMageWarsArenaObjectRestrained(object)) return false;
-    const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
+    const rulesText = [object.typeLine, object.attackOrTraitLine].join('；');
     if (core) {
-        if (resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, object, 'remove-flying').length > 0) return false;
-        if (resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, object, 'flying').length > 0) return true;
+        // FAQ 第 4 页。展示或转移时才对新宿主生效，最后生效的持续效果决定飞行。
+        const grants = resolveMageWarsVisibleEnchantmentsAttachedToObject(core, object)
+            .sort((a, b) => (a.createdAtSequence ?? 0) - (b.createdAtSequence ?? 0)
+                || (a.createdAtTimestamp ?? 0) - (b.createdAtTimestamp ?? 0))
+            .flatMap(source => resolveMageWarsVisibleObjectEnchantmentSemantics(source)?.grants ?? [])
+            .filter(grant => grant.trait === 'flying' || grant.trait === 'remove-flying');
+        if (grants.length) return grants[grants.length - 1].trait === 'flying';
     }
-    return rulesText.includes('飞行');
+    return object.temporaryTraits?.flyingThisAction === true || rulesText.includes('飞行');
 }
 
 function canMageWarsArenaObjectHinderMovement(
     core: MageWarsCore,
-    mover: MageWarsArenaObjectState,
+    mover: EnchantmentHost,
     enemy: MageWarsArenaObjectState,
 ): boolean {
-    if (enemy.ownerId === mover.ownerId) return false;
-    if (enemy.kind !== 'creature') return false;
+    if (enemy.ownerId === ('kind' in mover ? mover.ownerId : mover.id)) return false;
+    if (enemy.kind !== 'creature' || isMageWarsBanishedArenaObject(enemy)) return false;
     if (enemy.damage >= resolveMageWarsObjectEffectiveLife(core, enemy)) return false;
     if (isMageWarsIncapacitated(enemy)) return false;
     if (isMageWarsArenaObjectRestrained(enemy)) return false;
     if (isMageWarsSmallArenaObject(enemy)) return false;
 
-    const moverFlying = isMageWarsFlyingArenaObject(mover, core);
+    const moverFlying = 'kind' in mover && isMageWarsFlyingArenaObject(mover, core);
     const enemyFlying = isMageWarsFlyingArenaObject(enemy, core);
     return moverFlying === enemyFlying;
 }
 
 export function isMageWarsArenaObjectHinderedInZone(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     zoneId: ArenaZoneId,
 ): boolean {
     if (isMageWarsElusiveArenaObject(object, core)) return false;
-    const hinderedByMage = !isMageWarsFlyingArenaObject(object, core)
+    const hinderedByMage = (!('kind' in object) || !isMageWarsFlyingArenaObject(object, core))
         && Object.values(core.players).some((player) => (
-            player.id !== object.ownerId
+            player.id !== ('kind' in object ? object.ownerId : object.id)
             && player.mageZoneId === zoneId
-            && player.damage < player.life
-            && !hasMageWarsStunStatus(player)
+            && player.damage < resolveMageWarsObjectEffectiveLife(core, player)
+            && !isMageWarsIncapacitated(player)
             && !isMageWarsArenaObjectRestrained(player)
+            && !resolveMageWarsAttachedVisibleEnchantmentTraitSources(core, player, 'restrained').length
         ));
     return hinderedByMage || Object.values(core.objects).some((enemy) => (
         enemy.zoneId === zoneId && canMageWarsArenaObjectHinderMovement(core, object, enemy)
@@ -2690,13 +2761,13 @@ export function isMageWarsArenaObjectHinderedInZone(
 
 export function canMageWarsArenaObjectUseSwiftFreeMove(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
 ): boolean {
     const hasSwiftMove = hasTemporarySwift(object) || isMageWarsSwiftArenaObject(object, core);
     if (!hasSwiftMove) return false;
     if (isMageWarsSlowArenaObject(core, object)) return false;
     if (hasTemporarySwiftFreeMoveUsed(object)) return false;
-    if (isMageWarsArenaObjectHinderedInZone(core, object, object.zoneId)) return false;
+    if (isMageWarsArenaObjectHinderedInZone(core, object, 'kind' in object ? object.zoneId : object.mageZoneId)) return false;
     return true;
 }
 
@@ -2734,11 +2805,11 @@ function resolveMageWarsObjectOwnRegeneration(
     };
 }
 
-function resolveMageWarsSameZoneFriendlyRegenerationAura(
+export function resolveMageWarsSameZoneFriendlyRegenerationAura(
     source: MageWarsArenaObjectState,
-    target: MageWarsArenaObjectState,
+    target: Pick<MageWarsArenaObjectState, 'ownerId' | 'zoneId'>,
 ): number {
-    if (source.ownerId !== target.ownerId || source.zoneId !== target.zoneId) return 0;
+    if (source.ownerId !== target.ownerId || source.zoneId !== target.zoneId || isMageWarsBanishedArenaObject(source)) return 0;
     if (source.kind === 'enchantment' && source.revealed !== true) return 0;
     const rulesText = source.rulesText ?? '';
     const sameZoneWording = rulesText.includes('同一格区域') || /位于.+所在区域/.test(rulesText);
@@ -2769,9 +2840,12 @@ export function resolveMageWarsObjectRegeneration(
     core: MageWarsCore,
     object: MageWarsArenaObjectState,
 ): MageWarsObjectRegeneration {
-    if (!isMageWarsLivingArenaObject(object)) {
+    const livingConjuration = object.kind === 'conjuration' && /(?:^|[；·、])活体(?:[；·、]|$)/.test(object.attackOrTraitLine ?? '');
+    if (isMageWarsBanishedArenaObject(object) || isMageWarsLimitedLifeArenaObject(core, object)
+        || (!livingConjuration && !isMageWarsLivingArenaObject(object))) {
         return { value: 0, sourceObjectIds: [] };
     }
+    if (livingConjuration) return resolveMageWarsObjectOwnRegeneration(core, object);
 
     const candidates: MageWarsObjectRegeneration[] = [];
     const ownRegeneration = resolveMageWarsObjectOwnRegeneration(core, object);
@@ -2818,13 +2892,13 @@ export function parseMageWarsObjectQuickMeleeAttackProfile(
 
 export function resolveMageWarsObjectCounterstrikeEligibility(
     core: MageWarsCore,
-    attacker: MageWarsArenaObjectState,
+    attacker: MageWarsArenaObjectState | MageWarsPlayerState,
     defender: MageWarsArenaObjectState,
     incomingAttackProfile: MageWarsObjectAttackProfile,
 ): MageWarsObjectCounterstrikeEligibility | undefined {
     if (incomingAttackProfile.rangeKind !== 'melee') return undefined;
-    if (attacker.ownerId === defender.ownerId) return undefined;
-    if (attacker.zoneId !== defender.zoneId) return undefined;
+    if (attacker.id === defender.id) return undefined;
+    if (('kind' in attacker ? attacker.zoneId : attacker.mageZoneId) !== defender.zoneId) return undefined;
     if (defender.kind !== 'creature') return undefined;
     if (defender.damage >= resolveMageWarsObjectEffectiveLife(core, defender)) return undefined;
     if (isMageWarsIncapacitated(defender)) return undefined;
@@ -2911,7 +2985,7 @@ export function resolveMageWarsObjectChargeDiceModifier(
         modifier += Number(match[1]);
     }
     if (isMageWarsAnimalArenaObject(object)) {
-        modifier += resolveMageWarsAreaConjurationGrantSources(core, object, 'charge')
+        modifier += resolveMageWarsAnimalTotemGrantSources(core, object, 'charge')
             .reduce((total, source) => total + (source.value ?? 1), 0);
     }
     return modifier;
@@ -2923,7 +2997,7 @@ export function resolveMageWarsObjectMeleePierceModifier(
     attackProfile: MageWarsObjectAttackProfile,
 ): number {
     if (attackProfile.rangeKind !== 'melee' || !isMageWarsAnimalArenaObject(object)) return 0;
-    return resolveMageWarsAreaConjurationGrantSources(core, object, 'melee-pierce')
+    return resolveMageWarsAnimalTotemGrantSources(core, object, 'melee-pierce')
         .reduce((total, source) => total + (source.value ?? 1), 0);
 }
 
@@ -2933,8 +3007,10 @@ export function resolveMageWarsObjectMeleeDiceModifier(
     attackProfile: MageWarsObjectAttackProfile,
 ): number {
     if (attackProfile.rangeKind !== 'melee') return 0;
-    const traitText = resolveMageWarsArenaObjectActiveTraitText(object) ?? '';
-    let modifier = getTemporaryMeleeDiceModifier(object)
+    const traitText = object.attackOrTraitLine ?? '';
+    let modifier = getTemporaryMeleeDiceModifier(object) + redclawBonus(core, object)
+        + (object.bond?.kind === 'pet' ? core.players[object.bond.playerId].mageZoneId === object.zoneId ? 2 : 1 : 0)
+        + (object.rageMarkers ?? 0) + (object.wrathMarkers ?? 0)
         + resolveMageWarsAttachedVisibleEnchantmentModifierValue(core, object, 'meleeDice');
     for (const match of traitText.matchAll(/近战\s*\+\s*(\d+)/g)) {
         modifier += Number(match[1]);
@@ -2970,14 +3046,18 @@ export function resolveMageWarsObjectBloodthirstDiceModifier(
 ): number {
     if (attackProfile.rangeKind !== 'melee' || strikeIndex !== 0) return 0;
     if (!isMageWarsBloodthirstTarget(target)) return 0;
+    return bloodthirstValue(core, object);
+}
+
+export function bloodthirstValue(core: MageWarsCore, object: MageWarsArenaObjectState): number {
+    const reaperBonus = object.bond?.kind === 'reaper' ? 2 : 0;
 
     if (object.combatProfilesSource === 'config') {
         const bloodthirst = getMageWarsCombatTraitsFromConfig(object.sourceSpellCardId)?.bloodthirst;
-        if (!bloodthirst) return 0;
-        return resolveMageWarsConfiguredBloodthirstValue(core, object, bloodthirst);
+        return reaperBonus + (bloodthirst ? resolveMageWarsConfiguredBloodthirstValue(core, object, bloodthirst) : 0);
     }
 
-    let modifier = resolveMageWarsBloodthirstValue(object.attackOrTraitLine);
+    let modifier = reaperBonus + resolveMageWarsBloodthirstValue(object.attackOrTraitLine);
     if (
         object.rulesText?.includes('与其控制方法师位于同一格区域')
         && object.rulesText.includes('额外获得嗜血')
@@ -3000,7 +3080,7 @@ function resolveMageWarsConfiguredBloodthirstValue(
 }
 
 export function resolveMageWarsObjectBloodstrikePierceModifier(
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     attackProfile: MageWarsObjectAttackProfile,
 ): number {
     if (attackProfile.rangeKind !== 'melee') return 0;
@@ -3008,7 +3088,7 @@ export function resolveMageWarsObjectBloodstrikePierceModifier(
 }
 
 export function hasMageWarsObjectBloodstrikeVampiricNextMelee(
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     attackProfile: MageWarsObjectAttackProfile,
 ): boolean {
     return attackProfile.rangeKind === 'melee'
@@ -3017,7 +3097,7 @@ export function hasMageWarsObjectBloodstrikeVampiricNextMelee(
 
 export function hasMageWarsObjectVampiricEnchantment(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: EnchantmentHost,
     attackProfile: MageWarsObjectAttackProfile,
 ): boolean {
     return attackProfile.rangeKind === 'melee'
@@ -3144,6 +3224,7 @@ export function parseMageWarsObjectDefenseProfiles(
             index: profiles.length,
             minRoll: Number(match[1]),
             usesPerRound: match[3] ? null : Number(match[2]),
+            ...(segment.includes('仅近战') ? { rangeKind: 'melee' as const } : segment.includes('仅远程') ? { rangeKind: 'ranged' as const } : {}),
             line: segment,
         });
     }
@@ -3224,8 +3305,9 @@ export function resolveMageWarsPlayerDefenseUsesThisRound(
 export function isMageWarsPlayerDefenseProfileReady(
     player: Pick<MageWarsPlayerState, 'defenseUsesThisRound'>,
     defenseProfile: MageWarsObjectDefenseProfile,
+    rangeKind?: 'melee' | 'ranged',
 ): boolean {
-    return defenseProfile.usesPerRound === null || resolveMageWarsPlayerDefenseUsesThisRound(player, defenseProfile.id) < defenseProfile.usesPerRound;
+    return isMageWarsObjectDefenseProfileReady(player, defenseProfile, rangeKind);
 }
 
 export function isMageWarsObjectDefenseProfileAutomatic(
@@ -3282,6 +3364,8 @@ function materializeMageWarsObjectAttackProfile(
         range: profile.range,
         ...(profile.reach === undefined ? {} : { reach: profile.reach }),
         statusEffects: profile.statusEffects?.map((effect) => ({ ...effect })),
+        sweeping: profile.sweeping,
+        tauntMinEffectDie: profile.tauntMinEffectDie,
         manaDrain: profile.manaDrain,
         line: displayLine ?? '',
     };
@@ -3292,10 +3376,10 @@ export function isMageWarsObjectAttackTargetAllowed(
     attackProfile: MageWarsObjectAttackProfile,
     target: MageWarsArenaObjectState,
     core?: MageWarsCore,
+    targetFlying = isMageWarsFlyingArenaObject(target, core),
 ): boolean {
     if (isMageWarsBanishedArenaObject(attacker) || isMageWarsBanishedArenaObject(target)) return false;
-    if (attackProfile.rangeKind !== 'melee') return true;
-    if (!isMageWarsFlyingArenaObject(target, core)) return true;
+    if (attackProfile.rangeKind !== 'melee' || !targetFlying) return true;
     return isMageWarsFlyingArenaObject(attacker, core) || attackProfile.reach === true;
 }
 
@@ -3309,6 +3393,7 @@ function materializeMageWarsObjectDefenseProfile(
         index,
         minRoll: profile.minRoll,
         usesPerRound: profile.usesPerRound,
+        ...(profile.rangeKind ? { rangeKind: profile.rangeKind } : {}),
         ...(profile.ignoresStatus === undefined ? {} : { ignoresStatus: profile.ignoresStatus }),
         ...(profile.resolution === undefined ? {} : { resolution: profile.resolution }),
         ...(profile.consumesSource === undefined ? {} : { consumesSource: profile.consumesSource }),
@@ -3321,13 +3406,15 @@ export function isMageWarsObjectAttackTargetInRange(
     attackerZoneId: ArenaZoneId,
     targetZoneId: ArenaZoneId,
     profile: MageWarsObjectAttackProfile,
+    targetFlying = false,
 ): boolean {
     if (profile.rangeKind === 'melee') return targetZoneId === attackerZoneId;
 
     if (!profile.range) return false;
     const distance = getMageWarsZoneDistance(core, attackerZoneId, targetZoneId);
     if (distance === undefined) return false;
-    return distance >= profile.range.min && distance <= profile.range.max;
+    // 规则书第 46 页。只有同区飞行目标可忽略最小射程。
+    return (targetFlying && distance === 0) || (distance >= profile.range.min && distance <= profile.range.max);
 }
 
 export function isMageWarsTanglevineArenaObject(object: MageWarsArenaObjectState): boolean {
@@ -3365,7 +3452,7 @@ export function hasMageWarsObjectAttackEffectDie(
 ): boolean {
     const profile = getMageWarsObjectAttackProfile(source, attackProfileId);
     if (!profile) return false;
-    if ((profile.statusEffects?.length ?? 0) > 0) return true;
+    if (profile.tauntMinEffectDie || (profile.statusEffects?.length ?? 0) > 0) return true;
     return profile.line.includes('效果骰')
         || /\d+(?:-\d+|\+)=/.test(profile.line);
 }

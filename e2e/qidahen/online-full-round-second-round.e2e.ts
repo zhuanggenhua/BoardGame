@@ -1,3 +1,4 @@
+import { performWheelStep, finishTurn } from './onlineTurnSteps';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
@@ -15,9 +16,9 @@ import {
 import { QIDAHEN_IN_MATCH_SCENARIO_VOTE_FIELD } from '../../src/games/qidahen/roomSetup';
 import { getQidahenWheelRecruitTrainChoices } from '../../src/games/qidahen/domain/wheelRecruitTrain';
 import type { QidahenCore } from '../../src/games/qidahen/domain/types';
-import { getQidahenRuntimeRegionAnchorTargetPoint, QIDAHEN_RUNTIME_REGION_BY_ID } from '../../src/games/qidahen/ui/mapGraph';
+import { QIDAHEN_RUNTIME_REGION_BY_ID } from '../../src/games/qidahen/ui/mapGraph';
 import { QIDAHEN_MAP_HEIGHT, QIDAHEN_MAP_WIDTH } from '../../src/games/qidahen/ui/mapRegions';
-import { payRaidCards as paySelectedAction } from './raidTestHelpers';
+import { campaignPoint, payRaidCards as paySelectedAction } from './raidTestHelpers';
 
 type PlayerPage = {
     context: BrowserContext;
@@ -269,43 +270,13 @@ async function dumpVisibleActionIds(page: Page): Promise<string[]> {
     ));
 }
 
-async function performWheelStep(page: Page, moveId: 'move-1-free' | 'move-2-one-opponent' | 'move-3-all-opponents'): Promise<void> {
-    const target = page.getByTestId(`qidahen-wheel-move-target-${moveId}`);
-    await expect(target).toBeVisible({ timeout: 15000 });
-    const before = await page.evaluate(() => {
-        const core = (window as any).__BG_TEST_HARNESS__.state.get().core;
-        return { selected: core.selectedWheelMoveId, marker: document.querySelector('[data-testid="qidahen-wheel-current-marker"]')?.getAttribute('data-wheel-current-position') };
-    });
-    await target.click({ timeout: 15000 });
-    if (moveId === 'move-2-one-opponent') {
-        const opponent = page.locator('button[data-testid^="qidahen-wheel-opponent-"]').first();
-        await expect(opponent).toBeVisible({ timeout: 10000 });
-        await opponent.click();
-        return;
-    }
-    await expect.poll(async () => page.evaluate(({ selected, marker, move }) => {
-        const core = (window as any).__BG_TEST_HARNESS__.state.get().core;
-        return document.querySelector('[data-testid="qidahen-wheel-current-marker"]')?.getAttribute('data-wheel-current-position') !== marker
-            || selected !== move && core.selectedWheelMoveId === move;
-    }, { ...before, move: moveId }), { timeout: 15000, message: '等待轮盘执行或选中步数' }).toBe(true);
-    const markerAfter = await page.getByTestId('qidahen-wheel-current-marker').getAttribute('data-wheel-current-position');
-    if (markerAfter === before.marker) {
-        await target.click({ timeout: 15000 });
-    }
-}
-
 async function selectVisibleRaidRegion(page: Page, field: 'lockedSourceRegionId' | 'currentTargetRegionId'): Promise<string> {
     const overlay = page.getByTestId('qidahen-map-region-mask-overlay');
     await expect(overlay).toHaveAttribute('data-qidahen-candidate-region-ids', /.+/, { timeout: 15000 });
     const candidateIds = (await overlay.getAttribute('data-qidahen-candidate-region-ids'))!.split('|');
-    const content = page.getByTestId('qidahen-map-content');
-    const rect = await content.boundingBox();
-    const size = await content.evaluate(element => ({ width: element.offsetWidth, height: element.offsetHeight }));
-    expect(rect).not.toBeNull();
-    const candidates = candidateIds.flatMap(id => {
-        const point = getQidahenRuntimeRegionAnchorTargetPoint(id);
-        return point ? [{ id, x: rect!.x + point.x * rect!.width / size.width, y: rect!.y + point.y * rect!.height / size.height }] : [];
-    });
+    const candidates = await Promise.all(candidateIds.map(async id => ({
+        id, ...await campaignPoint(page, id),
+    })));
     const target = await page.evaluate(items => items.find(({ x, y }) => (
         x >= 0 && y >= 0 && x < innerWidth && y < innerHeight
         && document.elementFromPoint(x, y)?.getAttribute('data-testid') === 'qidahen-map-hitmap-canvas'
@@ -345,20 +316,9 @@ async function resolvePendingBattleByDefault(page: Page, opponents: Page[]): Pro
 }
 
 async function resolvePostBattleByDefault(page: Page): Promise<void> {
-    const occupyMode = page.getByTestId('qidahen-post-battle-mode-occupy');
-    const availableMode = await occupyMode.count()
-        ? occupyMode
-        : page.locator('[data-testid^="qidahen-post-battle-mode-"]').first();
-    if (await availableMode.count()) {
-        await availableMode.click();
-    }
-    const firstChoice = page.locator('[data-testid^="qidahen-post-battle-choice-"]').first();
-    if (await firstChoice.count()) {
-        await firstChoice.click();
-        await page.getByTestId('qidahen-post-battle-confirm').click();
-        return;
-    }
-    throw new Error('未找到可执行的待结算按钮');
+    await page.getByTestId('qidahen-post-battle-mode-occupy').click();
+    await page.getByTestId('qidahen-post-battle-choice-occupy').click();
+    await page.getByTestId('qidahen-post-battle-confirm').click();
 }
 
 async function openUpgradeArmamentPaymentFlow(
@@ -389,33 +349,6 @@ async function payUpgradeArmament(page: Page, sourceId: string): Promise<void> {
     const confirm = page.getByTestId('qidahen-action-payment-confirm');
     await expect(confirm).toBeEnabled();
     await confirm.click();
-}
-
-async function finishTurn(page: Page): Promise<void> {
-    const finishSlot = page.getByTestId('qidahen-turn-option-finish-slot');
-    await expect(finishSlot).toBeVisible({ timeout: 15000 });
-    const currentPlayer = await page.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().core.currentPlayer);
-    await finishSlot.click();
-    const skipHand = page.getByTestId('qidahen-turn-option-skip-hand');
-    const declineBonus = page.getByTestId('qidahen-turn-option-decline-bonus');
-    await expect.poll(async () => (await skipHand.isVisible()) || (await declineBonus.isVisible()) || await page.evaluate((previous) =>
-        (window as any).__BG_TEST_HARNESS__.state.get().core.currentPlayer !== previous, currentPlayer),
-    { timeout: 15000, message: '等待奖励选择、手牌阶段或回合交接' }).toBe(true).catch(async error => {
-        const snapshot = await page.evaluate(() => ({
-            core: (window as any).__BG_TEST_HARNESS__.state.get().core,
-            buttons: Array.from(document.querySelectorAll('button')).filter(button => button.offsetWidth && button.offsetHeight)
-                .map(button => ({ testId: button.getAttribute('data-testid'), text: button.textContent?.trim(), disabled: button.disabled })),
-        }));
-        console.log('[QIDAHEN_FINISH_TURN]', JSON.stringify(snapshot));
-        throw error;
-    });
-    if (await declineBonus.isVisible()) {
-        await declineBonus.click();
-        await expect.poll(async () => (await skipHand.isVisible()) || await page.evaluate((previous) =>
-            (window as any).__BG_TEST_HARNESS__.state.get().core.currentPlayer !== previous, currentPlayer),
-        { timeout: 15000, message: '等待放弃奖励后的手牌阶段或回合交接' }).toBe(true);
-    }
-    if (await skipHand.isVisible()) await skipHand.click();
 }
 
 async function performKhanEdictTurn(page: Page): Promise<void> {
@@ -622,13 +555,23 @@ test.describe('七大恨联机完整首轮到第二回合开始', () => {
             const postBattleVisible = await postBattleSelection.isVisible().catch(() => false);
             if (postBattleVisible) {
                 await captureEvidence(host.page, testInfo, '七大恨-完整首轮-09-第2轮大明-点击断后后进入战后处理.png');
+                const targetId = await host.page.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().core.postBattleSelection.targetRuntimeRegionId);
                 await resolvePostBattleByDefault(host.page);
+                await expect(postBattleSelection).toHaveCount(0, { timeout: 15000 });
+                for (const viewer of [host, mongol, jin]) {
+                    await expect.poll(() => viewer.page.evaluate(id => {
+                        const core = (window as any).__BG_TEST_HARNESS__.state.get().core as QidahenCore;
+                        const region = core.regions.find(r => r.id === id);
+                        return !core.pendingTargetAction && !core.postBattleSelection && region?.controller === 'ming'
+                            && region.troops > 0;
+                    }, targetId), { timeout: 15000, message: '三方均应看到大明占领及留守部队' }).toBe(true);
+                }
                 await captureEvidence(host.page, testInfo, '七大恨-完整首轮-10-第2轮大明-点击占领完成攻打收口.png');
             } else {
                 await captureEvidence(host.page, testInfo, '七大恨-完整首轮-09-第2轮大明-点击断后后返回主流程.png');
             }
 
-            assertNoFatalFrontendErrors(diagnostics);
+            await assertNoFatalFrontendErrors(diagnostics);
         } finally {
             await Promise.allSettled([
                 host.context.close(),

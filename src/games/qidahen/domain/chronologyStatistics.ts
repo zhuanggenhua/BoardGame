@@ -18,6 +18,5 @@ export function recordQidahenChronologyStatistics(before: QidahenCore, after: Qi
     for (const id of ['ming', 'mongol', 'jin'] as const) {
         if (built[id] || winner === id) yearStats = { ...yearStats, [id]: { ...yearStats[id], builtTroops: yearStats[id].builtTroops + built[id], victories: yearStats[id].victories + Number(winner === id) } };
     }
-    const factions = before.regions !== next.regions ? Object.fromEntries((['ming', 'mongol', 'jin'] as const).map(id => [id, { ...next.factions[id], troops: next.pieces.filter(piece => piece.faction === id).length }])) as QidahenCore['factions'] : next.factions;
-    return yearStats === next.chronology.yearStats && factions === next.factions ? next : { ...next, factions, chronology: { ...next.chronology, yearStats } };
+    return yearStats === next.chronology.yearStats ? next : { ...next, chronology: { ...next.chronology, yearStats } };
 }

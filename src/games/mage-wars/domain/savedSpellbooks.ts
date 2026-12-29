@@ -1,6 +1,6 @@
 import { MAGE_IDS, type MageId } from './ids';
 import type { MageWarsPlayerSpellbookEntry } from './spellbook';
-import { getMageWarsSpellbookCopyLimitForCard } from './spellbookBuilder';
+import { limitMageWarsSpellbookCopies } from './spellbookBuilder';
 
 export const MAGE_WARS_SAVED_SPELLBOOKS_STORAGE_KEY = 'mage-wars:saved-spellbooks:v1';
 export const MAGE_WARS_SAVED_SPELLBOOK_LIMIT = 10;
@@ -62,19 +62,9 @@ function writeStorage(spellbooks: readonly MageWarsSavedSpellbook[], storage?: S
 export function normalizeMageWarsSavedSpellbookEntries(
     entries: readonly MageWarsPlayerSpellbookEntry[],
 ): MageWarsPlayerSpellbookEntry[] {
-    const counts = new Map<number, number>();
-    for (const entry of entries) {
-        const spellCardId = Number(entry.spellCardId);
-        const count = Number(entry.count);
-        if (!Number.isInteger(spellCardId) || !Number.isInteger(count) || count <= 0) continue;
-        const limit = getMageWarsSpellbookCopyLimitForCard(spellCardId);
-        if (limit <= 0) continue;
-        counts.set(spellCardId, Math.min(limit, (counts.get(spellCardId) ?? 0) + count));
-    }
-
-    return [...counts.entries()]
-        .sort(([left], [right]) => left - right)
-        .map(([spellCardId, count]) => ({ spellCardId, count }));
+    return limitMageWarsSpellbookCopies(entries.map(entry => ({
+        spellCardId: Number(entry.spellCardId), count: Number(entry.count),
+    })));
 }
 
 export function normalizeMageWarsSavedSpellbooks(raw: unknown): MageWarsSavedSpellbook[] {

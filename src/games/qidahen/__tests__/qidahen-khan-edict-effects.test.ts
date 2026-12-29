@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';import { QidahenDomain } from '../domain';
+import { syncQidahenCorePieceCollections } from '../domain/coreDerivedState';
+import { describe, expect, it } from 'vitest';
+import { QidahenDomain } from '../domain';
 
 import { QIDAHEN_COMMANDS } from '../domain/commands';
 import { getQidahenWheelRecruitTrainChoices } from '../domain/wheelRecruitTrain';
-import { getActionChoicesForFaction } from '../domain/factionActionWindow';import { random, apply, getKhanEdictSelection, getDiplomacySelection } from './helpers/paymentSelectionHarness';
+import { getActionChoicesForFaction } from '../domain/factionActionWindow';
+import { random, apply, getKhanEdictSelection, getDiplomacySelection } from './helpers/paymentSelectionHarness';
 
 describe('七大恨大汗令箭效果', () => {
 it('大汗令箭在蒙古已有控制区时会先进入令箭效果选择并保留当前焦点', () => {
@@ -245,7 +248,7 @@ it('大汗令箭选择征兵训练后进入共用选择流程，不自动增加�
         expect(resolved.wheelRecruitTrainProgress).toMatchObject({ source: 'khan-edict', phase: 'choose-action' });
         const recruitRegion = resolved.regions.find((region) => region.id === 'city-region-25');
         expect(recruitRegion?.troops).toBe(2);
-        expect(resolved.factions.mongol.troops).toBe(core.factions.mongol.troops);
+        expect(resolved.factions.mongol.troops).toBe(syncQidahenCorePieceCollections(core).factions.mongol.troops);
         expect(resolved.lastSeasonSummary).toBeNull();
     });
 
@@ -302,7 +305,7 @@ it('大汗令箭征兵训练流程保留非围城 cityState，等待玩家选择
             specialTroops: [],
         });
         expect(resolved.wheelRecruitTrainProgress?.phase).toBe('choose-action');
-        expect(resolved.factions.mongol.troops).toBe(core.factions.mongol.troops);
+        expect(resolved.factions.mongol.troops).toBe(syncQidahenCorePieceCollections(core).factions.mongol.troops);
     });
 
 it('大汗令箭征兵训练只提供蒙古本土目标，不自动从附庸区回退建军', () => {
@@ -734,7 +737,7 @@ it('大汗令箭选择外交雇佣后会进入外交目标选择，并可同时�
                 level: 2,
             }),
         ]));
-        expect(finished.factions.mongol.troops).toBe(core.factions.mongol.troops + 2);
+        expect(finished.factions.mongol.troops).toBe(syncQidahenCorePieceCollections(core).factions.mongol.troops + 2);
         expect(finished.lastSeasonSummary?.title).toBe('大汗令箭');
         expect(finished.lastSeasonSummary?.lines[0]).toContain('建立 2 个等级 2 雇佣军');
         expect(finished.lastSeasonSummary?.lines[1]).toContain('外交 1：');
@@ -866,7 +869,7 @@ it('大汗令箭在非围城 cityState 城市执行雇佣时会先并回守军�
                 expect.objectContaining({ id: 'mongol-mercenary-lv2', label: '雇佣军', faction: 'mongol', count: 2, level: 2 }),
             ]),
         });
-        expect(finished.factions.mongol.troops).toBe(core.factions.mongol.troops + 2);
+        expect(finished.factions.mongol.troops).toBe(syncQidahenCorePieceCollections(core).factions.mongol.troops + 2);
         expect(finished.lastSeasonSummary?.title).toBe('大汗令箭');
         expect(finished.lastSeasonSummary?.lines[0]).toContain('建立 2 个等级 2 雇佣军');
     });
@@ -907,7 +910,7 @@ it('外交目标若只有 cityState 城内正规军，也会被判定为存在�
                         troops: 1,
                         population: 2,
                         specialTroops: [
-                            { id: 'neutral-ningyuan-infantry-lv2', label: '中立步兵', faction: 'neutral', troopKind: 'infantry', count: 1, level: 2 },
+                            { id: 'jin-ningyuan-infantry-lv2', label: '后金步兵', faction: 'jin', troopKind: 'infantry', count: 1, level: 2 },
                         ],
                     },
                 };

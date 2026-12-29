@@ -752,20 +752,44 @@ const BETRAYAL_HAUNT_ACTIONS_AND_FINISH: TutorialManifest = {
     ],
 };
 
+// Share the formal action contracts, with separate copy and pacing for the public lesson.
+function lesson(source: string, prompt?: string, changes?: Partial<TutorialStepSnapshot>): TutorialStepSnapshot {
+    const step = BETRAYAL_BASIC_SETUP_AND_TURN.steps.find(item => item.id === source);
+    if (!step) throw new Error('Unknown exploration step: ' + source);
+    return { ...step, content: prompt ? 'game-betrayal:tutorial.walk.' + prompt : step.content, ...changes };
+}
+
 const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
     id: 'basic-setup-and-turn',
-    revision: 8,
+    revision: 9,
+    playerId: '0',
+    randomPolicy: { mode: 'fixed', values: [1] },
     numPlayers: 3,
     allowManualSkip: true,
     stepValidator: validateBetrayalBasicSetupStep,
     steps: [
-        ...BETRAYAL_BASIC_SETUP_AND_TURN.steps,
+        lesson('setup-runtime'),
+        lesson('objective-and-turn', 'welcome'),
+        lesson('traits-and-speed', 'speed'),
+        lesson('open-move-targets', 'move', { requireAction: true, allowedCommands: [] }),
+        lesson('move-to-hallway', 'hall'),
+        lesson('explore-upper', 'door'),
+        lesson('rotate-room-placement', 'turn'),
+        lesson('confirm-room-placement', 'place'),
+        lesson('discovery-card-type', 'symbols'),
+        lesson('roll-event', 'roll'),
+        lesson('view-book', 'read'),
+        lesson('use-book', 'book', { randomPolicy: { mode: 'sequence', values: [6, 1, 1, 1, 1, 1], cursor: 0 } }),
+        lesson('use-rabbit-foot', 'reroll'),
+        lesson('rabbit-foot-result', 'result'),
+        lesson('finish', 'hurt'),
+        lesson('return-to-table-after-damage', 'pass'),
         {
             id: 'watch-teammate-one-omen-turn',
             content: 'game-betrayal:tutorial.mainPath.steps.watchTeammateOneOmenTurn',
             viewAs: '0',
             randomPolicy: { mode: 'fixed', values: [1] },
-            aiDelayMs: 0,
+            aiDelayMs: 380,
             aiActions: [
                 {
                     commandType: BETRAYAL_COMMANDS.MOVE_TO_ROOM,
@@ -796,7 +820,7 @@ const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
             content: 'game-betrayal:tutorial.mainPath.steps.watchTeammateTwoOmenTurn',
             viewAs: '0',
             randomPolicy: { mode: 'fixed', values: [1] },
-            aiDelayMs: 0,
+            aiDelayMs: 380,
             aiActions: [
                 {
                     commandType: BETRAYAL_COMMANDS.MOVE_TO_ROOM,
@@ -822,75 +846,20 @@ const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
                 'Teammate 2 repeats formal movement, exploration, card acknowledgement, and turn handoff; the next visible tutorial step resumes at player 0.',
             ),
         },
+        lesson('open-move-targets', 'back', { id: 'return-move', requireAction: true, allowedCommands: [] }),
+        lesson('move-to-hallway', 'returnHall', { id: 'return-hall' }),
+        lesson('explore-upper', 'secondDoor', { id: 'open-omen-room', highlightTarget: 'betrayal-room-ground-south' }),
+        lesson('confirm-room-placement', 'secondPlace', { id: 'place-omen-room' }),
         {
-            id: 'move-to-grand-staircase',
-            content: 'game-betrayal:tutorial.mainPath.steps.moveToGrandStaircase',
-            highlightTarget: 'betrayal-current-explorer-token',
-            highlightFrame: 'none',
-            position: 'top',
-            requireAction: true,
-            allowedCommands: [BETRAYAL_COMMANDS.MOVE_TO_ROOM],
-            allowedTargets: ['hallway', 'grand-staircase'],
-            advanceOnEvents: [{ type: 'EXPLORER_MOVED', match: { playerId: '0', roomId: 'grand-staircase' } }],
-            viewAs: '0',
+            id: 'read-omen', content: 'game-betrayal:tutorial.walk.omen',
+            highlightTarget: 'betrayal-latest-discovery', position: 'top', viewAs: '0',
+            requireAction: true, allowedCommands: [BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION],
+            advanceOnEvents: [{ type: 'CARD_RESOLUTION_ACKNOWLEDGED', match: { playerId: '0', remainingCount: 0 } }],
         },
         {
-            id: 'switch-to-upper-floor',
-            content: 'game-betrayal:tutorial.mainPath.steps.switchToUpperFloor',
-            highlightTarget: 'betrayal-room-floor-up',
-            position: 'left',
-            requireAction: true,
-            allowedCommands: [],
-            viewAs: '0',
+            id: 'safe-return', content: 'game-betrayal:tutorial.walk.close',
+            highlightTarget: 'betrayal-haunt-risk-status', position: 'left', infoStep: true, viewAs: '0',
         },
-        {
-            id: 'move-to-upper-landing',
-            content: 'game-betrayal:tutorial.mainPath.steps.moveToUpperLanding',
-            highlightTarget: 'betrayal-room-upper-landing',
-            highlightFrame: 'none',
-            position: 'top',
-            requireAction: true,
-            allowedCommands: [BETRAYAL_COMMANDS.MOVE_TO_ROOM],
-            allowedTargets: ['upper-landing'],
-            advanceOnEvents: [{ type: 'EXPLORER_MOVED', match: { playerId: '0', roomId: 'upper-landing' } }],
-            viewAs: '0',
-        },
-        {
-            id: 'end-turn-from-upper-landing',
-            content: 'game-betrayal:tutorial.mainPath.steps.endTurnFromUpperLanding',
-            highlightTarget: 'betrayal-action-endTurn',
-            position: 'top',
-            requireAction: true,
-            allowedCommands: [BETRAYAL_COMMANDS.END_TURN],
-            advanceOnEvents: [{ type: 'TURN_ENDED', match: { previousPlayerId: '0', nextPlayerId: '1' } }],
-            viewAs: '0',
-        },
-        {
-            id: 'watch-teammate-haunt-trigger',
-            content: 'game-betrayal:tutorial.mainPath.steps.watchTeammateHauntTrigger',
-            viewAs: '0',
-            randomPolicy: { mode: 'fixed', values: [3] },
-            aiDelayMs: 0,
-            aiActions: [
-                {
-                    commandType: BETRAYAL_COMMANDS.EXPLORE_ROOM,
-                    playerId: '1',
-                    payload: { roomId: 'frontier-ground-east-south' },
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '1',
-                },
-            ],
-            hiddenAutomation: compressedRepeat(
-                ['end-turn-from-upper-landing'],
-                'Teammate 1 repeats formal exploration and acknowledgement after player 0 ended the turn; the next visible step is the hero reader.',
-            ),
-        },
-        ...createBetrayalHeroReaderAndFirstObjectiveSteps(
-            ['end-turn-from-upper-landing'],
-            false,
-        ),
     ],
 };
 
@@ -1356,6 +1325,7 @@ const BETRAYAL_TUTORIAL_CATALOG: TutorialCollection = {
             titleKey: 'tutorial.traitorPath.title',
             descriptionKey: 'tutorial.traitorPath.description',
             manifest: BETRAYAL_TRAITOR_VIEW_PATH,
+            hiddenFromCatalog: true,
         },
         'mummy-traitor-victory-chain': {
             titleKey: 'tutorial.traitorPath.victoryTitle',

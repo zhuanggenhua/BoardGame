@@ -1,3 +1,5 @@
+import { combatObjects } from './wallTargets';
+import { equipmentPlacements, type EquipmentSlot } from './equipment';
 import {
     createAbilityChoiceContract,
     createAbilityOpportunity,
@@ -19,15 +21,14 @@ import {
     type StatusTokenId,
 } from './ids';
 import {
-    getMageWarsZoneDistance,
     isMageWarsLegalHiddenEnchantmentTarget,
-    isMageWarsChainLightningTargetObject,
     isMageWarsSpellBindingBindableSpell,
     isMageWarsSpellBindingStaffSpell,
     isMageWarsHiddenEnchantmentArenaObject,
     isMageWarsImplementedManaSiphonSpell,
     isMageWarsLivingCreatureSpellCard,
     isMageWarsLegalHiddenResponseEnchantmentTarget,
+    isMageWarsDirectAttackTargetObject,
     isMageWarsLegalVisibleEnchantmentTarget,
     isMageWarsLegalStealEnchantmentNewTarget,
     isMageWarsLivingArenaObject,
@@ -36,7 +37,6 @@ import {
     isMageWarsSameEnchantmentAnchor,
     isMageWarsVisibleAttachedEnchantmentArenaObject,
     isMageWarsWallEdgeTargetInRange,
-    parseMageWarsSpellAttackProfile,
     resolveMageWarsSpellCastChoiceFamily,
     resolveMageWarsEnchantmentTotalManaCost,
     resolveMageWarsEnchantmentRelocationManaCost,
@@ -70,7 +70,6 @@ type MageWarsSpellCastTrigger = 'spell:cast';
 type MageWarsSpellCastTargetMode =
     | 'direct-object'
     | 'direct-player'
-    | 'object-chain'
     | 'object-push-zone'
     | 'player-push-zone'
     | 'target-push-zone'
@@ -104,6 +103,7 @@ export interface MageWarsSpellCastChoiceValue {
     spellCardId: number;
     manaCost: number;
     casterObjectId?: string;
+    boundSourceObjectId?: string;
     targetSpellCardId?: number;
     targetPlayerId?: string;
     targetObjectId?: string;
@@ -113,8 +113,8 @@ export interface MageWarsSpellCastChoiceValue {
     newTargetPlayerId?: string;
     newTargetObjectId?: string;
     newTargetZoneId?: ArenaZoneId;
-    chainLightningTargets?: Array<{ targetObjectId: string }>;
     pushToZoneId?: ArenaZoneId;
+    equipmentSlot?: EquipmentSlot;
     boundSpellCardId?: number;
     statusTokenIds?: StatusTokenId[];
     statusTokenAmounts?: Partial<Record<StatusTokenId, number>>;
@@ -130,7 +130,6 @@ function resolveMageWarsSpellCastBaseTargetMode(
     if (family === 'mana-drain') return 'direct-player';
     if (family === 'mana-siphon') return 'player-target-zone';
     if (family === 'steal-enchantment' || family === 'move-enchantment') return 'object-new-anchor';
-    if (family === 'chain-lightning') return 'object-chain';
     if (family === 'jet-stream') return 'target-push-zone';
     if (family === 'force-push') return 'object-push-zone';
     if (
@@ -164,10 +163,6 @@ function buildMageWarsSpellCastDef(
     };
 }
 
-function isMageWarsDirectAttackTargetObject(object: MageWarsArenaObjectState): boolean {
-    return object.kind === 'creature' || object.kind === 'conjuration';
-}
-
 function resolveDirectObjectSpellManaCost(
     spell: MageWarsConfigSpellCard,
     family: MageWarsSpellCastChoiceFamily,
@@ -181,7 +176,7 @@ function resolveDirectObjectSpellManaCost(
         case 'dissolve':
             return resolveMageWarsEquipmentManaCost(targetObject);
         case 'dispel':
-            return resolveMageWarsEnchantmentTotalManaCost(targetObject);
+            return spell.manaCost ?? resolveMageWarsEnchantmentTotalManaCost(targetObject);
         case 'explode':
             return resolveMageWarsExplodeManaCostForTarget(targetObject);
         case 'bloodstrike':
@@ -211,6 +206,7 @@ function createMageWarsSpellCastCommand(args: {
     playerId: string;
     spellCardId: number;
     casterObjectId?: string;
+    boundSourceObjectId?: string;
     manaCost: number;
     targetSpellCardId?: number;
     targetPlayerId?: string;
@@ -221,8 +217,8 @@ function createMageWarsSpellCastCommand(args: {
     newTargetPlayerId?: string;
     newTargetObjectId?: string;
     newTargetZoneId?: ArenaZoneId;
-    chainLightningTargets?: Array<{ targetObjectId: string }>;
     pushToZoneId?: ArenaZoneId;
+    equipmentSlot?: EquipmentSlot;
     boundSpellCardId?: number;
     statusTokenIds?: StatusTokenId[];
     statusTokenAmounts?: Partial<Record<StatusTokenId, number>>;
@@ -236,6 +232,7 @@ function createMageWarsSpellCastCommand(args: {
             spellCardId: args.spellCardId,
             manaCost: args.manaCost,
             ...(args.casterObjectId ? { casterObjectId: args.casterObjectId } : {}),
+            ...(args.boundSourceObjectId ? { boundSourceObjectId: args.boundSourceObjectId } : {}),
             ...(args.targetSpellCardId !== undefined ? { targetSpellCardId: args.targetSpellCardId } : {}),
             ...(args.targetPlayerId ? { targetPlayerId: args.targetPlayerId } : {}),
             ...(args.targetObjectId ? { targetObjectId: args.targetObjectId } : {}),
@@ -245,10 +242,8 @@ function createMageWarsSpellCastCommand(args: {
             ...(args.newTargetPlayerId ? { newTargetPlayerId: args.newTargetPlayerId } : {}),
             ...(args.newTargetObjectId ? { newTargetObjectId: args.newTargetObjectId } : {}),
             ...(args.newTargetZoneId ? { newTargetZoneId: args.newTargetZoneId } : {}),
-            ...(args.chainLightningTargets && args.chainLightningTargets.length > 0
-                ? { chainLightningTargets: args.chainLightningTargets }
-                : {}),
             ...(args.pushToZoneId ? { pushToZoneId: args.pushToZoneId } : {}),
+            ...(args.equipmentSlot ? { equipmentSlot: args.equipmentSlot } : {}),
             ...(args.boundSpellCardId !== undefined ? { boundSpellCardId: args.boundSpellCardId } : {}),
             ...(args.statusTokenIds && args.statusTokenIds.length > 0 ? { statusTokenIds: [...args.statusTokenIds] } : {}),
             ...(args.statusTokenAmounts ? { statusTokenAmounts: { ...args.statusTokenAmounts } } : {}),
@@ -268,7 +263,7 @@ function buildMageWarsSubsets<T>(items: readonly T[]): T[][] {
     return selections;
 }
 
-function buildMageWarsToxinStatusSelections(targetObject: MageWarsArenaObjectState): Array<{
+function buildMageWarsToxinStatusSelections(targetObject: MageWarsArenaObjectState | MageWarsPlayerState): Array<{
     statusTokenIds: StatusTokenId[];
     statusTokenAmounts: Partial<Record<StatusTokenId, number>>;
 }> {
@@ -305,6 +300,7 @@ function buildMageWarsSpellCastTiming(args: {
     spell: MageWarsConfigSpellCard;
     family: MageWarsSpellCastChoiceFamily;
     casterObject?: MageWarsArenaObjectState;
+    boundSourceObjectId?: string;
     timestamp?: number;
 }) {
     const phase = args.state.sys.phase as MageWarsPhase;
@@ -313,6 +309,7 @@ function buildMageWarsSpellCastTiming(args: {
         spellCardId: args.spell.spellCardId,
         manaCost: 0,
         casterObjectId: args.casterObject?.id,
+        boundSourceObjectId: args.boundSourceObjectId,
         timestamp: args.timestamp,
     });
     const targetMode = resolveMageWarsSpellCastBaseTargetMode(args.family);
@@ -351,6 +348,7 @@ function buildMageWarsSpellCastCandidates(args: {
     family: MageWarsSpellCastChoiceFamily;
     phase: MageWarsPhase;
     casterObject?: MageWarsArenaObjectState;
+    boundSourceObjectId?: string;
     timestamp?: number;
 }) {
     const buildCandidate = (candidateArgs: {
@@ -359,13 +357,13 @@ function buildMageWarsSpellCastCandidates(args: {
         newTargetObject?: MageWarsArenaObjectState;
         newTargetPlayer?: MageWarsPlayerState;
         newTargetZoneId?: ArenaZoneId;
-        chainLightningTargets?: Array<{ targetObjectId: string }>;
         manaCost: number;
         id?: string;
         targetZoneId?: ArenaZoneId;
         targetWallEdgeId?: MageWarsWallEdgeId;
         extensionWallEdgeId?: MageWarsWallEdgeId;
         pushToZoneId?: ArenaZoneId;
+        equipmentSlot?: EquipmentSlot;
         boundSpellCardId?: number;
         statusTokenIds?: StatusTokenId[];
         statusTokenAmounts?: Partial<Record<StatusTokenId, number>>;
@@ -384,8 +382,6 @@ function buildMageWarsSpellCastCandidates(args: {
                     ? 'player-bound-spell'
                     : candidateArgs.targetPlayer
                         ? 'direct-player'
-                : candidateArgs.targetObject && candidateArgs.chainLightningTargets
-                    ? 'object-chain'
                     : candidateArgs.targetObject && (
                     candidateArgs.newTargetObject
                     || candidateArgs.newTargetPlayer
@@ -406,6 +402,7 @@ function buildMageWarsSpellCastCandidates(args: {
             spellCardId: args.spell.spellCardId,
             manaCost: candidateArgs.manaCost,
             casterObjectId: args.casterObject?.id,
+            boundSourceObjectId: args.boundSourceObjectId,
             targetPlayerId: candidateArgs.targetPlayer?.id,
             targetObjectId: candidateArgs.targetObject?.id,
             targetZoneId: candidateArgs.targetZoneId,
@@ -414,8 +411,8 @@ function buildMageWarsSpellCastCandidates(args: {
             newTargetObjectId: candidateArgs.newTargetObject?.id,
             newTargetPlayerId: candidateArgs.newTargetPlayer?.id,
             newTargetZoneId: candidateArgs.newTargetZoneId,
-            chainLightningTargets: candidateArgs.chainLightningTargets,
             pushToZoneId: candidateArgs.pushToZoneId,
+            equipmentSlot: candidateArgs.equipmentSlot,
             boundSpellCardId: candidateArgs.boundSpellCardId,
             targetSpellCardId: candidateArgs.targetSpellCardId,
             statusTokenIds: candidateArgs.statusTokenIds,
@@ -430,21 +427,11 @@ function buildMageWarsSpellCastCandidates(args: {
         const targetZoneId = candidateArgs.targetZoneId
             ?? candidateArgs.targetObject?.zoneId
             ?? candidateArgs.targetPlayer?.mageZoneId;
-        const chainTargetObjectIds = targetObjectId && candidateArgs.chainLightningTargets
-            ? [
-                targetObjectId,
-                ...candidateArgs.chainLightningTargets.map((target) => target.targetObjectId),
-            ]
-            : undefined;
         const newTargetLabel = candidateArgs.newTargetObject?.name
             ?? candidateArgs.newTargetPlayer?.mageId
             ?? candidateArgs.newTargetZoneId;
         const label = candidateArgs.label ?? (candidateArgs.targetObject
-            ? chainTargetObjectIds
-                ? chainTargetObjectIds
-                    .map((objectId) => args.state.core.objects[objectId]?.name ?? objectId)
-                    .join(' -> ')
-                : newTargetLabel
+            ? newTargetLabel
                 ? `${candidateArgs.targetObject.name} -> ${newTargetLabel}`
                 : zoneId
                     ? `${candidateArgs.targetObject.name} -> ${zoneId}`
@@ -476,6 +463,7 @@ function buildMageWarsSpellCastCandidates(args: {
                 spellCardId: args.spell.spellCardId,
                 manaCost: candidateArgs.manaCost,
                 ...(args.casterObject ? { casterObjectId: args.casterObject.id } : {}),
+                ...(args.boundSourceObjectId ? { boundSourceObjectId: args.boundSourceObjectId } : {}),
                 ...(targetPlayerId ? { targetPlayerId } : {}),
                 ...(targetObjectId ? { targetObjectId } : {}),
                 ...(candidateArgs.targetZoneId ? { targetZoneId: candidateArgs.targetZoneId } : {}),
@@ -484,10 +472,8 @@ function buildMageWarsSpellCastCandidates(args: {
                 ...(candidateArgs.newTargetObject ? { newTargetObjectId: candidateArgs.newTargetObject.id } : {}),
                 ...(candidateArgs.newTargetPlayer ? { newTargetPlayerId: candidateArgs.newTargetPlayer.id } : {}),
                 ...(candidateArgs.newTargetZoneId ? { newTargetZoneId: candidateArgs.newTargetZoneId } : {}),
-                ...(candidateArgs.chainLightningTargets && candidateArgs.chainLightningTargets.length > 0
-                    ? { chainLightningTargets: candidateArgs.chainLightningTargets }
-                    : {}),
                 ...(candidateArgs.pushToZoneId ? { pushToZoneId: candidateArgs.pushToZoneId } : {}),
+                ...(candidateArgs.equipmentSlot ? { equipmentSlot: candidateArgs.equipmentSlot } : {}),
                 ...(candidateArgs.boundSpellCardId !== undefined ? { boundSpellCardId: candidateArgs.boundSpellCardId } : {}),
                 ...(targetSpellCardId !== undefined ? { targetSpellCardId } : {}),
                 ...(candidateArgs.statusTokenIds && candidateArgs.statusTokenIds.length > 0
@@ -518,8 +504,8 @@ function buildMageWarsSpellCastCandidates(args: {
                 ...(candidateArgs.newTargetZoneId ? { newTargetZoneId: candidateArgs.newTargetZoneId } : {}),
                 ...(newTargetZoneId ? { newTargetResolvedZoneId: newTargetZoneId } : {}),
                 ...(newTargetZoneId ? { destinationZoneId: newTargetZoneId } : {}),
-                ...(chainTargetObjectIds ? { chainTargetObjectIds } : {}),
                 ...(candidateArgs.pushToZoneId ? { pushToZoneId: candidateArgs.pushToZoneId } : {}),
+                ...(candidateArgs.equipmentSlot ? { equipmentSlot: candidateArgs.equipmentSlot } : {}),
                 ...(candidateArgs.boundSpellCardId !== undefined ? { boundSpellCardId: candidateArgs.boundSpellCardId } : {}),
                 ...(targetSpellCardId !== undefined ? { targetSpellCardId } : {}),
                 spellCardId: args.spell.spellCardId,
@@ -545,12 +531,10 @@ function buildMageWarsSpellCastCandidates(args: {
                                 : 'confirm',
                 targetObjectId ?? targetPlayerId ?? candidateArgs.targetWallEdgeId ?? candidateArgs.targetZoneId ?? candidateArgs.id,
                 ...(candidateArgs.extensionWallEdgeId ? ['extension', candidateArgs.extensionWallEdgeId] : []),
-                ...(candidateArgs.chainLightningTargets
-                    ? ['chain', ...candidateArgs.chainLightningTargets.map((target) => target.targetObjectId)]
-                    : []),
                 ...(candidateArgs.newTargetObject ? ['new-object', candidateArgs.newTargetObject.id] : []),
                 ...(candidateArgs.newTargetPlayer ? ['new-player', candidateArgs.newTargetPlayer.id] : []),
                 ...(candidateArgs.newTargetZoneId ? ['new-zone', candidateArgs.newTargetZoneId] : []),
+                ...(candidateArgs.equipmentSlot ? ['slot', candidateArgs.equipmentSlot] : []),
                 ...(zoneId ? ['zone', zoneId] : []),
                 ...(targetMode === 'player-bound-spell'
                     ? ['bound-spell', candidateArgs.boundSpellCardId ?? 'none']
@@ -571,7 +555,8 @@ function buildMageWarsSpellCastCandidates(args: {
                 }),
         };
     };
-    const targetObjects = Object.values(args.state.core.objects)
+    const targetObjects = (args.family === 'direct-attack' || args.family === 'chain-lightning' || args.family === 'jet-stream'
+        ? combatObjects(args.state.core, args.player.mageZoneId) : Object.values(args.state.core.objects))
         .sort((left, right) => left.id.localeCompare(right.id));
     const players = Object.values(args.state.core.players)
         .sort((left, right) => left.id.localeCompare(right.id));
@@ -603,38 +588,36 @@ function buildMageWarsSpellCastCandidates(args: {
                         })) : []),
                 ]);
         }
-        if (args.family === 'self-equipment') {
+        if (args.family === 'self-equipment' || args.family === 'elemental-staff-binding') {
             const manaCost = args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;
-            return [buildCandidate({
-                targetPlayer: args.player,
-                manaCost,
-                id: `target-player:${args.player.id}`,
-            })];
-        }
-        if (args.family === 'elemental-staff-binding') {
-            const manaCost = args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;
-            const bindableSpellCardIds = Array.from(new Set(getMageWarsPlayerSpellbookCardIds(args.player)))
-                .sort((left, right) => left - right)
-                .filter((spellCardId) => {
-                    const bindableSpell = getMageWarsSpellCardFromConfig(spellCardId);
-                    return bindableSpell
-                        ? isMageWarsSpellBindingBindableSpell(args.spell.spellCardId, bindableSpell)
-                        : false;
+            const wand = args.family === 'elemental-staff-binding';
+            const bindings = wand ? Array.from(new Set(getMageWarsPlayerSpellbookCardIds(args.player)))
+                .sort((a, b) => a - b).filter(id => {
+                    const spell = getMageWarsSpellCardFromConfig(id);
+                    return spell && isMageWarsSpellBindingBindableSpell(args.spell.spellCardId, spell);
+                }) : [];
+            return players.flatMap(targetPlayer => {
+                const self = targetPlayer.id === args.player.id;
+                const placements = equipmentPlacements(args.state.core, targetPlayer.id, args.spell.spellCardId);
+                return placements.flatMap(({ slot, replaced }, index) => {
+                    // 两枚空戒位等价。已经占用的位置可由本人明确选择替换。
+                    if (index && !replaced.length && !wand) return [];
+                    return [undefined, ...(self ? bindings : [])].flatMap(boundSpellCardId => {
+                        const id = `target-player:${targetPlayer.id}`
+                            + (wand ? `:bound-spell:${boundSpellCardId ?? 'none'}` : '')
+                            + (index ? `:slot:${slot}` : '');
+                        const choice = buildCandidate({ targetPlayer, manaCost, id, boundSpellCardId,
+                            ...(index ? { equipmentSlot: slot } : {}),
+                            ...(wand && self ? { targetMode: 'player-bound-spell' as const } : {}),
+                        });
+                        if (!self && choice.disabled) return [];
+                        const returns = replaced.map(id => args.state.core.objects[id].name);
+                        return [{ ...choice, label: choice.label
+                            + (slot === 'shield' ? '（盾手）' : slot === 'weapon' && wand ? '（武器手）' : '')
+                            + (returns.length ? ' 归还 ' + returns.join('、') : '') }];
+                    });
                 });
-
-            return [
-                buildCandidate({
-                    targetPlayer: args.player,
-                    manaCost,
-                    id: `target-player:${args.player.id}:bound-spell:none`,
-                }),
-                ...bindableSpellCardIds.map((boundSpellCardId) => buildCandidate({
-                    targetPlayer: args.player,
-                    manaCost,
-                    boundSpellCardId,
-                    id: `target-player:${args.player.id}:bound-spell:${boundSpellCardId}`,
-                })),
-            ];
+            });
         }
         if (args.family === 'resurrection') {
             const targetSpellCardIds = Array.from(new Set(args.player.defeatedLivingCreatureCardIds ?? []))
@@ -657,14 +640,13 @@ function buildMageWarsSpellCastCandidates(args: {
                     })];
             });
         }
-        if (args.family === 'direct-attack') {
+        if (args.family === 'direct-attack' || args.family === 'chain-lightning') {
             const manaCost = args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;
             return [
                 ...targetObjects
                     .filter(isMageWarsDirectAttackTargetObject)
                     .map((targetObject) => buildCandidate({ targetObject, manaCost })),
                 ...players
-                    .filter((targetPlayer) => targetPlayer.id !== args.player.id)
                     .map((targetPlayer) => buildCandidate({
                         targetPlayer,
                         manaCost,
@@ -677,7 +659,8 @@ function buildMageWarsSpellCastCandidates(args: {
             return [
                 ...targetObjects
                     .filter(isMageWarsDirectAttackTargetObject)
-                    .flatMap((targetObject) => args.state.core.arena
+                    .flatMap((targetObject) => targetObject.kind === 'conjuration'
+                        ? [buildCandidate({targetObject, manaCost})] : args.state.core.arena
                     .filter((zone) => areAdjacentZones(args.state.core, targetObject.zoneId, zone.id))
                     .map((zone) => buildCandidate({
                         targetObject,
@@ -686,7 +669,6 @@ function buildMageWarsSpellCastCandidates(args: {
                         pushToZoneId: zone.id,
                     }))),
                 ...players
-                    .filter((targetPlayer) => targetPlayer.id !== args.player.id)
                     .flatMap((targetPlayer) => args.state.core.arena
                         .filter((zone) => areAdjacentZones(args.state.core, targetPlayer.mageZoneId, zone.id))
                         .map((zone) => buildCandidate({
@@ -764,13 +746,12 @@ function buildMageWarsSpellCastCandidates(args: {
         }
         if (args.family === 'toxin-purification') {
             const baseManaCost = args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;
-            return targetObjects
-                .filter(isMageWarsLivingArenaObject)
+            return [...targetObjects.filter(isMageWarsLivingArenaObject), ...players]
                 .flatMap((targetObject) => {
                     const statusSelections = buildMageWarsToxinStatusSelections(targetObject);
                     const toxinEnchantments = resolveMageWarsToxinEnchantmentsAttachedToObject(
                         args.state.core,
-                        targetObject.id,
+                        targetObject,
                     ).filter(isMageWarsToxinEnchantmentArenaObject);
                     const enchantmentSelections = buildMageWarsSubsets(toxinEnchantments.map((enchantment) => enchantment.id));
 
@@ -786,7 +767,7 @@ function buildMageWarsSpellCastCandidates(args: {
                             return total + (enchantment ? resolveMageWarsEnchantmentTotalManaCost(enchantment) ?? 0 : 0);
                         }, 0);
                         return [buildCandidate({
-                            targetObject,
+                            ...('kind' in targetObject ? { targetObject } : { targetPlayer: targetObject }),
                             manaCost: baseManaCost + statusCost.manaCost + enchantmentManaCost,
                             statusTokenIds: statusSelection.statusTokenIds,
                             statusTokenAmounts: statusSelection.statusTokenAmounts,
@@ -796,7 +777,7 @@ function buildMageWarsSpellCastCandidates(args: {
                                 `status:${statusSelection.statusTokenIds.map((statusTokenId) => `${statusTokenId}:${statusSelection.statusTokenAmounts[statusTokenId]}`).join(',') || 'none'}`,
                                 `enchantments:${selectedEnchantmentObjectIds.join(',') || 'none'}`,
                             ].join(':'),
-                            label: targetObject.name,
+                            label: 'kind' in targetObject ? targetObject.name : targetObject.mageId,
                         })];
                     }));
                 });
@@ -864,17 +845,20 @@ function buildMageWarsSpellCastCandidates(args: {
             return [...objectCandidates, ...playerCandidates];
         }
         if (args.family === 'teleport') {
-            return targetObjects.flatMap((targetObject) => args.state.core.arena
-                .map((zone) => buildCandidate({
-                    targetObject,
-                    manaCost: resolveMageWarsTeleportSpellManaCostForTargetZone(
-                        args.state.core,
-                        targetObject,
-                        zone.id,
-                    )?.manaCost ?? 0,
-                    id: `target:${targetObject.id}:zone:${zone.id}`,
-                    targetZoneId: zone.id,
-                })));
+            const subjects = [
+                ...targetObjects.filter(object => object.kind === 'creature').map(targetObject => ({
+                    target: { targetObject }, origin: targetObject.zoneId, id: `target:${targetObject.id}`,
+                })),
+                ...players.map(targetPlayer => ({
+                    target: { targetPlayer }, origin: targetPlayer.mageZoneId, id: `target-player:${targetPlayer.id}`,
+                })),
+            ];
+            return subjects.flatMap(({ target, origin, id }) => args.state.core.arena.map(zone => buildCandidate({
+                ...target,
+                manaCost: resolveMageWarsTeleportSpellManaCostForTargetZone(args.state.core, origin, zone.id)?.manaCost ?? 0,
+                id: `${id}:zone:${zone.id}`,
+                targetZoneId: zone.id,
+            })));
         }
         if (args.family === 'steal-enchantment' || args.family === 'move-enchantment') {
             const isMoveEnchantment = args.family === 'move-enchantment';
@@ -889,7 +873,7 @@ function buildMageWarsSpellCastCandidates(args: {
                         ? resolveMageWarsEnchantmentRelocationManaCost(targetObject) ?? 0
                         : resolveMageWarsStealEnchantmentManaCost(targetObject) ?? 0;
                     const canAttachToNewTarget = (payload: MageWarsCastSpellCommand['payload']): boolean => (
-                        !isMageWarsSameEnchantmentAnchor(targetObject, payload)
+                        (!isMoveEnchantment || !isMageWarsSameEnchantmentAnchor(targetObject, payload))
                         && isMageWarsLegalStealEnchantmentNewTarget(args.state.core, targetObject, payload)
                         && resolveMageWarsStealEnchantmentNewTargetZoneId(args.state.core, payload) !== undefined
                     );
@@ -910,6 +894,8 @@ function buildMageWarsSpellCastCandidates(args: {
                             : [];
                     });
                     const newPlayerCandidates = players.flatMap((newTargetPlayer) => {
+                        const manaCost = isMoveEnchantment ? resolveMageWarsEnchantmentRelocationManaCost(targetObject) ?? 0
+                            : resolveMageWarsStealEnchantmentManaCost(targetObject, true) ?? 0;
                         const payload: MageWarsCastSpellCommand['payload'] = {
                             spellCardId: args.spell.spellCardId,
                             manaCost,
@@ -949,45 +935,6 @@ function buildMageWarsSpellCastCandidates(args: {
                     ];
                 });
         }
-        if (args.family === 'chain-lightning') {
-            const manaCost = args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;
-            const attackProfile = parseMageWarsSpellAttackProfile(args.spell);
-            const maxTargetCount = Math.max(1, attackProfile?.diceCount ?? 1);
-            const chainTargetObjects = targetObjects.filter(isMageWarsChainLightningTargetObject);
-            const chainCandidates: ReturnType<typeof buildCandidate>[] = [];
-
-            const buildChainId = (path: MageWarsArenaObjectState[]): string => {
-                const [firstTarget, ...chainTargets] = path;
-                return `target:${firstTarget.id}:chain:${chainTargets.map((target) => target.id).join(':') || 'end'}`;
-            };
-            const appendChainPath = (path: MageWarsArenaObjectState[]) => {
-                const [firstTarget, ...chainTargets] = path;
-                const candidate = buildCandidate({
-                    targetObject: firstTarget,
-                    chainLightningTargets: chainTargets.map((target) => ({ targetObjectId: target.id })),
-                    manaCost,
-                    id: buildChainId(path),
-                });
-                if (candidate.disabled === true) return;
-
-                chainCandidates.push(candidate);
-                if (path.length >= maxTargetCount) return;
-
-                const lastTarget = path[path.length - 1];
-                const usedTargetIds = new Set(path.map((target) => target.id));
-                for (const nextTarget of chainTargetObjects) {
-                    if (usedTargetIds.has(nextTarget.id)) continue;
-                    const distance = getMageWarsZoneDistance(args.state.core, lastTarget.zoneId, nextTarget.zoneId);
-                    if (distance === undefined || distance > 1) continue;
-                    appendChainPath([...path, nextTarget]);
-                }
-            };
-
-            for (const firstTarget of chainTargetObjects) {
-                appendChainPath([firstTarget]);
-            }
-            return chainCandidates;
-        }
         if (
             args.family === 'summon-creature'
             || args.family === 'zone-attack'
@@ -1011,10 +958,14 @@ function buildMageWarsSpellCastCandidates(args: {
                 targetMode: 'no-target',
             })];
         }
-        return targetObjects.map((targetObject) => buildCandidate({
+        const objectTargets = targetObjects.map((targetObject) => buildCandidate({
             targetObject,
-            manaCost: resolveDirectObjectSpellManaCost(args.spell, args.family, targetObject) ?? 0,
+            manaCost: resolveDirectObjectSpellManaCost(args.spell, args.family, targetObject) ?? args.spell.manaCost ?? 0,
         }));
+        if (args.spell.spellCardId !== 3420 && !['tanglevine', 'temporary-trait', 'knockdown', 'bloodstrike', 'charge-on', 'battle-fury'].includes(args.family)) return objectTargets;
+        return [...objectTargets, ...players.map(targetPlayer => buildCandidate({
+            targetPlayer, manaCost: args.spell.manaCost!, id: `target-player:${targetPlayer.id}`,
+        }))];
     })();
     const firstDisabledReason = candidates.find((candidate) => candidate.disabled)?.disabledReason;
     return {
@@ -1033,6 +984,7 @@ export function buildMageWarsSpellCastOpportunity(args: {
     playerId: string;
     spellCardId: number;
     casterObjectId?: string;
+    boundSourceObjectId?: string;
     timestamp?: number;
 }): Opportunity<MageWarsSpellCastChoiceValue> | null {
     const player = args.state.core.players[args.playerId];
@@ -1047,8 +999,10 @@ export function buildMageWarsSpellCastOpportunity(args: {
     const targetMode = resolveMageWarsSpellCastBaseTargetMode(family);
     const usesMixedObjectPlayerTargets = (
         family === 'single-healing'
+        || family === 'tanglevine'
         || family === 'life-drain'
         || family === 'direct-attack'
+        || family === 'chain-lightning'
         || family === 'jet-stream'
         || family === 'resurrection'
         || family === 'visible-object-enchantment'
@@ -1078,6 +1032,7 @@ export function buildMageWarsSpellCastOpportunity(args: {
         spell,
         family,
         casterObject,
+        boundSourceObjectId: args.boundSourceObjectId,
         timestamp: args.timestamp,
     });
     const targetRequest = {
@@ -1109,6 +1064,7 @@ export function buildMageWarsSpellCastOpportunity(args: {
         family,
         phase,
         casterObject,
+        boundSourceObjectId: args.boundSourceObjectId,
         timestamp: args.timestamp,
     });
 

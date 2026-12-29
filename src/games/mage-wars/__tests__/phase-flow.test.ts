@@ -20,6 +20,18 @@ import {
 } from './helpers/domainFlowHarness';
 
 describe('mage-wars setup and phase flow', () => {
+    it('locks a submitted plan while the other mage is still choosing', () => {
+        const first = runCommand(setupState('planning'), planCommand([2819]));
+        expect(first.success).toBe(true);
+        const overwrite = runCommand(first.state, planCommand([]));
+        expect(overwrite.success).toBe(false);
+        expect(overwrite.state.core.players['0'].preparedSpellCardIds).toEqual([2819]);
+        const second = runCommand(overwrite.state, planCommand([], '1'));
+        expect(second.success).toBe(true);
+        expect(second.state.sys.phase).toBe('deployment');
+        expect(second.state.core.players['0'].preparedSpellCardIds).toEqual([2819]);
+    });
+
     it('only plans the copies that are still in the spellbook', () => {
         const base = setupState('planning');
         const wolf = makeArenaObject('wolf-in-arena', '0', PLAYER_ZERO_START_ZONE, { sourceSpellCardId: 2819 });

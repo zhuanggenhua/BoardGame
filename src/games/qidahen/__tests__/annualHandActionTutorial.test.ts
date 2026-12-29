@@ -23,7 +23,7 @@ function setup() {
         sys: createInitialSystemState(players, engineConfig.systems, 'annual-hand-action-test'),
     };
     const send = (type: string, payload: unknown = {}, playerId = state.core.currentPlayer) => {
-        const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state,
+        const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state,
             { type, playerId, payload, timestamp: 100 } as QidahenCommand, random, players);
         expect(result.success, JSON.stringify({ type, payload, playerId, error: result.error })).toBe(true);
         state = result.state;
@@ -223,7 +223,7 @@ describe('外交格中手牌行动正式流程', () => {
             recommendedTargets: ['city-region-15'], highlightTarget: 'qidahen-map-region-focus-city-region-15' });
         expect(match.state.sys.tutorial.step?.allowedTargets).toBeUndefined();
         match.send('SELECT_REGION', { regionId: 'city-region-15' });
-        const recruitOptions = prompt(match.state).options.filter(option => !option.disabled).map(option => option.id);
+        const recruitOptions = prompt(match.state).options.filter(option => !('disabled' in option && option.disabled)).map(option => option.id);
         expect(recruitOptions).toEqual(expect.arrayContaining(['level-2-troops', 'level-4-chuanbing']));
         const recommended = recruitOptions.find(id => id === 'level-2-troops')!;
         expect(match.state.sys.tutorial.step).toMatchObject({ hideOverlay: false,

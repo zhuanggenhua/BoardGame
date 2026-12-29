@@ -21,7 +21,7 @@ describe('七大恨实际牌库与特典开关', () => {
             const specialDefIds = QIDAHEN_SPECIAL_CARD_ATLAS_INDICES[id].map(atlasIndex => (
                 QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES.find(identity => identity.atlasIndex === atlasIndex)!.cardDefId
             ));
-            expect(cards.filter(card => specialDefIds.includes(card.cardDefId!))).toHaveLength(enabled ? 3 : 0);
+            expect(cards.filter(card => specialDefIds.some(defId => defId === card.cardDefId))).toHaveLength(enabled ? 3 : 0);
             expect(new Set(cards.map(card => card.id)).size).toBe(cards.length);
         });
     });

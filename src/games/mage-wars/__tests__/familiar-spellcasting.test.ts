@@ -108,7 +108,7 @@ function withMage(core: MageWarsCore, mageId: typeof MAGE_IDS[keyof typeof MAGE_
 describe('mage-wars familiar and spawn-point spellcasting', () => {
     it.each([
         { cardId: 2218, mageId: MAGE_IDS.BEASTMASTER_APPRENTICE, manaCost: 15, channeling: 2 },
-        { cardId: 2212, mageId: MAGE_IDS.WARLOCK_APPRENTICE, manaCost: 8, channeling: 0 },
+        { cardId: 2212, mageId: MAGE_IDS.WARLOCK_APPRENTICE, manaCost: 8, channeling: 1 },
     ])('casts spawn-point card $cardId onto the arena before it can plan spells', ({ cardId, mageId, manaCost, channeling }) => {
         const core = withMage(MageWarsDomain.setup(playerIds, fixedRandom), mageId, 20);
         const state = stateFor({
@@ -157,7 +157,7 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
             kind: 'spawn-point',
             phase: 'deployment',
             allowedSpellTypes: ['装备'],
-            channeling: 0,
+            channeling: 1,
         });
         expect(getPresetSpellbookCardIdsFromConfig(MAGE_IDS.BEASTMASTER_APPRENTICE)).toContain(2218);
         expect(getPresetSpellbookCardIdsFromConfig(MAGE_IDS.WIZARD_APPRENTICE)).toContain(2908);
@@ -497,7 +497,9 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
             sourceCommandType: MAGE_WARS_COMMANDS.CAST_SPELL,
             timestamp: 4,
         });
-        expect(countered.objects[familiar.id]).toMatchObject({ mana: 3, preparedSpellCardId: 3402 });
+        expect(countered.objects[familiar.id].mana).toBe(3);
+        expect(countered.objects[familiar.id].preparedSpellCardId).toBeUndefined();
+        expect(countered.players['0'].discardSpellCardIds).not.toContain(3402);
         expect(countered.players['0'].mana).toBe(2);
 
         const hidden = MageWarsDomain.playerView?.(planned, '1');

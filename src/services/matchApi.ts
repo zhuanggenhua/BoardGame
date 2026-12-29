@@ -28,6 +28,7 @@ export interface MatchInfo {
 }
 
 export interface CreateMatchOptions {
+    previousHostCredentials?: string;
     numPlayers: number;
     setupData?: Record<string, unknown>;
     playerName?: string;
@@ -198,6 +199,7 @@ export async function createMatch(
         setupData: options.setupData,
         playerName: options.playerName,
         forceReplaceOwnerRoom: options.forceReplaceOwnerRoom,
+        previousHostCredentials: options.previousHostCredentials,
     }, init?.headers);
 }
 
@@ -340,7 +342,7 @@ export async function playAgain(
 
     const { matchID: nextMatchID } = await createMatch(
         gameName,
-        { numPlayers, setupData, forceReplaceOwnerRoom: true },
+        { numPlayers, setupData, forceReplaceOwnerRoom: true, previousHostCredentials: options.credentials },
         options.token ? { headers: { Authorization: `Bearer ${options.token}` } } : undefined,
     );
     return { nextMatchID };

@@ -19,14 +19,17 @@ import {
 import type { MageWarsUseArenaObjectAbilityCommand } from './commands';
 import { MAGE_WARS_COMMANDS } from './commands';
 import { MAGE_WARS_EVENTS } from './events';
-import { MAGE_WARS_GAME_ID, MAGE_WARS_OBJECT_ABILITY_IDS, type MageWarsObjectAbilityId } from './ids';
+import { MAGE_IDS, MAGE_WARS_GAME_ID, MAGE_WARS_OBJECT_ABILITY_IDS, type MageWarsObjectAbilityId } from './ids';
 import {
     getMageWarsZoneDistance,
     hasMageWarsStunStatus,
     hasMageWarsSleepStatus,
     isMageWarsAnimalArenaObject,
+    isMageWarsFlyingArenaObject,
     isMageWarsHiddenEnchantmentArenaObject,
     isMageWarsLivingArenaObject,
+    isMageWarsBanishedArenaObject,
+    actualMageWarsHealing,
     resolveMageWarsAttachedBeastStaff,
     resolveMageWarsAttachedSpellBindingStaff,
     isMageWarsSpellBindingBindableSpell,
@@ -39,7 +42,7 @@ import type {
     MageWarsPhase,
     MageWarsPlayerState,
 } from './types';
-import { getArenaObject } from './utils';
+import { getArenaObject, doesMageWarsWallBlockLineOfSight } from './utils';
 import { getObjectAbilityUseCountInRound, hasObjectAbilityUseInRound } from './objectAbilityUsage';
 import { hasTemporarySwift, hasTemporaryTeleportMovement } from './temporaryTraits';
 import { createMageWarsArenaObjectSourceConsumeAvailableEvent } from './sourceConsumeEvents';
@@ -73,6 +76,7 @@ export interface MageWarsObjectAbilityActivationChoiceValue {
     abilityId: MageWarsObjectAbilityId;
     manaCost: number;
     targetObjectId?: string;
+    targetPlayerId?: string;
     mode?: MageWarsUseArenaObjectAbilityCommand['payload']['mode'];
     boundSpellCardId?: number;
 }
@@ -154,6 +158,32 @@ function validateElementalStaffBind(ctx: MageWarsObjectAbilityValidationContext)
     return { valid: true };
 }
 
+function validateCrown(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
+    const { objectId, targetObjectId, targetPlayerId, manaCost, abilityId } = ctx.command.payload;
+    const source = ctx.state.core.objects[objectId];
+    if (source?.kind !== 'equipment' || source.sourceSpellCardId !== 3712 || source.anchoredToPlayerId !== ctx.player.id
+        || source.ownerId !== ctx.player.id) return invalid('invalidArenaObjectAbilitySource');
+    if (ctx.player.mageId !== MAGE_IDS.PRIESTESS_APPRENTICE) return invalid('invalidMageRestriction');
+    if (hasObjectAbilityUseInRound(source, abilityId, ctx.state.core.turnNumber)) return invalid('objectAbilityAlreadyUsedThisRound');
+    const track = resolveMageWarsObjectAbilityActionTrack(ctx.phase,'quick');
+    if (!track) return invalid('wrongPhase');
+    if (track === 'quickcast' && !ctx.player.quickcastReady) return invalid('quickcastSpent');
+    if (track === 'action' && (!ctx.player.actionReady && !ctx.player.temporaryTraits?.quickActionAfterMoveAvailable
+        || ctx.state.core.activeCreatureAction?.objectId)) return invalid('actionSpent');
+    if (hasMageWarsStunStatus(ctx.player)) return invalid('playerStunned');
+    if (manaCost !== 2) return invalid('manaCostMismatch');
+    if (ctx.player.mana < manaCost) return invalid('insufficientMana');
+    const target = targetObjectId && ctx.state.core.objects[targetObjectId];
+    if (targetPlayerId || !target || !isMageWarsLivingArenaObject(target) || isMageWarsBanishedArenaObject(target)) {
+        return invalid('invalidTargetObject');
+    }
+    const distance = getMageWarsZoneDistance(ctx.state.core, ctx.player.mageZoneId,target.zoneId);
+    if (distance === undefined || distance > 1) return invalid('targetOutOfRange');
+    if (!isMageWarsFlyingArenaObject(target,ctx.state.core)
+        && doesMageWarsWallBlockLineOfSight(ctx.state.core,ctx.player.mageZoneId,target.zoneId)) return invalid('lineOfSightBlockedByWall');
+    return { valid:true };
+}
+
 function validateBeastStaff(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
     const source = resolveMageWarsAttachedBeastStaff(ctx.state.core, ctx.player.id);
     if (!source) return invalid('invalidArenaObjectAbilitySource');
@@ -195,49 +225,65 @@ function validateBeastStaff(ctx: MageWarsObjectAbilityValidationContext): Valida
     return { valid: true };
 }
 
-function validateBlueGremlinSwiftTeleport(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
+function validateRavenEye(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
+    const source = resolveReadyCreatureSource(ctx);
+    if ('result' in source) return source.result;
+    if (source.object.sourceSpellCardId !== 2908) return invalid('invalidArenaObjectAbilitySource');
+    if (ctx.command.payload.manaCost !== 0) return invalid('manaCostMismatch');
+    const { targetObjectId, targetPlayerId } = ctx.command.payload;
+    if (!targetObjectId || targetPlayerId) return invalid('missingTarget');
+    const target = ctx.state.core.objects[targetObjectId];
+    if (target?.kind !== 'enchantment' || target.revealed !== false) return invalid('invalidTargetObject');
+    const distance = getMageWarsZoneDistance(ctx.state.core, source.object.zoneId, target.zoneId);
+    if (distance === undefined || distance > 2) return invalid('targetOutOfRange');
+    if (doesMageWarsWallBlockLineOfSight(ctx.state.core, source.object.zoneId, target.zoneId)) return invalid('lineOfSightBlockedByWall');
+    return { valid: true };
+}
+
+function validateActivationTrait(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
     const source = resolveReadyCreatureSource(ctx);
     if ('result' in source) return source.result;
 
     if (ctx.command.payload.manaCost !== 1) return invalid('manaCostMismatch');
     if (ctx.player.mana < ctx.command.payload.manaCost) return invalid('insufficientMana');
-    if (source.object.sourceSpellCardId !== 2822) return invalid('invalidArenaObjectAbilitySource');
-    if (hasTemporarySwift(source.object) || hasTemporaryTeleportMovement(source.object)) {
+    if (source.object.sourceSpellCardId !== ctx.ability.meta.sourceSpellCardId) return invalid('invalidArenaObjectAbilitySource');
+    if (ctx.state.core.activeCreatureAction || source.object.temporaryTraits?.movedThisAction
+        || (source.object.sourceSpellCardId === 2902 ? source.object.temporaryTraits?.flyingThisAction
+            : hasTemporarySwift(source.object) || hasTemporaryTeleportMovement(source.object))) {
         return invalid('objectAbilityAlreadyActive');
     }
 
     return { valid: true };
 }
 
-function validateAsyranClericHealingLight(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
-    const source = resolveReadyCreatureSource(ctx);
-    if ('result' in source) return source.result;
+function livingTarget(core: MageWarsCore, payload: MageWarsUseArenaObjectAbilityCommand['payload']) {
+    const { targetObjectId, targetPlayerId } = payload;
+    if (targetPlayerId && !targetObjectId) return core.players[targetPlayerId];
+    const object = targetObjectId && !targetPlayerId ? getArenaObject(core, targetObjectId) : undefined;
+    return object && isMageWarsLivingArenaObject(object) && !isMageWarsBanishedArenaObject(object) ? object : undefined;
+}
 
-    if (ctx.command.payload.manaCost !== 0) return invalid('manaCostMismatch');
-    if (source.object.sourceSpellCardId !== 2811) return invalid('invalidArenaObjectAbilitySource');
-    if (!ctx.command.payload.targetObjectId) return invalid('missingTarget');
-
-    const targetObject = getArenaObject(ctx.state.core, ctx.command.payload.targetObjectId);
-    if (!targetObject || !isMageWarsLivingArenaObject(targetObject)) return invalid('invalidTargetObject');
-
-    const distance = getMageWarsZoneDistance(ctx.state.core, source.object.zoneId, targetObject.zoneId);
-    if (distance === undefined || distance > 1) return invalid('targetOutOfRange');
-
+function validateSupportTarget(ctx: MageWarsObjectAbilityValidationContext, source: MageWarsArenaObjectState): ValidationResult {
+    const payload = ctx.command.payload;
+    if (!payload.targetObjectId && !payload.targetPlayerId) return invalid('missingTarget');
+    const target = livingTarget(ctx.state.core, payload);
+    if (!target) return invalid('invalidTargetObject');
+    const zone = 'kind' in target ? target.zoneId : target.mageZoneId;
+    if (source.sourceSpellCardId === 2811) {
+        const distance = getMageWarsZoneDistance(ctx.state.core, source.zoneId, zone);
+        if (distance === undefined || distance > 1) return invalid('targetOutOfRange');
+        if (doesMageWarsWallBlockLineOfSight(ctx.state.core, source.zoneId, zone)) return invalid('lineOfSightBlockedByWall');
+    }
     return { valid: true };
 }
 
-function validateGreyAngelRedemptionSacrifice(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
+function validateCreatureHealing(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
     const source = resolveReadyCreatureSource(ctx);
     if ('result' in source) return source.result;
-
     if (ctx.command.payload.manaCost !== 0) return invalid('manaCostMismatch');
-    if (source.object.sourceSpellCardId !== 2907) return invalid('invalidArenaObjectAbilitySource');
-    if (!ctx.command.payload.targetObjectId) return invalid('missingTarget');
-
-    const targetObject = getArenaObject(ctx.state.core, ctx.command.payload.targetObjectId);
-    if (!targetObject || !isMageWarsLivingArenaObject(targetObject)) return invalid('invalidTargetObject');
-
-    return { valid: true };
+    const card = ctx.command.payload.abilityId === MAGE_WARS_OBJECT_ABILITY_IDS.ASYRAN_CLERIC_HEALING_LIGHT ? 2811 : 2907;
+    if (source.object.sourceSpellCardId !== card) return invalid('invalidArenaObjectAbilitySource');
+    return validateSupportTarget(ctx, source.object);
 }
 
 function resolveBinsaraHandSource(ctx: MageWarsObjectAbilityValidationContext):
@@ -268,19 +314,8 @@ function validateBinsaraHand(ctx: MageWarsObjectAbilityValidationContext): Valid
         return invalid('objectAbilityAlreadyUsedThisRound');
     }
     if (ctx.command.payload.manaCost !== 0) return invalid('manaCostMismatch');
-    if (ctx.command.payload.mode !== 'armor-bonus' && ctx.command.payload.mode !== 'heal') {
-        return invalid('invalidAbilityMode');
-    }
-    if (!ctx.command.payload.targetObjectId) return invalid('missingTarget');
-
-    const targetObject = getArenaObject(ctx.state.core, ctx.command.payload.targetObjectId);
-    if (!targetObject || !isMageWarsLivingArenaObject(targetObject)) {
-        return invalid('invalidTargetObject');
-    }
-    const distance = getMageWarsZoneDistance(ctx.state.core, source.object.zoneId, targetObject.zoneId);
-    if (distance === undefined || distance > 1) return invalid('targetOutOfRange');
-
-    return { valid: true };
+    if (!ctx.command.payload.mode || !BINSARA_MODES.includes(ctx.command.payload.mode)) return invalid('invalidAbilityMode');
+    return validateSupportTarget(ctx, source.object);
 }
 
 function validateDecoyReveal(ctx: MageWarsObjectAbilityValidationContext): ValidationResult {
@@ -334,11 +369,14 @@ function validateAsyranTemplePlaceMana(ctx: MageWarsObjectAbilityValidationConte
 
 const mageWarsObjectAbilityValidators: Record<MageWarsObjectAbilityId, MageWarsObjectAbilityValidator> = {
     [MAGE_WARS_OBJECT_ABILITY_IDS.ASYRAN_TEMPLE_PLACE_MANA]: validateAsyranTemplePlaceMana,
-    [MAGE_WARS_OBJECT_ABILITY_IDS.BLUE_GREMLIN_SWIFT_TELEPORT]: validateBlueGremlinSwiftTeleport,
-    [MAGE_WARS_OBJECT_ABILITY_IDS.ASYRAN_CLERIC_HEALING_LIGHT]: validateAsyranClericHealingLight,
-    [MAGE_WARS_OBJECT_ABILITY_IDS.GREY_ANGEL_REDEMPTION_SACRIFICE]: validateGreyAngelRedemptionSacrifice,
+    [MAGE_WARS_OBJECT_ABILITY_IDS.BLUE_GREMLIN_SWIFT_TELEPORT]: validateActivationTrait,
+    [MAGE_WARS_OBJECT_ABILITY_IDS.VAMPIRESS_FLIGHT]: validateActivationTrait,
+    [MAGE_WARS_OBJECT_ABILITY_IDS.RAVEN_EYE]: validateRavenEye,
+    [MAGE_WARS_OBJECT_ABILITY_IDS.ASYRAN_CLERIC_HEALING_LIGHT]: validateCreatureHealing,
+    [MAGE_WARS_OBJECT_ABILITY_IDS.GREY_ANGEL_REDEMPTION_SACRIFICE]: validateCreatureHealing,
     [MAGE_WARS_OBJECT_ABILITY_IDS.BINSARA_HAND]: validateBinsaraHand,
     [MAGE_WARS_OBJECT_ABILITY_IDS.DECOY_REVEAL]: validateDecoyReveal,
+    [MAGE_WARS_OBJECT_ABILITY_IDS.GUARDIAN_CROWN]: validateCrown,
     [MAGE_WARS_OBJECT_ABILITY_IDS.BEAST_STAFF]: validateBeastStaff,
     [MAGE_WARS_OBJECT_ABILITY_IDS.ELEMENTAL_STAFF_BIND]: validateElementalStaffBind,
     [MAGE_WARS_OBJECT_ABILITY_IDS.MAGE_STAFF_BIND]: validateElementalStaffBind,
@@ -393,6 +431,7 @@ function createMageWarsObjectAbilityCommand(args: {
     manaCost: number;
     timestamp?: number;
     targetObjectId?: string;
+    targetPlayerId?: string;
     mode?: MageWarsUseArenaObjectAbilityCommand['payload']['mode'];
     boundSpellCardId?: number;
 }): MageWarsUseArenaObjectAbilityCommand {
@@ -404,6 +443,7 @@ function createMageWarsObjectAbilityCommand(args: {
             abilityId: args.abilityId,
             manaCost: args.manaCost,
             ...(args.targetObjectId ? { targetObjectId: args.targetObjectId } : {}),
+            ...(args.targetPlayerId ? { targetPlayerId: args.targetPlayerId } : {}),
             ...(args.mode ? { mode: args.mode } : {}),
             ...(args.boundSpellCardId !== undefined ? { boundSpellCardId: args.boundSpellCardId } : {}),
         },
@@ -485,6 +525,8 @@ function buildMageWarsObjectAbilityTargetRequest(ability: MageWarsObjectAbilityD
     }
     if (
         ability.meta.targetMode === 'living-object'
+        || ability.meta.targetMode === 'living-nonmage'
+        || ability.meta.targetMode === 'hidden-enchantment'
         || ability.meta.targetMode === 'friendly-living-animal'
         || ability.meta.targetMode === 'friendly-living-priest'
     ) {
@@ -512,6 +554,7 @@ function buildMageWarsObjectAbilityTargetRequest(ability: MageWarsObjectAbilityD
     return null;
 }
 
+const BINSARA_MODES = ['armor-bonus', 'melee-bonus', 'heal'] as const;
 const MAGE_WARS_BEAST_STAFF_MODES = ['melee-bonus', 'heal'] as const;
 
 function buildMageWarsObjectAbilityActivationCandidates(args: {
@@ -563,22 +606,29 @@ function buildMageWarsObjectAbilityActivationCandidates(args: {
 
     if (
         args.ability.meta.targetMode === 'living-object'
+        || args.ability.meta.targetMode === 'living-nonmage'
+        || args.ability.meta.targetMode === 'hidden-enchantment'
         || args.ability.meta.targetMode === 'friendly-living-animal'
         || args.ability.meta.targetMode === 'friendly-living-priest'
     ) {
         const modes = args.ability.meta.targetMode === 'friendly-living-animal'
             ? MAGE_WARS_BEAST_STAFF_MODES
-            : [undefined];
-        const candidates = Object.values(args.state.core.objects)
+            : args.ability.id === MAGE_WARS_OBJECT_ABILITY_IDS.BINSARA_HAND ? BINSARA_MODES : [undefined];
+        const targets: (MageWarsArenaObjectState | MageWarsPlayerState)[] = Object.values(args.state.core.objects);
+        if (args.ability.meta.targetMode === 'living-object') targets.push(...Object.values(args.state.core.players));
+        const candidates = targets
             .sort((left, right) => left.id.localeCompare(right.id))
             .flatMap((targetObject) => modes.map((mode) => {
+                const target = 'kind' in targetObject
+                    ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id };
+                const name = 'kind' in targetObject ? targetObject.name : targetObject.mageId;
                 const command = createMageWarsObjectAbilityCommand({
                     playerId: args.player.id,
                     sourceObjectId: args.sourceObject.id,
                     abilityId: args.ability.id,
                     manaCost: args.manaCost,
                     timestamp: args.timestamp,
-                    targetObjectId: targetObject.id,
+                    ...target,
                     ...(mode ? { mode } : {}),
                 });
                 const validation = validateMageWarsArenaObjectAbility(args.state, args.player, command, args.phase);
@@ -587,13 +637,13 @@ function buildMageWarsObjectAbilityActivationCandidates(args: {
                     : `target:${targetObject.id}`;
                 return {
                     id: candidateId,
-                    label: mode ? `${targetObject.name} / ${mode}` : targetObject.name,
+                    label: mode ? `${name} / ${mode}` : name,
                     value: {
                         action: 'activate-object-ability' as const,
                         objectId: args.sourceObject.id,
                         abilityId: args.ability.id,
                         manaCost: args.manaCost,
-                        targetObjectId: targetObject.id,
+                        ...target,
                         ...(mode ? { mode } : {}),
                     },
                     displayMode: 'card' as const,
@@ -602,9 +652,9 @@ function buildMageWarsObjectAbilityActivationCandidates(args: {
                         payload: command.payload,
                     }],
                     metadata: {
-                        targetObjectId: targetObject.id,
-                        targetOwnerId: targetObject.ownerId,
-                        targetZoneId: targetObject.zoneId,
+                        ...target,
+                        targetOwnerId: 'kind' in targetObject ? targetObject.ownerId : targetObject.id,
+                        targetZoneId: 'kind' in targetObject ? targetObject.zoneId : targetObject.mageZoneId,
                         ...(mode ? { mode } : {}),
                     },
                     actionKind: mode
@@ -844,7 +894,7 @@ function executeBeastStaff(ctx: MageWarsObjectAbilityContext): AbilityResult<Mag
                 targetZoneId: targetObject.zoneId,
                 diceResults,
                 healing,
-                actualHealing: Math.min(targetObject.damage, healing),
+                actualHealing: actualMageWarsHealing(ctx.state.core, targetObject, healing),
             },
             sourceCommandType: ctx.command.type,
             timestamp: ctx.timestamp,
@@ -889,7 +939,7 @@ function executeElementalStaffBind(ctx: MageWarsObjectAbilityContext): AbilityRe
     };
 }
 
-function executeBlueGremlinSwiftTeleport(ctx: MageWarsObjectAbilityContext): AbilityResult<MageWarsEvent> {
+function executeActivationOrInspection(ctx: MageWarsObjectAbilityContext): AbilityResult<MageWarsEvent> {
     const object = getArenaObject(ctx.state.core, ctx.command.payload.objectId);
     if (!object || object.sourceSpellCardId !== ctx.ability.meta.sourceSpellCardId) return { events: [] };
 
@@ -903,7 +953,8 @@ function executeBlueGremlinSwiftTeleport(ctx: MageWarsObjectAbilityContext): Abi
                 abilityName: ctx.ability.name,
                 manaCost: ctx.command.payload.manaCost,
                 actionCost: ctx.ability.meta.actionCost,
-                grants: ['swift', 'teleportMovement'],
+                ...(object.sourceSpellCardId === 2908 ? { targetObjectId: ctx.command.payload.targetObjectId }
+                    : { grants: object.sourceSpellCardId === 2902 ? ['flyingThisAction'] : ['swift', 'teleportMovement'] }),
             },
             sourceCommandType: ctx.command.type,
             timestamp: ctx.timestamp,
@@ -997,199 +1048,55 @@ function executeAsyranTemplePlaceMana(ctx: MageWarsObjectAbilityContext): Abilit
     };
 }
 
-function executeAsyranClericHealingLight(ctx: MageWarsObjectAbilityContext): AbilityResult<MageWarsEvent> {
-    const object = getArenaObject(ctx.state.core, ctx.command.payload.objectId);
-    const targetObject = ctx.command.payload.targetObjectId
-        ? getArenaObject(ctx.state.core, ctx.command.payload.targetObjectId)
-        : undefined;
-    if (
-        !object
-        || object.sourceSpellCardId !== ctx.ability.meta.sourceSpellCardId
-        || !targetObject
-        || !isMageWarsLivingArenaObject(targetObject)
-    ) {
-        return { events: [] };
-    }
-
-    const diceResults = rollD3(ctx.random, 1);
-    const healing = diceResults.reduce((total, result) => total + result, 0);
-    const actualHealing = Math.min(targetObject.damage, healing);
-
-    return {
-        events: [
-            {
-                type: MAGE_WARS_EVENTS.ARENA_OBJECT_ABILITY_RESOLVED,
-                payload: {
-                    ownerId: ctx.ownerId,
-                    objectId: object.id,
-                    abilityId: ctx.ability.id,
-                    abilityName: ctx.ability.name,
-                    manaCost: ctx.command.payload.manaCost,
-                    targetObjectId: targetObject.id,
-                    actionCost: ctx.ability.meta.actionCost,
-                    grants: [],
-                },
-                sourceCommandType: ctx.command.type,
-                timestamp: ctx.timestamp,
-            },
-            {
-                type: MAGE_WARS_EVENTS.SPELL_HEALING_ROLLED,
-                payload: {
-                    playerId: ctx.ownerId,
-                    spellCardId: ctx.ability.meta.sourceSpellCardId,
-                    sourceAbilityId: ctx.ability.id,
-                    targetObjectId: targetObject.id,
-                    targetZoneId: targetObject.zoneId,
-                    diceResults,
-                    healing,
-                    actualHealing,
-                },
-                sourceCommandType: ctx.command.type,
-                timestamp: ctx.timestamp,
-            },
-        ],
-    };
-}
-
-function executeGreyAngelRedemptionSacrifice(ctx: MageWarsObjectAbilityContext): AbilityResult<MageWarsEvent> {
-    const object = getArenaObject(ctx.state.core, ctx.command.payload.objectId);
-    const targetObject = ctx.command.payload.targetObjectId
-        ? getArenaObject(ctx.state.core, ctx.command.payload.targetObjectId)
-        : undefined;
-    if (
-        !object
-        || object.sourceSpellCardId !== ctx.ability.meta.sourceSpellCardId
-        || !targetObject
-        || !isMageWarsLivingArenaObject(targetObject)
-    ) {
-        return { events: [] };
-    }
-
-    const diceResults = rollD3(ctx.random, 6);
-    const healing = diceResults.reduce((total, result) => total + result, 0);
-    const actualHealing = Math.min(targetObject.damage, healing);
-    const sourceConsumeAvailable = createMageWarsArenaObjectSourceConsumeAvailableEvent(
-        ctx.state.core,
-        object.id,
-        ctx.command.type,
-        ctx.timestamp,
-        ctx.ability.id,
-    );
-
-    return {
-        events: [
-            {
-                type: MAGE_WARS_EVENTS.ARENA_OBJECT_ABILITY_RESOLVED,
-                payload: {
-                    ownerId: ctx.ownerId,
-                    objectId: object.id,
-                    abilityId: ctx.ability.id,
-                    abilityName: ctx.ability.name,
-                    manaCost: ctx.command.payload.manaCost,
-                    targetObjectId: targetObject.id,
-                    actionCost: ctx.ability.meta.actionCost,
-                    grants: [],
-                },
-                sourceCommandType: ctx.command.type,
-                timestamp: ctx.timestamp,
-            },
-            {
-                type: MAGE_WARS_EVENTS.SPELL_HEALING_ROLLED,
-                payload: {
-                    playerId: ctx.ownerId,
-                    spellCardId: ctx.ability.meta.sourceSpellCardId,
-                    sourceAbilityId: ctx.ability.id,
-                    targetObjectId: targetObject.id,
-                    targetZoneId: targetObject.zoneId,
-                    diceResults,
-                    healing,
-                    actualHealing,
-                },
-                sourceCommandType: ctx.command.type,
-                timestamp: ctx.timestamp,
-            },
-            ...(sourceConsumeAvailable ? [sourceConsumeAvailable] : []),
-        ],
-    };
-}
-
-function executeBinsaraHand(ctx: MageWarsObjectAbilityContext): AbilityResult<MageWarsEvent> {
+function executeSupportAbility(ctx: MageWarsObjectAbilityContext): AbilityResult<MageWarsEvent> {
     const source = getArenaObject(ctx.state.core, ctx.command.payload.objectId);
-    const targetObject = ctx.command.payload.targetObjectId
-        ? getArenaObject(ctx.state.core, ctx.command.payload.targetObjectId)
-        : undefined;
-    if (
-        !source
-        || source.kind !== 'conjuration'
-        || source.sourceSpellCardId !== ctx.ability.meta.sourceSpellCardId
-        || source.anchoredToZoneId === undefined
-        || !targetObject
-        || !isMageWarsLivingArenaObject(targetObject)
-    ) {
-        return { events: [] };
-    }
-    const distance = getMageWarsZoneDistance(ctx.state.core, source.zoneId, targetObject.zoneId);
-    if (distance === undefined || distance > 1) return { events: [] };
-
-    const abilityEvent: MageWarsEvent = {
+    const target = livingTarget(ctx.state.core, ctx.command.payload);
+    if (!source || source.sourceSpellCardId !== ctx.ability.meta.sourceSpellCardId || !target) return { events: [] };
+    const hand = source.sourceSpellCardId === 2219;
+    const mode = hand ? ctx.command.payload.mode : undefined;
+    const ref = 'kind' in target ? { targetObjectId: target.id } : { targetPlayerId: target.id };
+    const meta = { sourceCommandType: ctx.command.type, timestamp: ctx.timestamp };
+    const round = ctx.state.core.turnNumber;
+    const events: MageWarsEvent[] = [{
         type: MAGE_WARS_EVENTS.ARENA_OBJECT_ABILITY_RESOLVED,
         payload: {
-            ownerId: ctx.ownerId,
-            objectId: source.id,
-            abilityId: ctx.ability.id,
-            abilityName: ctx.ability.name,
-            manaCost: 0,
-            targetObjectId: targetObject.id,
-            mode: ctx.command.payload.mode,
-            actionCost: 'none',
-            roundNumber: ctx.state.core.turnNumber,
+            ownerId: ctx.ownerId, objectId: source.id, abilityId: ctx.ability.id, abilityName: ctx.ability.name,
+            manaCost: 0, ...ref, actionCost: ctx.ability.meta.actionCost,
+            ...(hand ? { mode, roundNumber: round } : { grants: [] }),
         },
-        sourceCommandType: ctx.command.type,
-        timestamp: ctx.timestamp,
-    };
-
-    if (ctx.command.payload.mode === 'armor-bonus') {
-        return {
-            events: [
-                abilityEvent,
-                {
-                    type: MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_GAINED,
-                    payload: {
-                        ownerId: targetObject.ownerId,
-                        objectId: targetObject.id,
-                        sourceAbilityId: ctx.ability.id,
-                        spellCardId: source.sourceSpellCardId,
-                        armorModifier: 1,
-                        armorModifierUntilRoundNumber: ctx.state.core.turnNumber,
-                    },
-                    sourceCommandType: ctx.command.type,
-                    timestamp: ctx.timestamp,
-                },
-            ],
-        };
+        ...meta,
+    }];
+    if (mode === 'armor-bonus' || mode === 'melee-bonus') {
+        events.push({
+            type: MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_GAINED,
+            payload: {
+                ...('kind' in target ? { ownerId: target.ownerId, objectId: target.id } : { ownerId: target.id, targetPlayerId: target.id }),
+                sourceAbilityId: ctx.ability.id, spellCardId: source.sourceSpellCardId,
+                ...(mode === 'armor-bonus'
+                    ? { armorModifier: 1, armorModifierUntilRoundNumber: round }
+                    : { meleeDiceModifier: 1, meleeDiceModifierUntilRoundNumber: round }),
+            }, ...meta,
+        });
+        return { events };
     }
 
-    const healing = 1;
-    return {
-        events: [
-            abilityEvent,
-            {
-                type: MAGE_WARS_EVENTS.SPELL_HEALING_ROLLED,
-                payload: {
-                    playerId: ctx.ownerId,
-                    spellCardId: source.sourceSpellCardId,
-                    sourceAbilityId: ctx.ability.id,
-                    targetObjectId: targetObject.id,
-                    targetZoneId: targetObject.zoneId,
-                    diceResults: [1],
-                    healing,
-                    actualHealing: Math.min(targetObject.damage, healing),
-                },
-                sourceCommandType: ctx.command.type,
-                timestamp: ctx.timestamp,
-            },
-        ],
-    };
+    const sacrifice = source.sourceSpellCardId === 2907;
+    const diceResults = hand ? [1] : rollD3(ctx.random, sacrifice ? 6 : 1);
+    const healing = diceResults.reduce((sum, result) => sum + result, 0);
+    events.push({
+        type: MAGE_WARS_EVENTS.SPELL_HEALING_ROLLED,
+        payload: {
+            playerId: ctx.ownerId, spellCardId: source.sourceSpellCardId, sourceAbilityId: ctx.ability.id, ...ref,
+            targetZoneId: 'kind' in target ? target.zoneId : target.mageZoneId, diceResults, healing,
+            actualHealing: actualMageWarsHealing(ctx.state.core, target, healing),
+        }, ...meta,
+    });
+    if (sacrifice) {
+        const consume = createMageWarsArenaObjectSourceConsumeAvailableEvent(
+            ctx.state.core, source.id, ctx.command.type, ctx.timestamp, ctx.ability.id);
+        if (consume) events.push(consume);
+    }
+    return { events };
 }
 
 mageWarsObjectAbilityExecutorRegistry.register(
@@ -1199,7 +1106,17 @@ mageWarsObjectAbilityExecutorRegistry.register(
 );
 mageWarsObjectAbilityExecutorRegistry.register(
     MAGE_WARS_OBJECT_ABILITY_IDS.BLUE_GREMLIN_SWIFT_TELEPORT,
-    executeBlueGremlinSwiftTeleport,
+    executeActivationOrInspection,
+    { tag: 'arena-object-ability' },
+);
+mageWarsObjectAbilityExecutorRegistry.register(
+    MAGE_WARS_OBJECT_ABILITY_IDS.VAMPIRESS_FLIGHT,
+    executeActivationOrInspection,
+    { tag: 'arena-object-ability' },
+);
+mageWarsObjectAbilityExecutorRegistry.register(
+    MAGE_WARS_OBJECT_ABILITY_IDS.RAVEN_EYE,
+    executeActivationOrInspection,
     { tag: 'arena-object-ability' },
 );
 mageWarsObjectAbilityExecutorRegistry.register(
@@ -1209,17 +1126,31 @@ mageWarsObjectAbilityExecutorRegistry.register(
 );
 mageWarsObjectAbilityExecutorRegistry.register(
     MAGE_WARS_OBJECT_ABILITY_IDS.ASYRAN_CLERIC_HEALING_LIGHT,
-    executeAsyranClericHealingLight,
+    executeSupportAbility,
     { tag: 'arena-object-ability' },
 );
 mageWarsObjectAbilityExecutorRegistry.register(
     MAGE_WARS_OBJECT_ABILITY_IDS.GREY_ANGEL_REDEMPTION_SACRIFICE,
-    executeGreyAngelRedemptionSacrifice,
+    executeSupportAbility,
     { tag: 'arena-object-ability' },
 );
 mageWarsObjectAbilityExecutorRegistry.register(
     MAGE_WARS_OBJECT_ABILITY_IDS.BINSARA_HAND,
-    executeBinsaraHand,
+    executeSupportAbility,
+    { tag: 'arena-object-ability' },
+);
+mageWarsObjectAbilityExecutorRegistry.register(
+    MAGE_WARS_OBJECT_ABILITY_IDS.GUARDIAN_CROWN,
+    ctx => ({ events: [{
+        type: MAGE_WARS_EVENTS.ARENA_OBJECT_ABILITY_RESOLVED,
+        payload: {
+            ownerId: ctx.ownerId, objectId: ctx.command.payload.objectId, abilityId: ctx.ability.id,
+            abilityName: ctx.ability.name, manaCost: ctx.command.payload.manaCost, targetObjectId: ctx.command.payload.targetObjectId,
+            actionTrack: resolveMageWarsObjectAbilityActionTrack(ctx.phase,'quick'), actionCost: 'normal',
+            roundNumber: ctx.state.core.turnNumber,
+        },
+        sourceCommandType: ctx.command.type, timestamp: ctx.timestamp,
+    }] }),
     { tag: 'arena-object-ability' },
 );
 mageWarsObjectAbilityExecutorRegistry.register(

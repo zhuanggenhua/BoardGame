@@ -3,7 +3,7 @@ import { MANOR_SFX } from '../audio.config';
 vi.mock('../../../lib/audio/useGameAudio', () => ({ playSound: vi.fn() }));
 /* @vitest-environment happy-dom */
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EndgameScreen } from '../endgameScreen';
 import { playFirstScenarioToSurvivorVictory, playMummyScenarioToTraitorVictory } from '../testing/firstScenarioTestUtils';
@@ -41,6 +41,30 @@ function renderScreen(options?: {
 }
 
 describe('山屋惊魂终局操作', () => {
+    it('结局播放不展示时间轴，点按唤出操作，暂停和片尾保留操作', () => {
+        vi.useFakeTimers();
+        try {
+            const { container } = render(<EndgameScreen core={playMummyScenarioToTraitorVictory()} viewerPlayerId="0" effectiveLocale="zh-CN" />);
+            const video = container.querySelector('video') ?? document.querySelector('video')!;
+            const stage = video.closest<HTMLElement>('.crypt-film')!;
+            fireEvent.play(video);
+            expect(stage.querySelector('input[type=range]')).toBeNull();
+            expect(stage.dataset.controls).toBe('hidden');
+            fireEvent.pointerDown(stage);
+            expect(stage.dataset.controls).toBe('shown');
+            act(() => { vi.advanceTimersByTime(2000); });
+            expect(stage.dataset.controls).toBe('hidden');
+            fireEvent.pause(video);
+            expect(stage.dataset.controls).toBe('shown');
+            fireEvent.play(video);
+            Object.defineProperty(video, 'ended', { value: true, configurable: true });
+            fireEvent.ended(video);
+            expect(stage.dataset.controls).toBe('shown');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it.each(['0', '1', '2'])('只在战报出现时按玩家 %s 的阵营播放一次胜负音', viewer => {
         const core = playFirstScenarioToSurvivorVictory();
         vi.mocked(playSound).mockClear();

@@ -318,11 +318,11 @@ describe('七大恨房间 setup 解析', () => {
             expectRegion(name, 'mongol', 1, 2);
         }
         for (const name of ['巴林部', '内喀尔喀部', '奈曼部', '敖汉部']) {
-            expectRegion(name, 'mongol', 1, 1);
+            expectRegion(name, name === '巴林部' ? 'mongol' : 'neutral', 1, 1);
         }
 
-        expectRegion('蓟镇', 'ming', 4, 4);
-        expectRegion('顺天', 'ming', 0, 1);
+        expectRegion('蓟镇', 'ming', 4, 5);
+        expectRegion('顺天', 'ming', 4, 5);
         for (const name of ['东江', '宣府', '大同', '登莱', '延绥']) {
             expectRegion(name, 'ming', 2, 2);
         }
@@ -362,15 +362,15 @@ describe('七大恨房间 setup 解析', () => {
         expectRegion('科尔沁部', 'jin', 2, 1);
         expectRegion('咸兴', 'jin', 1, 0);
         for (const name of ['敖汉部', '奈曼部', '内喀尔喀部']) {
-            const region = expectRegion(name, 'jin', 1, 1);
+            const region = expectRegion(name, 'neutral', 1, 1);
             expect(region.specialTroops).toEqual([
-                expect.objectContaining({ faction: 'mongol', troopKind: 'cavalry', count: 1, level: 1 }),
+                expect.objectContaining({ faction: 'jin', originalFaction: 'mongol', troopKind: 'cavalry', count: 1, level: 1 }),
             ]);
         }
 
-        expectRegion('顺天', 'ming', 0, 1);
+        expectRegion('顺天', 'ming', 3, 5);
         for (const name of ['蓟镇', '山东']) {
-            const region = expectRegion(name, 'ming', 3, name === '山东' ? 5 : 4);
+            const region = expectRegion(name, 'ming', 3, 5);
             expect(region.specialTroops).toEqual(expect.arrayContaining([
                 expect.objectContaining({ faction: 'ming', count: 2, level: 3 }),
                 expect.objectContaining({ faction: 'ming', troopKind: 'artillery', count: 1, level: 2 }),
@@ -392,14 +392,14 @@ describe('七大恨房间 setup 解析', () => {
         for (const name of ['平壤', '汉城']) {
             expectRegion(name, 'ming', 1, 0);
         }
-        expectRegion('喀喇沁部', 'ming', 1, 1);
-        expectRegion('鄂尔多斯部', 'ming', 1, 3);
+        expectRegion('喀喇沁部', 'neutral', 1, 1);
+        expectRegion('鄂尔多斯部', 'neutral', 1, 3);
 
         for (const name of ['扎鲁特部', '巴林部', '克什克腾部']) {
             expectRegion(name, 'neutral', 0, 1);
         }
-        expectRegion('察哈尔', 'neutral', 0, 0);
-        expectRegion('外喀尔喀部', 'neutral', 0, 0);
+        expectRegion('察哈尔', 'neutral', 0, 2);
+        expectRegion('外喀尔喀部', 'neutral', 0, 2);
         expectRegion('土默特部', 'neutral', 0, 2);
     });
 
@@ -456,7 +456,7 @@ describe('七大恨房间 setup 解析', () => {
     });
 
     it('TTS 普通手牌牌堆顺序只引用已确认的 atlas05 普通手牌身份', () => {
-        const confirmedAtlasIndices = new Set(
+        const confirmedAtlasIndices = new Set<number>(
             QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES.map((identity) => identity.atlasIndex),
         );
         const fullTtsSequence = [

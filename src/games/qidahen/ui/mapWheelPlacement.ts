@@ -1,9 +1,11 @@
+import { QIDAHEN_OPTION_B_GEOMETRY } from './hudOptionBLayout';
+
 /** 原图印刷轮盘的中心与外缘（地图原始像素坐标，仅用于底图地形补丁遮盖）。 */
 export const QIDAHEN_PRINTED_WHEEL = { x: 242, y: 214, radius: 140 } as const;
 
 export function getQidahenHudWheelPlacement() {
     // 纯圆轮盘停靠在顶栏正下方左翼，保证扇区文字清楚可读的同时留出中左舆图。
-    return { left: 16, top: 78, size: 312 } as const;
+    return QIDAHEN_OPTION_B_GEOMETRY.wheel;
 }
 
 export function getQidahenMapWheelPlacement(options: {

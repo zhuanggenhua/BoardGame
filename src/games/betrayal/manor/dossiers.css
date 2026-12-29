@@ -79,21 +79,86 @@
 .dossier-face[aria-pressed=true] .dossier-name{
   background:linear-gradient(90deg,transparent,#704625 17%,#774a29 83%,transparent);color:#fff1c8;
 }
-[data-testid=betrayal-character-player-footer]{
-  grid-template-columns:60% 40%!important;background:#080f19ed;border-color:#a3865259;
+.manor-party{
+  display:grid;flex:none;align-items:center;position:relative;
+  grid-template-columns:minmax(0,1fr) 7% 18% 15%;gap:1cqw;
+  padding:clamp(8px,1.65cqh,24px) 3cqw;
+  background:linear-gradient(105deg,#102326eb,#09131bef 54%,#111b20fa);
+  border-top:1px solid #bda57870;box-shadow:0 -10px 30px #03091266;
+  font-size:clamp(14px,1.22cqw,22px);color:var(--ivory);
 }
-[data-testid=betrayal-character-player-footer]>div:last-child{grid-template-columns:22% 40% 38%!important}
-[data-testid=betrayal-character-player-footer] button{min-height:0;height:auto}
-[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-confirm]{
-  font-size:clamp(16px,1.48cqw,23px);letter-spacing:.085em;line-height:1.3;text-wrap:balance;
+.party-seats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.55cqw;margin:0;padding:0}
+.party-seats li,.manor-party button,.party-state,.party-face{display:flex;align-items:center;min-width:0}
+.party-seats li{gap:.85cqw}
+.party-face{
+  display:grid;place-items:center;position:relative;flex:none;
+  width:clamp(38px,min(4.25cqw,7.5cqh),74px);aspect-ratio:1;
+  background:#0a1219;border-radius:50%;color:#847f71;outline:1px solid #baac9059;
 }
-[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-scenario-button]{padding-inline:5px}
-[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-scenario-button]>span{line-height:1.35}
-[data-testid=betrayal-character-player-footer]>div:first-child>div:first-child>div:last-child{color:#e6c385}
-[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-confirm]:enabled{
-  background:linear-gradient(115deg,#f6d9a5,#c69859);color:#251907;
+.party-face img{clip-path:circle(20% at 50% 49%)}
+.party-face small{
+  position:absolute;bottom:-.45em;left:50%;transform:translateX(-50%);background:#101c24;
+  border-bottom:1px solid #b28d58;color:#f7deaa;padding:0 .44em;
+  font:600 clamp(11px,.84cqw,15px)/1.35 Georgia,serif;
 }
-[data-testid=betrayal-character-player-footer] [data-testid=betrayal-character-confirm]:enabled:hover{filter:brightness(1.12)}
+.party-seats [data-self=true] .party-face{outline:2px solid #e1b777;box-shadow:0 0 15px #dfa65944}
+.party-player,.party-story span{min-width:0;display:grid;gap:.22em;line-height:1.3}
+.party-player strong,.party-enter small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.party-state,.manor-party button small{font-size:clamp(12px,.98cqw,17px);color:#cabda6;line-height:1.35}
+.party-state{gap:.23em;white-space:nowrap}
+.party-seats[data-large=true]{gap:.25cqw;font-size:clamp(13px,1.03cqw,19px)}
+.party-seats[data-large=true] li{gap:.45cqw}
+.party-seats[data-large=true] .party-face{width:2.9cqw}
+.party-seats[data-large=true] .party-state{font-size:clamp(12px,.92cqw,16px)}
+.party-state svg{height:1.05em;width:1.05em;stroke-width:3}
+[data-ready=true] .party-state{color:#9ddbbf}
+[data-self=true][data-ready=false] .party-state{color:#edc181}
+.manor-party button{
+  min-height:clamp(50px,8.4cqh,94px);justify-content:center;gap:.5em;color:#e7c892;
+  transition:color .18s,background-color .18s,filter .18s,transform .14s;
+}
+.manor-party button:enabled:hover{color:#ffebbb;background-color:#ecc07c10}
+.manor-party button:enabled:active{transform:scale(.975)}
+.manor-party button:focus-visible{outline:2px solid #f0cf94;outline-offset:3px}
+.party-story{position:relative;text-align:left}
+.party-story:before{content:"";position:absolute;left:0;height:76%;width:1px;background:linear-gradient(transparent,#c3a76999,transparent)}
+.party-story strong{color:#ffe7b9;font-size:1.12em;letter-spacing:.06em}
+.party-story svg:last-child{width:1em}
+.manor-party .party-enter{
+  flex-direction:column;gap:.1em;letter-spacing:.1em;font-weight:600;font-size:1.16em;
+  background:linear-gradient(110deg,#1d4743,#123030);color:#ffdf9f;
+  border-block:1px solid #cfaf71;box-shadow:inset 0 0 16px #06151980;
+  clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,8px 100%,0 50%);
+}
+.party-enter small{font-weight:400;letter-spacing:.04em}
+.party-enter:enabled:hover{filter:brightness(1.3)}
+.party-enter:disabled{filter:grayscale(.75);opacity:.7}
+.manor-party .party-enter:focus-visible{outline-offset:-5px}
+@media(prefers-reduced-motion:no-preference){
+  .party-state{animation:party-arrive .26s ease-out}
+  .party-random:hover svg{transform:rotate(-15deg)}
+  .party-random svg{transition:transform .2s}
+}
+@keyframes party-arrive{from{opacity:0;transform:translateY(3px)}}
+@container(max-width:1250px){
+  .party-seats[data-large=true]{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;row-gap:8px}
+  .party-seats[data-large=true] .party-face{width:32px}
+  .party-seats[data-large=true] .party-player{gap:0}
+}
+@container(max-width:1000px){
+  .manor-party{padding:7px 1.6cqw;grid-template-columns:minmax(0,1fr) 7% 18% 16%}
+  .manor-party .party-random{flex-direction:column;gap:0}
+  .party-story svg:first-child{display:none}
+  .party-seats li{gap:6px}
+  .party-player{gap:0}
+  .party-face{width:34px}
+}
+@container(max-width:700px){
+  .manor-party{grid-template-columns:18% 1fr 36%;gap:5px}
+  .party-seats{grid-column:1/-1;padding:3px 0 6px}
+  .manor-party .party-random{flex-direction:row}
+  .manor-party button{min-height:40px}
+}
 [data-testid=betrayal-scenario-select-dialog]{
   background:#02060bcd;font-family:"Songti SC",SimSun,Georgia,serif;
 }

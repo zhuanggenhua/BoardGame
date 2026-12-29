@@ -1958,6 +1958,11 @@ describe('Betrayal Board foundation', () => {
         });
 
         expect(screen.getByTestId('betrayal-character-select-screen')).toBeInTheDocument();
+        const roster = within(screen.getByTestId('betrayal-character-player-footer'));
+        expect(roster.getAllByRole('listitem')).toHaveLength(3);
+        expect(roster.getByText('P1')).toBeInTheDocument();
+        expect(roster.getAllByText('空位')).toHaveLength(2);
+        expect(roster.queryByText('0/3')).toBeNull();
         expect(screen.getByText('选择探索者')).toBeInTheDocument();
         expect(screen.getByTestId('betrayal-character-confirm')).toHaveTextContent('确认');
         expect(screen.getByTestId('betrayal-character-detail-scroll')).toHaveClass(

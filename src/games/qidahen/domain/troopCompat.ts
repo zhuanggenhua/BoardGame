@@ -263,20 +263,14 @@ export const upgradeCompatPieceToLevel = (
     level: targetLevel,
 });
 
-const getQidahenPieceRotationDegForLevel = (level: number): number => {
-    switch (Math.max(1, Math.min(4, Math.floor(level)))) {
-        case 1:
-            return 90;
-        case 2:
-            return 0;
-        case 3:
-            return 270;
-        case 4:
-            return 180;
-        default:
-            return 0;
-    }
-};
+const pieceAngles = [90, 0, 270, 180] as const;
+export const getQidahenPieceRotationDegForLevel = (level: number): number =>
+    pieceAngles[Math.max(1, Math.min(4, Math.floor(level))) - 1] ?? 0;
+
+export function getQidahenPrintedLevel(angle?: number) {
+    const index = pieceAngles.findIndex(value => value === angle);
+    return index < 0 ? undefined : index + 1;
+}
 
 const expandSpecialTroopStacksToPieces = (
     regionId: string,
@@ -340,13 +334,16 @@ export const cloneRuntimeRegionAsPieceSnapshot = (
 const assignPieceIdsToStacks = (
     stacks: QidahenSpecialTroopStack[],
     nextPieceSerial: number,
+    assigned: Set<string>,
 ): { stacks: QidahenSpecialTroopStack[]; nextPieceSerial: number } => {
     let serial = nextPieceSerial;
     const normalizedStacks = stacks.map((rawStack) => {
         const stack = normalizeSpecialTroopStack(rawStack);
         const pieceIds = normalizeStackPieceIds(stack.pieceIds, stack.count);
-        const nextPieceIds = [...pieceIds];
+        const nextPieceIds = pieceIds.filter(id => !assigned.has(id));
+        for (const id of nextPieceIds) assigned.add(id);
         while (nextPieceIds.length < stack.count) {
+            assigned.add(`qidahen-piece-${serial}`);
             nextPieceIds.push(`qidahen-piece-${serial}`);
             serial += 1;
         }
@@ -364,17 +361,18 @@ const assignPieceIdsToStacks = (
 const syncRegionPieceIds = (
     region: QidahenCore['regions'][number],
     nextPieceSerial: number,
+    assigned: Set<string>,
 ): { region: QidahenCore['regions'][number]; nextPieceSerial: number } => {
-    const field = assignPieceIdsToStacks(region.specialTroops, nextPieceSerial);
+    const field = assignPieceIdsToStacks(region.specialTroops, nextPieceSerial, assigned);
     let serial = field.nextPieceSerial;
     const city = region.cityState
-        ? assignPieceIdsToStacks(region.cityState.specialTroops, serial)
+        ? assignPieceIdsToStacks(region.cityState.specialTroops, serial, assigned)
         : null;
     if (city) {
         serial = city.nextPieceSerial;
     }
     const siege = region.siegeState
-        ? assignPieceIdsToStacks(region.siegeState.attackerSpecialTroops, serial)
+        ? assignPieceIdsToStacks(region.siegeState.attackerSpecialTroops, serial, assigned)
         : null;
     if (siege) {
         serial = siege.nextPieceSerial;
@@ -405,11 +403,22 @@ export const syncRegionsPieceIds = (
     nextPieceSerial: number,
 ): { regions: QidahenCore['regions']; nextPieceSerial: number } => {
     let serial = nextPieceSerial;
+    // 同名征兵栈可能在多地生成同一兼容编号。野外、城内、围城必须共用编号空间。
+    const assigned = new Set<string>();
+    for (const region of regions) {
+        if (region.isLogicalRegion) continue;
+        for (const stacks of [region.specialTroops, region.cityState?.specialTroops, region.siegeState?.attackerSpecialTroops]) {
+            for (const stack of stacks ?? []) for (const id of stack.pieceIds ?? []) {
+                const match = /^qidahen-piece-(\d+)$/.exec(id);
+                if (match) serial = Math.max(serial, Number(match[1]) + 1);
+            }
+        }
+    }
     const syncedRegions = regions.map((region) => {
         if (region.isLogicalRegion) {
             return region;
         }
-        const synced = syncRegionPieceIds(region, serial);
+        const synced = syncRegionPieceIds(region, serial, assigned);
         serial = synced.nextPieceSerial;
         return synced.region;
     });

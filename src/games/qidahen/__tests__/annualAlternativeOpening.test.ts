@@ -34,7 +34,7 @@ describe('年度教程开局的合法替代路线', () => {
         const send = (type: string, payload: unknown = {}, playerId = '0', authoredAi = false) => {
             const command = { type, payload, playerId, timestamp: 100, ...(authoredAi ? { skipValidation: true } : {}) } as QidahenCommand;
             if (authoredAi) expect(QidahenDomain.validate(state, command).valid, `${state.sys.tutorial.step?.id} AI`).toBe(true);
-            const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
+            const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
             expect(result.success, JSON.stringify({ step: state.sys.tutorial.step?.id, type, payload, error: result.error })).toBe(true);
             state = result.state;
         };
@@ -96,7 +96,7 @@ describe('年度教程开局的合法替代路线', () => {
                 if (step.id === 'diplomacy-cycle') {
                     if (frameBefore === 'menu') targets = [!diplomacyDone ? 'diplomacy' : !hireDone ? 'hire' : 'finish-slot'];
                     else if (frameBefore === 'diplomacy-targets') { targets = [diplomacyDone ? 'finish-diplomacy' : 'city-region-2']; diplomacyDone = true; }
-                    else if (frameBefore === 'hire-payment') targets = [data.options.find(option => !option.disabled)!.id];
+                    else if (frameBefore === 'hire-payment') targets = [data.options.find(option => !('disabled' in option && option.disabled))!.id];
                     else if (frameBefore === 'hire-target') { targets = ['city-region-1']; hireDone = true; }
                     else if (frameBefore === 'finish-hand') targets = ['skip-hand'];
                     else throw new Error(`Unexpected diplomacy phase: ${frameBefore}`);
@@ -105,14 +105,14 @@ describe('年度教程开局的合法替代路线', () => {
                     const preferred: Record<string, string> = {
                         'city-region-1': 'ming-post-sarhu-1619-datong-regular-infantry-lv1__compat__1',
                     };
-                    const valid = data.options.filter(option => !option.disabled).map(option => option.id);
+                    const valid = data.options.filter(option => !('disabled' in option && option.disabled)).map(option => option.id);
                     const cards = valid.filter(id => state.core.handCards.some(card => card.id === id));
                     const pieces = valid.filter(id => !cards.includes(id) && id !== 'ming-post-sarhu-1619-liaobei-regular-artillery-lv1__compat__1' && id !== 'ming-post-sarhu-1619-liaobei-cavalry-cavalry-lv1__compat__1' && !id.startsWith('ming-farm-'));
                     const wanted = preferred[frame.upkeepTasks[frame.upkeepIndex].regionId];
                     targets = frame.upkeepTasks[frame.upkeepIndex].reason === 'korea' ? [cards[0]]
                         : wanted && valid.includes(wanted) ? [wanted] : cards.length && (!pieces.length) ? [cards[0]] : [pieces[0]];
                     expect(targets[0], '合法耗损候选').toBeDefined();
-                } else if (step.id === 'season-chronology-payment') targets = [data.options.find(option => !option.disabled)!.id];
+                } else if (step.id === 'season-chronology-payment') targets = [data.options.find(option => !('disabled' in option && option.disabled))!.id];
                 const response = createRespondToPromptCommand(state, { playerId: prompt.playerId, ...(data.multi ? { optionIds: targets } : { optionId: targets[0] }) });
                 send(response.type, response.payload, response.playerId);
             } else {

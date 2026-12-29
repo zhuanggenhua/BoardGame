@@ -69,7 +69,7 @@ export type MageWarsSpellActionSpeed = 'quick' | 'standard';
 export type MageWarsMageAbilityActionSpeed = 'quick' | 'standard';
 export type MageWarsMageAbilityStatusTokenScope = 'single-status-type' | 'multiple-status-types';
 export type MageWarsStatusTokenRemovalCostRule = 'fixed' | 'target-creature-level' | 'none';
-export type MageWarsConfigSpellSemanticsAbilityKind = 'visible-object-enchantment' | 'visible-area-enchantment' | 'visible-area-conjuration' | 'hidden-response-enchantment' | 'hidden-enchantment';
+export type MageWarsConfigSpellSemanticsAbilityKind = 'visible-object-enchantment' | 'visible-area-enchantment' | 'visible-area-conjuration' | 'creature-aura' | 'hidden-response-enchantment' | 'hidden-enchantment';
 export type MageWarsConfigSpellResponseKind = 'quick-spell-counter' | 'target-spell-counter' | 'target-spell-redirect' | 'attack-reversal';
 export type MageWarsConfigSpellContinuousModifierStat = 'life' | 'armor' | 'meleeDice' | 'rangedDice' | 'attackDice';
 export type MageWarsConfigSpellModifierOperation = 'add';
@@ -134,6 +134,8 @@ export interface MageWarsConfigAttackProfile {
     strikeCount: number;
     damageTypes: MageWarsConfigDamageType[];
     statusEffects?: MageWarsConfigAttackStatusEffect[];
+    sweeping?: boolean;
+    tauntMinEffectDie?: number;
     manaDrain?: number;
 }
 
@@ -141,6 +143,7 @@ export interface MageWarsConfigDefenseProfile {
     id: string;
     minRoll: number;
     usesPerRound: number | null;
+    rangeKind?: MageWarsConfigCombatRangeKind;
     ignoresStatus?: boolean;
     resolution?: MageWarsConfigDefenseResolution;
     consumesSource?: boolean;
@@ -194,6 +197,7 @@ export interface MageWarsConfigEquipmentSpellCostReduction {
     amount: number;
     oncePerRound: boolean;
     spellType?: string;
+    allowedSpellTypes?: string[];
     typeLineIncludes?: string[];
     schoolLineIncludes?: string[];
     revealOnlyForEnchantments?: boolean;
@@ -293,6 +297,7 @@ export interface MageWarsConfigSpellCard {
     spellActionSpeed?: MageWarsSpellActionSpeed;
     typeLine?: string;
     schoolLine?: string;
+    schoolLevels?: Readonly<Record<string, number>>;
     level?: number;
     range?: string;
     targetRule?: string;
@@ -794,6 +799,7 @@ function readOptionalEquipmentTraits(
         throw new Error(`missing Mage Wars equipment spell cost reduction round flag at ${context}.spellCostReduction.oncePerRound`);
     }
     const spellType = readOptionalString(reductionData.spellType);
+    const allowedSpellTypes = readOptionalStringArray(reductionData.allowedSpellTypes, `${context}.spellCostReduction.allowedSpellTypes`);
     const typeLineIncludes = readOptionalStringArray(
         reductionData.typeLineIncludes,
         `${context}.spellCostReduction.typeLineIncludes`,
@@ -821,6 +827,7 @@ function readOptionalEquipmentTraits(
             ),
             oncePerRound,
             ...(spellType === undefined ? {} : { spellType }),
+            ...(allowedSpellTypes ? { allowedSpellTypes } : {}),
             ...(typeLineIncludes === undefined ? {} : { typeLineIncludes }),
             ...(schoolLineIncludes === undefined ? {} : { schoolLineIncludes }),
             ...(revealOnlyForEnchantments === undefined ? {} : { revealOnlyForEnchantments }),
@@ -881,6 +888,10 @@ function readOptionalCombatProfiles(
                 attack.statusEffects,
                 `${entryContext}.statusEffects`,
             ),
+            ...(attack.sweeping === true ? { sweeping: true } : {}),
+            ...(attack.tauntMinEffectDie === undefined ? {} : {
+                tauntMinEffectDie: assertPositiveInteger(attack.tauntMinEffectDie, `${entryContext}.tauntMinEffectDie`),
+            }),
             manaDrain: attack.manaDrain === undefined
                 ? undefined
                 : assertNonNegativeInteger(attack.manaDrain, `${entryContext}.manaDrain`),
@@ -902,6 +913,7 @@ function readOptionalCombatProfiles(
             defense.resolution,
             `${entryContext}.resolution`,
         );
+        const rangeKind = defense.rangeKind === undefined ? undefined : readCombatRangeKind(defense.rangeKind, `${entryContext}.rangeKind`);
         const consumesSource = readOptionalBoolean(
             defense.consumesSource,
             `${entryContext}.consumesSource`,
@@ -914,6 +926,7 @@ function readOptionalCombatProfiles(
             minRoll: assertPositiveInteger(defense.minRoll, `${entryContext}.minRoll`),
             usesPerRound: defense.usesPerRound === null ? null : assertPositiveInteger(defense.usesPerRound, `${entryContext}.usesPerRound`),
             ...(ignoresStatus === undefined ? {} : { ignoresStatus }),
+            ...(rangeKind === undefined ? {} : { rangeKind }),
             ...(resolution === undefined ? {} : { resolution }),
             ...(consumesSource === undefined ? {} : { consumesSource }),
         };
@@ -930,6 +943,7 @@ function readSpellSemanticsAbilityKind(
         value === 'visible-object-enchantment'
         || value === 'visible-area-enchantment'
         || value === 'visible-area-conjuration'
+        || value === 'creature-aura'
         || value === 'hidden-response-enchantment'
         || value === 'hidden-enchantment'
     ) return value;
@@ -1298,6 +1312,14 @@ function buildSpellCardFromObject(object: GameConfigObject): MageWarsConfigSpell
         throw new Error(`missing Mage Wars spell type at ${object.id}.data.spellType`);
     }
 
+    const schoolLevels = data.schoolLevels === undefined ? undefined : Object.fromEntries(
+        Object.entries(assertRecord(data.schoolLevels, `${object.id}.data.schoolLevels`))
+            .map(([school, value]) => [school, assertPositiveInteger(value, `${object.id}.data.schoolLevels.${school}`)] as const),
+    );
+    if (schoolLevels && (Object.values(schoolLevels).reduce((sum, n) => sum + n, 0) !== data.level
+        || Object.keys(schoolLevels).join('、') !== data.schoolLine)) {
+        throw new Error(`Mage Wars inconsistent school levels for ${object.id}`);
+    }
     const attackOrTraitLine = readOptionalString(data.attackOrTraitLine);
     const requiresCodeSupport = typeof data.requiresCodeSupport === 'boolean' ? data.requiresCodeSupport : undefined;
     const combatProfiles = readOptionalCombatProfiles(data.combatProfiles, `${object.id}.data.combatProfiles`);
@@ -1324,6 +1346,7 @@ function buildSpellCardFromObject(object: GameConfigObject): MageWarsConfigSpell
         spellActionSpeed: readOptionalSpellActionSpeed(data.spellActionSpeed, `${object.id}.data.spellActionSpeed`),
         typeLine: readOptionalString(data.typeLine),
         schoolLine: readOptionalString(data.schoolLine),
+        ...(schoolLevels ? { schoolLevels } : {}),
         level: readOptionalNumber(data.level, `${object.id}.data.level`),
         range: readOptionalString(data.range),
         targetRule: readOptionalString(data.targetRule),
@@ -1720,7 +1743,16 @@ export function hasPresetSpellbookCardInConfig(mageId: MageId, spellCardId: numb
     return hasStandardStartingSpellbookCardInConfig(mageId, spellCardId);
 }
 
+// 规则书第 36 页。负编号只用于法师固有法术，不进入卡牌目录、牌库或实体牌区。
+export const ARCANE_ZAP = -36;
+const arcaneZap: MageWarsConfigSpellCard = {
+    objectId:'mage-wizard-arcane-zap', spellCardId:ARCANE_ZAP, name:'奥法电击',
+    spellType:'攻击', spellActionSpeed:'quick', range:'0-1', targetRule:'生物或魔物',
+    attackOrTraitLine:'3颗攻击骰；以太', rawCost:'1', manaCost:1, requiresCodeSupport:false,
+};
+
 export function getMageWarsSpellCardFromConfig(spellCardId: number): MageWarsConfigSpellCard | undefined {
+    if (spellCardId === ARCANE_ZAP) return arcaneZap;
     const cached = cachedSpellCardsByCardId.get(spellCardId);
     if (cached) {
         return cached;

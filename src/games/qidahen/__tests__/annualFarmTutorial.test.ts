@@ -17,7 +17,7 @@ function opening() {
     let state: MatchState<QidahenCore> = { core: QidahenDomain.setup(players, random, buildQidahenTutorialSetupData('basic-opening')!.setupData),
         sys: createInitialSystemState(players, engineConfig.systems, 'annual-farm-pipeline') };
     const send = (type: string, payload: object, playerId = state.core.currentPlayer) => {
-        const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state,
+        const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state,
             { type, payload, playerId, timestamp: 100 } as never, random, players);
         expect(result.success, `${type}: ${JSON.stringify(result.error)}`).toBe(true);
         state = result.state;
@@ -38,7 +38,7 @@ function opening() {
         stepValidator: (match: MatchState<unknown>, item: TutorialStepSnapshot) => validateAnnualFarmTutorialStep(match as MatchState<QidahenCore>, item) ?? true,
         resolveStep: (match: MatchState<unknown>, item: TutorialStepSnapshot) => resolveAnnualFarmTutorialStep(match as MatchState<QidahenCore>, item) };
     send('SYS_TUTORIAL_START', { manifest }, '0');
-    return { get state() { return state; }, send, choose, options: () => getPromptOptions(state).filter(item => !item.disabled).map(item => item.id) };
+    return { get state() { return state; }, send, choose, options: () => getPromptOptions(state).filter(item => !('disabled' in item && item.disabled)).map(item => item.id) };
 }
 
 describe('首回合开垦军屯遵循正式局面', () => {

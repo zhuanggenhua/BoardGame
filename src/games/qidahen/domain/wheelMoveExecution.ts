@@ -33,13 +33,14 @@ export const resolveQidahenWheelMoveExecuted = (
     }
     let wheelDrawFactions = state.factions;
     let wheelDrawHandCards = state.handCards;
+    const oneCard = state.scenarioId === 'dingmao-rebellion-1627' && move.steps === 1;
     const drawFactionIds = move.id === 'move-2-one-opponent'
         ? [opponentFactionId!]
-        : move.id === 'move-3-all-opponents'
+        : move.id === 'move-3-all-opponents' || oneCard
             ? opponentFactionIds
             : [];
     for (const drawFactionId of drawFactionIds) {
-        const draw = dependencies.drawFromFactionPile(wheelDrawFactions, drawFactionId, 2);
+        const draw = dependencies.drawFromFactionPile(wheelDrawFactions, drawFactionId, oneCard ? 1 : 2);
         wheelDrawFactions = dependencies.addFactionHandCards(draw.factions, drawFactionId, draw.drawnCards);
         wheelDrawHandCards = appendDrawnHandCards(wheelDrawHandCards, draw.cards, drawFactionId);
     }
@@ -53,6 +54,7 @@ export const resolveQidahenWheelMoveExecuted = (
             move.id,
             opponentFactionId,
             opponentFactionId ? state.factions[opponentFactionId].name : undefined,
+            state.scenarioId,
         ),
         lastSeasonSummary: null,
         diplomacyProgress: null,

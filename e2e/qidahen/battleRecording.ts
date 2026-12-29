@@ -64,11 +64,13 @@ export async function beginBattleRecording(page: Page, directory: string, flow: 
             const overlay = document.querySelector('[data-testid="qidahen-battle-roll-overlay"]');
             const regions = [...(panel?.querySelectorAll('[data-testid^="qidahen-battle-side-"]') ?? [])];
             const roster = [...(panel?.querySelectorAll('[data-qidahen-arena-unit]') ?? [])];
-            const table = panel?.querySelector('[data-testid="qidahen-battle-table"][data-table-renderer="flat"]');
+            const table = panel?.querySelector('[data-testid="qidahen-battle-table"][data-table-renderer="miniatures"]');
             next.armyFaces = roster.flatMap(node => {
-                const image = node.querySelector('img');
+                const image = document.querySelector<HTMLCanvasElement>('[data-testid="qidahen-campaign-relief"]');
+                const liveIds: string[]=JSON.parse(image?.dataset.combatants ?? '[]');
                 return (node.getAttribute('data-piece-ids') ?? '').split(' ').filter(Boolean).map(id => ({
-                    id, face: 'front', imageReady: Boolean(image?.complete && image.naturalWidth > 0 && image.checkVisibility()), hiddenBack: false,
+                    id, face: 'front', imageReady: Boolean(image?.dataset.rendered === 'true' && image.width > 0 && image.checkVisibility()
+                        && liveIds.includes(id) && node.getAttribute('data-rendered') === 'true'), hiddenBack: node.getAttribute('data-figure')==='standard',
                 }));
             });
             const diceAreas = Array.from(panel?.querySelectorAll('canvas[data-testid^="qidahen-battle-dice-canvas-"]') ?? []).filter(canvas => canvas.checkVisibility()).map(toRect);
@@ -78,7 +80,7 @@ export async function beginBattleRecording(page: Page, directory: string, flow: 
         };
         const observer = new MutationObserver(sample);
         observer.observe(document.body, { childList: true, subtree: true, attributes: true,
-            attributeFilter: ['data-battle-roll-phase', 'data-battle-roll-state', 'data-dice-settled', 'data-dice-engine-ready', 'data-dice-engine-failure'] });
+            attributeFilter: ['data-battle-roll-phase', 'data-battle-roll-state', 'data-dice-settled', 'data-dice-engine-ready', 'data-dice-engine-failure', 'data-rendered'] });
         document.addEventListener('load', sample, true);
         sample();
         (window as unknown as { __annualBattleObservation: { states: State[]; disconnect: () => void } }).__annualBattleObservation = {
@@ -257,7 +259,7 @@ export async function beginBattleRecording(page: Page, directory: string, flow: 
                     const visibleArmy = moment!.armyFaces.find(item => item.id === army.id);
                     expect(visibleArmy?.face,
                         'each pre-battle unit remains revealed while dice are rolling').toBe('front');
-                    expect(visibleArmy?.imageReady, 'actual front image is loaded, rather than only a front attribute').toBe(true);
+                    expect(visibleArmy?.imageReady, 'visible front miniature has a completed render').toBe(true);
                     expect(visibleArmy?.hiddenBack, 'revealed battle units have no hidden-back surface').toBe(false);
                 }
                 for (const side of ['attacker', 'defender'] as const) {
@@ -280,7 +282,7 @@ export async function beginBattleRecording(page: Page, directory: string, flow: 
                 expect(layout.regions, 'stable attacker and defender sides').toHaveLength(2);
                 expect(layout.objects.length, 'both groups show genuine deployed units').toBeGreaterThanOrEqual(2);
                 const table = layout.table!;
-                expect(table.width, '2D battle board occupies the main battle stage').toBeGreaterThan(panel.width * .8);
+                expect(table.width, 'battle readouts span the original campaign scene').toBeGreaterThan(panel.width * .8);
                 const guard = { top: table.top, bottom: table.top + table.height };
                 const seat = (name: string) => moment!.labels.find(label => label.id === name)!;
                 expect(seat('attacker').top, 'attacker uses the lower row').toBeGreaterThan(seat('defender').top);

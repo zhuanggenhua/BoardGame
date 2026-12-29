@@ -1,14 +1,17 @@
-import { describe, expect, it } from 'vitest';import { QidahenDomain } from '../domain';
+import { mingTurn } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { QidahenDomain } from '../domain';
 
 import { QIDAHEN_COMMANDS } from '../domain/commands';
-import { getActionChoicesForFaction } from '../domain/factionActionWindow';import { getQidahenDirectActionIdForHandCard } from '../domain/handCardIdentity';
+import { getActionChoicesForFaction } from '../domain/factionActionWindow';
+import { getQidahenDirectActionIdForHandCard } from '../domain/handCardIdentity';
 import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES, QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
 import type { QidahenCore } from '../domain/types';
-import { random, stateOf, apply, factionHandCards } from './helpers/paymentSelectionHarness';
+import { random, handWindow, stateOf, apply, factionHandCards } from './helpers/paymentSelectionHarness';
 
 describe('七大恨支付与手牌行动', () => {
 it('点击手牌会写入支付选择并更新支付提示', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
 
         const next = apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
@@ -30,7 +33,7 @@ it('atlas05 银两作为支付牌被消费时，会在执行记录里保留资�
         expect(silverIdentities).toHaveLength(2);
 
         for (const identity of silverIdentities) {
-            const core = QidahenDomain.setup(['0', '1', '2'], random);
+            const core = mingTurn(random);
             const [paymentCard] = factionHandCards(core, 'ming');
             const mappedCore: QidahenCore = {
                 ...core,
@@ -85,6 +88,7 @@ it('后金弃封贡敕书支付普通行动时，会按 2 张银两计入支付�
         const mappedCore: QidahenCore = {
             ...core,
             currentPlayer: '2',
+            selectedRegionId: 'city-region-15-liaodong',
             selectedActionId: 'marriage-subjugation',
             confirmedActionId: 'marriage-subjugation',
             actionChoices: getActionChoicesForFaction('jin'),
@@ -120,7 +124,7 @@ it('后金弃封贡敕书支付普通行动时，会按 2 张银两计入支付�
             selected: 2,
             prompt: '需弃 2 / 已选 2',
         });
-        expect(QidahenDomain.validate(stateOf(paid), {
+        expect(QidahenDomain.validate(handWindow(stateOf(paid)), {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '2',
             payload: {},
@@ -153,6 +157,7 @@ it('后金直接执行普通行动时，会自动按封贡敕书 2 张银两支�
         const mappedCore: QidahenCore = {
             ...core,
             currentPlayer: '2',
+            selectedRegionId: 'city-region-15-liaodong',
             selectedActionId: 'marriage-subjugation',
             confirmedActionId: null,
             actionChoices: getActionChoicesForFaction('jin'),
@@ -177,7 +182,7 @@ it('后金直接执行普通行动时，会自动按封贡敕书 2 张银两支�
             }),
         };
 
-        expect(QidahenDomain.validate(stateOf(mappedCore), {
+        expect(QidahenDomain.validate(handWindow(stateOf(mappedCore)), {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '2',
             payload: { actionId: 'marriage-subjugation' },
@@ -291,7 +296,7 @@ it('蒙古直接执行普通行动时，会自动按封贡敕书 2 张银两支�
             )),
         };
 
-        expect(QidahenDomain.validate(stateOf(mappedCore), {
+        expect(QidahenDomain.validate(handWindow(stateOf(mappedCore)), {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '1',
             payload: { actionId: 'khan-edict' },
@@ -313,7 +318,7 @@ it('大明弃封贡敕书支付普通行动时，仍只按 1 张手牌计入支�
             .find((identity) => identity.cardDefId === 'qidahen-atlas05-1633-tribute-edict');
         expect(tributeEdictIdentity).toBeDefined();
 
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [paymentCard, secondPaymentCard] = factionHandCards(core, 'ming');
         const mappedCore: QidahenCore = {
             ...core,
@@ -367,7 +372,7 @@ it('大明弃封贡敕书支付普通行动时，仍只按 1 张手牌计入支�
     });
 
 it('切换行动会清空已选支付牌并按新花费重算', () => {
-        const selected = apply(QidahenDomain.setup(['0', '1', '2'], random), {
+        const selected = apply(mingTurn(random), {
             type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
             playerId: '0',
             payload: { cardId: 'hand-1' },
@@ -389,7 +394,7 @@ it('切换行动会清空已选支付牌并按新花费重算', () => {
     });
 
 it('达到当前花费上限后不会继续增加支付牌', () => {
-        const recruit = apply(QidahenDomain.setup(['0', '1', '2'], random), {
+        const recruit = apply(mingTurn(random), {
             type: QIDAHEN_COMMANDS.CONFIRM_PREVIEW_ACTION,
             playerId: '0',
             payload: { actionId: 'recruit' },

@@ -14,7 +14,7 @@ function normalGame() {
     let diceCalls = 0;
     const random: RandomFn = { random: () => 0.5, d: () => { diceCalls++; return 1; }, range: min => min, shuffle: cards => [...cards] };
     let state: MatchState<QidahenCore> = { core: createInitialCore(players, 'post-sarhu-1619', true), sys: createInitialSystemState(players, engineConfig.systems, 'normal-opening-branches') };
-    const attempt = (type: QidahenCommand['type'], payload: object, playerId = state.core.currentPlayer) => executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state, { type, playerId, payload, timestamp: 100 } as QidahenCommand, random, players);
+    const attempt = (type: QidahenCommand['type'], payload: object, playerId = state.core.currentPlayer) => executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state, { type, playerId, payload, timestamp: 100 } as QidahenCommand, random, players);
     const send = (type: QidahenCommand['type'], payload: object, playerId?: string) => {
         const result = attempt(type, payload, playerId);
         expect(result.success, JSON.stringify(result.error)).toBe(true); state = result.state;

@@ -28,6 +28,16 @@ describe('Mage Wars saved spellbooks', () => {
         ])).toEqual([{ spellCardId: 2906, count: 6 }]);
     });
 
+    it('两种图集编号共用数量上限，保存再读取仍为同一份书', () => {
+        const saved = saveMageWarsSpellbookDraft({
+            mageId: MAGE_IDS.PRIESTESS_APPRENTICE,
+            name: '神力加护',
+            entries: [{ spellCardId: 1813, count: 5 }, { spellCardId: 1911, count: 3 }],
+        });
+        expect(saved.entries).toEqual([{ spellCardId: 1813, count: 5 }, { spellCardId: 1911, count: 1 }]);
+        expect(loadMageWarsSavedSpellbooks()[0].entries).toEqual(saved.entries);
+    });
+
     it('saves a named spellbook as a new local entry for the selected mage', () => {
         const saved = saveMageWarsSpellbookDraft({
             mageId: MAGE_IDS.BEASTMASTER_APPRENTICE,

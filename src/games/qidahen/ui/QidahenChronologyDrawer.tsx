@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import type { QidahenCore } from '../domain/types';
 import { CardPreviewFit, type QidahenMagnifyTarget } from './CardPreviewFit';
 import { QIDAHEN_OPTION_B_GEOMETRY } from './hudOptionBLayout';
-import { UI_STYLE, UI_SURFACE } from './qidahenTheme';
 
 type QidahenYearCardSlot = QidahenCore['yearCards'][number];
 
@@ -12,39 +11,40 @@ const YEAR_CARD_DIM = { width: 156, height: 218, rawWidth: 476, rawHeight: 661 }
 
 const YearCardSlot: React.FC<{
     card: QidahenYearCardSlot;
+    compact?: boolean;
     locale?: string;
     onMagnify?: (target: QidahenMagnifyTarget) => void;
-}> = ({ card, locale, onMagnify }) => (
-    <button
-        type="button"
-        className="relative overflow-hidden transition-transform duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#b83b27]/30"
-        data-testid={`qidahen-year-card-slot-${card.id}`}
-        data-tutorial-id={`qidahen-year-card-slot-${card.id}`}
-        onClick={() => onMagnify?.({
-            previewRef: card.previewRef,
-            title: card.label,
-            rawWidth: YEAR_CARD_DIM.rawWidth,
-            rawHeight: YEAR_CARD_DIM.rawHeight,
-        })}
-        style={{
-            width: YEAR_CARD_DIM.width,
-            height: YEAR_CARD_DIM.height,
-            background: 'transparent',
-            boxShadow: '0 8px 16px rgba(56,35,15,0.18)',
-            borderRadius: 7,
-        }}
-    >
-        <CardPreviewFit
-            previewRef={card.previewRef}
-            locale={locale}
-            title={card.label}
-            width={YEAR_CARD_DIM.width}
-            height={YEAR_CARD_DIM.height}
-            rawWidth={YEAR_CARD_DIM.rawWidth}
-            rawHeight={YEAR_CARD_DIM.rawHeight}
-        />
-    </button>
-);
+}> = ({ card, locale, onMagnify, compact = false }) => {
+    const { width, height } = compact ? { width: 32, height: 44 } : YEAR_CARD_DIM;
+    return (
+        <button
+            type="button"
+            className="qh-year-card"
+            aria-label={card.label}
+            data-testid={`qidahen-year-card-${compact ? 'thumbnail' : 'slot'}-${card.id}`}
+            data-tutorial-id={compact ? undefined : `qidahen-year-card-slot-${card.id}`}
+            onClick={() =>
+                onMagnify?.({
+                    previewRef: card.previewRef,
+                    title: card.label,
+                    rawWidth: YEAR_CARD_DIM.rawWidth,
+                    rawHeight: YEAR_CARD_DIM.rawHeight,
+                })
+            }
+            style={{ width, height }}
+        >
+            <CardPreviewFit
+                previewRef={card.previewRef}
+                locale={locale}
+                title={card.label}
+                width={width}
+                height={height}
+                rawWidth={YEAR_CARD_DIM.rawWidth}
+                rawHeight={YEAR_CARD_DIM.rawHeight}
+            />
+        </button>
+    );
+};
 
 export const QidahenChronologyDrawer: React.FC<{
     cards: QidahenYearCardSlot[];
@@ -56,77 +56,49 @@ export const QidahenChronologyDrawer: React.FC<{
     const { t } = useTranslation('game-qidahen');
     const [userExpanded, setUserExpanded] = React.useState(false);
     const expanded = forceExpanded || userExpanded;
-    const { left, top, pillHeight } = QIDAHEN_OPTION_B_GEOMETRY.chronologyDrawer;
-    const primaryCard = cards[0];
+    const { chronologyDrawer, topBarHeight, wheel } = QIDAHEN_OPTION_B_GEOMETRY;
+    const visibleCards = cards.slice(0, 2);
 
     return (
         <div
-            className="pointer-events-auto absolute z-30"
+            className="qh-calendar"
             data-testid="qidahen-chronology-zone"
-            data-tutorial-id="qidahen-chronology-zone"
-            data-chronology-expanded={expanded ? 'true' : 'false'}
+            data-tutorial-id={expanded ? undefined : 'qidahen-chronology-zone'}
+            data-chronology-expanded={expanded}
             data-ui-anchor="left-top"
             style={{
-                left,
-                top: `calc(${top}px + var(--qidahen-mobile-top-inset, 0px))`,
+                left: `calc(${chronologyDrawer.left}px + var(--qidahen-mobile-edge-pull, 0px))`,
+                height: topBarHeight,
             }}
         >
             <button
                 type="button"
                 data-testid="qidahen-chronology-toggle"
                 aria-expanded={expanded}
+                disabled={forceExpanded}
                 onClick={() => setUserExpanded((open) => !open)}
-                className="inline-flex items-center gap-2 rounded-[6px] border px-3.5 backdrop-blur-md transition hover:brightness-115"
-                style={{
-                    height: pillHeight,
-                    borderColor: expanded ? '#dfba7a' : 'rgba(197,160,96,0.42)',
-                    background: UI_SURFACE.lacquerPanel,
-                    color: '#f5ebd2',
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,236,196,0.1)',
-                }}
+                className="qh-year-toggle"
             >
-                <span className="whitespace-nowrap text-[13.5px] font-bold tracking-[0.05em]" style={{ color: '#f5ebd2' }}>
-                    {t('board.chronology.toggleLabel', {
-                        count: cards.length,
-                        defaultValue: '纪年卡 ({{count}})',
-                    })}
-                </span>
-                {primaryCard ? (
-                    <span
-                        className="max-w-[168px] truncate border-l pl-2 text-[12.5px] font-medium"
-                        style={{
-                            borderColor: 'rgba(197,160,96,0.3)',
-                            color: 'rgba(197,160,96,0.9)',
-                        }}
-                    >
-                        {primaryCard.label}
-                    </span>
-                ) : null}
-                {expanded
-                    ? <ChevronUp className="h-4 w-4 shrink-0 text-[#c5a060]" />
-                    : <ChevronDown className="h-4 w-4 shrink-0 text-[#c5a060]" />}
+                {t('board.chronology.toggleLabel', { count: cards.length })}
+                {!forceExpanded && (expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />)}
             </button>
-            {expanded ? (
-                <div className="relative mt-1.5">
+            <div
+                className="qh-years"
+                data-tutorial-id={expanded ? 'qidahen-chronology-zone' : undefined}
+                style={expanded ? { left: wheel.left + wheel.size + 16 - chronologyDrawer.left, top: wheel.top } : undefined}
+            >
+                {visibleCards.map((card) => (
+                    <YearCardSlot key={card.id} compact={!expanded} card={card} locale={locale} onMagnify={onMagnify} />
+                ))}
+                {expanded && children && (
                     <div
-                        className="flex items-end gap-2 rounded-[8px] border p-2"
-                        style={{
-                            borderColor: UI_STYLE.goldRimSoft,
-                            background: UI_SURFACE.imperialRibbon,
-                            boxShadow: '0 12px 26px rgba(10,6,3,0.52), inset 0 1px 0 rgba(255,236,196,0.14)',
-                        }}
+                        data-testid="qidahen-chronology-choice"
+                        style={{ width: YEAR_CARD_DIM.width * 2 + 12 }}
                     >
-                        {cards.slice(0, 2).map((card) => (
-                            <YearCardSlot key={card.id} card={card} locale={locale} onMagnify={onMagnify} />
-                        ))}
+                        {children}
                     </div>
-                    {children ? (
-                        <div className="absolute left-full top-0 ml-3" data-testid="qidahen-chronology-choice" style={{ width: YEAR_CARD_DIM.width * 2 + 12 }}>
-                            {children}
-                        </div>
-                    ) : null}
-                </div>
-            ) : null}
+                )}
+            </div>
         </div>
     );
 };

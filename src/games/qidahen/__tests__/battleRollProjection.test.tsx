@@ -1,7 +1,9 @@
 import React from 'react';
+import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiceBoxPhysicsSourceProps } from '../../../lib/dice-physics/DiceBoxPhysicsSource';
+import { QIDAHEN_SOUNDS } from '../audio.config';
 import type { QidahenBattleRolls } from '../domain/types';
 import { QidahenBattleRollSequence } from '../ui/QidahenBattleRollSequence';
 
@@ -11,13 +13,17 @@ vi.mock('../../../lib/dice-physics/DiceBoxPhysicsSource', () => ({
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); inputs.length = 0; });
+beforeEach(() => {
+    // 限定为白骰绘制实际使用的 2D 重载，避免 TypeScript 将重载推导成 WebGPU。
+    const canvas: { getContext(id: '2d'): CanvasRenderingContext2D | null } = HTMLCanvasElement.prototype;
+    vi.spyOn(canvas, 'getContext').mockReturnValue({
+        fillRect() {}, beginPath() {}, arc() {}, fill() {},
+    } as unknown as CanvasRenderingContext2D);
+});
 const participants = { attacker: { name: '大明' }, defender: { name: '蒙古' } };
 
 describe('战斗权威骰果的物理显示投影', () => {
     it('同侧混合骰种仍归同侧，双方所有骰子停稳前不揭示结果', async () => {
-        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-            fillRect() {}, beginPath() {}, arc() {}, fill() {},
-        } as unknown as CanvasRenderingContext2D);
         const rolls = { stages: [{
             phase: 'melee', attackerRolls: [{ dieSides: 6, raw: 3, value: 3 }, { dieSides: 10, raw: 5, value: 5 }],
             defenderRolls: [{ dieSides: 8, raw: 4, value: 4 }], attackerTotal: 8, defenderTotal: 4, attackerDamage: 2, defenderDamage: 1,
@@ -38,10 +44,42 @@ describe('战斗权威骰果的物理显示投影', () => {
         expect(view.getByTestId('qidahen-battle-dice-calculation-0-attacker-6').textContent).toBe('');
         expect(view.getByTestId('qidahen-battle-dice-calculation-0-attacker-10').textContent).toBe('');
     });
+    it('实战阵列只在停稳后标记受到伤害的一方', async () => {
+        const rolls = { stages: [{
+            phase: 'artillery', attackerRolls: [{ dieSides: 6, raw: 6, value: 6, troopKind: 'artillery' }],
+            defenderRolls: [], attackerTotal: 6, defenderTotal: 0, attackerDamage: 1, defenderDamage: 0,
+        }] } as unknown as QidahenBattleRolls;
+        const onCue = vi.fn();
+        const view = render(<QidahenBattleRollSequence {...participants} fixedSides onCue={onCue} rosters={{ attacker: [], defender: [] }}
+            rolls={rolls} sourceName="辽北" targetName="叶赫部" onComplete={() => {}} />);
+        expect(view.container.querySelector('[data-impact]')).toBeNull();
+        expect(onCue).not.toHaveBeenCalled();
+        const moving = [{settled: false}] as Parameters<NonNullable<DiceBoxPhysicsSourceProps['onPhysicsStatesChange']>>[0];
+        inputs.at(-1)!.onPhysicsStatesChange!(moving);
+        inputs.at(-1)!.onPhysicsStatesChange!(moving);
+        expect(onCue.mock.calls).toEqual([[QIDAHEN_SOUNDS.dice]]);
+        await act(async () => { inputs.at(-1)!.onSettledChange!(true); });
+        expect(view.getByTestId('qidahen-battle-roster-defender')).toHaveAttribute('data-impact', 'hit');
+        expect(view.getByTestId('qidahen-battle-roster-attacker')).not.toHaveAttribute('data-impact');
+        await act(async () => { inputs.at(-1)!.onSettledChange!(true); });
+        expect(onCue.mock.calls).toEqual([[QIDAHEN_SOUNDS.dice], [QIDAHEN_SOUNDS.blast]]);
+    });
+
+    it('棋盘交战可以在落骰前直接跳过，卸载后不再播放命中声', () => {
+        const rolls = { stages: [{
+            phase: 'cavalry', attackerRolls: [{ dieSides: 6, raw: 4, value: 4, troopKind: 'cavalry' }],
+            defenderRolls: [], attackerTotal: 4, defenderTotal: 0, attackerDamage: 1, defenderDamage: 0,
+        }] } as unknown as QidahenBattleRolls;
+        const complete = vi.fn();
+        const cue = vi.fn();
+        const view = render(<QidahenBattleRollSequence {...participants} fixedSides rolls={rolls}
+            sourceName="辽北" targetName="叶赫部" onComplete={complete} onCue={cue} />);
+        act(() => view.getByTestId('qidahen-skip-clash').click());
+        expect(complete).toHaveBeenCalledOnce();
+        view.unmount();
+        expect(cue).not.toHaveBeenCalled();
+    });
     it('原生十面骰的零面明确对应十点，不把印刷零当伤害零', async () => {
-        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-            fillRect() {}, beginPath() {}, arc() {}, fill() {},
-        } as unknown as CanvasRenderingContext2D);
         const rolls = { stages: [{
             phase: 'infantry', attackerRolls: [{ dieSides: 10, raw: 10, value: 10 }],
             defenderRolls: [], attackerTotal: 10, defenderTotal: 0, attackerDamage: 0, defenderDamage: 1,
@@ -52,9 +90,6 @@ describe('战斗权威骰果的物理显示投影', () => {
         expect(view.getByText('0（10）')).toBeTruthy();
     });
     it('白骰朝向原始骰果而非加成值，停稳回调不替换同阶段骰子或皮肤', async () => {
-        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-            fillRect() {}, beginPath() {}, arc() {}, fill() {},
-        } as unknown as CanvasRenderingContext2D);
         const rolls = { stages: [{
             phase: 'artillery', attackerRolls: [{ dieSides: 6, raw: 1, value: 3 }, { dieSides: 6, raw: 6, value: 8 }],
             defenderRolls: [], attackerTotal: 11, defenderTotal: 0, attackerDamage: 0, defenderDamage: 1,

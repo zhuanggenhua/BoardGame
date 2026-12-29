@@ -1,3 +1,4 @@
+import { getCurrentPrompt as readCurrentMageWarsPrompt, getPromptSourceId } from './helpers/domainFlowHarness';
 import { describe, expect, it } from 'vitest';
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import { stripStateForTransport } from '../../../engine/transport/stateProjection';
@@ -220,7 +221,7 @@ function responseCommand(
         type: INTERACTION_COMMANDS.RESPOND,
         playerId: overrides.playerId ?? '1',
         payload: {
-            interactionId: overrides.interactionId ?? state.sys.interaction.current?.id,
+            interactionId: overrides.interactionId ?? readCurrentMageWarsPrompt(state)?.id,
             optionId: overrides.optionId ?? 'reveal',
         },
     };
@@ -452,6 +453,26 @@ describe('mage-wars enchantment response windows', () => {
         expect(Object.values(resolved.state.core.objects).some((object) => object.sourceSpellCardId === 1800)).toBe(false);
     });
 
+    it('法力失效可贴在法师身上，反制敌方法师施放的剧痛难当', () => {
+        const base = setupState('initiativeQuickcast');
+        const state = withPreparedSpell({ ...base, core: withPlayerInZone(base.core, '1', ARENA_ZONE_IDS.B2) }, 1800);
+        state.core.players['1'].preparedSpellCardIds = [1901];
+        const start = runCommand(state, { type: FLOW_COMMANDS.ADVANCE_PHASE, playerId: '0', payload: {} });
+        const placed = runCommand(start.state, { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '1',
+            payload: { spellCardId: 1901, manaCost: 2, targetPlayerId: '1' } });
+        expect(placed.success, placed.error).toBe(true);
+        const next = runCommand(placed.state, { type: FLOW_COMMANDS.ADVANCE_PHASE, playerId: '1', payload: {} });
+        const attacked = runCommand(next.state, { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0',
+            payload: { spellCardId: 1800, manaCost: 2, targetPlayerId: '1' } });
+        expect(attacked.success, attacked.error).toBe(true);
+        expect(readCurrentMageWarsPrompt(attacked.state)?.playerId).toBe('1');
+        const result = runCommand(attacked.state, responseCommand(attacked.state, { optionId: 'reveal' }));
+        expect(result.success, result.error).toBe(true);
+        expect(result.events.some(event => event.type === MAGE_WARS_EVENTS.SPELL_COUNTERED)).toBe(true);
+        expect(result.state.core.players['1'].discardSpellCardIds).toContain(1901);
+        expect(Object.values(result.state.core.objects).some(object => object.sourceSpellCardId === 1800)).toBe(false);
+    });
+
     it('1901 counters an opponent enchantment target and cannot be passed', () => {
         let state = setupState('initiativeQuickcast');
         const target = makeCreature('target-creature', '1', ARENA_ZONE_IDS.A2);
@@ -496,7 +517,7 @@ describe('mage-wars enchantment response windows', () => {
         }
         const responseWindow = blockedCast.state.sys.responseWindow.current;
         expect(responseWindow?.requiredInteractionId).toBeDefined();
-        const interaction = blockedCast.state.sys.interaction.current;
+        const interaction = readCurrentMageWarsPrompt(blockedCast.state);
         expect(interaction).toMatchObject({
             id: responseWindow?.requiredInteractionId,
             kind: 'simple-choice',
@@ -605,6 +626,12 @@ describe('mage-wars enchantment response windows', () => {
         const resolved = runCommand(started.state, responseCommand(started.state, { optionId }));
         expect(resolved.success).toBe(true);
         expect(resolved.state.core.objects[wand.id].boundSpellCardId).toBe(3411);
+        const repeat = runCommand(resolved.state, {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0',
+            payload: { spellCardId: 3411, manaCost: 4, targetObjectId: target.id },
+        });
+        expect(repeat.success).toBe(false);
+        expect(repeat.error).toBe('boundSpellAlreadyCast');
         expect(resolved.state.core.players['0']).toMatchObject({
             mana: 16,
             preparedSpellCardIds: [],
@@ -695,8 +722,8 @@ describe('mage-wars enchantment response windows', () => {
         const rejected = runCommand(mismatchedFrameState, responseCommand(mismatchedFrameState));
         expect(rejected.success).toBe(false);
         expect(rejected.error).toBe('该选项不可用');
-        expect(rejected.state.sys.interaction.current?.id)
-            .toBe(blockedCast.state.sys.interaction.current?.id);
+        expect(readCurrentMageWarsPrompt(rejected.state)?.id)
+            .toBe(readCurrentMageWarsPrompt(blockedCast.state)?.id);
         expect(rejected.state.core.objects[response.id]).toMatchObject({ revealed: false });
     });
 
@@ -726,14 +753,14 @@ describe('mage-wars enchantment response windows', () => {
         expect(responseFrameId).toBeDefined();
         const deletedFrameState = completeResolutionFrame(blockedCast.state, responseFrameId);
         expect(deletedFrameState.sys.resolution).toBeUndefined();
-        expect(deletedFrameState.sys.interaction.current?.id)
-            .toBe(blockedCast.state.sys.interaction.current?.id);
+        expect(readCurrentMageWarsPrompt(deletedFrameState)?.id)
+            .toBe(readCurrentMageWarsPrompt(blockedCast.state)?.id);
 
         const rejected = runCommand(deletedFrameState, responseCommand(deletedFrameState));
         expect(rejected.success).toBe(false);
         expect(rejected.error).toBe('该选项不可用');
-        expect(rejected.state.sys.interaction.current?.id)
-            .toBe(blockedCast.state.sys.interaction.current?.id);
+        expect(readCurrentMageWarsPrompt(rejected.state)?.id)
+            .toBe(readCurrentMageWarsPrompt(blockedCast.state)?.id);
         expect(rejected.state.core.objects[response.id]).toMatchObject({ revealed: false });
     });
 
@@ -764,7 +791,7 @@ describe('mage-wars enchantment response windows', () => {
         expect(cast.state.core.objects[response.id]).toMatchObject({ revealed: false });
     });
 
-    it('1825 attached to a mage counters a quick spell and returns its mana and prepared card', () => {
+    it('1825 attached to a mage counters a quick spell and refunds mana without preparing the returned card', () => {
         let state = setupState('initiativeQuickcast');
         const target = makeCreature('target-for-mage-doom', '1', ARENA_ZONE_IDS.A2);
         const response = makeHiddenResponse(
@@ -807,7 +834,7 @@ describe('mage-wars enchantment response windows', () => {
         ]));
         expect(resolved.state.core.players['0']).toMatchObject({
             mana: 20,
-            preparedSpellCardIds: [1800],
+            preparedSpellCardIds: [],
             discardSpellCardIds: [],
         });
         expect(resolved.state.core.players['1'].discardSpellCardIds).toEqual([1825]);
@@ -1369,6 +1396,7 @@ describe('mage-wars enchantment response windows', () => {
         expect(resolved.state.core.players['1'].mana).toBe(5);
         expect(resolved.state.core.players['1'].actionReady).toBe(true);
         expect(resolved.state.core.players['1'].guarding).toBe(true);
+        expect(getPromptSourceId(resolved.state)).toBe('mw.counterstrike.choice');
         expect(resolved.state.core.objects[response.id]).toBeUndefined();
     });
 

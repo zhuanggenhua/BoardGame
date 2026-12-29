@@ -1,0 +1,289 @@
+import React from 'react';
+import { districtField } from './campaignAtlas';
+import { useTranslation } from 'react-i18next';
+import type { QidahenCore } from '../domain/types';
+import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
+import { QIDAHEN_MAP_HEIGHT as H, QIDAHEN_MAP_WIDTH as W } from './mapRegions';
+import { initialOrbit, type CampaignLens } from './campaignTerrain';
+import type { FieldFigure, mountCampaignScene } from './campaignScene';
+
+export type CampaignView = 'terrain' | 'control';
+
+const controlColors = {
+    ming: [213, 141, 111],
+    mongol: [218, 177, 91],
+    jin: [153, 150, 197],
+    neutral: [219, 205, 167],
+} as const;
+function ControlMap({
+    ownership,
+    regions,
+    ink,
+    redraw,
+}: {
+    ownership: readonly (string | null)[];
+    ink: React.RefObject<HTMLCanvasElement | null>;
+    redraw: () => void;
+    regions: QidahenCore['regions'];
+}) {
+    const ref = ink;
+    const controllerKey = JSON.stringify(regions.map((r) => [r.id, r.controller]));
+    React.useLayoutEffect(() => {
+        const ctx = ref.current!.getContext('2d')!;
+        const pixels = ctx.createImageData(W, H);
+        const owners = new Map<string, keyof typeof controlColors>(JSON.parse(controllerKey));
+        for (let i = 0; i < ownership.length; i++) {
+            const id = ownership[i];
+            if (!id) continue;
+            const side = owners.get(id);
+            if (!side) continue;
+            const color = controlColors[side];
+            const alpha = 255;
+            pixels.data[i * 4] = color[0];
+            pixels.data[i * 4 + 1] = color[1];
+            pixels.data[i * 4 + 2] = color[2];
+            pixels.data[i * 4 + 3] = alpha;
+        }
+        ctx.putImageData(pixels, 0, 0);
+        redraw();
+    }, [ownership, controllerKey, redraw, ref]);
+    return (
+        <canvas
+            ref={ref}
+            aria-hidden
+            width={W}
+            height={H}
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+            data-testid="qidahen-control-map"
+        />
+    );
+}
+
+import type { PopulationPlacement } from './populationLayout';
+type CampaignProps = {
+    engagement?: import('./campaignBattle').Engagement;
+    population?: readonly PopulationPlacement[];
+    src: string;
+    locale?: string;
+    lens?: CampaignLens;
+    figures?: readonly FieldFigure[];
+    ink?: React.RefObject<HTMLCanvasElement | null>;
+    feedback?: React.RefObject<HTMLCanvasElement | null>;
+    refresh?: React.MutableRefObject<(() => void) | null>;
+    onUnavailable?: (lost: boolean) => void;
+    hoveredId?: string | null;
+    view: CampaignView;
+    regions: QidahenCore['regions'];
+    fortifications: QidahenCore['fortifications'];
+    ownership: readonly (string | null)[] | null;
+};
+
+const backdrop = { ...initialOrbit, x: W / 2, y: H / 2, width: W, height: H };
+const noPopulation: readonly PopulationPlacement[] = [];
+const noArmies: FieldFigure[] = [];
+export function CampaignMap({
+    src,
+    locale,
+    lens = backdrop,
+    figures = noArmies,
+    engagement,
+    population = noPopulation,
+    ink,
+    feedback,
+    refresh,
+    view,
+    hoveredId = null,
+    regions,
+    fortifications,
+    ownership,
+    onUnavailable,
+}: CampaignProps) {
+    const { t } = useTranslation('game-qidahen');
+    const [unavailable, setUnavailable] = React.useState(false);
+    const ref = React.useRef<HTMLCanvasElement>(null);
+    const control = React.useRef<HTMLCanvasElement>(null);
+    const scene = React.useRef<ReturnType<typeof mountCampaignScene>>(null);
+    const formKey = JSON.stringify(figures);
+    const latest = React.useRef({ lens, figures, formKey, population });
+    const ruins = fortifications
+        .filter((f) => f.ruined)
+        .map((f) => f.id)
+        .join('|');
+    const field = React.useMemo(() => (ownership ? districtField(ownership) : null), [ownership]);
+    const currentDisplay = React.useRef({ field, hoveredId, view });
+    currentDisplay.current = { field, hoveredId, view };
+    // 战后同一次提交会同时恢复势力、军队、人口和镜头。等这些变化都就位再提交一张地图。
+    const requested = React.useRef<number | null>(null);
+    const requestDraw = React.useCallback(() => {
+        if (requested.current !== null) return;
+        requested.current = requestAnimationFrame(() => {
+            requested.current = null;
+            scene.current?.draw(latest.current.lens);
+        });
+    }, []);
+    React.useLayoutEffect(
+        () => () => {
+            if (requested.current !== null) cancelAnimationFrame(requested.current);
+            requested.current = null;
+        },
+        [],
+    );
+    const redraw = React.useCallback(() => {
+        scene.current?.updateInk(ink?.current, feedback?.current);
+        requestDraw();
+    }, [ink, feedback, requestDraw]);
+    const paint = React.useCallback(() => {
+        const display = currentDisplay.current;
+        scene.current?.setDistricts(display.field);
+        scene.current?.setControl(display.view === 'control' ? control.current : null);
+        scene.current?.hover(display.hoveredId);
+        requestDraw();
+    }, [requestDraw]);
+    React.useLayoutEffect(() => {
+        if (view === 'terrain') paint();
+    }, [field, view, paint]);
+    React.useLayoutEffect(() => {
+        scene.current?.hover(hoveredId);
+        requestDraw();
+    }, [hoveredId, requestDraw]);
+    React.useLayoutEffect(() => {
+        if (refresh) refresh.current = redraw;
+        redraw();
+        return () => {
+            if (refresh) refresh.current = null;
+        };
+    }, [view, refresh, redraw]);
+    React.useLayoutEffect(() => {
+        const changed = latest.current.formKey !== formKey;
+        if (changed) scene.current?.updateArmy(figures);
+        const censusChanged = latest.current.population !== population;
+        if (censusChanged) scene.current?.updatePopulation(population);
+        if (!changed && !censusChanged && latest.current.lens === lens) return;
+        latest.current = { lens, figures, formKey, population };
+        requestDraw();
+    }, [lens, figures, formKey, population, requestDraw]);
+    const combat = React.useRef(engagement);
+    React.useLayoutEffect(() => {
+        combat.current = engagement;
+        scene.current?.setEngagement(engagement, latest.current.lens);
+        requestDraw();
+        if (!engagement || unavailable) return;
+        let frame = 0,
+            last = 0;
+        const start = performance.now();
+        let previousIndex = -1,
+            previousMove = 0,
+            previousImpact = 0,
+            wasAnimating = true;
+        const tick = (now: number) => {
+            const { index, movingAt, impactAt, reduced } = engagement;
+            const changed = index !== previousIndex || movingAt !== previousMove || impactAt !== previousImpact;
+            const animating =
+                !reduced &&
+                (now - start < 665 ||
+                    (impactAt
+                        ? now - impactAt < (index === engagement.stages.length - 1 ? 1540 : 1060)
+                        : movingAt > 0 && now - movingAt < 1250));
+            // 骰子仍在自己的画布上滚动时，静止地形与待命兵不必每帧重画。
+            if ((changed || animating || wasAnimating) && now - last >= 1000 / 60 - 1) {
+                if (requested.current === null) scene.current?.draw(latest.current.lens);
+                last = now;
+                previousIndex = index;
+                previousMove = movingAt;
+                previousImpact = impactAt;
+                wasAnimating = animating;
+            }
+            frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(frame);
+    }, [engagement, unavailable, requestDraw]);
+    React.useEffect(() => {
+        const canvas = ref.current!;
+        let disposed = false;
+        const fallback = (lost: boolean) => {
+            canvas.dataset.rendered = String(!lost);
+            setUnavailable(lost);
+            onUnavailable?.(lost);
+        };
+        const lost = (event: Event) => {
+            event.preventDefault();
+            fallback(true);
+        };
+        const start = async () => {
+            try {
+                const { mountCampaignScene } = await import('./campaignScene');
+                if (disposed) return;
+                scene.current?.dispose();
+                scene.current = mountCampaignScene(canvas, ruins);
+                if (!scene.current) {
+                    fallback(true);
+                    return;
+                }
+                scene.current.updateArmy(latest.current.figures);
+                scene.current.updatePopulation(latest.current.population);
+                scene.current.setEngagement(combat.current, latest.current.lens);
+                scene.current.updateInk(ink?.current, feedback?.current);
+                paint();
+                fallback(false);
+            } catch (error) {
+                if (disposed) return;
+                console.error('七大恨三维战场初始化失败', error);
+                fallback(true);
+            }
+        };
+        const resize = new ResizeObserver(requestDraw);
+        resize.observe(canvas);
+        canvas.addEventListener('webglcontextlost', lost);
+        canvas.addEventListener('webglcontextrestored', start);
+        void start();
+        return () => {
+            disposed = true;
+            resize.disconnect();
+            canvas.removeEventListener('webglcontextlost', lost);
+            canvas.removeEventListener('webglcontextrestored', start);
+            scene.current?.dispose();
+            scene.current = null;
+        };
+    }, [redraw, ruins, onUnavailable, ink, feedback, paint, requestDraw]);
+    return (
+        <>
+            <canvas
+                data-testid="qidahen-campaign-relief"
+                data-highlight-region={hoveredId ?? ''}
+                ref={ref}
+                aria-label={t('board.map.mainMapAlt')}
+                className="pointer-events-none absolute"
+                style={{
+                    left: lens.x - lens.width / 2,
+                    top: lens.y - lens.height / 2,
+                    width: lens.width,
+                    height: lens.height,
+                    visibility: unavailable ? 'hidden' : undefined,
+                }}
+            />
+            {view === 'control' && ownership && (
+                <ControlMap ownership={ownership} regions={regions} ink={control} redraw={paint} />
+            )}
+            {unavailable && (
+                <>
+                    <OptimizedImage
+                        src={src}
+                        locale={locale}
+                        alt={t('board.map.mainMapAlt')}
+                        className="pointer-events-none absolute inset-0 h-full w-full"
+                        data-testid="qidahen-main-map-image"
+                        draggable={false}
+                        placeholder={false}
+                    />
+                    <span
+                        role="status"
+                        className="absolute left-1/2 top-1/2 bg-black/80 px-3 py-1 text-white pointer-events-none"
+                    >
+                        {t('board.map.webglUnavailable')}
+                    </span>
+                </>
+            )}
+        </>
+    );
+}

@@ -6,7 +6,7 @@ import {
     getPresetSpellbookEntriesFromConfig,
 } from './data/configPackage';
 import { MAGE_IDS, type MageId } from './domain/ids';
-import { getMageWarsSpellbookCopyLimitForCard } from './domain/spellbookBuilder';
+import { calculateMageWarsSpellbookBuildSummary, getMageWarsSpellbookCardCost, getMageWarsSpellbookCopyLimitForCard, limitMageWarsSpellbookCopies } from './domain/spellbookBuilder';
 import {
     cloneMageWarsSpellbookEntries,
     getMageWarsSpellbookCardCount,
@@ -84,7 +84,7 @@ export function normalizeMageWarsSpellbookEntries(
         return undefined;
     }
 
-    const counts = new Map<number, number>();
+    const entries: MageWarsSpellbookSetupEntry[] = [];
     for (const rawEntry of value) {
         const entry = asRecord(rawEntry);
         const spellCardId = entry?.spellCardId;
@@ -98,20 +98,10 @@ export function normalizeMageWarsSpellbookEntries(
         ) {
             continue;
         }
-        const limit = getMageWarsSpellbookCopyLimit(spellCardId);
-        if (limit <= 0) {
-            continue;
-        }
-        counts.set(spellCardId, Math.min(limit, (counts.get(spellCardId) ?? 0) + count));
+        entries.push({ spellCardId, count });
     }
-
-    if (counts.size === 0) {
-        return undefined;
-    }
-
-    return [...counts.entries()]
-        .sort(([left], [right]) => left - right)
-        .map(([spellCardId, count]) => ({ spellCardId, count }));
+    const normalized = limitMageWarsSpellbookCopies(entries);
+    return normalized.length ? normalized : undefined;
 }
 
 export function getMageWarsDefaultSpellbookEntries(
@@ -205,6 +195,28 @@ export function resolveMageWarsSpellbookEntriesForSeat(
 
     const entries = normalizeMageWarsSpellbookEntries(readSpellbookSetupValue(setupData, field));
     return entries ?? getMageWarsDefaultSpellbookEntries(mageId);
+}
+
+// 编辑旧草稿仍可纠正份数，正式开局不静默换书、裁牌或忽略非法记录。
+export function mageWarsSetupProblem(setupData: unknown) {
+    for (const [index, field] of MAGE_WARS_SEAT_SPELLBOOK_SETUP_FIELDS.entries()) {
+        const raw = readSpellbookSetupValue(setupData, field);
+        if (raw === undefined) continue;
+        const data = typeof raw === 'string' ? parseJsonSpellbookEntries(raw) : raw;
+        const entries = normalizeMageWarsSpellbookEntries(data);
+        const seat = index + 1;
+        if (!Array.isArray(data) || !entries || data.some(row =>
+            !Number.isSafeInteger(row?.spellCardId) || !Number.isSafeInteger(row?.count) || row.count < 1)
+            || data.reduce((sum, row) => sum + row.count, 0) !== getMageWarsSpellbookCardCount(entries)) {
+            return { seat, reason: 'invalidCopies' } as const;
+        }
+        const mage = resolveMageWarsSelectedMageIdForSeat(setupData, index);
+        const restricted = entries.find(e => getMageWarsSpellbookCardCost(mage, e.spellCardId)?.restrictionReason);
+        if (restricted) return { seat, reason: 'restrictedSpell', card: restricted.spellCardId } as const;
+        const { pointsUsed, pointLimit } = calculateMageWarsSpellbookBuildSummary(mage, entries);
+        if (pointsUsed > pointLimit) return { seat, reason: 'overBudget', pointsUsed, pointLimit } as const;
+    }
+    return undefined;
 }
 
 export function resolveMageWarsSpellbookCardCountForSeat(

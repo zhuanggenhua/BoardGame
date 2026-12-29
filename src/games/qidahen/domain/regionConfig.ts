@@ -74,7 +74,8 @@ const runtimeRegionOverrides: Partial<Record<string, Partial<QidahenRuleRegionCo
     },
     'city-region-14': {
         name: '察哈尔',
-        tags: ['frontier'],
+        capitalOf: 'mongol',
+        tags: ['capital', 'frontier'],
         initialController: 'mongol',
         initialTroops: 3,
         initialSpecialTroops: [
@@ -121,7 +122,8 @@ const runtimeRegionOverrides: Partial<Record<string, Partial<QidahenRuleRegionCo
     },
     'city-region-28': {
         name: '顺天',
-        tags: [],
+        capitalOf: 'ming',
+        tags: ['capital', 'south-of-wall'],
         initialController: 'ming',
         initialTroops: 0,
         initialSpecialTroops: [],
@@ -221,14 +223,13 @@ const runtimeRegionOverrides: Partial<Record<string, Partial<QidahenRuleRegionCo
     },
     'city-region-29': {
         name: '汉城',
-        tags: ['capital', 'korea'],
+        tags: ['korea'],
         tributeCards: 2,
         initialController: 'ming',
         initialTroops: 1,
         initialSpecialTroops: [
             { id: 'ming-hanseong-mercenary-lv2', label: '朝鲜雇佣军', faction: 'ming', troopKind: 'infantry', count: 1, level: 2 },
         ],
-        capitalOf: 'ming',
         prestigeCardBonus: 1,
         prestigeCardBonusUnlock: 'after-initial-controller-lost',
     },
@@ -311,9 +312,8 @@ const logicalRuleRegionConfigs: QidahenRuleRegionConfig[] = [
         name: '汉城',
         primaryRuntimeRegionId: 'city-region-29',
         runtimeRegionIds: ['city-region-18', 'city-region-29'],
-        tags: ['capital', 'korea'],
+        tags: ['korea'],
         initialController: 'ming',
-        capitalOf: 'ming',
         prestigeCardBonus: 1,
         prestigeCardBonusUnlock: 'after-initial-controller-lost',
     }),
@@ -350,6 +350,8 @@ const logicalRuleRegionConfigs: QidahenRuleRegionConfig[] = [
     }),
     createLogicalRuleRegionConfig({
         id: 'shun-tian',
+        capitalOf: 'ming',
+        tags: ['capital', 'south-of-wall'],
         name: '顺天',
         primaryRuntimeRegionId: 'city-region-28',
     }),

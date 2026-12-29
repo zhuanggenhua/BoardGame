@@ -2692,7 +2692,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     ]);
   });
 
-  test("[tutorial-main] 教程路由只暴露主线和叛徒视角，主线入口不伪装作祟后代表态", async ({
+  test("[tutorial-main] 教程入口直接进入练习局，不显示剧本或章节", async ({
     page,
     context,
   }) => {
@@ -2706,33 +2706,6 @@ test.describe("山屋惊魂教程最小真实链路", () => {
       waitUntil: "domcontentloaded",
     });
 
-    const basicTutorialEntry = page.getByTestId(
-      "tutorial-catalog-entry-basic-setup-and-turn",
-    );
-    const traitorTutorialEntry = page.getByTestId(
-      "tutorial-catalog-entry-traitor-path",
-    );
-    await expect(basicTutorialEntry).toBeVisible({ timeout: 30000 });
-    await expect(traitorTutorialEntry).toBeVisible();
-    for (const hiddenTutorialId of [
-      "omen-confirmation-and-haunt-risk",
-      "haunt-natural-trigger-flow",
-      "trade-and-agreement",
-      "move-explore-use",
-      "crimson-jack-objective",
-      "haunt-actions-and-finish",
-      "hero-attack-path",
-      "jack-spirit-path",
-      "mummy-traitor-victory-chain",
-      "mummy-monster-actions",
-    ]) {
-      await expect(
-        page.getByTestId(`tutorial-catalog-entry-${hiddenTutorialId}`),
-      ).toHaveCount(0);
-    }
-    await expect(page.getByText("教程目录")).toBeVisible();
-    await saveScreenshot(page, STEP_00);
-    await basicTutorialEntry.click();
     await waitForBetrayalPageReady(page);
 
     await expect(page.getByTestId("betrayal-board")).toBeVisible({
@@ -2752,181 +2725,16 @@ test.describe("山屋惊魂教程最小真实链路", () => {
       "data-tutorial-anchor",
       "betrayal-current-explorer-token",
     );
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "现在是你的回合",
-    );
+    await expect(page.locator('[data-testid^="tutorial-catalog-entry-"]')).toHaveCount(0);
+    await expect(page.getByTestId("betrayal-scenario-reader-dialog")).toHaveCount(0);
+    await expect(page.getByTestId("tutorial-overlay-card")).toContainText("洋馆入口");
     await saveScreenshot(page, STEP_01);
-
     await clickNext(page);
     await waitForStep(page, "traits-and-speed");
-    await expect(
-      page.locator('[data-testid="betrayal-current-traits"]'),
-    ).toBeVisible();
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "速度",
-    );
-
-    await clickNext(page);
-    await waitForStep(page, "trait-track-reading");
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "绿色数字",
-    );
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "骷髅",
-    );
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "重复的数字仍分别占格",
-    );
-    await saveScreenshot(page, STEP_36);
-
-    await clickNext(page);
-    await waitForStep(page, "moves-remaining");
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-moves-remaining"]'),
-    ).toBeVisible();
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "本回合还剩的移动力",
-    );
-    await saveScreenshot(page, STEP_02);
-
-    await clickNext(page);
-    await waitForStep(page, "room-board");
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-room-board"]'),
-    ).toBeVisible();
-    await saveScreenshot(page, STEP_03);
-
-    await clickNext(page);
-    await waitForStep(page, "observe-teammate");
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "可观察该探险者",
-    );
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-bottom-teammate-1"]'),
-    ).toBeVisible();
-    await page.getByTestId("betrayal-bottom-teammate-1").click();
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-observed-player",
-      "true",
-    );
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-player-id",
-      "1",
-    );
-    await saveScreenshot(page, STEP_37);
-
-    await page.getByTestId("betrayal-bottom-teammate-2").click();
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-player-id",
-      "2",
-    );
-    await saveScreenshot(page, STEP_37A);
-    await page.getByTestId("betrayal-bottom-teammate-2").click();
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-observed-player",
-      "true",
-    );
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-player-id",
-      "1",
-    );
-    await saveScreenshot(page, STEP_37B);
-
-    await clickNext(page);
-    await waitForStep(page, "focus-self-room");
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "聚焦到我的房间",
-    );
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-focus-self-room"]'),
-    ).toBeVisible();
-    await page.getByTestId("betrayal-focus-self-room").click();
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-observed-player",
-      "false",
-    );
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-player-id",
-      "0",
-    );
-    await saveScreenshot(page, STEP_38);
-
-    await clickNext(page);
-    await waitForStep(page, "haunt-risk-track");
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "预兆进度条",
-    );
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "抽到预兆",
-    );
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-haunt-risk-status"]'),
-    ).toBeVisible();
-    await expect(page.getByTestId("betrayal-haunt-risk-progress")).toHaveAttribute(
-      "data-haunt-risk-style",
-      "official-asset-track",
-    );
-    await expect(page.getByTestId("betrayal-haunt-risk-slot")).toHaveCount(10);
-    await expect(
-      page.locator('[data-haunt-risk-current-cell="true"]'),
-    ).toHaveCount(1);
-    await saveScreenshot(page, STEP_39);
-
-    await clickNext(page);
-    await waitForStep(page, "inventory-and-help");
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "物品和预兆会放在你面前",
-    );
-    await expect(page.getByTestId("tutorial-overlay-card")).not.toContainText(
-      "帮助入口",
-    );
-    await expect(page.getByTestId("tutorial-overlay-card")).not.toContainText(
-      "主界面",
-    );
-    await expect(page.getByTestId("tutorial-overlay-card")).not.toContainText(
-      "替代",
-    );
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-inventory-zone"]'),
-    ).toBeVisible();
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-reference-entry"]'),
-    ).toBeVisible();
-    await page.getByTestId("betrayal-open-reference").click();
-    const preHauntReferenceImage = page.getByTestId(
-      "betrayal-reference-card-image",
-    );
-    await expect(preHauntReferenceImage).toBeVisible();
-    await expect(preHauntReferenceImage).toHaveAttribute(
-      "data-asset-src",
-      "betrayal/cards/player-reference-zh-front",
-    );
-    await expectImageLoaded(preHauntReferenceImage);
-    await page.getByTestId("betrayal-reference-toggle").click();
-    await expect(preHauntReferenceImage).toHaveAttribute(
-      "data-asset-src",
-      "betrayal/cards/player-reference-zh-back",
-    );
-    await expectImageLoaded(preHauntReferenceImage);
-    await page.getByTestId("betrayal-reference-close").click();
-    await expect(page.getByTestId("betrayal-reference-overlay")).toBeHidden();
-    await saveScreenshot(page, STEP_04);
-
+    await expect(page.getByTestId("betrayal-current-traits")).toBeVisible();
     await clickNext(page);
     await waitForStep(page, "open-move-targets");
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-current-explorer-token"]'),
-    ).toBeVisible();
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-current-explorer-token"]'),
-    ).toBeEnabled();
-    await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "探索者棋子",
-    );
-    await expect(
-      page.getByTestId("betrayal-runtime-header-grid"),
-    ).not.toContainText(/作祟中|Haunt/i);
-
+    await expect(page.getByTestId("tutorial-next-button")).toHaveCount(0);
     assertNoFatalFrontendErrors([{ label: "betrayal-tutorial", diagnostics }]);
   });
 
@@ -3952,7 +3760,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     ]);
   });
 
-  test("主线教程会从基础回合自然推进到作祟公开与英雄读本", async ({
+  test("独立探索从入口大厅连续走到预兆检定，不触发作祟", async ({
     page,
     context,
   }) => {
@@ -3989,7 +3797,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     await expect(page.getByTestId("tutorial-next-button")).toBeVisible({
       timeout: 15000,
     });
-    await expect(tutorialOverlayCard).toContainText("现在是你的回合");
+    await expect(tutorialOverlayCard).toContainText("洋馆入口");
     await expect(
       page.locator('[data-tutorial-id="betrayal-current-explorer-token"]'),
     ).toBeVisible();
@@ -4005,7 +3813,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
 
     await clickNext(page);
     await waitForStep(page, "traits-and-speed");
-    await expect(tutorialOverlayCard).toContainText("速度值");
+    await expect(tutorialOverlayCard).toContainText("移动力");
     await expect(page.getByTestId("betrayal-current-traits")).toBeVisible();
     await saveMainFlowVisibleStep(
       page,
@@ -4015,163 +3823,13 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     );
 
     await clickNext(page);
-    await waitForStep(page, "trait-track-reading");
-    await expect(tutorialOverlayCard).toContainText("绿色数字");
-    await expect(tutorialOverlayCard).toContainText("骷髅");
-    await expect(tutorialOverlayCard).toContainText("重复的数字仍分别占格");
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "trait-track-reading",
-      mainFlowFullShot(3, "属性轨读法"),
-    );
-
-    await clickNext(page);
-    await waitForStep(page, "moves-remaining");
-    await expect(tutorialOverlayCard).toContainText("本回合还剩的移动力");
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-moves-remaining"]'),
-    ).toBeVisible();
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "moves-remaining",
-      mainFlowFullShot(4, "剩余移动力"),
-    );
-
-    await clickNext(page);
-    await waitForStep(page, "room-board");
-    await expect(tutorialOverlayCard).toContainText("相邻板块");
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-room-board"]'),
-    ).toBeVisible();
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "room-board",
-      mainFlowFullShot(5, "房间主视区"),
-    );
-
-    await clickNext(page);
-    await waitForStep(page, "observe-teammate");
-    await expect(tutorialOverlayCard).toContainText("可观察该探险者");
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-bottom-teammate-1"]'),
-    ).toBeVisible();
-    await page.getByTestId("betrayal-bottom-teammate-1").click();
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-observed-player",
-      "true",
-    );
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-player-id",
-      "1",
-    );
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "observe-teammate",
-      mainFlowFullShot(6, "观察队友一视角"),
-    );
-    await page.getByTestId("betrayal-bottom-teammate-2").click();
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-player-id",
-      "2",
-    );
-    await saveScreenshot(page, mainFlowFullShot(7, "观察队友二视角"));
-    await page.getByTestId("betrayal-bottom-teammate-2").click();
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-observed-player",
-      "true",
-    );
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-player-id",
-      "1",
-    );
-    await saveScreenshot(page, mainFlowFullShot(8, "再次点击队友返回观察前位置"));
-
-    await clickNext(page);
-    await waitForStep(page, "focus-self-room");
-    await expect(tutorialOverlayCard).toContainText("聚焦到我的房间");
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-focus-self-room"]'),
-    ).toBeVisible();
-    await page.getByTestId("betrayal-focus-self-room").click();
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-observed-player",
-      "false",
-    );
-    await expect(page.getByTestId("betrayal-current-traits")).toHaveAttribute(
-      "data-player-id",
-      "0",
-    );
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "focus-self-room",
-      mainFlowFullShot(9, "聚焦回自己房间"),
-    );
-
-    await clickNext(page);
-    await waitForStep(page, "haunt-risk-track");
-    await expect(tutorialOverlayCard).toContainText("预兆进度条");
-    await expect(tutorialOverlayCard).toContainText("作祟开始");
-    await expect(page.getByTestId("betrayal-haunt-risk-progress")).toHaveAttribute(
-      "data-haunt-risk-style",
-      "official-asset-track",
-    );
-    await expect(page.getByTestId("betrayal-haunt-risk-slot")).toHaveCount(10);
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "haunt-risk-track",
-      mainFlowFullShot(10, "预兆作祟进度条"),
-    );
-
-    await clickNext(page);
-    await waitForStep(page, "inventory-and-help");
-    await expect(tutorialOverlayCard).toContainText("物品和预兆会放在你面前");
-    await expect(tutorialOverlayCard).not.toContainText("帮助入口");
-    await expect(tutorialOverlayCard).not.toContainText("替代");
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-inventory-zone"]'),
-    ).toBeVisible();
-    await expect(
-      page.locator('[data-tutorial-id="betrayal-reference-entry"]'),
-    ).toBeVisible();
-    await page.getByTestId("betrayal-open-reference").click();
-    const preHauntReferenceImage = page.getByTestId(
-      "betrayal-reference-card-image",
-    );
-    await expect(preHauntReferenceImage).toBeVisible();
-    await expect(preHauntReferenceImage).toHaveAttribute(
-      "data-asset-src",
-      "betrayal/cards/player-reference-zh-front",
-    );
-    await expectImageLoaded(preHauntReferenceImage);
-    await page.getByTestId("betrayal-reference-toggle").click();
-    await expect(preHauntReferenceImage).toHaveAttribute(
-      "data-asset-src",
-      "betrayal/cards/player-reference-zh-back",
-    );
-    await expectImageLoaded(preHauntReferenceImage);
-    await page.getByTestId("betrayal-reference-close").click();
-    await expect(page.getByTestId("betrayal-reference-overlay")).toBeHidden();
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "inventory-and-help",
-      mainFlowFullShot(11, "持有区与帮助牌读法"),
-    );
-
-    await clickNext(page);
     await waitForStep(page, "open-move-targets");
     const currentExplorerToken = page.locator(
       '[data-tutorial-id="betrayal-current-explorer-token"]',
     );
     await expect(currentExplorerToken).toBeVisible();
     await expect(currentExplorerToken).toBeEnabled();
-    await expect(tutorialOverlayCard).toContainText("探索者棋子");
+    await expect(tutorialOverlayCard).toContainText("自己的棋子");
     await expect(page.getByTestId("tutorial-overlay-card")).toHaveAttribute(
       "data-tutorial-anchor",
       "betrayal-current-explorer-token",
@@ -4191,7 +3849,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     );
     await waitForStep(page, "move-to-hallway");
     await expect(page.getByTestId("betrayal-room-hallway")).toBeVisible();
-    await expect(tutorialOverlayCard).toContainText("移动到门厅");
+    await expect(tutorialOverlayCard).toContainText("点门厅");
     await saveMainFlowVisibleStep(
       page,
       observedMainFlowStepIds,
@@ -4211,7 +3869,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     );
 
     await waitForStep(page, "explore-upper");
-    await expect(tutorialOverlayCard).toContainText("绿色描边");
+    await expect(tutorialOverlayCard).toContainText("问号");
     await expectBetrayalRoomTargetsMatchRoomState(
       page,
       "基础教程第一次探索",
@@ -4240,8 +3898,8 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     const roomPlacementPanel = page.getByTestId("betrayal-room-placement-panel");
     await expect(roomPlacementPanel).toBeVisible({ timeout: 10000 });
     await waitForStep(page, "rotate-room-placement");
-    await expect(tutorialOverlayCard).toContainText("旋转新房间");
-    await expect(tutorialOverlayCard).toContainText("朝向");
+    await expect(tutorialOverlayCard).toContainText("右转");
+    await expect(tutorialOverlayCard).toContainText("来路相通");
     const rotateRoomPlacementRight = page.getByTestId(
       "betrayal-room-placement-rotate-right",
     );
@@ -4296,16 +3954,16 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     await roomPlacementConfirm.click();
     await waitForStep(page, "discovery-card-type", 30000);
     await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "事件符号",
+      "事件",
     );
     await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "翻出事件牌",
+      "当场处理",
     );
     await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "物品牌",
+      "物品",
     );
     await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "预兆牌",
+      "预兆",
     );
     await expect(page.getByTestId("betrayal-event-roll-start")).toBeVisible();
     await expect(page.getByTestId("betrayal-event-roll-start")).toBeEnabled();
@@ -4318,7 +3976,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     await clickNext(page);
     await waitForStep(page, "roll-event", 30000);
     await expect(page.getByTestId("tutorial-overlay-card")).toContainText(
-      "点击“投掷事件”",
+      "点投掷",
     );
     await expect(page.getByTestId("betrayal-event-roll-start")).toBeVisible();
     await expect(page.getByTestId("betrayal-event-roll-start")).toBeEnabled();
@@ -4330,14 +3988,14 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     );
     await page.getByTestId("betrayal-event-roll-start").click();
     await waitForStep(page, "view-book", 30000);
-    await expect(tutorialOverlayCard).toContainText("放大按钮");
-    await expect(tutorialOverlayCard).toContainText("查看牌面");
-    await expect(tutorialOverlayCard).toContainText("悬浮到书本本体");
-    await expect(tutorialOverlayCard).toContainText("触屏设备");
-    await expect(tutorialOverlayCard).toContainText("长按书本本体");
-    await expect(tutorialOverlayCard).toContainText("不会触发使用书本");
+    await expect(tutorialOverlayCard).toContainText("放大镜");
+    await expect(tutorialOverlayCard).toContainText("点空白处收起");
+    await expect(tutorialOverlayCard).toContainText("移到书本");
+    await expect(tutorialOverlayCard).toContainText("触屏");
+    await expect(tutorialOverlayCard).toContainText("长按");
+    await expect(tutorialOverlayCard).toContainText("随身带着");
     await expect(tutorialOverlayCard).not.toContainText("使用书本本体");
-    await expect(tutorialOverlayCard).not.toContainText("兔脚");
+    await expect(tutorialOverlayCard).toContainText("兔脚");
     await expect(tutorialOverlayCard).not.toContainText("其他玩家确认");
     const latestDiscovery = page.locator(
       '[data-tutorial-id="betrayal-latest-discovery"]',
@@ -4410,8 +4068,8 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     await waitForStep(page, "view-book");
     await clickNext(page);
     await waitForStep(page, "use-book", 10000);
-    await expect(tutorialOverlayCard).toContainText("使用书本本体");
-    await expect(tutorialOverlayCard).toContainText("改用知识重新投骰");
+    await expect(tutorialOverlayCard).toContainText("点书本");
+    await expect(tutorialOverlayCard).toContainText("改用知识重投");
     await expect(tutorialOverlayCard).not.toContainText("兔脚");
     await expect(tutorialOverlayCard).not.toContainText("其他玩家确认");
     await expect(page.getByTestId("tutorial-highlight-ring")).toHaveAttribute(
@@ -4452,7 +4110,6 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     expect(beforeBookState.pendingRoll).toBe(true);
     expect(beforeBookState.rollTrait).toBe("might");
 
-    await setHarnessRandomQueue(page, [0.99, 0, 0, 0, 0, 0]);
     await omenBook.click();
     await waitForStep(page, "use-rabbit-foot", 30000);
     await expect(omenBook).toHaveAttribute("aria-pressed", "false");
@@ -4504,8 +4161,8 @@ test.describe("山屋惊魂教程最小真实链路", () => {
       "使用持有物 -> 移动 -> 探索 -> 抽发现牌",
     );
     await expect(tutorialOverlayCard).toContainText("兔脚");
-    await expect(tutorialOverlayCard).toContainText("书本已把检定改成知识");
-    await expect(tutorialOverlayCard).toContainText("确认使用兔脚");
+    await expect(tutorialOverlayCard).toContainText("低点骰");
+    await expect(tutorialOverlayCard).toContainText("再确认");
     await expect(tutorialOverlayCard).not.toContainText("其他玩家确认");
     await expect(tutorialOverlayCard).not.toContainText("承受 1 点物理伤害");
     await expect(discoveryReveal).toBeVisible();
@@ -4892,7 +4549,6 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     await expect(discoveryRollPanel.getByTestId("betrayal-recent-roll-breakdown")).toContainText("加值");
     await expectTutorialNextDoesNotStealRollModifierFocus(page);
     await saveScreenshot(page, STEP_14);
-    await setHarnessRandomQueue(page, [0]);
     await rerollTargetDie.click();
     await expect(rerollTargetDie).toHaveAttribute(
       "data-reroll-target-selected",
@@ -5068,10 +4724,10 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     expect(postRabbitFootConfirmationDiagnostics.buttonRequiredCount).toBe(
       "1",
     );
-    await expect(tutorialOverlayCard).toContainText("重掷完成");
-    await expect(tutorialOverlayCard).toContainText("新的骰面");
+    await expect(tutorialOverlayCard).toContainText("重掷后");
+    await expect(tutorialOverlayCard).toContainText("总点数");
     await expect(tutorialOverlayCard).toContainText("返回牌桌");
-    await expect(tutorialOverlayCard).toContainText("分配伤害");
+    await expect(tutorialOverlayCard).toContainText("物理伤害");
     await expect(tutorialOverlayCard).not.toContainText("其他玩家确认");
     await expect(tutorialOverlayCard).not.toContainText("确认 1/3");
     const eventRollConfirm = discoveryReveal.getByTestId(
@@ -5218,7 +4874,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     );
     await restoredEventRollConfirm.click();
     await waitForStep(page, "finish", 10000);
-    await expect(tutorialOverlayCard).toContainText("承受 1 点物理伤害");
+    await expect(tutorialOverlayCard).toContainText("分配 1 点");
     await expect(tutorialOverlayCard).not.toContainText("兔脚");
     await expect(tutorialOverlayCard).not.toContainText("其他玩家确认");
     await expect(exploreTargetRoom).toBeVisible();
@@ -5306,8 +4962,8 @@ test.describe("山屋惊魂教程最小真实链路", () => {
       .toBe(false);
     await expect(damageAllocationPanel).toBeHidden({ timeout: 10000 });
     await waitForStep(page, "return-to-table-after-damage", 10000);
-    await expect(tutorialOverlayCard).toContainText("伤害已经分配到属性轨");
-    await expect(tutorialOverlayCard).toContainText("事件房探索已经结束你的回合");
+    await expect(tutorialOverlayCard).toContainText("属性已更新");
+    await expect(tutorialOverlayCard).toContainText("移动力会重新计算");
     await expect(tutorialOverlayCard).toContainText("结束回合");
     await expect(page.getByTestId("betrayal-discovery-continue")).toBeHidden({ timeout: 10000 });
     await expect(page.getByTestId("betrayal-action-endTurn")).toBeVisible();
@@ -5351,357 +5007,31 @@ test.describe("山屋惊魂教程最小真实链路", () => {
         phase: "preHaunt",
         hauntTriggered: false,
     });
-    await waitForStep(page, "move-to-grand-staircase", 10000);
-    await expect(tutorialOverlayCard).toContainText("回到你的回合");
-    await expect(tutorialOverlayCard).toContainText("两名探索者");
-    await expect(tutorialOverlayCard).toContainText("公开预兆");
-    await expect(tutorialOverlayCard).toContainText("作祟仍未开始");
-    await expect(tutorialOverlayCard).toContainText("从厨房出发");
-    await expect(tutorialOverlayCard).toContainText("大阶梯");
-    await expectNoCurrentPlayerDelegatesOtherSeat(
-      tutorialOverlayCard,
-      "主线回到当前玩家公开预兆承接卡",
-    );
-    const visibleMainFlowStepIds = await readVisibleTutorialStepIds(page);
-    expect(visibleMainFlowStepIds).not.toContain("watch-teammate-one-omen-turn");
-    expect(visibleMainFlowStepIds).not.toContain("teammate-one-omen-results");
-    expect(visibleMainFlowStepIds).not.toContain("watch-teammate-two-omen-turn");
-    expect(visibleMainFlowStepIds).not.toContain("teammate-two-omen-results");
-    await expect
-      .poll(() => readBetrayalHauntTutorialState(page), {
-        message: "正式自动承接后必须回到当前玩家，不能进入代操作其它席位流程",
-        timeout: 30000,
-      })
-      .toMatchObject({
-        currentPlayer: "0",
-        phase: "preHaunt",
-        hauntTriggered: false,
-      });
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "move-to-grand-staircase",
-      mainFlowFullShot(26, "回到你的回合后移动到大阶梯"),
-    );
-
-    const grandStaircaseExplorerToken = page.locator(
-      '[data-tutorial-id="betrayal-current-explorer-token"]',
-    );
-    await expect(grandStaircaseExplorerToken).toBeVisible();
-    await expect(grandStaircaseExplorerToken).toBeEnabled();
-    await expect(page.getByTestId("tutorial-overlay-card")).toHaveAttribute(
-      "data-tutorial-anchor",
-      "betrayal-current-explorer-token",
-    );
-    await clickBetrayalSceneFigure(grandStaircaseExplorerToken);
-    for (const roomId of ["hallway", "grand-staircase"]) {
-      await expectBetrayalRoomTargetsMatchRoomState(
-        page,
-        `主线教程一层连续移动到 ${roomId} 前`,
-        "move",
-      );
-      const room = page.getByTestId(`betrayal-room-${roomId}`);
-      await expect(room).toBeVisible({ timeout: 10000 });
-      await expect(room).toBeEnabled();
-      await room.click();
-      if (roomId === "hallway") {
-        await waitForStep(page, "move-to-grand-staircase", 10000);
-        await expect(
-          page.locator('[data-tutorial-id="betrayal-current-explorer-token"]'),
-        ).toBeVisible();
-        await expect(
-          page.locator('[data-tutorial-id="betrayal-current-explorer-token"]'),
-        ).toBeEnabled();
-        await expect(page.getByTestId("tutorial-overlay-card")).toHaveAttribute(
-          "data-tutorial-anchor",
-          "betrayal-current-explorer-token",
-        );
-      }
-      await expect(
-        page.getByTestId(`betrayal-room-occupant-${roomId}-0`),
-      ).toBeVisible({ timeout: 10000 });
-      await expect(
-        page.getByTestId("betrayal-visual-transition-blocker"),
-      ).toHaveCount(0, { timeout: 10000 });
-    }
-    await waitForStep(page, "switch-to-upper-floor", 10000);
-    await expect(tutorialOverlayCard).toContainText("点上箭头");
-    await expect(tutorialOverlayCard).toContainText("上层平台");
-    await expect(page.getByTestId("betrayal-room-floor-ground")).toBeVisible({
-      timeout: 10000,
+    const observe = async (stepId: string, number: number, label: string) => {
+      await waitForStep(page, stepId, 20000);
+      await expect(tutorialOverlayCard).not.toContainText(/叛徒|木乃伊|驱逐|真名/);
+      await expect(page.getByTestId("betrayal-scenario-reader-dialog")).toHaveCount(0);
+      await saveMainFlowVisibleStep(page, observedMainFlowStepIds, stepId, mainFlowFullShot(number, label));
+    };
+    await observe("return-move", 26, "队友探索后回到自己的回合");
+    await clickBetrayalSceneFigure(currentExplorerToken);
+    await observe("return-hall", 27, "回到门厅");
+    await page.getByTestId("betrayal-room-hallway").click();
+    await observe("open-omen-room", 28, "探索另一侧");
+    await page.getByTestId("betrayal-room-ground-south").click();
+    await observe("place-omen-room", 29, "确认第二个房间");
+    await roomPlacementConfirm.click();
+    await observe("read-omen", 30, "读预兆及作祟检定");
+    await expect.poll(() => readBetrayalOmenNamesByPlayer(page)).toMatchObject({
+      "0": ["书本", "面具"], "1": ["指环"], "2": ["狗"],
     });
-    await expect(page.getByTestId("betrayal-room-floor-up")).toBeVisible({
-      timeout: 10000,
+    await page.getByTestId("betrayal-discovery-continue").click();
+    await observe("safe-return", 31, "读完预兆风险后完成教学");
+    await expect.poll(() => readBetrayalHauntTutorialState(page)).toMatchObject({
+      phase: "preHaunt", hauntTriggered: false,
     });
-    await expect(page.getByTestId("betrayal-room-floor-up")).toBeEnabled();
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "switch-to-upper-floor",
-      mainFlowFullShot(27, "切到上层地图"),
-    );
-
-    await page.getByTestId("betrayal-room-floor-up").click();
-    await waitForStep(page, "move-to-upper-landing", 10000);
-    await expect(tutorialOverlayCard).toContainText("上层平台已经在画面里");
-    await expect(page.getByTestId("betrayal-room-floor-upper")).toBeVisible({
-      timeout: 10000,
-    });
-    const upperLandingRoom = page.getByTestId("betrayal-room-upper-landing");
-    await expect(upperLandingRoom).toBeVisible({ timeout: 10000 });
-    await expect(upperLandingRoom).toBeEnabled();
-    await expect(upperLandingRoom).toHaveAttribute("data-room-state", "discovered");
-    await expectBetrayalRoomTargetsMatchRoomState(
-      page,
-      "主线教程切到上层后的移动",
-      "move",
-    );
-    await expect(page.getByTestId("tutorial-overlay-card")).toHaveAttribute(
-      "data-tutorial-anchor",
-      "betrayal-room-upper-landing",
-    );
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "move-to-upper-landing",
-      mainFlowFullShot(28, "上层平台移动目标"),
-    );
-
-    await upperLandingRoom.click();
-    await expect(
-      page.getByTestId("betrayal-room-occupant-upper-landing-0"),
-    ).toBeVisible({ timeout: 10000 });
-    await expect(
-      page.getByTestId("betrayal-visual-transition-blocker"),
-    ).toHaveCount(0, { timeout: 10000 });
-    await waitForStep(page, "end-turn-from-upper-landing", 10000);
-    await expect(await readBetrayalHauntTutorialState(page)).toMatchObject({
-      currentPlayer: "0",
-      currentExplorerRoomId: "upper-landing",
-      activeRoomId: "upper-landing",
-      phase: "preHaunt",
-      hauntTriggered: false,
-    });
-    await expect(tutorialOverlayCard).toContainText("你现在在上层平台");
-    await expect(tutorialOverlayCard).toContainText("这次先不继续探索");
-    await expect(tutorialOverlayCard).toContainText("结束回合");
-    const libraryRoom = page.getByTestId("betrayal-room-upper-west");
-    await expect(libraryRoom).toBeVisible({ timeout: 10000 });
-    await expect(libraryRoom).toContainText("未探索二层");
-    await expect(libraryRoom).not.toContainText("图书馆");
-    await expect(libraryRoom).toHaveAttribute("data-room-state", "unexplored");
-    await expect(page.getByTestId(/^betrayal-room-explore-target-/)).toHaveCount(0);
-    await expect(page.getByTestId("tutorial-highlight-ring")).toHaveAttribute(
-      "data-tutorial-highlight-target",
-      "betrayal-action-endTurn",
-    );
-    await expect(page.getByTestId("betrayal-action-endTurn")).toBeVisible();
-    await expect(page.getByTestId("betrayal-action-endTurn")).toBeEnabled();
-    await expect
-      .poll(() => readBetrayalOmenNamesByPlayer(page), {
-        message: "上层平台结束回合前不能凭空获得圣符，默认主线只保留已自然获得的预兆",
-        timeout: 10000,
-      })
-      .toMatchObject({
-        "0": ["书本"],
-        "1": ["指环"],
-        "2": ["狗"],
-      });
-    await expect
-      .poll(() => readBetrayalHauntTutorialState(page), {
-        message: "当前玩家必须通过真实移动停在上层平台，等待结束回合",
-        timeout: 10000,
-      })
-      .toMatchObject({
-        currentPlayer: "0",
-        currentExplorerRoomId: "upper-landing",
-        activeRoomId: "upper-landing",
-        phase: "preHaunt",
-        hauntTriggered: false,
-        recentRollKind: null,
-      });
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "end-turn-from-upper-landing",
-      mainFlowFullShot(29, "上层平台结束回合"),
-    );
-    await page.getByTestId("betrayal-action-endTurn").click();
-    await waitForStep(page, "haunt-hero-reader", 30000);
-    const visibleAfterMainHauntStepIds = await readVisibleTutorialStepIds(page);
-    expect(visibleAfterMainHauntStepIds).not.toContain("watch-teammate-haunt-trigger");
-    expect(visibleAfterMainHauntStepIds).not.toContain("teammate-confirm-haunt-trigger");
-    await expect
-      .poll(() => readBetrayalOmenNamesByPlayer(page), {
-        message: "隐藏自动桥接必须通过正式探索自然翻出面具",
-        timeout: 30000,
-      })
-      .toMatchObject({
-        "0": ["书本"],
-        "1": ["指环", "面具"],
-        "2": ["狗"],
-      });
-    await expect
-      .poll(() => readBetrayalHauntTutorialState(page), {
-        message: "第三张面具后必须自然触发木乃伊作祟并进入英雄读本",
-        timeout: 30000,
-      })
-      .toMatchObject({
-        currentPlayer: "2",
-        phase: "haunt",
-        hauntTriggered: true,
-        hauntScenarioCardId: "mummy-rampage",
-        hauntRevealerPlayerId: "1",
-        traitorPlayerId: "1",
-        recentRollKind: "hauntRoll",
-        recentRollDiceCount: 4,
-      });
-    await expect(await readBetrayalHauntTutorialState(page)).toMatchObject({
-      currentPlayer: "2",
-      phase: "haunt",
-      hauntTriggered: true,
-      hauntScenarioCardId: "mummy-rampage",
-      hauntRevealerPlayerId: "1",
-      traitorPlayerId: "1",
-      recentRollKind: "hauntRoll",
-      recentRollDiceCount: 4,
-    });
-    const scenarioReader = page.getByTestId("betrayal-scenario-reader-dialog");
-    await expect(scenarioReader).toBeVisible({ timeout: 10000 });
-    const scenarioReaderPage = page.getByTestId(
-      "betrayal-scenario-objective-page",
-    );
-    await expect(scenarioReaderPage).toHaveAttribute(
-      "data-scenario-reader-scope",
-      "heroes",
-    );
-    await expect(page.getByTestId("betrayal-scenario-opening-stage")).toBeVisible();
-    await expect(page.getByTestId("betrayal-scenario-reader-close")).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId("betrayal-scenario-book")).toHaveCount(0);
-    await expect(
-      page.getByTestId("betrayal-scenario-opening-cinematic"),
-    ).toContainText("英雄序章");
-    await expect(
-      page.getByTestId("betrayal-scenario-opening-cinematic"),
-    ).not.toContainText("叛徒序章");
-    await expect(
-      page.getByTestId("betrayal-scenario-reader-header-progress"),
-    ).toContainText("1/2");
-    await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toBeVisible();
-    await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toBeDisabled();
-    await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toContainText("进入剧本书");
-    await expect(tutorialOverlayCard).toContainText("另一名探索者");
-    await expect(tutorialOverlayCard).toContainText("新的预兆");
-    await expect(tutorialOverlayCard).toContainText("达到 5+");
-    await expect(tutorialOverlayCard).toContainText("英雄开场过场");
-    await expectNoCurrentPlayerDelegatesOtherSeat(
-      tutorialOverlayCard,
-      "主线作祟公开后英雄读本承接卡",
-    );
-    await expectTutorialCardInForeground(page, "英雄开场过场");
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "haunt-hero-reader",
-      mainFlowFullShot(30, "英雄开场过场"),
-    );
-
     await clickNext(page);
-    await waitForStep(page, "haunt-hero-reader-turn-page", 10000);
-    await expect(tutorialOverlayCard).toContainText("开场过场读完后");
-    await expect(tutorialOverlayCard).toContainText("进入剧本书");
-    await expect(tutorialOverlayCard).toContainText("英雄剧本书目标页");
-    await expect(
-      page.getByTestId("betrayal-scenario-reader-header-progress"),
-    ).toContainText("1/2");
-    await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toBeVisible();
-    await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toBeEnabled();
-    await expectTutorialCardInForeground(page, "英雄剧本书目标页");
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "haunt-hero-reader-turn-page",
-      mainFlowFullShot(31, "过场继续进入英雄剧本书"),
-    );
-
-    await page.getByTestId("betrayal-scenario-reader-next-zone").click();
-    await waitForStep(page, "haunt-hero-reader-goal", 10000);
-    await expect(scenarioReader).toContainText("英雄剧本书", { timeout: 10000 });
-    await expect(page.getByTestId("fab-menu")).toBeHidden();
-    await expect(scenarioReader).toContainText("真名");
-    await expect(scenarioReader).toContainText("驱逐法术");
-    await expect(scenarioReader).toContainText("驱逐木乃伊");
-    await expect(scenarioReader).toContainText("石棺");
-    await expect(scenarioReader).toContainText("研究室");
-    await expect(scenarioReader).toContainText("图书馆");
-    await expect(scenarioReader).toContainText("研究木乃伊的历史");
-    await expect(scenarioReader).not.toContainText("叛徒目标");
-    await expect(
-      page.getByTestId("betrayal-scenario-reader-header-progress"),
-    ).toContainText("2/2");
-    await expect(
-      page.getByTestId("betrayal-scenario-book-turning-sheet"),
-    ).toHaveCount(0);
-    await expect(page.getByTestId("tutorial-highlight-ring")).toHaveAttribute(
-      "data-tutorial-highlight-target",
-      "betrayal-scenario-book-section-title-special",
-    );
-    await expectTutorialCardInForeground(page, "等轮到你再查看能去哪个房间");
-    await expectTutorialCardDoesNotCoverTargets(
-      page,
-      ["betrayal-scenario-book-section-title-special"],
-      "默认主线英雄剧本书目标页与图书馆原因",
-    );
-    await expectScenarioReaderHasNoVisibleDuplicateViewerLabel(
-      page,
-      "默认主线英雄剧本书目标页",
-    );
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "haunt-hero-reader-goal",
-      mainFlowFullShot(32, "英雄剧本书目标页说明图书馆原因"),
-    );
-
-    await clickNext(page);
-    await waitForStep(page, "haunt-hero-reader-close", 10000);
-    await expect(tutorialOverlayCard).toContainText("点关闭回到牌桌");
-    await expect(page.getByTestId("betrayal-scenario-reader-close")).toBeVisible();
-    await expectTutorialCardInForeground(page, "点关闭回到牌桌");
-    await saveMainFlowVisibleStep(
-      page,
-      observedMainFlowStepIds,
-      "haunt-hero-reader-close",
-      mainFlowFullShot(33, "读完目标关闭剧本书"),
-    );
-
-    await page.getByTestId("betrayal-scenario-reader-close").click();
-    await expect(scenarioReader).toBeHidden();
-    await expect(page.getByTestId("betrayal-runtime-header-grid")).toContainText(
-      /作祟中|恶兆后|Haunt/i,
-    );
-    const visibleAfterMainReaderCloseStepIds = await readVisibleTutorialStepIds(page);
-    expect(visibleAfterMainReaderCloseStepIds).not.toContain("open-library-move-after-goal");
-    expect(visibleAfterMainReaderCloseStepIds).not.toContain("move-to-library-after-goal");
-    expect(visibleAfterMainReaderCloseStepIds).not.toContain("hero-study-name-roll");
-    expect(visibleAfterMainReaderCloseStepIds).not.toContain("hero-study-name-result");
-    expect(visibleAfterMainReaderCloseStepIds).not.toContain("hero-study-name-closeout");
-    await expect
-      .poll(() => readBetrayalHauntTutorialState(page), {
-        message: "作祟读本关闭后隐藏回合交接必须回到当前英雄",
-        timeout: 30000,
-      })
-      .toMatchObject({
-        currentPlayer: "0",
-        currentExplorerRoomId: "upper-landing",
-        phase: "haunt",
-        hauntTriggered: true,
-        mummyKnowledgeTokenCount: 0,
-        mummyTrueNameFound: false,
-      });
-    await expect(page.getByTestId("betrayal-scenario-reader-dialog")).toBeHidden();
     await expect(tutorialOverlayCard).toBeHidden({ timeout: 10000 });
-    await saveScreenshot(page, mainFlowFullShot(34, "合书后回到英雄牌桌"));
 
     await expectMainFlowVisibleStepsCovered(
       observedMainFlowStepIds,
@@ -5991,7 +5321,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     expect(mobileLayout.tutorialCenterOffset ?? 999).toBeLessThanOrEqual(96);
 
     await saveScreenshot(page, MOBILE_STEP_01);
-    await clickNext(page);
+    await clickBetrayalSceneFigure(page.locator('[data-tutorial-id="betrayal-current-explorer-token"]'));
     await waitForStep(page, "move-to-hallway");
     await page.getByTestId("betrayal-room-hallway").click();
     await waitForStep(page, "explore-upper");

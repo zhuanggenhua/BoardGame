@@ -14,7 +14,7 @@ import type {
 type QidahenPendingActionResolution = Pick<
     QidahenCore,
     'regions' | 'factions' | 'drawPileCount' | 'discardPileCount' | 'handCards'
-> & {
+> & Partial<Pick<QidahenCore, 'koreaDiscardPile' | 'koreaDiscardCount'>> & {
     logText: string;
     selectedRegionId: string;
     postBattleSelection: QidahenPostBattleSelection | null;
@@ -151,6 +151,8 @@ export const applyPendingActionResolutionToBattleFlowState = (
         drawPileCount: resolution.drawPileCount,
         discardPileCount: resolution.discardPileCount,
         handCards: resolution.handCards,
+        koreaDiscardPile: resolution.koreaDiscardPile ?? state.koreaDiscardPile,
+        koreaDiscardCount: resolution.koreaDiscardCount ?? state.koreaDiscardCount,
         lastSeasonSummary,
         actionLog: [
             {

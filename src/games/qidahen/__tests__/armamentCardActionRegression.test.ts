@@ -15,7 +15,7 @@ function opening(index: number, level: number, payWithArmament = false, sourceVa
     let state: MatchState<QidahenCore> = { core: QidahenDomain.setup(players, random, buildQidahenTutorialSetupData('basic-opening')!.setupData),
         sys: createInitialSystemState(players, engineConfig.systems, 'armament-action') };
     const send = (type: string, payload: object, playerId = state.core.currentPlayer) => {
-        const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state,
+        const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state,
             { type, payload, playerId, timestamp: 100 } as never, random, players);
         if (result.success) state = result.state;
         return result;

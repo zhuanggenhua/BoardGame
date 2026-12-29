@@ -41,7 +41,7 @@ describe('isMageWarsArenaObjectActionable', () => {
             kind: 'creature',
             temporaryTraits: { movedThisAction: true, quickActionAfterMoveAvailable: true },
         });
-        const options = { canAct: true, activePlayerId: '0', phase: 'creatureAction' };
+        const options = { turnNumber: 1, canAct: true, activePlayerId: '0', phase: 'creatureAction' };
         expect(isMageWarsArenaObjectActionable(moved, options)).toBe(true);
         expect(isMageWarsArenaObjectActionable({ ...moved, temporaryTraits: {} }, options)).toBe(false);
         expect(isMageWarsArenaObjectActionable(moved, { ...options, activePlayerId: '1' })).toBe(false);
@@ -50,12 +50,12 @@ describe('isMageWarsArenaObjectActionable', () => {
     it('treats owned bound-spell attachments as actionable in cast phases', () => {
         expect(isMageWarsCastPhase('initiativeQuickcast')).toBe(true);
         expect(canMageWarsObjectCastBoundSpell(boundStaff, {
-            canAct: true,
+            turnNumber: 1, canAct: true,
             activePlayerId: '0',
             phase: 'initiativeQuickcast',
         })).toBe(true);
         expect(isMageWarsArenaObjectActionable(boundStaff, {
-            canAct: true,
+            turnNumber: 1, canAct: true,
             activePlayerId: '0',
             phase: 'initiativeQuickcast',
         })).toBe(true);
@@ -63,28 +63,28 @@ describe('isMageWarsArenaObjectActionable', () => {
 
     it('does not treat bound-spell attachments as actionable while targeting or on the opponent turn', () => {
         expect(canMageWarsObjectCastBoundSpell(boundStaff, {
-            canAct: true,
+            turnNumber: 1, canAct: true,
             activePlayerId: '0',
             phase: 'deployment',
         })).toBe(false);
         expect(isMageWarsArenaObjectActionable(boundStaff, {
-            canAct: true,
+            turnNumber: 1, canAct: true,
             activePlayerId: '0',
             phase: 'initiativeQuickcast',
             targetingBusy: true,
         })).toBe(false);
         expect(isMageWarsArenaObjectActionable(boundStaff, {
-            canAct: false,
+            turnNumber: 1, canAct: false,
             activePlayerId: '0',
             phase: 'initiativeQuickcast',
         })).toBe(false);
         expect(isMageWarsArenaObjectActionable(boundStaff, {
-            canAct: true,
+            turnNumber: 1, canAct: true,
             activePlayerId: '1',
             phase: 'initiativeQuickcast',
         })).toBe(false);
         expect(isMageWarsArenaObjectActionable(boundStaff, {
-            canAct: true,
+            turnNumber: 1, canAct: true,
             activePlayerId: '0',
             phase: 'planning',
         })).toBe(false);
@@ -96,13 +96,13 @@ describe('isMageWarsArenaObjectActionable', () => {
             kind: 'equipment',
         });
         expect(isMageWarsArenaObjectActionable(elementalStaff, {
-            canAct: true,
+            turnNumber: 1, canAct: true,
             activePlayerId: '0',
             phase: 'initiativeQuickcast',
             objectActionSourceIds: new Set(['elemental-staff-0']),
         })).toBe(true);
         expect(isMageWarsArenaObjectActionable(elementalStaff, {
-            canAct: true,
+            turnNumber: 1, canAct: true,
             activePlayerId: '0',
             phase: 'initiativeQuickcast',
             objectActionSourceIds: new Set(['elemental-staff-0']),
@@ -113,7 +113,7 @@ describe('isMageWarsArenaObjectActionable', () => {
     it('does not present a different familiar as actionable while a creature is active', () => {
         const familiar = arenaObject({ id: 'familiar', kind: 'creature', actionReady: true });
         expect(isMageWarsArenaObjectActionable(familiar, {
-            canAct: true, activePlayerId: '0', phase: 'creatureAction',
+            turnNumber: 1, canAct: true, activePlayerId: '0', phase: 'creatureAction',
             activeCreatureObjectId: 'other', objectActionSourceIds: new Set([familiar.id]),
         })).toBe(false);
     });

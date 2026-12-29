@@ -10,10 +10,11 @@ export function resolveQidahenMapRegionAtPoint(
     if (x < 0 || y < 0 || x >= width || y >= height) return null;
     for (const region of QIDAHEN_RUNTIME_REGION_DEFINITIONS) {
         const bounds = region.markerBounds;
-        if (region.mapRole !== 'city' || !bounds || (candidateIds.length > 0 && !candidateIds.includes(region.id))) continue;
-        if (x >= bounds.left && y >= bounds.top && x < bounds.left + bounds.width && y < bounds.top + bounds.height) {
-            return region.id;
-        }
+        if (region.mapRole!=='city'||!bounds) continue;
+        if (x<bounds.left||y<bounds.top||x>=bounds.left+bounds.width||y>=bounds.top+bounds.height)continue;
+        if(!candidateIds.length||candidateIds.includes(region.id))return region.id;
+        // 锦州字牌覆盖邻地像素，山海关跨边界。选地命令以正式父地域为准。
+        if(region.parentRegionId&&candidateIds.includes(region.parentRegionId))return region.parentRegionId;
     }
     return ownership[y * width + x] ?? null;
 }

@@ -1,0 +1,648 @@
+/* 漆木军案。场景移动，操控层与对局窗口保留各自的坐标系。 */
+.qh-campaign,
+.qh-post,
+.qh-archive {
+    --rim: #cba76a;
+    --gilt: inset 0 0 0 3px #0d201f, inset 0 0 0 4px #d7b26b66, 0 9px 21px #060c0d75;
+    --ink: linear-gradient(152deg, #253f3e, #0d1c1f 83%);
+    font-family: 'Microsoft YaHei', sans-serif;
+}
+.qh-campaign :is(button, [role='button']):focus-visible {
+    outline: 3px solid #ffdb82;
+    outline-offset: 3px;
+}
+/* 顶边从左到右分别是年次、三方手牌与地图操作。留白可穿透到地图。 */
+.qh-bar,
+.qh-calendar,
+.qh-lens {
+    position: absolute;
+    z-index: 40;
+    top: var(--qidahen-mobile-top-inset, 0px);
+    display: flex;
+    align-items: center;
+    color: #f4e6c3;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px #080d0d;
+}
+.qh-bar {
+    inset-inline: 0;
+    justify-content: center;
+    pointer-events: none;
+    background: linear-gradient(180deg, #0d161afc, #142222ea 65%, #111e20c9);
+    box-shadow: 0 4px 18px #080b0c52;
+}
+.qh-bar::after {
+    position: absolute;
+    content: '';
+    bottom: 0;
+    inset-inline: 0;
+    height: 1px;
+    background: linear-gradient(90deg, #d6a764, #ccae714d 21%, #f5ce83b3 50%, #ccae714d 79%, #d6a764);
+}
+.qh-year,
+.qh-realm strong {
+    font: 700 25px/1 'STKaiti', 'KaiTi', 'Songti SC', serif;
+    letter-spacing: 0.05em;
+}
+.qh-year {
+    position: absolute;
+    left: calc(20px + var(--qidahen-mobile-edge-pull, 0px));
+    color: #fee2a7;
+}
+.qh-realms,
+.qh-realm,
+.qh-stat,
+.qh-year-toggle,
+.qh-years {
+    display: flex;
+    align-items: center;
+}
+.qh-realms {
+    height: 100%;
+    /* 舞台固定为 1920，三席使用独立列，不让徽记加载和手牌数字改变相邻列的位置。 */
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 1032px;
+    margin-right: 52px;
+    column-gap: 12px;
+}
+.qh-realm {
+    justify-content: center;
+    pointer-events: auto;
+    height: 100%;
+    position: relative;
+    gap: 9px;
+    padding-inline: 0;
+    color: #ece0c4;
+    text-shadow: inherit;
+}
+.qh-realm[data-current] {
+    color: #ffdf9e;
+    background: radial-gradient(ellipse at center bottom, #ba713859, transparent 72%);
+}
+.qh-realms .qh-realm .qh-crest {
+    flex: 0 0 34px;
+}
+.qh-realms:lang(en) .qh-realm {
+    gap: 7px;
+    padding-inline: 4px;
+}
+.qh-realms:lang(en) .qh-realm strong {
+    font-size: 22px;
+}
+.qh-realms:lang(en) :is(.qh-turn,.qh-losses,.qh-stat) {
+    font-size: 13px;
+}
+.qh-realms:lang(en) .qh-stat {
+    gap: 4px;
+}
+.qh-realm[data-current]::after,
+.qh-view[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #ffcf72 40%, #ffdb87 60%, transparent);
+}
+.qh-crest {
+    width: 34px;
+    height: 34px;
+    object-fit: cover;
+    border-radius: 50%;
+    filter: drop-shadow(0 2px 3px #0008);
+}
+.qh-turn,
+.qh-losses,
+.qh-stat {
+    font-size: 15px;
+}
+.qh-losses {
+    font-size: 14px;
+    color: #f5a78d;
+}
+.qh-loss-detail {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    translate: -50% 0;
+    padding: 10px 20px;
+    font-size: 15px;
+    white-space: normal;
+    width: max-content;
+    max-width: 330px;
+    color: #f7dfaf;
+    background: #101d20f2;
+    visibility: hidden;
+    pointer-events: none;
+}
+.qh-realm:is(:hover, :focus-visible) .qh-loss-detail {
+    visibility: visible;
+}
+.qh-stat {
+    gap: 6px;
+    color: #dccaaa;
+}
+.qh-stat b,
+.qh-pile b,
+.qh-korea b {
+    font: 700 20px/1.1 Georgia, serif;
+    color: #fff6da;
+}
+.qh-stat small {
+    font-size: 16px;
+    font-weight: 400;
+    color: #ddcfb1;
+}
+.qh-lens button,
+.qh-year-toggle {
+    pointer-events: auto;
+    height: 100%;
+    padding-inline: 12px;
+    text-shadow: inherit;
+}
+.qh-lens .qh-camera {
+    width: 42px;
+    display: grid;
+    place-items: center;
+    color: #e4c17e;
+}
+.qh-lens .qh-view {
+    position: relative;
+    padding-inline: 17px;
+}
+.qh-lens :is(.qh-view[aria-pressed='true'], button:enabled:hover),
+.qh-year-toggle:enabled:hover {
+    color: #ffdb8f;
+    text-shadow: 0 0 10px #ffd98e80;
+}
+.qh-view[aria-pressed='true'] {
+    font-weight: 700;
+}
+.qh-scale {
+    text-align: right;
+    min-width: 68px;
+    padding-inline: 8px;
+    color: #d3bd97;
+}
+.qh-lens button:disabled {
+    opacity: 0.55;
+}
+.qh-calendar,
+.qh-lens {
+    z-index: 41;
+}
+.qh-year-toggle {
+    gap: 6px;
+    font-size: 16px;
+}
+.qh-years {
+    gap: 7px;
+    pointer-events: auto;
+    white-space: normal;
+}
+.qh-year-card {
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 2px 5px #090e0f80;
+    border-radius: 2px;
+}
+.qh-calendar[data-chronology-expanded='true'] .qh-years {
+    position: absolute;
+    align-items: start;
+    width: max-content;
+    gap: 12px;
+}
+.qh-calendar[data-chronology-expanded='true'] .qh-year-card {
+    border-radius: 6px;
+    box-shadow: 0 5px 20px #090e0faa;
+}
+.qh-korea,
+.qh-pile {
+    color: #f9edcd;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px #050905, 0 0 5px #050905, 0 0 9px #050905;
+    pointer-events: none;
+}
+.qh-korea {
+    position: absolute;
+    z-index: 30;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: end;
+    gap: 18px;
+}
+.qh-korea > :is(div, button) {
+    text-shadow: inherit;
+}
+.qh-korea > div img,
+.qh-korea > button > span {
+    display: block;
+    margin: 0 auto 5px;
+    box-shadow: 0 3px 7px #090e0f99;
+}
+.qh-korea > button:disabled {
+    pointer-events: none;
+    color: #e9dcc0;
+}
+.qh-korea > button:enabled {
+    pointer-events: auto;
+}
+.qh-wheel {
+    border-radius: 50%;
+    box-shadow: 0 3px 10px #070d0e80;
+}
+.qh-wheel svg [data-wheel-candidate] path {
+    transition: fill 0.14s, stroke 0.14s;
+}
+.qh-pile {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+}
+.qh-pile-card {
+    position: relative;
+    border-radius: 5px;
+    overflow: hidden;
+    box-shadow: 0 2px 0 #927449, 0 4px 0 #392716, 0 6px 14px #090c0da8;
+}
+.qh-pile[data-empty='true'] .qh-pile-card {
+    opacity: 0.68;
+    box-shadow: 0 3px 6px #1118;
+}
+.qh-hand {
+    gap: 4px;
+}
+.qidahen-hand-card {
+    box-shadow: 0 -2px 12px #090c098c;
+}
+.qidahen-hand-card:is(:hover, [data-qidahen-hand-card-selected='true']) {
+    outline: 2px solid #fed58c;
+    box-shadow: 0 0 22px #e5963c66;
+}
+.qh-finale {
+    background: radial-gradient(ellipse at 50% 0%, #713323, #172d2b 63%, #0c181b);
+    color: #f9dfac;
+    border: 1px solid #e1b872;
+    box-shadow:
+        inset 0 0 0 5px #112320,
+        inset 0 0 0 6px #bb955f,
+        0 15px 70px #000b;
+}
+.qh-payment {
+    border-color: var(--rim) !important;
+    box-shadow: var(--gilt) !important;
+}
+.qh-payment button {
+    min-height: 42px;
+    font-size: 15px;
+    border-radius: 1px;
+}
+.qh-order-slot:empty {
+    display: none;
+}
+.qh-order-slot > div:not(:empty):has(> button, > section) {
+    border-radius: 2px;
+}
+.qh-orders:empty {
+    display: none;
+}
+.qh-orders > div:empty {
+    display: none;
+}
+.qh-orders :is(button, section),
+.qh-choice,
+.qh-post button {
+    border-radius: 2px;
+}
+.qh-orders > div:not(:empty):has(> button),
+.qh-orders > section,
+.qh-choice,
+.qh-message,
+.qh-post,
+.qh-archive {
+    border-color: var(--rim) !important;
+    box-shadow: var(--gilt) !important;
+    border-radius: 2px !important;
+}
+.qh-message {
+    background: linear-gradient(90deg, #742417, #9c3724 50%, #742417) !important;
+    color: #ffe6b3;
+}
+.qh-choice > h2,
+.qh-orders > section > h2 {
+    border-bottom: 1px solid #c8ad7477;
+    letter-spacing: 0.09em;
+    color: #ffe5a4;
+    padding: 4px 0 10px;
+    margin-bottom: 9px;
+}
+.qh-choice button:enabled,
+.qh-orders button:enabled,
+.qh-post button:enabled {
+    box-shadow:
+        inset 0 0 0 2px #0003,
+        inset 0 1px #fff4,
+        0 2px 3px #081316;
+}
+.qh-orders button:enabled:hover,
+.qh-choice button:enabled:hover,
+.qh-post button:enabled:hover {
+    outline: 1px solid #ffdd91;
+}
+.qh-campaign [data-ui-family='qidahen-book-setup'] {
+    border: 7px solid #162b2a;
+    outline: 2px solid #c7a46e;
+}
+[data-ui-family='qidahen-book-setup'] > div:nth-child(2) {
+    background: var(--ink);
+    margin: -20px -20px 16px;
+    padding: 16px 28px;
+    color: #f9e8bf;
+}
+[data-ui-family='qidahen-book-setup'] > div:nth-child(2) > div:first-child > div {
+    color: #ead5a8 !important;
+}
+[data-ui-family='qidahen-book-setup'] > div:nth-child(2) > div:last-child {
+    color: #582819;
+}
+.qh-archive {
+    outline: 3px solid #0b1c1e;
+}
+.qh-orders .qh-ranks .qh-piece,
+.qh-orders .qh-ranks [data-piece-ids] {
+    width: 60px;
+    height: auto;
+    aspect-ratio: 1;
+}
+.qh-preparation > div:first-child {
+    padding: 6px 0 2px;
+    letter-spacing: .06em;
+}
+.qh-order-slot > div:has(>.qh-preparation) {
+    border-radius: 0;
+    box-shadow: var(--gilt) !important;
+}
+.qh-post header {
+    background: linear-gradient(100deg, #72231e77, #122224, #27517c77);
+    padding: 14px;
+}
+.qh-post header img {
+    width: 44px;
+    height: 44px;
+}
+.qidahen-faction-select__sheet {
+    height: 850px;
+}
+.qidahen-faction-select__faction {
+    padding-top: 18px;
+    background:
+        radial-gradient(ellipse at 34% 23%, #ebc07540, transparent 29%),
+        linear-gradient(160deg, var(--silk), #142625 60%, #0a1417);
+    box-shadow: var(--gilt);
+}
+.qidahen-faction-select__who {
+    flex-direction: row;
+    justify-content: space-evenly;
+    gap: 0;
+    border-bottom: 1px solid #e8c58866;
+    padding-bottom: 14px;
+}
+.qidahen-faction-select__token {
+    width: 74px;
+    height: 74px;
+}
+.qh-seal {
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+}
+.qidahen-faction-select__menu {
+    background: var(--ink);
+    border: 1px solid var(--rim);
+    box-shadow: var(--gilt);
+    color: #f5deb0;
+}
+.qidahen-faction-select__menu h3 {
+    color: #f5deb0;
+}
+.qidahen-faction-select__confirm,
+.qidahen-faction-select__scenario-btn {
+    box-shadow: var(--gilt);
+    border-radius: 0;
+}
+.qh-display {
+    width: 224px;
+    height: 224px;
+}
+.qh-piece {
+    font-size: 15px;
+    line-height: 1;
+    color: #ffe8a7;
+    user-select: none;
+}
+.qh-piece canvas {
+    display: block;
+    filter: drop-shadow(2px 3px 2px #130b0799);
+}
+.qh-display canvas {
+    filter: drop-shadow(7px 13px 8px #0009);
+}
+.qh-base {
+    position:absolute;
+    inset:10% 6% 5% 12%;
+    border-radius:7%;
+    background:#38271c;
+    box-shadow: 2px 3px 0 #674830, 3px 6px 0 #241c16;
+    z-index:-1;
+}
+.qh-place {
+    pointer-events: none;
+    position: absolute;
+    z-index: 12;
+    translate: -50% -50%;
+    color: #fff6d8;
+    font-family: "STSong","SimSun",serif;
+    font-weight: 900;
+    line-height: 1.3;
+    white-space: nowrap;
+    letter-spacing: .08em;
+    -webkit-text-stroke: 2.1px #181911;
+    paint-order: stroke fill;
+    text-shadow: 0 1.2px 2px #15180d, 0 0 5px #15180d;
+}
+.qh-unit-rank {
+    position: absolute;
+    right: -1px;
+    bottom: -2px;
+    padding: 0 2px;
+    border: .6px solid #eec571;
+    background:#281704;
+    color: #ffebbf;
+    line-height: 1.12;
+    border-radius: 2px;
+}
+[data-qidahen-army-face][role='button']:hover {
+    outline: 1.6px solid #fff5a7;
+    background: #ffcf7626;
+}
+.qh-field-piece {
+    position: absolute;
+    bottom: -3%;
+    width: 148%;
+    aspect-ratio: 1;
+    left: -24%;
+    font-size: 9px;
+    pointer-events: none;
+}
+.qh-rank {
+    position: absolute;
+    right: 8%;
+    bottom: 4%;
+    display: grid;
+    place-items: center;
+    min-width: 1.15em;
+    height: 1.15em;
+    border-radius: 50%;
+    background: #122121;
+    color: #fff3cf;
+    font-weight: 900;
+    box-shadow:
+        0 0 0 0.09em #ffd990,
+        0 0.12em 0.2em #18110e;
+}
+.qh-insignia {
+    position: absolute;
+    inset: 25%;
+    background: #102626;
+    display: grid;
+    place-items: center;
+}
+[data-qidahen-army-face][role='button']:is(:hover, [aria-pressed='true']) .qh-field-piece {
+    translate: 0 -9%;
+    filter: drop-shadow(0 0 2px #ffe597);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .qh-campaign
+        :is(.qh-orders, .qh-choice, .qh-lens, .qidahen-faction-select__dock, [data-ui-family='qidahen-book-setup'])
+        button,
+    .qh-post button,
+    .qh-realm,
+    .qh-field-piece {
+        transition:
+            translate 0.13s ease-out,
+            filter 0.14s,
+            scale 0.16s cubic-bezier(0.17, 0.89, 0.39, 1.47);
+    }
+    .qh-campaign :is(.qh-orders, .qh-choice, .qh-lens, .qidahen-faction-select__dock) button:enabled:hover,
+    .qh-post button:enabled:hover,
+    .qh-realm:hover {
+        filter: brightness(1.18);
+        translate: 0 -1px;
+    }
+    .qh-campaign
+        :is(.qh-orders, .qh-choice, .qh-lens, .qidahen-faction-select, [data-ui-family='qidahen-book-setup'])
+        button:enabled:active,
+    .qh-post button:enabled:active,
+    .qh-realm:active,
+    [data-qidahen-army-face][role='button']:active .qh-field-piece {
+        scale: 0.956;
+        translate: 0 1px;
+        filter: brightness(0.91);
+        transition-duration: 65ms;
+    }
+    .qh-hand .qidahen-hand-card {
+        transition:
+            transform 0.17s cubic-bezier(0.18, 0.8, 0.28, 1.11),
+            box-shadow 0.12s;
+    }
+    .qh-choice,
+    .qh-message,
+    .qh-payment,
+    .qh-post,
+    .qh-archive,
+    .qidahen-faction-select__faction,
+    [data-ui-family='qidahen-book-setup'] {
+        animation: qh-present 0.27s cubic-bezier(0.17, 0.88, 0.37, 1.18) backwards;
+    }
+    .qidahen-faction-select__faction:nth-child(2) {
+        animation-delay: 55ms;
+    }
+    .qidahen-faction-select__faction:nth-child(3) {
+        animation-delay: 110ms;
+    }
+    .qh-tick {
+        animation: qh-stamp 0.27s ease-out;
+    }
+    .qh-stat b,
+    .qh-wheel [data-wheel-selected='true'] path {
+        animation: qh-claim 0.34s ease-out;
+    }
+    .qh-year-card,
+    .qh-korea > button:enabled {
+        transition: translate 0.16s ease-out, filter 0.14s ease-out;
+    }
+    .qh-year-card:is(:hover, :focus-visible),
+    .qh-korea > button:enabled:is(:hover, :focus-visible) {
+        translate: 0 3px;
+        filter: brightness(1.15);
+    }
+}
+@keyframes qh-stamp {
+    from {
+        scale: 1.28;
+        opacity: 0.5;
+    }
+    60% {
+        scale: 0.93;
+    }
+    to {
+        scale: 1;
+        opacity: 1;
+    }
+}
+@keyframes qh-present {
+    from {
+        translate: 0 12px;
+        opacity: 0.1;
+    }
+    to {
+        translate: 0 0;
+        opacity: 1;
+    }
+}
+@keyframes qh-claim {
+    from {
+        filter: brightness(1.6);
+    }
+    to {
+        filter: brightness(1);
+    }
+}
+@keyframes qh-read {
+    0% {
+        translate: 0 9px;
+        opacity: 0.1;
+        scale: 0.94;
+    }
+    65% {
+        translate: 0 -2px;
+        opacity: 1;
+        scale: 1.035;
+    }
+    100% {
+        translate: 0 0;
+        scale: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .qh-campaign .qidahen-hand-card,
+    .qh-campaign .qidahen-faction-select__faction,
+    .qh-campaign .qh-wheel path {
+        transition: none;
+    }
+}

@@ -1,6 +1,6 @@
 import type { MageWarsArenaObjectState } from './core-types';
 
-export type MageWarsTemporaryTraitGrantId = 'swift' | 'teleportMovement' | 'elusive';
+export type MageWarsTemporaryTraitGrantId = 'swift' | 'teleportMovement' | 'elusive' | 'flyingThisAction';
 
 export type MageWarsTemporaryTraitId =
     | MageWarsTemporaryTraitGrantId
@@ -14,6 +14,7 @@ export type MageWarsTemporaryTraitId =
     | 'vampiric'
     | 'pierce'
     | 'unavoidable'
+    | 'knockedDown'
     | 'battleFury'
     | 'elusive';
 
@@ -27,6 +28,7 @@ export interface MageWarsTemporaryTraitGain {
     vampiricNextMelee?: boolean;
     nextMeleePierceModifier?: number;
     nextMeleeUnavoidable?: boolean;
+    knockedDown?: boolean;
     battleFuryRoundNumber?: number;
 }
 
@@ -125,10 +127,10 @@ function hasTemporaryTraits(temporaryTraits: NonNullable<MageWarsArenaObjectStat
     return Object.keys(temporaryTraits).length > 0;
 }
 
-function withTemporaryTraits(
-    object: MageWarsArenaObjectState,
+function withTemporaryTraits<T extends MageWarsTemporaryTraitReader>(
+    object: T,
     temporaryTraits: MageWarsArenaObjectState['temporaryTraits'],
-): MageWarsArenaObjectState {
+): T {
     return {
         ...object,
         temporaryTraits: temporaryTraits && hasTemporaryTraits(temporaryTraits)
@@ -137,11 +139,12 @@ function withTemporaryTraits(
     };
 }
 
-export function applyTemporaryTraitGain(
-    object: MageWarsArenaObjectState,
+export function applyTemporaryTraitGain<T extends MageWarsTemporaryTraitReader>(
+    object: T,
     gain: MageWarsTemporaryTraitGain,
-): MageWarsArenaObjectState {
+): T {
     const temporaryTraits = { ...object.temporaryTraits };
+    if (gain.grants?.includes('flyingThisAction')) temporaryTraits.flyingThisAction = true;
     if (gain.grants?.includes('swift')) {
         temporaryTraits.swift = true;
     }
@@ -193,7 +196,9 @@ export function applyTemporaryTraitGain(
     if (gain.nextMeleeUnavoidable === true) {
         temporaryTraits.nextMeleeUnavoidable = true;
     }
+    if (gain.knockedDown) temporaryTraits.knockedDown = true;
     if (gain.battleFuryRoundNumber !== undefined) {
+        delete temporaryTraits.battleFuryConsumed;
         temporaryTraits.battleFuryRoundNumber = gain.battleFuryRoundNumber;
         temporaryTraits.battleFuryExtraAttackAvailable = false;
     }
@@ -213,13 +218,13 @@ export function applyObjectAbilityTemporaryGrants(
     });
 }
 
-export function applyMovementTemporaryTraits(
-    object: MageWarsArenaObjectState,
+export function applyMovementTemporaryTraits<T extends MageWarsTemporaryTraitReader>(
+    object: T,
     options: {
         actionCost?: 'normal' | 'none' | 'standard';
         isTeleportMove: boolean;
     },
-): MageWarsArenaObjectState {
+): T {
     return withTemporaryTraits(object, {
         ...object.temporaryTraits,
         ...(options.actionCost === 'none' ? { freeMoveUsedThisAction: true } : {}),
@@ -230,19 +235,22 @@ export function applyMovementTemporaryTraits(
     });
 }
 
-export function clearTemporaryTraits(
-    object: MageWarsArenaObjectState,
+export function clearTemporaryTraits<T extends MageWarsTemporaryTraitReader>(
+    object: T,
     traitIds?: readonly MageWarsTemporaryTraitId[],
-): MageWarsArenaObjectState {
+): T {
     if (!object.temporaryTraits) return object;
     if (!traitIds?.length) {
         const { temporaryTraits: _temporaryTraits, ...nextObject } = object;
-        return nextObject;
+        return nextObject as T;
     }
 
     const nextTraits = { ...object.temporaryTraits };
     for (const traitId of traitIds) {
         switch (traitId) {
+            case 'flyingThisAction':
+                delete nextTraits.flyingThisAction;
+                break;
             case 'swift':
                 delete nextTraits.swift;
                 break;
@@ -284,7 +292,11 @@ export function clearTemporaryTraits(
             case 'unavoidable':
                 delete nextTraits.nextMeleeUnavoidable;
                 break;
+            case 'knockedDown':
+                delete nextTraits.knockedDown;
+                break;
             case 'battleFury':
+                delete nextTraits.battleFuryConsumed;
                 delete nextTraits.battleFuryRoundNumber;
                 delete nextTraits.battleFuryExtraAttackAvailable;
                 break;
@@ -294,7 +306,7 @@ export function clearTemporaryTraits(
     return withTemporaryTraits(object, nextTraits);
 }
 
-export function clearPostMoveAttackTraits(object: MageWarsArenaObjectState): MageWarsArenaObjectState {
+export function clearPostMoveAttackTraits<T extends MageWarsTemporaryTraitReader>(object: T): T {
     if (!object.temporaryTraits?.movedThisAction && !object.temporaryTraits?.quickActionAfterMoveAvailable
         && !object.temporaryTraits?.hinderedThisAction) {
         return object;

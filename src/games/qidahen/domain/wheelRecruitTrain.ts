@@ -480,7 +480,7 @@ const finishQidahenWheelRecruitTrain = (
             selected: 0,
             prompt: '征兵训练已完成',
         },
-        lastSeasonSummary: buildSeasonSummary(summaryTitle, timestamp, lines),
+        lastSeasonSummary: { ...buildSeasonSummary(summaryTitle, timestamp, lines), privateArmyDetailsFor: factionId },
         actionLog: [
             {
                 id: `log-wheel-recruit-train-finish-${timestamp}`,
@@ -542,6 +542,7 @@ const resolveRecruitTarget = (
         actionLog: [
             {
                 id: `log-wheel-recruit-${timestamp}`,
+                publicText: `${state.factions[factionId].name} 完成征兵。`,
                 faction: factionId,
                 text: line,
             },
@@ -604,6 +605,7 @@ const resolveTrainingTarget = (
         actionLog: [
             {
                 id: `log-wheel-train-${timestamp}`,
+                publicText: `${state.factions[factionId].name} 完成训练。`,
                 faction: factionId,
                 text: line,
             },

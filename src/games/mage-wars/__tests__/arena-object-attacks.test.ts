@@ -140,7 +140,7 @@ describe('mage-wars arena object attacks', () => {
         expect(thresholdMissed.filter((event) => event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_STATUS_EFFECT_AVAILABLE)).toHaveLength(0);
     });
 
-    it('rejects a creature attacking its own mage or another friendly creature', () => {
+    it('FAQ p.3 allows attacking a friendly mage or creature', () => {
         const baseState = setupState('creatureAction');
         const attacker = makeArenaObject('attacker-0', '0', PLAYER_ZERO_START_ZONE);
         const friendlyTarget = makeArenaObject('friendly-target-0', '0', PLAYER_ZERO_START_ZONE, {
@@ -159,7 +159,7 @@ describe('mage-wars arena object attacks', () => {
                 attackProfileId: 'attack-0',
                 targetPlayerId: '0',
             },
-        })).toBe('cannotAttackSelf');
+        })).toBeUndefined();
         expect(validateCommand(state, {
             type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK,
             playerId: '0',
@@ -168,7 +168,7 @@ describe('mage-wars arena object attacks', () => {
                 attackProfileId: 'attack-0',
                 targetObjectId: friendlyTarget.id,
             },
-        })).toBe('cannotAttackFriendlyObject');
+        })).toBeUndefined();
     });
 
     it('applies weak only to non-spell attack dice without reducing below one die', () => {

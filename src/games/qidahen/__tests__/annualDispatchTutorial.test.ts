@@ -133,7 +133,7 @@ it.each(['friendly', 'enemy', 'destroyed', 'no-dice', 'legacy-destroyed', 'legac
         sys: createInitialSystemState(players, engineConfig.systems, 'annual-dispatch-pipeline') };
     let lastEvents: Array<{ type: string; payload?: unknown }> = [];
     const send = (type: string, payload: object, playerId = state.core.currentPlayer, skipValidation = false) => {
-        const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state,
+        const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state,
             { type, playerId, payload, timestamp: 100, skipValidation } as never, random, players);
         expect(result.success, `${type}: ${JSON.stringify(result.error)}`).toBe(true);
         lastEvents = result.events;
@@ -217,7 +217,7 @@ it.each(['friendly', 'enemy', 'destroyed', 'no-dice', 'legacy-destroyed', 'legac
             const options = getPromptOptions(state);
             expect(options.map(option => option.id)).toContain('finish-slot');
             const premature = createRespondToPromptCommand(state, { playerId: current.playerId!, optionId: 'finish-slot' });
-            const rejected = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state,
+            const rejected = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state,
                 premature as never, random, players);
             expect(rejected.success).toBe(false);
             expect(rejected.state.core.lastSeasonSummary?.battleReport).toEqual(rollEvents[0].payload.report);

@@ -1,13 +1,18 @@
+import { getQidahenGrantPardonSelectionForCore } from '../domain/selectionBuilders';
+import { syncQidahenRuntimeInteractionState } from '../domain/runtimeInteractions';
+import { getQidahenPopulationCap } from '../domain/populationRules';
+import { applyPlayerViewToState } from '../../../engine/ai/playerView';
+import { stripStateForTransport } from '../../../engine/transport/stateProjection';
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
+import { createInitialSystemState, executePipeline, type PipelineConfig } from '../../../engine/pipeline';
 import { createRespondToPromptCommand, getCurrentInteractionData, getCurrentInteractionSummary, getPromptOptions } from '../../../engine/testing/interactionTestFacade';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { engineConfig } from '../game';
 import { QidahenDomain } from '../domain';
 import { createInitialCore } from '../domain/initialCoreSetup';
 import { getQidahenTurnResolutionFrame } from '../domain/turnResolutionOpportunities';
-import type { QidahenCommand, QidahenCore } from '../domain/types';
+import type { QidahenCommand, QidahenCore, QidahenEvent } from '../domain/types';
 import type { SimpleChoiceData } from '../../../engine/systems/InteractionSystem';
 import { getQidahenDispatchSourcePieces } from '../domain/wheelDispatchDraft';
 import { advanceQidahenTurnResolutionData } from '../domain/turnResolutionProgress';
@@ -18,11 +23,19 @@ import type { QidahenTurnResolutionAppliedEvent } from '../domain/turnResolution
 const players = ['0', '1', '2'];
 const random: RandomFn = { random: () => 0.5, d: sides => sides === 10 ? 10 : 1, range: min => min, shuffle: cards => [...cards] };
 let naturalTrace: object[] | undefined;
+function received(state: MatchState<QidahenCore>, id: string | null) {
+    return stripStateForTransport(applyPlayerViewToState(engineConfig, state, id)) as MatchState<QidahenCore>;
+}
+
 function initial(firstChronology = 1303): MatchState<QidahenCore> {
     return { core: createInitialCore(players, 'post-sarhu-1619', true, undefined, false, undefined, undefined, cards => [firstChronology, ...cards.filter(id => id !== firstChronology)]), sys: createInitialSystemState(players, engineConfig.systems, 'qidahen-turn-frame') };
 }
 function run(state: MatchState<QidahenCore>, type: QidahenCommand['type'], payload: object, playerId = state.core.currentPlayer) {
-    const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state, { type, playerId, payload, timestamp: 100 } as QidahenCommand, random, players);
+    // 通用系统的工厂将核心泛型推断为 unknown，这里限定到该测试实际使用的领域。
+    type QidahenPipeline = PipelineConfig<QidahenCore, QidahenCommand, QidahenEvent>;
+    const systems = engineConfig.systems as QidahenPipeline['systems'];
+    const result = executePipeline({ domain: QidahenDomain, systems }, state,
+        { type, playerId, payload, timestamp: 100 } as QidahenCommand, random, players);
     if (naturalTrace && result.success) naturalTrace.push({ type, playerId, payload, frame: getQidahenTurnResolutionFrame(state)?.metadata.qidahenTurn, interaction: getCurrentInteractionData(state), after: { playerId: result.state.core.currentPlayer, phase: result.state.core.turnPhase, mingHand: result.state.core.factions.ming.handCount } });
     return result;
 }
@@ -86,6 +99,33 @@ describe('真实管线的轮盘落点与季节事务', () => {
         state = choose(state, 'hand-action:raid');
         expect(getQidahenTurnResolutionFrame(state)?.metadata.qidahenTurn.step).toBe('await-hand');
         expect(getCurrentInteractionSummary(state).id).toBeUndefined();
+    });
+    it('赐印招安只向实际选兵者交付具体兵号，接收方交互与旁观视图不保留原号', () => {
+        const state = initial();
+        const core = state.core;
+        core.currentPlayer = core.factions.ming.playerId;
+        core.turnPhase = 'grant-pardon-choice';
+        core.confirmedActionId = 'grant-pardon';
+        const selection = getQidahenGrantPardonSelectionForCore(core)!;
+        core.grantPardonSelection = selection;
+        const first = selection.choices[0];
+        expect(first.sourcePieceId).toBeTruthy();
+        const ready = syncQidahenRuntimeInteractionState(state);
+        const executor = received(ready, core.currentPlayer);
+        expect(getCurrentInteractionSummary(executor).id).toBeDefined();
+        expect(JSON.stringify(executor)).not.toContain(first.sourcePieceId!);
+        expect(JSON.stringify(received(ready, null))).not.toContain(first.sourcePieceId!);
+        core.grantPardonSelection = { ...selection, targetRegionId: first.targetRegionId, opponentFactionId: first.sourceFactionId, choices: [first] };
+        expect(received(state, core.factions[first.sourceFactionId].playerId).core.grantPardonSelection?.choices[0].sourcePieceId).toBe(first.sourcePieceId);
+    });
+    it('己方人口已满时不发出空的开垦选择，仍可完成轮盘', () => {
+        const state = initial();
+        for (const region of state.core.regions) {
+            if (!region.isLogicalRegion && region.controller === 'mongol') region.population = getQidahenPopulationCap(region.id);
+        }
+        const moved = run(state, 'EXECUTE_WHEEL_MOVE', { moveId: 'move-1-free' }).state;
+        expect(options(moved).map(option => option.id)).not.toContain('reclaim');
+        expect(finishWithoutHandAction(moved).core.currentPlayer).not.toBe(state.core.currentPlayer);
     });
     it('普通开垦/军屯可各做一次；军屯真实抽2张并在明确目标建立1支等级2部队', () => {
         let state = run(initial(), 'EXECUTE_WHEEL_MOVE', { moveId: 'move-1-free' }).state;
@@ -223,7 +263,18 @@ describe('真实管线的轮盘落点与季节事务', () => {
         expect(selected.slice(0, 2)).toEqual([1, 2].map(index => `ming-recruit-regular-infantry-lv2__compat__${index}`));
         expect(options(state).map(option => option.id)).toContain('city-region-7');
         state = choose(state, 'city-region-7');
+        const enemy = state.core.factions.jin.playerId;
+        const before = received(state, enemy);
+        expect(before.core.mapTokens.filter(token => token.type === 'army')).toHaveLength(state.core.mapTokens.filter(token => token.type === 'army').length);
+        expect(JSON.stringify(before)).not.toContain(selected[0]);
+        expect(getCurrentInteractionSummary(before).id).toBeUndefined();
         state = choose(state, selected);
+        for (const seat of [enemy, null]) {
+            const during = received(state, seat).core;
+            expect(during.pieces.filter(p => p.faction === 'ming').map(p => p.id).sort()).toEqual([...selected].sort());
+            expect(during.mapTokens.filter(token => token.faction === 'ming' && token.troopKind)).toHaveLength(selected.length);
+            expect(during.pieces.some(p => p.regionId === 'city-region-7')).toBe(true);
+        }
         expect(state.core.pendingTargetAction?.sourceRegionId).toBe('city-region-15');
         expect(state.core.pendingTargetAction?.forceCommitments?.[0].selectedSpecialPieceIds).toEqual(selected);
         expect(state.core.pendingTargetAction?.committedTroops).toBe(3);
@@ -232,6 +283,11 @@ describe('真实管线的轮盘落点与季节事务', () => {
         state = choose(state, 'fight');
         const rolls = state.core.pendingTargetAction?.resolvedBattleRolls ?? state.core.postBattleSelection?.battleRolls;
         expect(rolls?.stages.some(stage => stage.attackerRolls.some(roll => roll.troopKind === 'artillery'))).toBe(true);
+        const fighters = rolls!.stages.flatMap(stage => stage.attackerRolls.map(roll => roll.pieceId));
+        expect(new Set(fighters)).toEqual(new Set(selected));
+        const changes = Object.assign({}, ...rolls!.stages.map(stage => stage.losses));
+        expect(Object.keys(changes).length).toBeGreaterThan(0);
+        expect({ ...rolls!.attackerMorale.remainingLevels, ...rolls!.defenderMorale.remainingLevels }).toMatchObject(changes);
         expect(rolls?.stages.some(stage => stage.attackerRolls.some(roll => roll.troopKind === 'infantry' && roll.dieSides === 10))).toBe(true);
         expect(state.core.handCards.some(card => card.id === tactic.id)).toBe(false);
         expect(state.core.factions.ming.discardPile.some(card => card.id === tactic.id)).toBe(true);
@@ -239,6 +295,9 @@ describe('真实管线的轮盘落点与季节事务', () => {
         const occupy = state.core.postBattleSelection!.choices.find(choice => choice.mode === 'occupy' && choice.plunderPopulation === 0)!;
         expect(occupy).toBeDefined();
         state = choose(state, occupy.id);
+        const after = received(state, enemy).core;
+        expect(after.pieces.some(piece => piece.faction === 'ming')).toBe(false);
+        expect(after.mapTokens.some(token => token.faction === 'ming' && token.type === 'army' && token.imageSrc)).toBe(false);
         expect(state.core.regions.find(region => region.id === 'city-region-7')?.controller).toBe('ming');
         expect(state.core.chronology.yearStats.ming.builtTroops).toBe(7);
         expect(state.core.chronology.yearStats.ming.victories).toBe(1);

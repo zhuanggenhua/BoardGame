@@ -19,7 +19,6 @@ afterEach(cleanup);
 const freshCore = (): QidahenCore => ({
     ...QidahenDomain.setup(['0', '1', '2'], random),
     currentPlayer: '0',
-    selectedActionId: null,
     sunYuanhuaTechSelection: null,
     wheelRecruitTrainProgress: null,
 });
@@ -170,7 +169,7 @@ describe('七大恨手牌决策托盘', () => {
             source: 'sun-yuanhua', title: '孙元化科技', summary: '',
             requiredCardCount: 2, candidateCardIds: [], selectedCardIds: [],
         };
-        const { actions } = mountTray(core);
+        const { actions } = mountTray(core, false);
         expect((screen.getByRole('button', { name: '确认打科技' }) as HTMLButtonElement).disabled).toBe(true);
         fireEvent.click(screen.getByRole('button', { name: '跳过孙元化科技' }));
         expect(actions.onResolveSunYuanhuaTech).toHaveBeenCalledExactlyOnceWith('skip');

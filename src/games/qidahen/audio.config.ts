@@ -1,32 +1,42 @@
-import type { AudioEvent, GameAudioConfig } from '../../lib/audio/types';
+import type { QidahenBattleRolls } from './domain/types';
+import type { GameAudioConfig } from '../../lib/audio/types';
 
-const DRAW_CARD_KEY = 'card.handling.decks_and_cards_sound_fx_pack.card_take_001';
-const DISCARD_CARD_KEY = 'card.fx.decks_and_cards_sound_fx_pack.fx_discard_001';
-const SELECT_KEY = 'ui.general.khron_studio_rpg_interface_essentials_inventory_dialog_ucs_system_192khz.dialog.dialog_choice.uiclick_dialog_choice_01_krst_none';
-const CONFIRM_KEY = 'ui.general.ui_menu_sound_fx_pack_vol.signals.positive.signal_positive_bells_a';
-const BATTLE_KEY = 'combat.general.fight_fury_vol_2.versatile_punch_hit.fghtimpt_versatile_punch_hit_01_krst';
-const WHEEL_KEY = 'ui.general.ui_menu_sound_fx_pack_vol.signals.update.update_chime_a';
+export const QIDAHEN_SOUNDS = {
+    place: 'token.decks_and_cards_sound_fx_pack.token_place_soft_001',
+    dice: 'dice.decks_and_cards_sound_fx_pack.few_dice_roll_001',
+    roll: 'dice.decks_and_cards_sound_fx_pack.few_dice_roll_005',
+    blast: 'combat.explosives_sound_fx_pack.realistic.dynamite_close_001',
+    steel: 'combat.general.khron_studio_fight_fury_vol_1_assets.sword_hit.weapswrd_sword_hit_01',
+    paper: 'ambient.khron_studio_sound_of_survival_vol_1_assets.inventory.moving_items.moving_paper_in_inventory.paprmisc_moving_paper_in_inventory_01_krst',
+    take: 'card.handling.decks_and_cards_sound_fx_pack.card_take_001',
+} as const;
+
 const WIN_KEY = 'stinger.mini_games_sound_effects_and_music_pack.stinger.stgr_action_win';
 const LOSE_KEY = 'stinger.mini_games_sound_effects_and_music_pack.stinger.stgr_action_lose';
 
 const BGM_NORMAL_KEY = 'bgm.ethereal.ethereal_music_pack.luminesce_rt_4.ethereal_luminesce_main';
 const BGM_BATTLE_KEY = 'bgm.ethereal.ethereal_music_pack.luminesce_rt_4.ethereal_luminesce_intensity_2';
 
-const BATTLE_EVENT_TYPES = new Set([
-    'PENDING_ACTION_RESOLVED',
-    'POST_BATTLE_DECISION_RESOLVED',
-]);
+/** 只有实际参战的骰组能触发炮响。领域结算早于动画，不能在结算事件里预播。 */
+export function battleCue(stage: QidahenBattleRolls['stages'][number], cue: 'roll' | 'strike') {
+    const dice = [...stage.attackerRolls, ...stage.defenderRolls];
+    if (!dice.length) return null;
+    if (cue === 'roll') return dice.length === 1 ? QIDAHEN_SOUNDS.dice : QIDAHEN_SOUNDS.roll;
+    if (stage.phase === 'artillery' && dice.some((die) => die.troopKind === 'artillery')) return QIDAHEN_SOUNDS.blast;
+    return stage.attackerDamage + stage.defenderDamage > 0 ? QIDAHEN_SOUNDS.steel : null;
+}
 
-const SELECTION_EVENT_TYPES = new Set([
-    'REGION_SELECTED',
-    'PREVIEW_ACTION_CONFIRMED',
-    'WHEEL_MOVE_SELECTED',
-    'WHEEL_MOVE_EXECUTED',
+const PAPER_EVENTS = new Set([
+    'PAYMENT_CARD_SELECTED',
+    'HAND_LIMIT_DISCARD_CARD_SELECTED',
     'GAO_DI_DISPATCH_CARD_SELECTED',
     'SUN_YUANHUA_TECH_CARD_SELECTED',
+    'SCENARIO_VOTE_CAST',
 ]);
-
-const CONFIRM_EVENT_TYPES = new Set([
+const PLACEMENT_EVENTS = new Set([
+    'REGION_SELECTED',
+    'WHEEL_MOVE_EXECUTED',
+    'WHEEL_RECRUIT_TRAIN_CHOICE_RESOLVED',
     'INTERNAL_DISPATCH_RESOLVED',
     'RECRUIT_CHOICE_RESOLVED',
     'MA_SHI_TRADE_CHOICE_RESOLVED',
@@ -35,26 +45,17 @@ const CONFIRM_EVENT_TYPES = new Set([
     'DRIVE_TIGER_CONSENT_RESOLVED',
     'SCENARIO_CHARACTER_CHOICE_RESOLVED',
     'SCENARIO_ARMAMENT_CHOICE_RESOLVED',
-    'SCENARIO_VOTE_CAST',
 ]);
 
 type QidahenAudioCtx = {
     turnPhase?: string;
+    battleActive?: boolean;
     isGameOver: boolean;
     isWinner?: boolean;
 };
 
 export const QIDAHEN_AUDIO_CONFIG: GameAudioConfig = {
-    criticalSounds: [
-        DRAW_CARD_KEY,
-        DISCARD_CARD_KEY,
-        SELECT_KEY,
-        CONFIRM_KEY,
-        BATTLE_KEY,
-        WHEEL_KEY,
-        WIN_KEY,
-        LOSE_KEY,
-    ],
+    criticalSounds: [...Object.values(QIDAHEN_SOUNDS), WIN_KEY, LOSE_KEY],
     bgm: [
         {
             key: BGM_NORMAL_KEY,
@@ -75,38 +76,12 @@ export const QIDAHEN_AUDIO_CONFIG: GameAudioConfig = {
         normal: [BGM_NORMAL_KEY],
         battle: [BGM_BATTLE_KEY],
     },
-    feedbackResolver: (event) => {
-        const typedEvent = event as AudioEvent & {
-            payload?: {
-                actionId?: string;
-                moveId?: string;
-            };
-        };
-
-        if (typedEvent.type === 'SELECT_PAYMENT_CARD' || typedEvent.type === 'PAYMENT_CARD_SELECTED') {
-            return DISCARD_CARD_KEY;
-        }
-        if (typedEvent.type === 'SELECT_HAND_LIMIT_DISCARD_CARD' || typedEvent.type === 'HAND_LIMIT_DISCARD_CARD_SELECTED') {
-            return DISCARD_CARD_KEY;
-        }
-        if (typedEvent.type === 'HAND_LIMIT_DISCARD_RESOLVED') {
-            return CONFIRM_KEY;
-        }
-        if (typedEvent.type === 'SELECTED_ACTION_EXECUTED') {
-            return typedEvent.payload?.actionId === 'upgrade-armament' ? CONFIRM_KEY : DRAW_CARD_KEY;
-        }
-        if (typedEvent.type === 'WHEEL_MOVE_EXECUTED' || typedEvent.type === 'WHEEL_MOVE_SELECTED') {
-            return WHEEL_KEY;
-        }
-        if (BATTLE_EVENT_TYPES.has(typedEvent.type)) {
-            return BATTLE_KEY;
-        }
-        if (SELECTION_EVENT_TYPES.has(typedEvent.type)) {
-            return SELECT_KEY;
-        }
-        if (CONFIRM_EVENT_TYPES.has(typedEvent.type)) {
-            return CONFIRM_KEY;
-        }
+    feedbackResolver: (event, context) => {
+        // 服务器已进入下个行动时，当前玩家可能还在看骰子。只播放眼前的战斗。
+        if ((context.ctx as QidahenAudioCtx | undefined)?.battleActive) return null;
+        if (PAPER_EVENTS.has(event.type)) return QIDAHEN_SOUNDS.paper;
+        if (PLACEMENT_EVENTS.has(event.type)) return QIDAHEN_SOUNDS.place;
+        if (event.type === 'SELECTED_ACTION_EXECUTED') return QIDAHEN_SOUNDS.take;
         return null;
     },
     bgmRules: [

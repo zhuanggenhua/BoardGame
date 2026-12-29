@@ -14,6 +14,7 @@ import { resolveFatePlayerAbility, resolveFateAbilityDefinition } from './abilit
 import {resolveFateAttack,resolveFateAttackConfirmation,fateAttackManaCost,selectedFateAttackCost,hasLegalFateNormalPlay,canSelectFateAttack,hasAffordableFateFaceUpAttack,fateNormalAttackCount,fateNormalAttackRange,fateNormalSelectionIds} from './attackSelection';
 import { fateChariotTargets } from './chariotEvents';
 import { fateBattleOpponents } from './battleAwards';
+import { fateFirstStrikeTargets } from './firstStrike';
 import { fateCopyCandidates } from './copyEffects';
 import { validateFateRinGem } from './rinGem';
 import { validateFateTokiomiItem } from './tokiomiItems';
@@ -162,18 +163,15 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
             if (definition.effects.some(effect => effect.type === 'sasaki-first-strike')) {
                 const powerCard = player.hand.find(card => card.id === command.payload.powerCardId);
                 const powerAttack = powerCard && resolveFateAttack(player, powerCard.id);
-                if (!powerAttack || powerAttack.kind !== 'hand' || !isFateBasicAttackDefinition(powerAttack.definition)
+                if (!powerAttack || !powerCard || player.activeAttackIds.includes(powerCard.id)
+                    || powerAttack.kind !== 'hand' || !isFateBasicAttackDefinition(powerAttack.definition)
                     || !powerAttack.definition.type?.split('/').includes('力量')
                     || !canPlayAttack(core, player.id, powerAttack.definition).valid) return fail('powerBasicAttackRequired');
-                if (command.payload.targetCardId === undefined) return ok();
-                const targetPlayerId = fateBattleOpponents(core, player.id).find(id => {
-                    const target = core.players[id];
-                    const targetAttack = resolveFateAttack(target, command.payload.targetCardId!);
-                    return target.activeAttackIds.includes(command.payload.targetCardId!)
-                        && !target.faceDownAttackIds.includes(command.payload.targetCardId!)
-                        && targetAttack?.kind === 'hand' && isFateBasicAttackDefinition(targetAttack.definition);
-                });
-                return targetPlayerId ? ok() : fail('battleTargetRequired');
+                if (command.payload.targetCardId !== undefined &&
+                    !fateFirstStrikeTargets(core, player.id).some(card => card.id === command.payload.targetCardId)) {
+                    return fail('battleTargetRequired');
+                }
+                // 原技能与复制来源都要继续经过阶段、已发动和压制校验。
             }
             if (definition.effects.some(effect => effect.type === 'quadruple-speed')) {
                 const {targetCardId,replacementCardId}=command.payload;

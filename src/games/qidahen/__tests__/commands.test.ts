@@ -16,7 +16,7 @@ import {
 import { QIDAHEN_COMMANDS } from '../domain/commands';
 import { getActionChoicesForFaction } from '../domain/factionActionWindow';
 import { getQidahenCurrentWheelDispatchSelectionForCore } from '../domain/dispatchSelectionBuilders';
-import type { QidahenCore, QidahenEvent } from '../domain/types';
+import type { QidahenCore, QidahenEvent, QidahenCommand } from '../domain/types';
 import { engineConfig } from '../game';
 import {
     QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES,
@@ -41,8 +41,8 @@ function applyPipeline(
     command: { type: string; playerId: string; payload: Record<string, unknown> },
     playerIds: string[] = ['0', '1', '2'],
 ) {
-    return executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+    return executePipeline<QidahenCore, QidahenCommand, QidahenEvent>(
+        { domain: QidahenDomain, systems: engineConfig.systems as any },
         state,
         command as any,
         testRandom,
@@ -69,17 +69,17 @@ describe('Qidahen Commands 交互宿主门禁', () => {
 
         expect(QidahenDomain.validate(state, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '1',
+            playerId: state.core.factions.ming.playerId,
             payload: { regionId: 'jinzhou' },
         })).toEqual({ valid: false, error: 'notCurrentPlayer' });
         expect(QidahenDomain.validate(state, {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
-            playerId: '1',
+            playerId: state.core.factions.ming.playerId,
             payload: { actionId: 'recruit' },
         })).toEqual({ valid: false, error: 'notCurrentPlayer' });
         expect(QidahenDomain.validate(state, {
             type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '1',
+            playerId: state.core.factions.ming.playerId,
             payload: { moveId: 'move-1-free' },
         })).toEqual({ valid: false, error: 'notCurrentPlayer' });
     });
@@ -400,7 +400,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         });
         expect(defenderTacticResult.success).toBe(true);
         expect(defenderTacticResult.state.core.handCards.some((card) => card.id === jinSteadfastDefenseCardId)).toBe(false);
-        expect(defenderTacticResult.state.core.discardPileCount).toBe(core.discardPileCount + 1);
+        expect(defenderTacticResult.state.core.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
         expect(defenderTacticResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('坚守不屈：本次城战中攻城方掷骰结果减半');
         expect(defenderTacticResult.state.core.pendingTargetAction?.tacticModifiers).toEqual(expect.arrayContaining([
             expect.objectContaining({
@@ -416,7 +416,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         });
         expect(bayaraDefenseResult.success).toBe(true);
         expect(bayaraDefenseResult.state.core.handCards.some((card) => card.id === jinBayaraCardId)).toBe(false);
-        expect(bayaraDefenseResult.state.core.discardPileCount).toBe(core.discardPileCount + 1);
+        expect(bayaraDefenseResult.state.core.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
         expect(bayaraDefenseResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('巴雅喇：本次防守中己方步兵防御等级 +1');
         expect(bayaraDefenseResult.state.core.pendingTargetAction?.restriction).toContain('巴雅喇：防守方步兵防御等级 +1');
         expect(bayaraDefenseResult.state.core.pendingTargetAction?.resolutionHint).toContain('巴雅喇防守步兵+1');
@@ -457,7 +457,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         });
         expect(chevalDeFriseResult.success).toBe(true);
         expect(chevalDeFriseResult.state.core.handCards.some((card) => card.id === jinChevalDeFriseCardId)).toBe(false);
-        expect(chevalDeFriseResult.state.core.discardPileCount).toBe(core.discardPileCount + 1);
+        expect(chevalDeFriseResult.state.core.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
         expect(chevalDeFriseResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('拒马：本次野战中取消先于本牌发动的对手箭如雨下');
         expect(chevalDeFriseResult.state.core.pendingTargetAction?.restriction).toContain('拒马：取消对手先结算/跨阶段修正');
         expect(chevalDeFriseResult.state.core.pendingTargetAction?.resolutionHint).toContain('拒马取消对手先结算/跨阶段');
@@ -747,18 +747,19 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         const triggerOnlyIdentities = tacticIdentities.filter((identity) => {
             const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[identity.cardDefId];
             return rulesSummary.includes('敌人增援时')
+                || rulesSummary.includes('宣告劫掠的骑兵')
                 || rulesSummary.includes('取消对手宣告的骑兵劫掠')
                 || rulesSummary.includes('扎营过程中');
         });
-        expect(triggerOnlyIdentities.map((identity) => identity.displayName)).toEqual(['打草惊蛇', '偷袭与伏击', '诈败诱敌']);
-        const raidGrainIdentity = triggerOnlyIdentities.find((identity) => identity.displayName === '打草惊蛇');
+        expect(triggerOnlyIdentities.map((identity) => identity.displayName)).toEqual(['打草谷', '偷袭与伏击', '佯败诱敌']);
+        const raidGrainIdentity = triggerOnlyIdentities.find((identity) => identity.displayName === '打草谷');
         expect(raidGrainIdentity).toBeTruthy();
         const blockedTriggerOnlyIdentities = triggerOnlyIdentities.filter((identity) => identity !== raidGrainIdentity);
         const stateDependentBattleChainIdentities = tacticIdentities.filter((identity) => {
             const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[identity.cardDefId];
             return rulesSummary.includes('附兵部队视为步兵部队')
                 || rulesSummary.includes('我方骑兵在步兵攻击阶段可撤离')
-                || rulesSummary.includes('再移动最多 2 个没有参战的部队进入战斗')
+                || rulesSummary.includes('再移动最多 2 个没有参与战斗的部队进入战斗')
                 || rulesSummary.includes('敌方次级部队参战时使用')
                 || rulesSummary.includes('提前在炮兵阶段');
         });
@@ -791,12 +792,13 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         const cityBlockedIdentities = tacticIdentities.filter((identity) => {
             const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[identity.cardDefId];
             return isCityBlockedSummary(rulesSummary)
+                || rulesSummary.includes('宣告劫掠的骑兵')
                 || rulesSummary.includes('只能于守城时使用')
                 || rulesSummary.includes('敌人增援时')
                 || rulesSummary.includes('取消对手宣告的骑兵劫掠')
                 || rulesSummary.includes('扎营过程中')
                 || rulesSummary.includes('附兵部队视为步兵部队')
-                || rulesSummary.includes('再移动最多 2 个没有参战的部队进入战斗')
+                || rulesSummary.includes('再移动最多 2 个没有参与战斗的部队进入战斗')
                 || rulesSummary.includes('敌方次级部队参战时使用')
                 || rulesSummary.includes('野战步兵阶段使用')
                 || rulesSummary.includes('野战骑兵阶段使用')
@@ -804,7 +806,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         });
         expect(cityBlockedIdentities.map((identity) => identity.displayName)).toEqual(expect.arrayContaining([
             '箭如雨下',
-            '打草惊蛇',
+            '打草谷',
             '偷袭与伏击',
             '策反',
             '骑兵冲锋',
@@ -814,26 +816,31 @@ describe('Qidahen Commands 交互宿主门禁', () => {
             '拒马',
             '链炮阵',
             '鸳鸯阵',
-            '诈败诱敌',
+            '佯败诱敌',
         ]));
         const fieldState = buildBattleState('field');
         const cityState = buildBattleState('city');
         for (const identity of defenderOnlyIdentities) {
-            expect(validateTactic(fieldState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
+            expect(validateTactic(fieldState, identity.cardDefId), identity.cardDefId).toEqual({ valid: false, error: 'unknownPaymentCard' });
             expect(validateTactic(cityState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
         }
         for (const identity of blockedTriggerOnlyIdentities) {
-            expect(validateTactic(fieldState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
+            expect(validateTactic(fieldState, identity.cardDefId), identity.cardDefId).toEqual({ valid: false, error: 'unknownPaymentCard' });
             expect(validateTactic(cityState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
         }
         expect(validateTactic(fieldState, mountedInfantryIdentity!.cardDefId)).toEqual({ valid: true });
         expect(validateTactic(cityState, mountedInfantryIdentity!.cardDefId)).toEqual({ valid: true });
         for (const identity of blockedStateDependentBattleChainIdentities) {
-            expect(validateTactic(fieldState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
+            if (identity.cardDefId === 'qidahen-atlas05-1632-pincer-advance') {
+                expect(validateTactic(fieldState, identity.cardDefId)).toEqual({valid:true});
+                expect(validateTactic(cityState, identity.cardDefId).valid).toBe(false);
+                continue;
+            }
+            expect(validateTactic(fieldState, identity.cardDefId), identity.cardDefId).toEqual({ valid: false, error: 'unknownPaymentCard' });
             expect(validateTactic(cityState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
         }
         for (const identity of unimplementedPhaseOnlyIdentities) {
-            expect(validateTactic(fieldState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
+            expect(validateTactic(fieldState, identity.cardDefId), identity.cardDefId).toEqual({ valid: false, error: 'unknownPaymentCard' });
             expect(validateTactic(cityState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
         }
         for (const identity of cityBlockedIdentities.filter((identity) => (
@@ -954,14 +961,14 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         expect(raidGrainResult.state.core.pendingTargetAction?.tacticModifiers).toEqual(expect.arrayContaining([
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1612-raid-grain',
-                label: '打草惊蛇',
+                label: '打草谷',
                 side: 'attacker',
                 troopKind: 'cavalry',
                 cavalryPlunderCounterDamageDisabled: true,
             }),
         ]));
-        expect(raidGrainResult.state.core.pendingTargetAction?.restriction).toContain('打草惊蛇：骑兵劫掠不受反击伤害');
-        expect(raidGrainResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('打草惊蛇：本次骑兵劫掠中劫掠部队不受守方反击伤害。');
+        expect(raidGrainResult.state.core.pendingTargetAction?.restriction).toContain('打草谷：骑兵劫掠不受反击伤害');
+        expect(raidGrainResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('打草谷：本次骑兵劫掠中劫掠部队不受守方反击伤害。');
     });
 
     it('偷袭与伏击不能从普通攻方战术窗口被当作已打出战术消耗', () => {
@@ -1035,14 +1042,14 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         ]));
     });
 
-    it('诈败诱敌不能从普通攻方战术窗口被当作已打出战术消耗', () => {
+    it('佯败诱敌不能从普通攻方战术窗口被当作已打出战术消耗', () => {
         const baseCore = QidahenDomain.setup(['0', '1', '2'], testRandom);
         const baseMingCard = baseCore.handCards.find((card) => card.faction === 'ming');
         expect(baseMingCard).toBeTruthy();
         const feignedRetreatCard = {
             ...baseMingCard!,
             id: 'atlas05-tactic-feigned-retreat-lure-enemy',
-            label: '诈败诱敌',
+            label: '佯败诱敌',
             status: 'payable' as const,
             cardKind: 'tactic' as const,
             armamentId: null,
@@ -1069,7 +1076,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
                     targetRuntimeRegionId: 'city-region-14',
                     defenderFactionId: 'jin' as const,
                     defenderLabel: '后金',
-                    restriction: '测试 · 诈败诱敌触发窗口未开放',
+                    restriction: '测试 · 佯败诱敌触发窗口未开放',
                     battleWidth: 3,
                     boundaryUnitCap: null,
                     sourceAvailableTroops: 2,
@@ -1177,34 +1184,19 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         ]));
     });
 
-    it('新年防线维护即使由非大明轮盘触发，也只能由大明座位处理', () => {
+    it('新年由后金触发，防线维护仍由大明回应，错误席位不能消耗机会', () => {
         let state: MatchState<QidahenCore> = {
-            core: {
-                ...QidahenDomain.setup(['0', '1', '2'], testRandom),
-                actionWheelPosition: 'wheel-midyear',
-                playerIds: ['2', '1', '0'],
-                currentPlayer: '2',
-            },
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
+            core: { ...QidahenDomain.setup(['0','1','2'], testRandom), currentPlayer: '2', actionWheelPosition: 'wheel-diplomacy-hire-2' },
+            sys: createInitialSystemState(['0','1','2'], engineConfig.systems as any),
         };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '2',
-            payload: { moveId: 'move-1-free' },
-        }).state;
-
+        state = applyPipeline(state, {type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE, playerId:'2', payload:{moveId:'move-1-free'}}).state;
+        const respond = (playerId: string, optionId: string) => applyPipeline(state, createRespondToPromptCommand(state, { playerId, optionId }));
+        state = respond('2','finish-slot').state;
         expect(getCurrentInteractionSummary(state).playerId).toBe('0');
-        expect(QidahenDomain.validate(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_FORTIFICATION_MAINTENANCE,
-            playerId: '2',
-            payload: { choiceId: 'skip-all' },
-        })).toEqual({ valid: false, error: 'notCurrentPlayer' });
-        expect(QidahenDomain.validate(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_FORTIFICATION_MAINTENANCE,
-            playerId: '0',
-            payload: { choiceId: 'skip-all' },
-        })).toEqual({ valid: true });
+        expect(respond('2','abandon').success).toBe(false);
+        const result = respond('0','abandon');
+        expect(result.success).toBe(true);
+        expect(result.state.core.fortifications[0].ruined).toBe(true);
     });
 
     it('王化贞内部调度命令校验现在可以只依赖 interaction current，而不是 core.internalDispatchSelection', () => {

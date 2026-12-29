@@ -19,7 +19,7 @@ const judgement = (factionId: QidahenFactionId, characterId: string): QidahenCha
 describe('年中真实税赋、人物额外判定与战败标记', () => {
     it.each(['field', 'city'] as const)('%s人口严格大于同地区全部部队才收1张土地税，江南漕运另抽5张', location => {
         const core = initial();
-        core.regions = core.regions.map(region => ({ ...region, population: 0, cityState: region.cityState ? { ...region.cityState, population: 0 } : undefined }));
+        core.regions = core.regions.map(region => ({ ...region, population: 0, cityState: region.cityState ? { ...region.cityState, population: 0 } : null }));
         const region = core.regions.find(region => region.id === 'city-region-15-liaodong')!;
         Object.assign(region, { controller: 'ming', troops: 1, population: location === 'field' ? 2 : 0 });
         if (location === 'city') { region.troops = 0; region.cityState = { population: 2, troops: 1, specialTroops: [] }; }
@@ -27,16 +27,16 @@ describe('年中真实税赋、人物额外判定与战败标记', () => {
         expect(next.factions.ming.handCount).toBe(core.factions.ming.handCount + 6);
         expect(next.handCards.filter(card => card.faction === 'ming')).toHaveLength(core.handCards.filter(card => card.faction === 'ming').length + 6);
         expect(next.factions.ming.landTax).toBe(core.factions.ming.landTax + 1);
-        region.population = 1; region.troops = 1; region.cityState = undefined;
+        region.population = 1; region.troops = 1; region.cityState = null;
         expect(income(core).factions.ming.handCount).toBe(core.factions.ming.handCount + 5);
     });
     it.each(['siege', 'drought'] as const)('%s地区不产生土地税，漕运仍独立结算', condition => {
         const core = initial();
-        core.regions = core.regions.map(region => ({ ...region, population: 0, cityState: region.cityState ? { ...region.cityState, population: 0 } : undefined }));
+        core.regions = core.regions.map(region => ({ ...region, population: 0, cityState: region.cityState ? { ...region.cityState, population: 0 } : null }));
         const region = core.regions.find(region => region.id === 'city-region-15-liaodong')!;
         Object.assign(region, { controller: 'ming', population: 5, troops: 1 });
         if (condition === 'siege') region.siegeState = { attackerFactionId: 'jin', attackerTroops: 1, attackerSpecialTroops: [], sourceRegionId: 'city-region-28' };
-        else region.eventMarkers = [{ id: 'drought', kind: 'drought' }];
+        else region.eventMarkers = [{ id: 'drought', kind: 'drought', label: '旱灾', sourceCardDefId: 'shanhaiguan-1622' }];
         expect(income(core).factions.ming.handCount).toBe(core.factions.ming.handCount + 5);
     });
     it('普通在场人物没有凭空额外骰，每个实际人物战败标记才安排一次', () => {

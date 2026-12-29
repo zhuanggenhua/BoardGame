@@ -1,14 +1,22 @@
-import type { Command, GameEvent, MatchState } from '../../../engine/types';
+import type { Command, MatchState } from '../../../engine/types';
 import type { Opportunity, TimingPoint } from '../../../engine/TimingOpportunity';
 import type { EngineSystem } from '../../../engine/systems/types';
 import { INTERACTION_EVENTS, type InteractionDescriptor, type SimpleChoiceData } from '../../../engine/systems/InteractionSystem';
 import { createSimpleChoiceFromTimingOpportunity } from '../../../engine/systems/TimingOpportunitySystem';
 import { completeResolutionFrame, getResolutionFrameById } from '../../../engine/systems/resolutionStack';
 import { capFateMana } from './rules';
-import type { FateArtOfDeathRequestedEvent, FateDominationCore } from './types';
+import type { FateArtOfDeathRequestedEvent, FateArtOfDeathResolvedEvent, FateDominationCore } from './types';
 
 const SOURCE = 'fate:art-of-death';
 type Context = FateArtOfDeathRequestedEvent['payload'];
+export function fateArtOfDeathResult(core: FateDominationCore, context: Context, choice: 'score' | 'mana',
+    timestamp: number): FateArtOfDeathResolvedEvent {
+    const player = core.players[context.playerId];
+    const amount = choice === 'score' ? 2 : capFateMana(player.masterId, player.mana + context.terrain + 2) - player.mana;
+    return { type: 'FATE_ART_OF_DEATH_RESOLVED', payload: {
+        playerId: player.id, skillId: context.skillId, choice, amount, terrain: context.terrain,
+    }, timestamp };
+}
 type ChoiceData = SimpleChoiceData & { artContext: Context };
 const record = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
 export const isFateArtOfDeathChoice = (interaction: InteractionDescriptor | undefined): interaction is InteractionDescriptor<ChoiceData> =>
@@ -78,9 +86,8 @@ export function createFateArtOfDeathSystems(): EngineSystem<FateDominationCore>[
                 const payload = record(resolved.payload);
                 const context = (payload.interactionData as ChoiceData).artContext;
                 const choice = payload.optionId as 'score' | 'mana';
-                const player = state.core.players[context.playerId];
-                const amount = choice === 'score' ? 2 : capFateMana(player.masterId, player.mana + context.terrain + 2) - player.mana;
-                return { state: completeResolutionFrame(state, context.frameId), events: [{ type: 'FATE_ART_OF_DEATH_RESOLVED', payload: { playerId: player.id, skillId: context.skillId, choice, amount, terrain: context.terrain }, timestamp: resolved.timestamp } satisfies GameEvent] };
+                return { state: completeResolutionFrame(state, context.frameId),
+                    events: [fateArtOfDeathResult(state.core, context, choice, resolved.timestamp)] };
             }
             const cancelled = events.find(event => event.type === INTERACTION_EVENTS.CANCELLED && record(event.payload).sourceId === SOURCE);
             if (!cancelled) return;

@@ -49,14 +49,14 @@ import {
 import { createLobbyCoordinator } from './src/server/lobbyCoordinator';
 import { buildUgcServerGames } from './src/server/ugcRegistration';
 import { GameTransportServer } from './src/engine/transport/server';
-import { shouldRefreshPublicRoomSummaryAfterCommand } from './src/games/serverLobbySummary';
+import { getRoomSetupProblem, getPrivateRoomSetupFields, shouldRefreshPublicRoomSummaryAfterCommand } from './src/games/serverLobbySummary';
 import { isGameEmoteAllowed } from './src/games/emotes';
 import { getAiSeatIds } from './src/engine/ai';
 import { extractTrustedSetupSeatControllers } from './src/engine/transport/onlineAiSeatControllers';
 import { GameSetupError } from './src/engine/types';
 import type { GameEngineConfig } from './src/engine/transport/server';
 import type { ClaimSeatMetadataInput, MatchMetadata, MatchStorage } from './src/engine/transport/storage';
-import { buildMatchDetailPayload } from './src/server/lobbyMatch';
+import { buildMatchDetailPayload, readPrivateRematchSetup } from './src/server/lobbyMatch';
 import { isValidRoomInviteToken, matchesRoomInviteToken } from './src/shared/roomInvite';
 import { resolveSocketIoServerTransports } from './src/server/socketTransports';
 import logger, { gameLogger } from './server/logger';
@@ -138,10 +138,6 @@ const scheduleRematchStateReset = (matchId: string): void => {
     }, 1000);
 };
 
-const updateRematchReady = (state: RematchVoteState): void => {
-    const votedPlayers = Object.entries(state.votes).filter(([, v]) => v).map(([p]) => p);
-    state.ready = votedPlayers.length >= 2;
-};
 
 
 interface MatchEmotePayload {
@@ -844,6 +840,12 @@ router.post('/games/:name/create', async (ctx) => {
 
     // 重赛先手轮换：从上一局状态中提取先手信息
     if (typeof setupData.prevMatchID === 'string') {
+        if (getPrivateRoomSetupFields(gameName).length) {
+            const previous = await storage.fetch(setupData.prevMatchID, { metadata: true });
+            const restored = readPrivateRematchSetup(gameName, previous.metadata, body?.previousHostCredentials);
+            if (!restored) ctx.throw(403, 'Invalid rematch credentials');
+            Object.assign(setupData, restored);
+        }
         try {
             const prevMatch = await storage.fetch(setupData.prevMatchID, { state: true });
             // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 跨游戏通用提取，state 结构不固定
@@ -874,6 +876,9 @@ router.post('/games/:name/create', async (ctx) => {
         }
         delete setupData.prevMatchID;
     }
+
+    const setupProblem = getRoomSetupProblem(gameName, setupData);
+    if (setupProblem) ctx.throw(400, 'Invalid room setup for seat ' + setupProblem.seat + ' ' + setupProblem.reason);
 
     let roomsToClean: Array<{
         matchID: string; gameName: string; metadata?: MatchMetadata | null;

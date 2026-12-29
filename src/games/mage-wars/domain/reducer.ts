@@ -1,5 +1,8 @@
+import { applyMageGift } from './standardMageChoices';
+import { findWall, updateCombatTarget } from './wallTargets';
 import type { MageWarsArenaObjectState, MageWarsCore, MageWarsEvent, MageWarsPlayerState } from './types';
-import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
+import { ARCANE_ZAP, getMageWarsSpellCardFromConfig } from '../data/configPackage';
+import { MAGE_IDS, MAGE_WARS_OBJECT_ABILITY_IDS } from './ids';
 import { MAGE_WARS_EVENTS } from './events';
 import {
     addArenaObject,
@@ -11,6 +14,8 @@ import {
 } from './utils';
 import {
     isMageWarsArenaObjectHinderedInZone,
+    getMageWarsObjectAttackProfile,
+    isMageWarsLimitedLifeArenaObject,
     isMageWarsLivingArenaObject,
     isMageWarsSlowArenaObject,
     isMageWarsSwiftArenaObject,
@@ -59,11 +64,11 @@ function clearDefenseUsesThisRound(object: MageWarsArenaObjectState): MageWarsAr
     return readyObject;
 }
 
-function applyMovementTurnFacts(
-    object: MageWarsArenaObjectState,
+function applyMovementTurnFacts<T extends MageWarsArenaObjectState | MageWarsPlayerState>(
+    object: T,
     movementLimits: readonly number[],
     countsAsMovementAction: boolean,
-): MageWarsArenaObjectState {
+): T {
     const movementLimit = movementLimits.length > 0
         ? Math.min(...movementLimits)
         : object.movementActionsLimitThisTurn;
@@ -84,6 +89,12 @@ function clearPlayerDefenseUsesThisRound(player: MageWarsPlayerState): MageWarsP
     if (!player.defenseUsesThisRound) return player;
     const { defenseUsesThisRound: _defenseUsesThisRound, ...readyPlayer } = player;
     return readyPlayer;
+}
+
+function healArenaObject(object: MageWarsArenaObjectState, amount: number): MageWarsArenaObjectState {
+    const damage = Math.max(0, object.damage - amount);
+    if (!object.rageMarkers || amount <= 0) return { ...object, damage };
+    return { ...object, damage, rageMarkers: damage ? object.rageMarkers - 1 : 0 };
 }
 
 function markPhaseReady(core: MageWarsCore, playerId: string): MageWarsCore {
@@ -221,7 +232,7 @@ function applyArenaObjectAttackActionCost(
     if (!attacker) return core;
     if (attacker.kind === 'equipment' && attacker.anchoredToPlayerId) {
         return updatePlayer(core, attacker.anchoredToPlayerId, (player) => ({
-            ...player,
+            ...clearPostMoveAttackTraits(player),
             actionReady: false,
             guarding: false,
         }));
@@ -261,25 +272,125 @@ function clearExpiredRoundScopedTemporaryTraits(
     ), core);
 }
 
+function recordBoundSpellCast(core: MageWarsCore, sourceId?: string): MageWarsCore {
+    if (!sourceId) return core;
+    return updateArenaObject(core, sourceId, object => ({ ...object, boundSpellLastCastRound: core.turnNumber }));
+}
+
+function applyDivineReward(core: MageWarsCore, playerId: string, spellCardId: number): MageWarsCore {
+    const player = core.players[playerId];
+    if (player?.mageId !== MAGE_IDS.PRIESTESS_APPRENTICE || player.divineRewardRound === core.turnNumber) return core;
+    const spell = getMageWarsSpellCardFromConfig(spellCardId);
+    if (!spell?.schoolLine?.includes('圣光') || isMageWarsLimitedLifeArenaObject(core, player)) return core;
+    return updatePlayer(core, playerId, mage => ({
+        ...mage, life: mage.life + 1, divineRewardRound: core.turnNumber,
+    }));
+}
+
+function spendNextMelee(mage: MageWarsPlayerState): MageWarsPlayerState {
+    return clearTemporaryTraits(mage, ['pierce', 'unavoidable', 'vampiric']);
+}
+
+function defeatArenaObject(core: MageWarsCore, objectId: string): MageWarsCore {
+    const wall = findWall(core,objectId);
+    if (wall) {
+        const walls = { ...core.walls };
+        delete walls[wall.edgeId];
+        return updatePlayer({ ...core, walls }, wall.ownerId, player => ({
+            ...player, discardSpellCardIds: [wall.sourceSpellCardId, ...player.discardSpellCardIds],
+        }));
+    }
+    if (!core.objects[objectId]) return core;
+    const defeatedIds = collectAttachedArenaObjectIds(core, objectId);
+    let next = removeArenaObject(core, objectId);
+    for (const id of defeatedIds) {
+        const defeated = core.objects[id];
+        const ownerId = defeated.cardOwnerId ?? defeated.ownerId;
+        next = updatePlayer(next, ownerId, (player) => ({
+            ...player,
+            discardSpellCardIds: [
+                defeated.sourceSpellCardId,
+                ...(defeated.boundSpellCardId === undefined ? [] : [defeated.boundSpellCardId]),
+                ...player.discardSpellCardIds,
+            ],
+            ...(isMageWarsLivingArenaObject(defeated) ? {
+                defeatedLivingCreatureCardIds: [...(player.defeatedLivingCreatureCardIds ?? []), defeated.sourceSpellCardId],
+            } : {}),
+        }));
+        if (defeated.sourceSpellCardId === 1811) {
+            next = updatePlayer(next, defeated.ownerId, (player) => ({ ...player, mana: player.mana + 2 }));
+        }
+    }
+    return next;
+}
+
+// 规则书第 12 页。传送即使距离为零也会摧毁附属魔物，其余附属物随宿主移动。
+function detachTeleportConjurations(core: MageWarsCore, host: { targetPlayerId?: string; targetObjectId?: string }): MageWarsCore {
+    return Object.values(core.objects)
+        .filter(object => object.kind === 'conjuration' && (
+            (host.targetPlayerId && object.anchoredToPlayerId === host.targetPlayerId)
+            || (host.targetObjectId && object.anchoredToObjectId === host.targetObjectId)
+        ))
+        .reduce((state, object) => defeatArenaObject(state, object.id), core);
+}
+
 export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsCore {
     switch (event.type) {
+        case MAGE_WARS_EVENTS.TRAP_SELECTED: {
+            const {selected,entry,ownerId,sources} = event.payload;
+            const remaining = sources.filter(id=>id!==selected);
+            const pending = (core.pendingTraps ?? []).filter(group=>!group.sources.includes(selected));
+            if (remaining.length) pending.unshift({entry,ownerId,sources:remaining});
+            return { ...core, pendingTraps: pending.length ? pending : undefined };
+        }
+        case MAGE_WARS_EVENTS.UPKEEP_REMAINING:
+            return { ...core, pendingUpkeep: event.payload.keys.length ? event.payload.keys : undefined };
+        case MAGE_WARS_EVENTS.SWEEP_RETARGETED: {
+            const action = core.activeCreatureAction;
+            if (!action?.sweep) return core;
+            const { firstTargetId } = event.payload;
+            const sweep = firstTargetId ? { ...action.sweep, firstTargetId } : undefined;
+            return { ...core, activeCreatureAction: { ...action, sweep } };
+        }
+        case MAGE_WARS_EVENTS.STRIKE_PROGRESS:
+            return core.activeCreatureAction
+                ? { ...core, activeCreatureAction: { ...core.activeCreatureAction, strike: event.payload.strike } } : core;
+        case MAGE_WARS_EVENTS.SWEEP_AVAILABLE:
+            return core.activeCreatureAction ? {...core,activeCreatureAction:{...core.activeCreatureAction,sweep:undefined}} : core;
+        case MAGE_WARS_EVENTS.SHIELD_SPENT:
+            return updatePlayer(core, event.payload.playerId, mage => ({...mage, shieldRound:undefined}));
+        case MAGE_WARS_EVENTS.TAUNTED:
+            return core.players[event.payload.targetId]
+                ? updatePlayer(core, event.payload.targetId, p => ({ ...p, tauntedBy: event.payload.sourceId }))
+                : updateArenaObject(core, event.payload.targetId, o => ({ ...o, tauntedBy: event.payload.sourceId }));
         case MAGE_WARS_EVENTS.CREATURE_ACTION_STARTED: {
+            const id = event.payload.objectId;
+            if (id) {
+                for (const p of Object.values(core.players)) {
+                    if (p.tauntedBy === id) core = updatePlayer(core,p.id,m => ({...m,tauntedBy:undefined}));
+                }
+                for (const o of Object.values(core.objects)) {
+                    if (o.tauntedBy === id) core = updateArenaObject(core,o.id,t => ({...t,tauntedBy:undefined}));
+                }
+            }
             const activated = event.payload.objectId
-                ? updateArenaObject(core, event.payload.objectId, (object) => ({ ...object, guarding: false }))
-                : updatePlayer(core, event.payload.playerId, (player) => ({ ...player, guarding: false }));
+                ? updateArenaObject(core, event.payload.objectId, (object) => ({ ...clearTemporaryTraits(object, ['knockedDown']), guarding: false }))
+                : updatePlayer(core, event.payload.playerId, (player) => ({ ...clearTemporaryTraits(player, ['knockedDown']), guarding: false }));
             return { ...activated, activeCreatureAction: event.payload };
         }
         case MAGE_WARS_EVENTS.CREATURE_ACTION_ENDED:
             return event.payload.objectId
-                ? updateArenaObject(core, event.payload.objectId, (object) => ({ ...object, actionReady: false }))
-                : updatePlayer(core, event.payload.playerId, (player) => ({ ...player, actionReady: false }));
+                ? updateArenaObject(core, event.payload.objectId, (object) => ({
+                    ...clearPostMoveAttackTraits(clearTemporaryTraits(object, ['flyingThisAction'])), actionReady: false, tauntedBy: undefined,
+                }))
+                : updatePlayer(core, event.payload.playerId, (player) => ({ ...clearPostMoveAttackTraits(player), actionReady: false, tauntedBy: undefined }));
         case MAGE_WARS_EVENTS.CREATURE_NO_ACTION:
             return event.payload.objectId
                 ? updateArenaObject(core, event.payload.objectId, (object) => ({
                     ...object, actionReady: false, guarding: false,
                 }))
                 : updatePlayer(core, event.payload.playerId, (player) => ({
-                    ...player, actionReady: false, guarding: false,
+                    ...clearPostMoveAttackTraits(player), actionReady: false, guarding: false,
                 }));
         case MAGE_WARS_EVENTS.SPELLS_PLANNED:
             return markPhaseReady(updatePlayer(core, event.payload.playerId, (player) => ({
@@ -341,6 +452,23 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             }));
         }
 
+        case MAGE_WARS_EVENTS.MAGE_GIFT_AVAILABLE:
+            if (event.payload.kind === 'heal') {
+                return updateArenaObject(core, event.payload.objectId, o => ({ ...o, reaperStrikeRound: core.turnNumber }));
+            }
+            return core;
+        case MAGE_WARS_EVENTS.MAGE_GIFT_CHOSEN:
+            return applyMageGift(core, event.payload);
+        case MAGE_WARS_EVENTS.ATTACK_MARKER_GAINED:
+            return updateArenaObject(core, event.payload.objectId, object => {
+                if (event.payload.marker === 'rage') {
+                    return { ...object, rageMarkers: Math.min(3, (object.rageMarkers ?? 0) + 1) };
+                }
+                if (object.wrathRoundNumber === event.payload.roundNumber) return object;
+                return { ...object, wrathRoundNumber: event.payload.roundNumber,
+                    wrathMarkers: Math.min(4, (object.wrathMarkers ?? 0) + 1) };
+            });
+
         case MAGE_WARS_EVENTS.AREA_CONJURATION_MANA_GAINED:
             return updateArenaObject(core, event.payload.objectId, (object) => {
                 if (object.kind !== 'conjuration' || object.sourceSpellCardId !== 2209) return object;
@@ -362,6 +490,16 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             });
 
         case MAGE_WARS_EVENTS.SPELL_CAST_STARTED:
+            if (event.payload.spellCardId === ARCANE_ZAP) {
+                core = updatePlayer(core,event.payload.playerId,p => ({...p,zapRound:core.turnNumber}));
+            }
+            if (event.payload.caster.kind === 'mage' && event.payload.castMode === 'action') {
+                core = updatePlayer(core, event.payload.playerId, clearPostMoveAttackTraits);
+            }
+            if (event.payload.caster.kind === 'mage' && event.payload.castMode === 'quickcast'
+                && getMageWarsSpellCardFromConfig(event.payload.spellCardId)?.spellType === '生物') {
+                core = updatePlayer(core, event.payload.playerId, mage => ({ ...mage, quickSummonRound: core.turnNumber }));
+            }
             if (event.payload.caster.kind === 'arena-object') {
                 const objectManaCost = event.payload.objectManaCost ?? 0;
                 const playerManaCost = event.payload.playerManaCost ?? Math.max(0, event.payload.manaCost - objectManaCost);
@@ -378,7 +516,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                     mana: Math.max(0, player.mana - playerManaCost),
                 }));
             }
-            return updatePlayer(core, event.payload.playerId, (player) => {
+            return updatePlayer(recordBoundSpellCast(core, event.payload.boundSourceObjectId), event.payload.playerId, (player) => {
                 const preparedSpellCardIds = event.payload.boundSourceObjectId
                     ? player.preparedSpellCardIds
                     : removePreparedSpell(player.preparedSpellCardIds, event.payload.spellCardId);
@@ -394,8 +532,19 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             });
 
         case MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED: {
+            if (event.payload.caster.kind === 'mage' && event.payload.castMode === 'action') {
+                core = updatePlayer(core, event.payload.playerId, clearPostMoveAttackTraits);
+            }
             const spellType = getMageWarsSpellCardFromConfig(event.payload.spellCardId)?.spellType;
-            const discardAfterCast = spellType === '攻击' || spellType === '咒语';
+            const innate = event.payload.spellCardId === ARCANE_ZAP;
+            if (innate) core = updatePlayer(core,event.payload.playerId,p => ({...p,zapRound:core.turnNumber}));
+            const discardAfterCast = !innate && (spellType === '攻击' || spellType === '咒语');
+            if (event.payload.caster.kind === 'mage') {
+                if (spellType === '咒语') core = applyDivineReward(core, event.payload.caster.playerId, event.payload.spellCardId);
+                if (!event.payload.paymentAlreadyApplied && event.payload.castMode === 'quickcast' && spellType === '生物') {
+                    core = updatePlayer(core, event.payload.playerId, mage => ({ ...mage, quickSummonRound: core.turnNumber }));
+                }
+            }
             if (event.payload.paymentAlreadyApplied === true) {
                 if (!discardAfterCast || event.payload.boundSourceObjectId) return core;
                 return updatePlayer(core, event.payload.cardOwnerId ?? event.payload.playerId, (player) => ({
@@ -404,7 +553,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                 }));
             }
             if (event.payload.boundSourceObjectId) {
-                return updatePlayer(core, event.payload.playerId, (player) => ({
+                return updatePlayer(recordBoundSpellCast(core, event.payload.boundSourceObjectId), event.payload.playerId, (player) => ({
                     ...player,
                     mana: Math.max(0, player.mana - (event.payload.playerManaCost ?? event.payload.manaCost)),
                     quickcastReady: event.payload.castMode === 'quickcast' ? false : player.quickcastReady,
@@ -453,7 +602,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             ));
 
         case MAGE_WARS_EVENTS.SPELL_DISCARDED:
-            if (event.payload.reason === 'enchantment-destroyed') return core;
+            if (event.payload.spellCardId === ARCANE_ZAP || event.payload.reason === 'enchantment-destroyed') return core;
             return updatePlayer(core, event.payload.playerId, (player) => ({
                 ...player,
                 discardSpellCardIds: [event.payload.spellCardId, ...player.discardSpellCardIds],
@@ -482,29 +631,21 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                 const restoredObject = updateArenaObject(core, object.id, (current) => ({
                     ...current,
                     mana: (current.mana ?? 0) + objectManaCost,
-                    preparedSpellCardId: event.payload.spellCardId,
-                    preparedSpellCount: 1,
                 }));
                 return updatePlayer(restoredObject, event.payload.spellOwnerId, (player) => ({
                     ...player,
                     mana: player.mana + playerManaCost,
                 }));
             }
-            return updatePlayer(core, event.payload.spellOwnerId, (player) => {
-                const preparedSpellCardIds = event.payload.boundSourceObjectId
-                    ? player.preparedSpellCardIds
-                    : [event.payload.spellCardId, ...player.preparedSpellCardIds];
-                return {
-                    ...player,
-                    mana: player.mana + event.payload.manaCost,
-                    preparedSpellCardIds,
-                    preparedSpellSlots: preparedSpellCardIds.length,
-                };
-            });
+            // 厄运退回法术书，不能在本轮再次作为已准备法术使用。绑定牌留在原装备。
+            return updatePlayer(core, event.payload.spellOwnerId, (player) => ({
+                ...player,
+                mana: player.mana + event.payload.manaCost,
+            }));
 
         case MAGE_WARS_EVENTS.MAGE_ABILITY_RESOLVED:
             return updatePlayer(core, event.payload.playerId, (player) => ({
-                ...player,
+                ...(event.payload.actionTrack === 'action' ? clearPostMoveAttackTraits(player) : player),
                 mana: Math.max(0, player.mana - event.payload.manaCost),
                 quickcastReady: event.payload.actionTrack === 'quickcast' ? false : player.quickcastReady,
                 actionReady: event.payload.actionTrack === 'action' ? false : player.actionReady,
@@ -527,49 +668,62 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                         ? object.mana
                         : (object.mana ?? 0) + event.payload.manaGain,
                     actionReady: event.payload.actionCost === 'normal' ? false : object.actionReady,
-                    boundSpellCardId: event.payload.boundSpellCardId === undefined
-                        ? object.boundSpellCardId
-                        : event.payload.boundSpellCardId,
+                    ...(event.payload.boundSpellCardId === undefined ? {} : {
+                        boundSpellCardId: event.payload.boundSpellCardId,
+                        boundSpellLastCastRound: undefined,
+                    }),
                 }, event.payload.grants)
             ));
+            if (event.payload.abilityId === MAGE_WARS_OBJECT_ABILITY_IDS.RAVEN_EYE && event.payload.targetObjectId) {
+                return updateArenaObject(resolved, event.payload.targetObjectId, target => ({
+                    ...target, inspectedBy: event.payload.ownerId,
+                }));
+            }
+            const marked = event.payload.abilityId === MAGE_WARS_OBJECT_ABILITY_IDS.GUARDIAN_CROWN && event.payload.targetObjectId
+                ? updateArenaObject(resolved, event.payload.targetObjectId, target => ({
+                    ...target, armorMarkers: (target.armorMarkers ?? 0) + 1,
+                })) : resolved;
             const targetSpent = event.payload.targetActionCost === 'normal' && event.payload.targetObjectId
                 ? updateArenaObject(resolved, event.payload.targetObjectId, (object) => ({
                     ...object,
                     actionReady: false,
                     guarding: false,
                 }))
-                : resolved;
+                : marked;
             if (!event.payload.actionTrack) return targetSpent;
             return updatePlayer(targetSpent, event.payload.ownerId, (player) => ({
-                ...player,
+                ...(event.payload.actionTrack === 'action' ? clearPostMoveAttackTraits(player) : player),
                 quickcastReady: event.payload.actionTrack === 'quickcast' ? false : player.quickcastReady,
                 actionReady: event.payload.actionTrack === 'action' ? false : player.actionReady,
                 guarding: event.payload.actionTrack === 'action' ? false : player.guarding,
             }));
         }
 
-        case MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_GAINED:
-            return updateArenaObject(core, event.payload.objectId, (object) => (
-                applyTemporaryTraitGain(object, event.payload)
-            ));
+        case MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_GAINED: {
+            const gain = event.payload;
+            const grant = <T extends MageWarsArenaObjectState | MageWarsPlayerState>(host: T): T =>
+                applyTemporaryTraitGain(gain.knockedDown ? { ...host, guarding: false } : host, gain);
+            return gain.objectId !== undefined ? updateArenaObject(core, gain.objectId, grant)
+                : updatePlayer(core, gain.targetPlayerId, grant);
+        }
 
+        case MAGE_WARS_EVENTS.BATTLE_FURY_PENDING:
+            return core.activeCreatureAction
+                ? { ...core, activeCreatureAction: { ...core.activeCreatureAction, pendingFury: event.payload } }
+                : core;
         case MAGE_WARS_EVENTS.BATTLE_FURY_AVAILABLE:
-            return updateArenaObject(core, event.payload.attackerObjectId, (object) => (
-                object.temporaryTraits?.battleFuryRoundNumber === event.payload.roundNumber
-                    ? {
-                        ...object,
-                        temporaryTraits: {
-                            ...object.temporaryTraits,
-                            battleFuryExtraAttackAvailable: true,
-                        },
-                    }
-                    : object
-            ));
-
-        case MAGE_WARS_EVENTS.BATTLE_FURY_CONSUMED:
-            return updateArenaObject(core, event.payload.attackerObjectId, (object) => (
-                clearTemporaryTraits(object, ['battleFury'])
-            ));
+        case MAGE_WARS_EVENTS.BATTLE_FURY_CONSUMED: {
+            const { attackerObjectId, ownerId } = event.payload;
+            const consumed = event.type === MAGE_WARS_EVENTS.BATTLE_FURY_CONSUMED;
+            const update = <T extends MageWarsArenaObjectState | MageWarsPlayerState>(host: T): T =>
+                host.temporaryTraits?.battleFuryRoundNumber !== core.turnNumber ? host : ({
+                    ...host,
+                    temporaryTraits: { ...host.temporaryTraits, battleFuryExtraAttackAvailable: !consumed, battleFuryConsumed: consumed },
+                });
+            const next = !consumed && core.activeCreatureAction
+                ? { ...core, activeCreatureAction: { ...core.activeCreatureAction, pendingFury: undefined } } : core;
+            return attackerObjectId ? updateArenaObject(next, attackerObjectId, update) : updatePlayer(next, ownerId, update);
+        }
 
         case MAGE_WARS_EVENTS.ARENA_OBJECT_SUMMONED:
             {
@@ -584,7 +738,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                     createdAtTimestamp: event.payload.object.createdAtTimestamp ?? event.timestamp,
                 };
                 return {
-                    ...addArenaObject(core, object),
+                    ...addArenaObject((event.payload.returnedEquipmentIds ?? []).reduce(removeArenaObject, core), object),
                     nextObjectSequence: Math.max(nextSequence + 1, core.nextObjectSequence ?? 0),
                 };
             }
@@ -639,11 +793,22 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
         case MAGE_WARS_EVENTS.WALL_PASSAGE_DAMAGE_TRIGGERED:
             return core;
 
-        case MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED:
-            return updateArenaObject(core, event.payload.objectId, (object) => ({
-                ...object,
-                revealed: true,
-            }));
+        case MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED: {
+            const object = core.objects[event.payload.objectId];
+            if (!object || object.revealed) return core;
+            const sequence = core.nextObjectSequence
+                ?? Math.max(0, ...Object.values(core.objects).map(source => source.createdAtSequence ?? 0)) + 1;
+            const revealed = {
+                ...updateArenaObject(core, object.id, source => ({
+                    ...source,
+                    revealed: true,
+                    createdAtSequence: sequence,
+                    createdAtTimestamp: event.timestamp,
+                })),
+                nextObjectSequence: sequence + 1,
+            };
+            return applyDivineReward(revealed, object.ownerId, object.sourceSpellCardId);
+        }
 
         case MAGE_WARS_EVENTS.ARENA_OBJECT_ROUSED:
             return updateArenaObject(core, event.payload.objectId, (object) => ({
@@ -653,6 +818,9 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             }));
 
         case MAGE_WARS_EVENTS.ARENA_OBJECT_RESTRAINED:
+            if (core.players[event.payload.objectId]) return updatePlayer(core,event.payload.objectId, player => ({
+                ...player, restrainedByObjectId: event.payload.restrainedByObjectId,
+            }));
             return updateArenaObject(core, event.payload.objectId, (object) => ({
                 ...object,
                 restrainedByObjectId: event.payload.restrainedByObjectId,
@@ -665,12 +833,25 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                 event.payload.fromZoneId,
                 event.payload.toZoneId,
             );
-            const movedPlayer = updatePlayer(moved, event.payload.playerId, (player) => ({
-                ...player,
-                mageZoneId: event.payload.toZoneId,
-                actionReady: false,
-                guarding: false,
-            }));
+            const movedPlayer = updatePlayer(moved, event.payload.playerId, (player) => {
+                const { fromZoneId, toZoneId, actionCost } = event.payload;
+                const hindered = isMageWarsArenaObjectHinderedInZone(core, player, fromZoneId)
+                    || isMageWarsArenaObjectHinderedInZone(core, player, toZoneId);
+                const slow = isMageWarsSlowArenaObject(core, player) && !hasTemporarySwift(player) && !isMageWarsSwiftArenaObject(player, core);
+                const movedMage = applyMovementTemporaryTraits({
+                    ...player, mageZoneId: toZoneId, guarding: false, actionReady: false,
+                    ...(hindered ? { temporaryTraits: { ...player.temporaryTraits, hinderedThisAction: true } } : {}),
+                }, { actionCost: 'normal', isTeleportMove: false });
+                const canContinue = actionCost !== 'standard' && !slow &&
+                    (!hasTemporaryQuickActionAfterMove(player) || player.temporaryTraits?.freeMoveUsedThisAction);
+                const result = canContinue ? {
+                    ...movedMage,
+                    temporaryTraits: { ...movedMage.temporaryTraits, freeMoveUsedThisAction: actionCost === 'none' },
+                } : clearPostMoveAttackTraits(movedMage);
+                const limits = [fromZoneId, toZoneId].map(zone => resolveMageWarsZoneMaxMovementActionsPerTurn(core, zone))
+                    .filter((value): value is number => value !== undefined);
+                return applyMovementTurnFacts(result, limits, true);
+            });
             return Object.values(movedPlayer.objects)
                 .filter((object) => object.anchoredToPlayerId === event.payload.playerId)
                 .reduce((nextCore, object) => (
@@ -683,6 +864,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
         case MAGE_WARS_EVENTS.ARENA_OBJECT_MOVED: {
             const movingObject = core.objects[event.payload.objectId];
             const isTeleportMove = event.payload.movementMode === 'teleport';
+            if (isTeleportMove) core = detachTeleportConjurations(core, { targetObjectId: event.payload.objectId });
             const isHindered = movingObject && !isTeleportMove && (
                 isMageWarsArenaObjectHinderedInZone(core, movingObject, event.payload.fromZoneId)
                 || isMageWarsArenaObjectHinderedInZone(core, movingObject, event.payload.toZoneId)
@@ -759,6 +941,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
         }
 
         case MAGE_WARS_EVENTS.SPELL_TELEPORT_RESOLVED: {
+            core = detachTeleportConjurations(core, event.payload);
             if (event.payload.targetPlayerId) {
                 const playerId = event.payload.targetPlayerId;
                 const moved = moveArenaOccupant(core, playerId, event.payload.fromZoneId, event.payload.toZoneId);
@@ -854,12 +1037,15 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                 }));
             }
             return updatePlayer(core, event.payload.playerId, (player) => ({
-                ...player,
+                ...clearPostMoveAttackTraits(player),
                 actionReady: false,
                 guarding: true,
             }));
 
         case MAGE_WARS_EVENTS.GUARD_REMOVED:
+            if (event.payload.targetPlayerId !== undefined) {
+                return updatePlayer(core, event.payload.targetPlayerId, player => ({ ...player, guarding: false }));
+            }
             return updateArenaObject(core, event.payload.targetObjectId, (object) => (
                 object.guarding
                     ? { ...object, guarding: false }
@@ -921,10 +1107,15 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                 },
             }));
 
+        case MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED:
+            return recordDeathMarkAttackUse(core, event.payload.deathMarkSourceObjectIds,
+                event.payload.casterObjectId ?? event.payload.playerId, core.turnNumber);
         case MAGE_WARS_EVENTS.ATTACK_DECLARED:
+            core = recordDeathMarkAttackUse(core, event.payload.deathMarkSourceObjectIds, event.payload.attackerId, core.turnNumber);
+            core = updatePlayer(core, event.payload.attackerId, spendNextMelee);
             if (event.payload.actionCost === 'none') return core;
             return updatePlayer(core, event.payload.attackerId, (player) => ({
-                ...player,
+                ...clearPostMoveAttackTraits(player),
                 actionReady: false,
                 guarding: false,
             }));
@@ -955,7 +1146,16 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
 
         case MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED: {
             const attackerObjectId = event.payload.attackerObjectId;
-            if (!attackerObjectId) return core;
+            const weapon = attackerObjectId ? core.objects[attackerObjectId] : undefined;
+            if (event.payload.attackProfileId === 'mage-basic-melee'
+                || (weapon?.kind === 'equipment' && getMageWarsObjectAttackProfile(weapon, event.payload.attackProfileId)?.rangeKind === 'melee')) {
+                core = updatePlayer(core, event.payload.ownerId, spendNextMelee);
+            }
+            if (!attackerObjectId) {
+                core = recordDeathMarkAttackUse(core, event.payload.deathMarkSourceObjectIds, event.payload.ownerId, core.turnNumber);
+                if (event.payload.actionCost === 'none' || event.payload.attackProfileId !== 'mage-basic-melee') return core;
+                return updatePlayer(core, event.payload.ownerId, player => ({ ...clearPostMoveAttackTraits(player), actionReady: false, guarding: false }));
+            }
             return recordDeathMarkAttackUse(
                 applyArenaObjectAttackActionCost(
                     core,
@@ -963,7 +1163,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                     event.payload.actionCost,
                 ),
                 event.payload.deathMarkSourceObjectIds,
-                attackerObjectId,
+                weapon?.kind === 'equipment' ? event.payload.ownerId : attackerObjectId,
                 event.payload.deathMarkRoundNumber,
             );
         }
@@ -973,10 +1173,10 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             if (core.players[event.payload.targetId]) {
                 return updatePlayer(core, event.payload.targetId, (player) => ({
                     ...player,
-                    damage: Math.min(player.life, player.damage + damage),
+                    damage: Math.min(resolveMageWarsObjectEffectiveLife(core, player), player.damage + damage),
                 }));
             }
-            return updateArenaObject(core, event.payload.targetId, (object) => ({
+            return updateCombatTarget(core, event.payload.targetId, (object) => ({
                 ...object,
                 damage: Math.min(resolveMageWarsObjectEffectiveLife(core, object), object.damage + damage),
             }));
@@ -990,18 +1190,12 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                 }));
             }
             if (event.payload.targetObjectId) {
-                return updateArenaObject(core, event.payload.targetObjectId, (object) => ({
-                    ...object,
-                    damage: Math.max(0, object.damage - event.payload.actualHealing),
-                }));
+                return updateArenaObject(core, event.payload.targetObjectId, object => healArenaObject(object, event.payload.actualHealing));
             }
             return core;
 
         case MAGE_WARS_EVENTS.ARENA_OBJECT_REGENERATED:
-            return updateArenaObject(core, event.payload.objectId, (object) => ({
-                ...object,
-                damage: Math.max(0, object.damage - event.payload.actualHealing),
-            }));
+            return updateCombatTarget(core, event.payload.objectId, object => healArenaObject(object, event.payload.actualHealing));
 
         case MAGE_WARS_EVENTS.MAGE_REGENERATED:
             return updatePlayer(core, event.payload.playerId, (player) => ({
@@ -1016,7 +1210,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                     applyStatusTokenPlacement(player, event.payload.statusTokenId, event.payload.amount)
                 ));
             } else if (event.payload.targetObjectId) {
-                next = updateArenaObject(core, event.payload.targetObjectId, (object) => (
+                next = updateCombatTarget(core, event.payload.targetObjectId, (object) => (
                     applyStatusTokenPlacement(object, event.payload.statusTokenId, event.payload.amount)
                 ));
             }
@@ -1045,7 +1239,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                     applyStatusTokenRemoval(player, event.payload.statusTokenId, event.payload.amount)
                 ));
             } else if (event.payload.targetObjectId) {
-                next = updateArenaObject(core, event.payload.targetObjectId, (object) => (
+                next = updateCombatTarget(core, event.payload.targetObjectId, (object) => (
                     applyStatusTokenRemoval(object, event.payload.statusTokenId, event.payload.amount)
                 ));
             }
@@ -1068,38 +1262,22 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             };
         }
 
-        case MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED: {
-            if (!core.objects[event.payload.objectId]) return core;
-            const defeatedIds = collectAttachedArenaObjectIds(core, event.payload.objectId);
-            let next = removeArenaObject(core, event.payload.objectId);
-            for (const id of defeatedIds) {
-                const defeated = core.objects[id];
-                const ownerId = defeated.cardOwnerId ?? defeated.ownerId;
-                next = updatePlayer(next, ownerId, (player) => ({
-                    ...player,
-                    discardSpellCardIds: [
-                        defeated.sourceSpellCardId,
-                        ...(defeated.boundSpellCardId === undefined ? [] : [defeated.boundSpellCardId]),
-                        ...player.discardSpellCardIds,
-                    ],
-                    ...(isMageWarsLivingArenaObject(defeated) ? {
-                        defeatedLivingCreatureCardIds: [...(player.defeatedLivingCreatureCardIds ?? []), defeated.sourceSpellCardId],
-                    } : {}),
-                }));
-                if (defeated.sourceSpellCardId === 1811) {
-                    next = updatePlayer(next, defeated.ownerId, (player) => ({ ...player, mana: player.mana + 2 }));
-                }
-            }
-            return next;
-        }
+        case MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED:
+            return defeatArenaObject(core, event.payload.objectId);
 
-        case MAGE_WARS_EVENTS.MAGE_DEFEATED:
-            return {
-                ...core,
-                gameResult: {
-                    winner: event.payload.winnerId,
-                },
-            };
+        case MAGE_WARS_EVENTS.MAGE_DEFEATED: {
+            // FAQ 第 5 页。死亡立即撤下法师的装备与结界，其余对象仍在场。
+            const id = event.payload.defeatedPlayerId;
+            if (core.players[id].defeated) return core;
+            const dead = updatePlayer(core, id, player => ({
+                ...player, defeated: true, actionReady: false, quickcastReady: false, guarding: false,
+            }));
+            return Object.values(core.objects)
+                .filter(o => o.anchoredToPlayerId === id && (o.kind === 'equipment' || o.kind === 'enchantment'))
+                .reduce((next,o) => defeatArenaObject(next,o.id),dead);
+        }
+        case MAGE_WARS_EVENTS.MATCH_FINISHED:
+            return { ...core, gameResult: event.payload };
 
         case MAGE_WARS_EVENTS.TURN_ADVANCED:
             return clearRousedTurnFacts({
@@ -1111,7 +1289,8 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
         case MAGE_WARS_EVENTS.ACTION_READINESS_RESET: {
             const roundTraitsCleared = clearExpiredRoundScopedTemporaryTraits(core, core.turnNumber);
             const resetPlayer = updatePlayer(roundTraitsCleared, event.payload.playerId, (player) => ({
-                ...player,
+                ...clearTemporaryTraits(player), shieldRound: undefined,
+                movementActionsUsedThisTurn: undefined, movementActionsLimitThisTurn: undefined,
                 actionReady: true,
                 quickcastReady: true,
             }));
@@ -1128,7 +1307,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                         movementActionsLimitThisTurn: _movementActionsLimitThisTurn,
                         ...movementFactsCleared
                     } = resetObject;
-                    return movementFactsCleared;
+                    return clearTemporaryTraits(movementFactsCleared);
                 })
                 ), resetPlayer);
             const resetPlayerDefense = updatePlayer(resetActions, event.payload.playerId, clearPlayerDefenseUsesThisRound);

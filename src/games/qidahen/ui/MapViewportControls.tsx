@@ -1,44 +1,108 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { UI_STYLE, UI_SURFACE } from './qidahenTheme';
+import type { CampaignView } from './CampaignMap';
+
+import { RotateCcw, RotateCw, Mountain } from 'lucide-react';
+import { initialOrbit, type Orbit } from './campaignTerrain';
+import { QIDAHEN_OPTION_B_GEOMETRY } from './hudOptionBLayout';
+
+type CameraCommand = 'left' | 'right' | 'tilt' | Orbit;
+export function useCampaignOrbit() {
+    const [orbit, setOrbit] = React.useState(initialOrbit);
+    const [target, setTarget] = React.useState(initialOrbit);
+    const current = React.useRef(orbit);
+    const turnCamera = (command: CameraCommand) =>
+        setTarget((old) => {
+            if (typeof command !== 'string') return command;
+            if (command === 'tilt')
+                return { ...old, tilt: old.tilt > 0.9 ? 0.32 : old.tilt < 0.5 ? initialOrbit.tilt : 1.04 };
+            return { ...old, yaw: old.yaw + ((command === 'left' ? -1 : 1) * Math.PI) / 6 };
+        });
+    React.useEffect(() => {
+        const from = current.current;
+        if (from === target) return;
+        const start = performance.now(),
+            reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let id: number;
+        function frame(now: number) {
+            const t = reduced ? 1 : Math.min(1, Math.max(0, (now - start) / 650));
+            const ease = t * t * (3 - 2 * t);
+            current.current =
+                t === 1
+                    ? target
+                    : {
+                          yaw: from.yaw + (target.yaw - from.yaw) * ease,
+                          tilt: from.tilt + (target.tilt - from.tilt) * ease,
+                      };
+            setOrbit(current.current);
+            if (t < 1) id = requestAnimationFrame(frame);
+        }
+        id = requestAnimationFrame(frame);
+        return () => cancelAnimationFrame(id);
+    }, [target]);
+    return { orbit, turnCamera };
+}
 
 export const MapViewportControls: React.FC<{
+    view: CampaignView;
+    onView?: (view: CampaignView) => void;
     disabled?: boolean;
+    onTurn?: (command: CameraCommand) => void;
     zoom?: number;
     onReset: () => void;
-}> = ({ onReset, disabled = false, zoom = 1 }) => {
+}> = ({ view, onView, onReset, onTurn, disabled = false, zoom = 1 }) => {
     const { t } = useTranslation('game-qidahen');
     return (
         <div
-            className="pointer-events-auto absolute right-[16px] z-40 flex h-[40px] items-center overflow-hidden rounded-[6px] border"
+            className="qh-lens"
             data-testid="qidahen-map-viewport-controls"
             data-ui-anchor="right-top"
             style={{
-                top: 'calc(10px + var(--qidahen-mobile-top-inset, 0px))',
-                borderColor: 'rgba(197,160,96,0.4)',
-                background: '#1a120e',
-                boxShadow: 'inset 0 1px 0 rgba(255,236,196,0.06)',
+                right: QIDAHEN_OPTION_B_GEOMETRY.viewportControlsRight,
+                height: QIDAHEN_OPTION_B_GEOMETRY.topBarHeight,
             }}
         >
-            <span
-                className="flex h-full min-w-[50px] items-center justify-center border-r px-2.5 text-[12.5px] font-semibold tabular-nums"
-                data-testid="qidahen-map-scale"
-                style={{
-                    color: '#dfba7a',
-                    borderColor: 'rgba(197,160,96,0.28)',
-                }}
-            >
+            {onTurn &&
+                (['left', 'tilt', 'right'] as const).map((direction) => {
+                    const Icon = { left: RotateCcw, right: RotateCw, tilt: Mountain }[direction];
+                    const title = t(`board.map.camera_${direction}`);
+                    return (
+                        <button
+                            key={direction}
+                            type="button"
+                            data-testid={`qidahen-orbit-${direction}`}
+                            disabled={disabled}
+                            onClick={() => onTurn(direction)}
+                            aria-label={title}
+                            title={title}
+                            className="qh-camera"
+                        >
+                            <Icon size={19} />
+                        </button>
+                    );
+                })}
+            {onView &&
+                (['terrain', 'control'] as const).map((mode) => (
+                    <button
+                        type="button"
+                        key={mode}
+                        aria-pressed={mode === view}
+                        disabled={disabled}
+                        data-testid={`qidahen-view-${mode}`}
+                        onClick={() => onView(mode)}
+                        className="qh-view"
+                    >
+                        {t(`board.map.${mode}`)}
+                    </button>
+                ))}
+            <span className="qh-scale" data-testid="qidahen-map-scale">
                 {Math.round(zoom * 100)}%
             </span>
             <button
                 type="button"
                 data-testid="qidahen-map-zoom-reset"
                 disabled={disabled}
-                className="inline-flex h-full min-w-[56px] items-center justify-center px-3 text-[13px] font-semibold tracking-[0.04em] transition hover:bg-[#261b15] active:translate-y-0.5 disabled:opacity-45"
                 onClick={onReset}
-                style={{
-                    color: '#efe0be',
-                }}
             >
                 {t('devtools.regionMaskTool.compactBoundaryStats.reset', { defaultValue: '复位' })}
             </button>

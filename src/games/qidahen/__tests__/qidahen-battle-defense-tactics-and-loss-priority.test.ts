@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';import { QidahenDomain } from '../domain';
+import { resolveBattle } from './helpers/paymentSelectionHarness';
+import { mingTurn } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { QidahenDomain } from '../domain';
 
-import { QIDAHEN_COMMANDS } from '../domain/commands';import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';import { random, stateOf, apply, setFactionCharactersInPlay } from './helpers/paymentSelectionHarness';
+import { QIDAHEN_COMMANDS } from '../domain/commands';
+import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
+import { random, stateOf, apply, setFactionCharactersInPlay } from './helpers/paymentSelectionHarness';
 
 describe('七大恨防守战术与承伤优先级', () => {
 it.each([
@@ -113,7 +118,7 @@ it.each([
             playerId,
             payload: { cardId: `test-war-chariot-formation-card-${factionId}` },
         });
-        const resolved = apply(tacticPlayed, {
+        const resolved = resolveBattle(tacticPlayed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId,
             payload: {},
@@ -126,12 +131,12 @@ it.each([
                 sourceCardDefId: 'qidahen-atlas05-1645-war-chariot-formation',
                 side: 'attacker',
                 troopKind: 'infantry',
-                levelBonus: 1,
+                defenseBonus: 1,
             }),
         ]);
         expect(infantryStage?.attackerRolls).toEqual([
-            expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
-            expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
+            expect.objectContaining({ troopKind: 'infantry', level: 2, dieSides: 8 }),
+            expect.objectContaining({ troopKind: 'infantry', level: 2, dieSides: 8 }),
         ]);
         expect(infantryStage?.defenderRolls).toEqual([
             expect.objectContaining({ troopKind: 'infantry', level: 2, dieSides: 8 }),
@@ -228,7 +233,7 @@ it('机里耐步兵打出后会让进攻明军的攻方步兵每部队额外掷 
             playerId: '2',
             payload: { cardId: 'test-jirinai-infantry-card' },
         });
-        const resolved = apply(tacticPlayed, {
+        const resolved = resolveBattle(tacticPlayed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -337,7 +342,7 @@ it('机里耐步兵战斗掷骰层会让防守明军步兵先结算并压制攻�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -353,13 +358,13 @@ it('机里耐步兵战斗掷骰层会让防守明军步兵先结算并压制攻�
                 priorityRoll: true,
             }),
         ]);
-        expect(resolved.actionLog[0]?.text).toContain('步兵(机里耐步兵指定步兵先掷) 攻-=0/守4/4/4=12');
-        expect(resolved.actionLog[0]?.text).toContain('守方造成 4 损伤');
-        expect(resolved.postBattleSelection).toBeNull();
+        expect(resolved.actionLog[0]?.text).toContain('步兵(机里耐步兵指定步兵先掷) 攻4/4/4/4=16/守4/4/4=12');
+        expect(resolved.actionLog[0]?.text).toContain('守方造成 3 损伤');
+        expect(resolved.postBattleSelection?.battleRolls?.stages.find(stage=>stage.phase==='infantry')?.attackerRolls.filter(roll=>roll.level===1)).toHaveLength(3);
     });
 
 it('机里耐步兵由防守明军正式打出后会让明军步兵先结算', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'ming', []);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
@@ -448,7 +453,7 @@ it('机里耐步兵由防守明军正式打出后会让明军步兵先结算', (
             playerId: '0',
             payload: { cardId: 'test-jirinai-infantry-defense-card' },
         });
-        const resolved = apply(tacticPlayed, {
+        const resolved = resolveBattle(tacticPlayed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -468,9 +473,9 @@ it('机里耐步兵由防守明军正式打出后会让明军步兵先结算', (
         expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('机里耐步兵：本次野战中防守明军步兵先结算');
         expect(tacticPlayed.pendingTargetAction?.restriction).toContain('机里耐步兵：防守明军步兵先结算');
         expect(tacticPlayed.pendingTargetAction?.resolutionHint).toContain('机里耐步兵防守明军先结算');
-        expect(resolved.actionLog[0]?.text).toContain('步兵(机里耐步兵指定步兵先掷) 攻-=0/守4/4/4=12');
-        expect(resolved.actionLog[0]?.text).toContain('守方造成 4 损伤');
-        expect(resolved.postBattleSelection).toBeNull();
+        expect(resolved.actionLog[0]?.text).toContain('步兵(机里耐步兵指定步兵先掷) 攻4/4/4/4=16/守4/4/4=12');
+        expect(resolved.actionLog[0]?.text).toContain('守方造成 3 损伤');
+        expect(resolved.postBattleSelection?.battleRolls?.stages.find(stage=>stage.phase==='infantry')?.attackerRolls.filter(roll=>roll.level===1)).toHaveLength(3);
     });
 
 it('巴雅喇战斗掷骰层会让防守方步兵防御等级 +1', () => {
@@ -555,7 +560,7 @@ it('巴雅喇战斗掷骰层会让防守方步兵防御等级 +1', () => {
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -574,12 +579,12 @@ it('巴雅喇战斗掷骰层会让防守方步兵防御等级 +1', () => {
         expect(infantryStage?.defenderRolls).toEqual(expect.arrayContaining([
             expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
         ]));
-        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4->5/4->5=10/守4=4');
+        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4=4');
         expect(resolved.actionLog[0]?.text).toContain('守方造成 1 损伤');
     });
 
 it('巴雅喇由防守方正式打出后会让防守方步兵防御等级 +1', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'ming', []);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
@@ -668,7 +673,7 @@ it('巴雅喇由防守方正式打出后会让防守方步兵防御等级 +1', (
             playerId: '0',
             payload: { cardId: 'test-bayara-defense-card' },
         });
-        const resolved = apply(tacticPlayed, {
+        const resolved = resolveBattle(tacticPlayed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -691,7 +696,7 @@ it('巴雅喇由防守方正式打出后会让防守方步兵防御等级 +1', (
         expect(infantryStage?.defenderRolls).toEqual(expect.arrayContaining([
             expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
         ]));
-        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4->5/4->5=10/守4=4');
+        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4=4');
         expect(resolved.actionLog[0]?.text).toContain('守方造成 1 损伤');
     });
 
@@ -705,7 +710,7 @@ it.each([
         opponentFactionId,
     }) => {
         const buildCore = (side: 'attacker' | 'defender') => {
-            const core = QidahenDomain.setup(['0', '1', '2'], random);
+            const core = mingTurn(random);
             core.pendingTargetAction = {
                 actionId: 'raid',
                 title: '突袭作战待结算',
@@ -776,7 +781,7 @@ it.each([
         playerId,
         attackerFactionId,
     }) => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'raid',
             title: '攻城作战待结算',
@@ -928,7 +933,7 @@ it('链炮阵打出后会让攻方炮兵先于步兵承受战斗损失', () => {
             playerId: '0',
             payload: { cardId: 'test-chain-cannon-formation-card' },
         });
-        const resolved = apply(tacticPlayed, {
+        const resolved = resolveBattle(tacticPlayed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -1052,8 +1057,8 @@ it.each([
         ]);
     });
 
-it('结构化攻方可选择低级部队优先承伤以保留精锐木块', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+it('攻方不能指定低级先承伤，每点损伤重新寻找最高等级棋子', () => {
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'raid',
             title: '突袭作战待结算',
@@ -1129,61 +1134,19 @@ it('结构化攻方可选择低级部队优先承伤以保留精锐木块', () =
             return region;
         });
 
-        const resolved = apply(core, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: { attackerCasualtyPriority: 'lowest-level' },
+        expect(QidahenDomain.validate(stateOf(core), {
+            type:'RESOLVE_PENDING_ACTION', playerId:'0', payload:{attackerCasualtyPriority:'lowest-level'},
+        })).toEqual({valid:false,error:'invalidCasualtyPriority'});
+        const resolved = resolveBattle(core,{type:'RESOLVE_PENDING_ACTION',playerId:'0',payload:{}});
+        expect(resolved.postBattleSelection?.battleRolls?.attackerMorale.remainingLevels).toMatchObject({
+            'ming-elite-piece-1':3,'ming-militia-piece-1':1,'ming-militia-piece-2':1,
         });
-        const occupied = apply(resolved, {
-            type: QIDAHEN_COMMANDS.RESOLVE_POST_BATTLE_DECISION,
-            playerId: '0',
-            payload: { choiceId: 'occupy' },
-        });
-
-        expect(resolved.turnPhase).toBe('post-battle-decision');
-        expect(resolved.selectedRegionId).toBe('city-region-14');
-        expect(resolved.postBattleSelection).toMatchObject({
-            attackerLosses: 1,
-            attackerCasualtyPriority: 'lowest-level',
-            survivingTroops: 2,
-        });
-        expect(occupied.regions.find((region) => region.id === 'city-region-14')).toMatchObject({
-            controller: 'ming',
-            troops: 2,
-            specialTroops: expect.arrayContaining([
-                expect.objectContaining({
-                    id: 'ming-elite-infantry-lv4',
-                    label: '大明精锐步兵',
-                    faction: 'ming',
-                    troopKind: 'infantry',
-                    count: 1,
-                    level: 4,
-                    pieceIds: ['ming-elite-piece-1'],
-                }),
-                expect.objectContaining({
-                    id: 'ming-militia-lv1',
-                    label: '大明低级步兵',
-                    faction: 'ming',
-                    troopKind: 'infantry',
-                    count: 1,
-                    level: 1,
-                    pieceIds: ['ming-militia-piece-1'],
-                }),
-            ]),
-        });
-        expect(occupied.regions.find((region) => region.id === 'city-region-16')).toMatchObject({
-            troops: 0,
-            specialTroops: [],
-        });
-        expect(
-            occupied.pieces
-                .filter((piece) => piece.regionId === 'city-region-14' && piece.location === 'field')
-                .map((piece) => piece.id),
-        ).toEqual(['ming-elite-piece-1', 'ming-militia-piece-1']);
+        const occupied=apply(resolved,{type:'RESOLVE_POST_BATTLE_DECISION',playerId:'0',payload:{choiceId:'occupy'}});
+        expect(occupied.pieces.filter(p=>p.regionId==='city-region-14').map(p=>p.level).sort()).toEqual([1,1,3]);
     });
 
-it('结构化守方可选择低级部队优先承伤以保留守方精锐木块', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+it('守方不能指定低级先承伤，每点损伤重新寻找最高等级棋子', () => {
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -1258,30 +1221,13 @@ it('结构化守方可选择低级部队优先承伤以保留守方精锐木块'
             return region;
         });
 
-        const resolved = apply(core, {
-            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '0',
-            payload: { defenderCasualtyPriority: 'lowest-level' },
-        });
-
-        const targetRegion = resolved.regions.find((region) => region.id === 'city-region-14');
-        expect(resolved.turnPhase).toBe('action-window');
-        expect(resolved.selectedRegionId).toBe('city-region-16');
-        expect(targetRegion).toMatchObject({
-            controller: 'jin',
-            troops: 2,
-            specialTroops: [
-                {
-                    id: 'jin-elite-infantry-lv4',
-                    label: '后金精锐步兵',
-                    faction: 'jin',
-                    troopKind: 'infantry',
-                    count: 1,
-                    level: 4,
-                },
-            ],
-        });
-        expect(targetRegion?.specialTroops.some((stack) => stack.id === 'jin-militia-lv1')).toBe(false);
-        expect(resolved.actionLog[0]?.text).toContain('守军减员 2');
+        expect(QidahenDomain.validate(stateOf(core), {
+            type:'RESOLVE_PENDING_ACTION', playerId:'0', payload:{defenderCasualtyPriority:'lowest-level'},
+        })).toEqual({valid:false,error:'invalidCasualtyPriority'});
+        const resolved = resolveBattle(core,{type:'RESOLVE_PENDING_ACTION',playerId:'0',payload:{}});
+        const guard=resolved.regions.find(r=>r.id==='city-region-14')!;
+        expect(guard.controller).toBe('jin');
+        expect(guard.specialTroops.find(stack=>stack.id==='jin-militia-lv1')?.count).toBe(2);
+        expect(guard.specialTroops.find(stack=>stack.id==='jin-elite-infantry-lv4')?.level).toBe(2);
     });
 });

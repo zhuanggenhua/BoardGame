@@ -218,10 +218,11 @@ export const resolveQidahenRecruitInteractionChoice = (
                 troops: state.factions[currentFactionId].troops + grantedTroops,
             },
         },
-        lastSeasonSummary: dependencies.buildSeasonSummary('征召军队', timestamp, summaryLines),
+        lastSeasonSummary: { ...dependencies.buildSeasonSummary('征召军队', timestamp, summaryLines), privateArmyDetailsFor: currentFactionId },
         actionLog: [
             {
                 id: `log-recruit-${timestamp}`,
+                publicText: `${state.factions[currentFactionId].name} 在 ${selection.targetRegionName ?? '目标区域'} 完成征召。`,
                 faction: currentFactionId,
                 text: isChuanbing
                     ? `${state.factions[currentFactionId].name} 完成征召军队，${selection.targetRegionName ?? '目标区域'} 已记录 ${chuanbingLine}`

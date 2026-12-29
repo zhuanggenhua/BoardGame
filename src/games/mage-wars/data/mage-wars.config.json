@@ -1148,9 +1148,9 @@
       "objectType": "mage",
       "name": "兽王",
       "stats": {
-        "startingLife": 24,
+        "startingLife": 36,
         "startingMana": 10,
-        "channeling": 10,
+        "channeling": 9,
         "baseMeleeDice": 3
       },
       "tags": [
@@ -1163,8 +1163,8 @@
       ],
       "data": {
         "mageId": "beastmaster_apprentice",
-        "source": "src/games/mage-wars/domain/data/apprenticeSpellbooks.ts",
-        "rulesSource": "规则书第 4 页：学徒模式生命 24、起始法力 10、聚魔 10、基础近战 3 骰"
+        "source": "src/games/mage-wars/domain/data/standardStartingSpellbooks.ts",
+        "rulesSource": "规则书第 33–34 页，标准法师兽王"
       }
     },
     {
@@ -1172,7 +1172,7 @@
       "objectType": "mage",
       "name": "女祭司",
       "stats": {
-        "startingLife": 24,
+        "startingLife": 32,
         "startingMana": 10,
         "channeling": 10,
         "baseMeleeDice": 3
@@ -1187,8 +1187,8 @@
       ],
       "data": {
         "mageId": "priestess_apprentice",
-        "source": "src/games/mage-wars/domain/data/apprenticeSpellbooks.ts",
-        "rulesSource": "规则书第 4 页：学徒模式生命 24、起始法力 10、聚魔 10、基础近战 3 骰",
+        "source": "src/games/mage-wars/domain/data/standardStartingSpellbooks.ts",
+        "rulesSource": "规则书第 34–35 页，标准法师女祭司",
         "abilities": [
           {
             "abilityId": "mw.mage.priestess.restore.quick",
@@ -1216,9 +1216,9 @@
       "objectType": "mage",
       "name": "邪术师",
       "stats": {
-        "startingLife": 24,
+        "startingLife": 38,
         "startingMana": 10,
-        "channeling": 10,
+        "channeling": 9,
         "baseMeleeDice": 3
       },
       "tags": [
@@ -1231,8 +1231,8 @@
       ],
       "data": {
         "mageId": "warlock_apprentice",
-        "source": "src/games/mage-wars/domain/data/apprenticeSpellbooks.ts",
-        "rulesSource": "规则书第 4 页：学徒模式生命 24、起始法力 10、聚魔 10、基础近战 3 骰"
+        "source": "src/games/mage-wars/domain/data/standardStartingSpellbooks.ts",
+        "rulesSource": "规则书第 35–36 页，标准法师邪术师"
       }
     },
     {
@@ -1240,7 +1240,7 @@
       "objectType": "mage",
       "name": "巫师",
       "stats": {
-        "startingLife": 24,
+        "startingLife": 32,
         "startingMana": 10,
         "channeling": 10,
         "baseMeleeDice": 3
@@ -1255,8 +1255,8 @@
       ],
       "data": {
         "mageId": "wizard_apprentice",
-        "source": "src/games/mage-wars/domain/data/apprenticeSpellbooks.ts",
-        "rulesSource": "规则书第 4 页：学徒模式生命 24、起始法力 10、聚魔 10、基础近战 3 骰"
+        "source": "src/games/mage-wars/domain/data/standardStartingSpellbooks.ts",
+        "rulesSource": "规则书第 36 页，标准法师巫师"
       }
     },
     {
@@ -1892,6 +1892,7 @@
       ],
       "data": {
         "cardId": 1700,
+        "schoolLine": "火焰",
         "spellType": "攻击",
         "spellActionSpeed": "quick",
         "typeLine": "攻击 / 火焰",
@@ -1943,6 +1944,7 @@
       ],
       "data": {
         "cardId": 1701,
+        "schoolLine": "火焰",
         "spellType": "攻击",
         "spellActionSpeed": "standard",
         "typeLine": "攻击 / 火焰",
@@ -1994,6 +1996,7 @@
       ],
       "data": {
         "cardId": 1702,
+        "schoolLine": "火焰",
         "spellType": "攻击",
         "spellActionSpeed": "quick",
         "typeLine": "攻击 / 火焰",
@@ -2045,6 +2048,7 @@
       ],
       "data": {
         "cardId": 1703,
+        "schoolLine": "风力",
         "spellType": "攻击",
         "spellActionSpeed": "standard",
         "typeLine": "攻击 / 闪电",
@@ -2096,6 +2100,7 @@
       ],
       "data": {
         "cardId": 1704,
+        "schoolLine": "风力",
         "spellType": "攻击",
         "spellActionSpeed": "standard",
         "typeLine": "攻击 / 闪电",
@@ -2147,6 +2152,7 @@
       ],
       "data": {
         "cardId": 1705,
+        "schoolLine": "风力",
         "spellType": "攻击",
         "spellActionSpeed": "quick",
         "typeLine": "攻击 / 闪电",
@@ -2198,6 +2204,7 @@
       ],
       "data": {
         "cardId": 1706,
+        "schoolLine": "圣光",
         "spellType": "攻击",
         "spellActionSpeed": "quick",
         "typeLine": "攻击 / 圣光",
@@ -2244,6 +2251,8 @@
       "text": "攻击区域中除施法者以外的所有对象。",
       "data": {
         "cardId": 1707,
+        "rawCost": "9",
+        "schoolLine": "火焰",
         "spellType": "攻击",
         "spellActionSpeed": "standard",
         "typeLine": "攻击 / 火焰",
@@ -2292,6 +2301,8 @@
       "text": "无额外规则正文，正文区为风味引文",
       "data": {
         "cardId": 1708,
+        "rawCost": "10",
+        "schoolLine": "风力",
         "spellType": "攻击",
         "spellActionSpeed": "standard",
         "typeLine": "攻击 / 闪电",
@@ -2345,6 +2356,7 @@
       ],
       "data": {
         "cardId": 1709,
+        "schoolLine": "圣光",
         "spellType": "攻击",
         "spellActionSpeed": "standard",
         "typeLine": "攻击 / 圣光",
@@ -2396,6 +2408,7 @@
       ],
       "data": {
         "cardId": 1710,
+        "schoolLine": "水流",
         "spellType": "攻击",
         "spellActionSpeed": "quick",
         "typeLine": "攻击 / 水流",
@@ -2447,6 +2460,7 @@
       ],
       "data": {
         "cardId": 1711,
+        "schoolLine": "风力",
         "spellType": "攻击",
         "spellActionSpeed": "quick",
         "typeLine": "攻击 / 风力",
@@ -2498,6 +2512,7 @@
       ],
       "data": {
         "cardId": 1800,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒",
         "level": 1,
@@ -2556,13 +2571,14 @@
         "结界",
         "standard-starting-spell"
       ],
-      "text": "每个维持阶段，死亡链接的控制方可以治疗其法师最多2点伤害，并将移除的伤害作为直接伤害放置到本生物上，与距离或视线无关。",
+      "text": "法师专用·独有·限定黑暗法师。每个维持阶段，死亡链接的控制方可以治疗其法师最多2点伤害，并将移除的伤害作为直接伤害放置到本生物上，与距离或视线无关。",
       "assetRefs": [
         "spell-card-1801-frame",
         "spell-card-back"
       ],
       "data": {
         "cardId": 1801,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒",
         "level": 2,
@@ -2627,6 +2643,7 @@
       ],
       "data": {
         "cardId": 1804,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒",
         "level": 1,
@@ -2685,6 +2702,7 @@
       ],
       "data": {
         "cardId": 1806,
+        "schoolLine": "心灵",
         "spellType": "结界",
         "typeLine": "结界 / 原力、防御",
         "level": 1,
@@ -2753,6 +2771,8 @@
       "text": "每次本生物执行移动行动时，其受到1点直接伤害。",
       "data": {
         "cardId": 1807,
+        "rawCost": "2 + 1",
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒",
         "level": 1,
@@ -2820,6 +2840,7 @@
       ],
       "data": {
         "cardId": 1808,
+        "schoolLine": "自然",
         "spellType": "结界",
         "typeLine": "结界 / 自然",
         "level": 1,
@@ -2886,6 +2907,7 @@
       ],
       "data": {
         "cardId": 1809,
+        "schoolLine": "自然",
         "spellType": "结界",
         "typeLine": "结界 / 自然、防御",
         "level": 2,
@@ -2950,6 +2972,7 @@
       "text": "法师绑定+2。本生物获得反伤屏障。",
       "data": {
         "cardId": 1810,
+        "schoolLine": "风力",
         "spellType": "结界",
         "typeLine": "结界 / 闪电、屏障",
         "level": 2,
@@ -3018,6 +3041,7 @@
       "text": "初级。展示时摧毁；本法术被摧毁时，即使未展示，其控制方获得2点法力。",
       "data": {
         "cardId": 1811,
+        "schoolLine": "心灵",
         "spellType": "结界",
         "typeLine": "结界 / 幻像",
         "level": 1,
@@ -3068,6 +3092,7 @@
         "raw": "2 + 10"
       },
       "tags": [
+        "史诗",
         "standard-starting-spell",
         "deck-18",
         "结界"
@@ -3075,6 +3100,7 @@
       "text": "限定神圣法师·史诗。当本法术被展示时，你可以将本生物传送到竞技场的任意区域，然后摧毁神力干涉。",
       "data": {
         "cardId": 1812,
+        "schoolLine": "圣光",
         "spellType": "结界",
         "typeLine": "结界 / 加护",
         "level": 3,
@@ -3138,6 +3164,7 @@
       ],
       "data": {
         "cardId": 1813,
+        "schoolLine": "圣光",
         "spellType": "结界",
         "typeLine": "结界 / 加护、庇护",
         "level": 1,
@@ -3198,6 +3225,7 @@
       "text": "本生物获得飞行特性。",
       "data": {
         "cardId": 1814,
+        "schoolLine": "自然",
         "spellType": "结界",
         "typeLine": "结界 / 加护",
         "level": 2,
@@ -3261,6 +3289,7 @@
       ],
       "data": {
         "cardId": 1815,
+        "schoolLine": "奥术",
         "spellType": "结界",
         "typeLine": "结界 / 法力",
         "level": 2,
@@ -3325,6 +3354,7 @@
       ],
       "data": {
         "cardId": 1816,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒",
         "level": 2,
@@ -3388,17 +3418,19 @@
       ],
       "data": {
         "cardId": 1818,
+        "schoolLine": "心灵",
         "spellType": "结界",
         "typeLine": "结界 / 原力、防御",
         "level": 1,
         "range": "0-2",
         "targetRule": "实体生物",
-        "limitOrDefense": "防御图标 `8+ / 1x",
+        "limitOrDefense": "防御图标 `8+ / 1x`，仅近战",
         "combatProfiles": {
           "attacks": [],
           "defenses": [
             {
               "id": "defense-0",
+              "rangeKind": "melee",
               "minRoll": 8,
               "usesPerRound": 1,
               "ignoresStatus": true
@@ -3453,12 +3485,13 @@
       "text": "法师绑定+1。本生物获得防御，该防御不会因本生物所处于的状态而失效，包括瘫痪、束缚和眩晕。",
       "data": {
         "cardId": 1819,
+        "schoolLine": "心灵",
         "spellType": "结界",
         "typeLine": "结界 / 原力、防御",
         "level": 1,
         "range": "0-2",
         "targetRule": "实体生物",
-        "limitOrDefense": "防御图标 `8+ / 1x`；法师绑定+1",
+        "limitOrDefense": "防御图标 `8+ / 1x`，仅远程，法师绑定+1",
         "printCode": "MW1E17",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
         "contractStatus": "locked",
@@ -3477,7 +3510,8 @@
         "manaCost": 5,
         "combatProfiles": {
           "attacks": [],
-          "defenses": [{"id":"defense-0","minRoll":8,"usesPerRound":1,"ignoresStatus":true}]
+          "defenses": [{"id":"defense-0","rangeKind": "ranged",
+              "minRoll":8,"usesPerRound":1,"ignoresStatus":true}]
         },
         "semantics": {
           "abilityKind": "visible-object-enchantment",
@@ -3520,6 +3554,7 @@
       ],
       "data": {
         "cardId": 1820,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒、毒素",
         "level": 2,
@@ -3581,6 +3616,7 @@
       "text": "法师绑定+2；法力融合只能将具有聚魔属性的对象作为目标。本对象获得聚魔+1。",
       "data": {
         "cardId": 1821,
+        "schoolLine": "奥术",
         "spellType": "结界",
         "typeLine": "结界 / 法力",
         "level": 1,
@@ -3640,6 +3676,7 @@
       "text": "本生物获得远程+1特性。",
       "data": {
         "cardId": 1822,
+        "schoolLine": "自然",
         "spellType": "结界",
         "typeLine": "结界 / 加护",
         "level": 1,
@@ -3698,6 +3735,7 @@
       "text": "只能将不具有敌方生物的区域作为目标；当一个敌方生物进入本区域时，必须展示狱火陷阱，立即攻击该生物，然后摧毁狱火陷阱。",
       "data": {
         "cardId": 1823,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 陷阱、火焰",
         "level": 1,
@@ -3756,6 +3794,7 @@
       "text": "本生物失去飞行特性。",
       "data": {
         "cardId": 1824,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒",
         "level": 1,
@@ -3819,6 +3858,7 @@
       ],
       "data": {
         "cardId": 1825,
+        "schoolLine": "奥术",
         "spellType": "结界",
         "typeLine": "结界 / 起魔",
         "level": 1,
@@ -3878,6 +3918,7 @@
       ],
       "data": {
         "cardId": 1826,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒",
         "level": 1,
@@ -3940,6 +3981,8 @@
       },
       "data": {
         "cardId": 1900,
+        "schoolLine": "自然",
+        "printCode": "MW1E28",
         "spellType": "结界",
         "typeLine": "结界",
         "level": 1,
@@ -4004,6 +4047,7 @@
       ],
       "data": {
         "cardId": 1901,
+        "schoolLine": "奥术",
         "spellType": "结界",
         "typeLine": "结界 / 超魔",
         "level": 1,
@@ -4027,7 +4071,7 @@
           "attachment": {
             "kind": "enchantment",
             "visibility": "hidden",
-            "anchor": "object"
+            "anchor": "creature"
           },
           "responseKind": "target-spell-counter"
         },
@@ -4061,6 +4105,8 @@
       },
       "data": {
         "cardId": 1902,
+        "schoolLine": "黑暗",
+        "printCode": "MW1E31",
         "spellType": "结界",
         "typeLine": "结界 / 诅咒、毒素",
         "level": 1,
@@ -4125,6 +4171,7 @@
       ],
       "data": {
         "cardId": 1903,
+        "schoolLine": "战争",
         "spellType": "结界",
         "typeLine": "结界 / 战争图标",
         "level": 1,
@@ -4190,6 +4237,7 @@
       ],
       "data": {
         "cardId": 1904,
+        "schoolLine": "心灵",
         "spellType": "结界",
         "typeLine": "结界 / 原力、防御",
         "level": 2,
@@ -4213,7 +4261,7 @@
           "attachment": {
             "kind": "enchantment",
             "visibility": "hidden",
-            "anchor": "object"
+            "anchor": "creature"
           },
           "responseKind": "attack-reversal"
         },
@@ -4245,6 +4293,8 @@
       },
       "data": {
         "cardId": 1905,
+        "schoolLine": "奥术",
+        "printCode": "MW1E35",
         "spellType": "结界",
         "typeLine": "结界 / 超魔",
         "level": 2,
@@ -4262,7 +4312,7 @@
           "attachment": {
             "kind": "enchantment",
             "visibility": "hidden",
-            "anchor": "object"
+            "anchor": "creature"
           },
           "responseKind": "target-spell-redirect"
         },
@@ -4303,6 +4353,8 @@
       },
       "data": {
         "cardId": 1907,
+        "schoolLine": "奥术",
+        "printCode": "MW1E38",
         "spellType": "结界",
         "typeLine": "结界 / 陷阱、传送",
         "level": 1,
@@ -4363,6 +4415,7 @@
       ],
       "data": {
         "cardId": 1908,
+        "schoolLine": "心灵",
         "spellType": "结界",
         "typeLine": "结界 / 原力",
         "level": 2,
@@ -4426,6 +4479,7 @@
       ],
       "data": {
         "cardId": 1910,
+        "schoolLine": "黑暗",
         "spellType": "结界",
         "typeLine": "结界 / 吸血",
         "level": 2,
@@ -4488,6 +4542,7 @@
       ],
       "data": {
         "cardId": 1911,
+        "schoolLine": "圣光",
         "spellType": "结界",
         "typeLine": "结界 / 加护、庇护",
         "level": 1,
@@ -4548,6 +4603,7 @@
       ],
       "data": {
         "cardId": 1912,
+        "schoolLine": "圣光",
         "spellType": "结界",
         "typeLine": "结界 / 精神",
         "level": 1,
@@ -4612,6 +4668,7 @@
       ],
       "data": {
         "cardId": 1913,
+        "schoolLine": "圣光",
         "spellType": "结界",
         "typeLine": "结界 / 加护、庇护",
         "level": 2,
@@ -4676,6 +4733,7 @@
       ],
       "data": {
         "cardId": 1914,
+        "schoolLine": "自然",
         "spellType": "结界",
         "typeLine": "结界 / 自然",
         "level": 1,
@@ -4738,6 +4796,8 @@
       },
       "data": {
         "cardId": 1915,
+        "schoolLine": "自然",
+        "printCode": "MW1E05",
         "spellType": "结界",
         "typeLine": "结界",
         "level": 1,
@@ -4802,6 +4862,7 @@
       ],
       "data": {
         "cardId": 1916,
+        "schoolLine": "自然",
         "spellType": "结界",
         "typeLine": "结界 / 自然",
         "level": 1,
@@ -4868,6 +4929,7 @@
       ],
       "data": {
         "cardId": 1917,
+        "schoolLine": "自然",
         "spellType": "结界",
         "typeLine": "结界 / 自然",
         "level": 1,
@@ -4920,6 +4982,7 @@
       "objectType": "card",
       "name": "阿希拉神殿",
       "tags": [
+        "史诗",
         "standard-starting-spell",
         "deck-22",
         "魔物"
@@ -4947,8 +5010,10 @@
           "width": 0.142857,
           "height": 0.25
         },
+        "schoolLine": "圣光",
         "level": 3,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "再生点·区域独占；史诗·限定神圣法师",
         "printCode": "MW1J23",
         "rawCost": "10",
@@ -4972,7 +5037,7 @@
             "圣光"
           ],
           "minimumMana": 2,
-          "channeling": 0
+          "channeling": 1
         },
         "requiresCodeSupport": false
       },
@@ -5001,6 +5066,7 @@
       "text": "所有动物生物的近战攻击获得穿刺+1特性。",
       "data": {
         "cardId": 2206,
+        "schoolLine": "自然",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 图腾",
@@ -5034,7 +5100,8 @@
           "height": 0.25
         },
         "level": 2,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "区域独占",
         "printCode": "MW1J03",
         "rawCost": "7",
@@ -5065,6 +5132,7 @@
       "text": "所有动物生物获得冲锋+1特性。",
       "data": {
         "cardId": 2207,
+        "schoolLine": "自然",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 图腾",
@@ -5098,7 +5166,8 @@
           "height": 0.25
         },
         "level": 2,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "区域独占",
         "printCode": "MW1J01",
         "rawCost": "7",
@@ -5129,6 +5198,7 @@
       "text": "每个维持阶段，所有位于毒气云雾所在区域的活体生物受到2点直接毒素伤害。如果一个活体生物进入本区域，或在本区域开始它的行动阶段，则它回合不可以执行多于一次的移动行动。",
       "data": {
         "cardId": 2208,
+        "schoolLine": "风力",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 云雾、毒素",
@@ -5172,7 +5242,8 @@
           "height": 0.25
         },
         "level": 2,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "虚体·风力+2",
         "printCode": "MW1J18",
         "rawCost": "8",
@@ -5196,6 +5267,7 @@
       "objectType": "card",
       "name": "五星魔阵",
       "tags": [
+        "史诗",
         "standard-starting-spell",
         "deck-22",
         "魔物"
@@ -5223,8 +5295,10 @@
           "width": 0.142857,
           "height": 0.25
         },
+        "schoolLine": "黑暗",
         "level": 4,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "再生点·区域独占·虚体；史诗·限定邪术师",
         "printCode": "MW1J17",
         "rawCost": "14",
@@ -5248,7 +5322,7 @@
             "黑暗"
           ],
           "minimumMana": 2,
-          "channeling": 0
+          "channeling": 1
         },
         "requiresCodeSupport": false
       },
@@ -5262,7 +5336,7 @@
       },
       "stats": {
         "life": 10,
-        "armor": 1
+        "armor": 0
       }
     },
     {
@@ -5298,8 +5372,11 @@
           "width": 0.142857,
           "height": 0.25
         },
-        "level": 1,
-        "targetRule": "0-1` / 区域",
+        "schoolLine": "战争、火焰",
+        "schoolLevels": {"战争": 1, "火焰": 1},
+        "level": 2,
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "再生点·区域独占；火焰免疫·水流+3",
         "printCode": "MW1J04",
         "rawCost": "8",
@@ -5319,7 +5396,7 @@
           "allowedSpellTypes": [
             "装备"
           ],
-          "channeling": 0
+          "channeling": 1
         }
       },
       "assetRefs": [
@@ -5332,7 +5409,7 @@
       },
       "stats": {
         "life": 6,
-        "armor": 1
+        "armor": 4
       }
     },
     {
@@ -5348,6 +5425,7 @@
         "armor": 3
       },
       "tags": [
+        "史诗",
         "source-card",
         "deck-22",
         "魔物",
@@ -5360,13 +5438,16 @@
       ],
       "data": {
         "cardId": 2218,
+        "rawCost": "15",
+        "printCode": "MW1J10",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 再生点、传送门",
         "schoolLine": "自然",
         "range": "0-1",
         "targetRule": "区域",
-        "attackOrTraitLine": "非活体；精神免疫；无法移动；聚魔2",
+        "level": 4,
+        "attackOrTraitLine": "非活体；精神免疫；无法移动；聚魔2；区域独占；史诗",
         "sourceContract": "docs/games/mage-wars/rule/familiar-spellcasting-card-contract.md",
         "contractStatus": "locked",
         "requiresCodeSupport": false,
@@ -5416,9 +5497,10 @@
         "deck-22",
         "魔物"
       ],
-      "text": "每回合一次，在任意友方生物的行动阶段之前或之后，你可以以一个活体生物为目标，使其获得护甲+1特性直到本回合结束，或者你可以为其治疗1点伤害。使用一枚就绪标记来记录本能力。",
+      "text": "每回合一次，在任意友方生物的行动阶段之前或之后，你可以以一个活体生物为目标，使其获得护甲+1或近战+1特性直到本回合结束，或者你可以为其治疗1点伤害。使用一枚就绪标记来记录本能力。",
       "data": {
         "cardId": 2219,
+        "schoolLine": "圣光",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 神殿",
@@ -5441,7 +5523,8 @@
           "height": 0.25
         },
         "level": 1,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "区域独占·独有",
         "printCode": "MW1J08",
         "rawCost": "5",
@@ -5480,6 +5563,7 @@
       "text": "控制方获得聚魔+1。",
       "data": {
         "cardId": 2221,
+        "schoolLine": "奥术",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 法力",
@@ -5514,7 +5598,8 @@
           "height": 0.25
         },
         "level": 1,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "区域独占·火焰免疫",
         "printCode": "MW1J12",
         "rawCost": "5",
@@ -5545,6 +5630,7 @@
       "text": "控制方获得聚魔+1。",
       "data": {
         "cardId": 2222,
+        "schoolLine": "自然",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 法力、植物",
@@ -5579,7 +5665,8 @@
           "height": 0.25
         },
         "level": 1,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "区域独占·重生2·活体；火焰+2·水流免疫",
         "printCode": "MW1J13",
         "rawCost": "5",
@@ -5603,6 +5690,7 @@
       "objectType": "card",
       "name": "法力虹吸",
       "tags": [
+        "史诗",
         "standard-starting-spell",
         "deck-22",
         "魔物"
@@ -5610,6 +5698,7 @@
       "text": "当法力虹吸进场时，选择距离本法术最多2格区域之内并在视线中的一名法师。只要法力虹吸在场，该法师获得聚魔-2，并且与被选择法师所在竞技场的位置无关。",
       "data": {
         "cardId": 2223,
+        "schoolLine": "奥术",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 传送门、法力",
@@ -5643,7 +5732,8 @@
           "height": 0.25
         },
         "level": 3,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "区域独占·虚体·史诗",
         "printCode": "MW1J14",
         "rawCost": "12",
@@ -5691,7 +5781,8 @@
         "typeLine": "魔物 / 植物、藤蔓",
         "schoolLine": "自然",
         "level": 1,
-        "targetRule": "0-2` / 实体生物",
+        "range": "0-2",
+        "targetRule": "实体生物",
         "attackOrTraitLine": "活体；火焰+2；水流免疫",
         "printCode": "DNJ11",
         "contractStatus": "locked",
@@ -5737,11 +5828,15 @@
       "text": "重生2·活体·传奇；火焰+2·水流免疫。所有位于生命巨树默克塔利所在区域的友方活体生物获得重生2特性。",
       "data": {
         "cardId": 2303,
+        "rawCost": "8",
+        "schoolLine": "自然",
+        "printCode": "DNJ05",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 植物、树木",
         "level": 2,
-        "targetRule": "0-1` / 区域",
+        "range": "0-1",
+        "targetRule": "区域",
         "attackOrTraitLine": "重生2·活体·传奇；火焰+2·水流免疫",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
         "contractStatus": "locked",
@@ -5789,13 +5884,20 @@
         "魔物",
         "墙体"
       ],
-      "text": "标准起始法术书包含的墙体法术；公共墙体机制已接入边界目标、墙体状态、视线阻挡和通行伤害代表结算；正式 runtime atlas 已接入。",
+      "text": "通过时遭受5骰火焰攻击，无法回避，除霜。效果骰5至9造成1个燃烧，10以上造成2个燃烧。水流攻击对此墙获得以太。",
       "assetRefs": [
         "spell-card-2500-frame",
         "wall-card-back"
       ],
+      "stats": {
+        "life": 8,
+        "armor": 0
+      },
       "data": {
+        "rawCost": "7",
+        "attackOrTraitLine": "虚体；延伸；火焰免疫；水流+3",
         "cardId": 2500,
+        "printCode": "MW1W03",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 墙体",
@@ -5839,13 +5941,20 @@
         "魔物",
         "墙体"
       ],
-      "text": "标准起始法术书包含的墙体法术；公共墙体机制已接入边界目标、墙体状态、视线阻挡和通行伤害代表结算；正式 runtime atlas 已接入。",
+      "text": "通过时遭受无法回避的攻击，攻击次数为生物等级减1。2级或更高等级的生物必须花费标准行动移动穿过此墙。",
       "assetRefs": [
         "spell-card-25700-frame",
         "wall-card-back"
       ],
+      "stats": {
+        "life": 6,
+        "armor": 0
+      },
       "data": {
+        "rawCost": "5",
+        "attackOrTraitLine": "重生2；活体；火焰+2；水流免疫；延伸",
         "cardId": 25700,
+        "printCode": "MW1W04",
         "spellType": "魔物",
         "spellActionSpeed": "quick",
         "typeLine": "魔物 / 墙体",
@@ -5904,7 +6013,8 @@
         "typeLine": "生物 / 恶魔",
         "schoolLine": "黑暗",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "狱火剑：快速近战 4 骰，穿刺+2；火焰-2",
         "printCode": "MW1C03",
         "contractStatus": "locked",
@@ -5974,7 +6084,8 @@
         "typeLine": "生物 / 恶魔",
         "schoolLine": "黑暗",
         "level": 1,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "狱火利爪：快速近战火焰 2 骰，效果骰 `8+=燃烧`，除霜；火焰免疫",
         "combatProfiles": {
           "attacks": [
@@ -6053,7 +6164,8 @@
         "typeLine": "生物 / 动物、熊科",
         "schoolLine": "自然",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "利爪：快速近战 5 骰，穿刺+1；重爪猛击：完整行动近战 7 骰，穿刺+1；霜冻-3",
         "combatProfiles": {
           "attacks": [
@@ -6133,7 +6245,8 @@
         "typeLine": "生物 / 恶魔",
         "schoolLine": "黑暗",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "烈焰爆弹：完整行动远程 `1-1` 火焰 3 骰，效果骰 `5-9=燃烧`、`10+=燃烧x2`，除霜；烈火三叉戟：快速近战火焰 4 骰，效果骰 `7-10=燃烧`、`11+=燃烧x2`，除霜；火焰免疫",
         "combatProfiles": {
           "attacks": [
@@ -6247,7 +6360,8 @@
         "typeLine": "生物 / 狼人、犬科",
         "schoolLine": "黑暗",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "尖牙：快速近战 4 骰；野性利爪：完整行动近战 3 骰，两连击；嗜血+1；传奇；限定邪术师",
         "combatProfiles": {
           "attacks": [
@@ -6313,11 +6427,11 @@
         "deck-28",
         "生物"
       ],
-      "text": "所有与头狼赤爪位于同一区域的其它友方大科生物获得护甲+1和近战+1特性。",
+      "text": "所有与头狼赤爪位于同一区域的其它友方犬科生物获得护甲+1和近战+1特性。",
       "data": {
         "cardId": 2806,
         "spellType": "生物",
-        "typeLine": "生物 / 动物、大科",
+        "typeLine": "生物 / 动物、犬科",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
         "contractStatus": "locked",
         "requiresCodeSupport": false,
@@ -6338,8 +6452,9 @@
         },
         "schoolLine": "自然",
         "level": 4,
-        "targetRule": "0-0` / 区域",
-        "attackOrTraitLine": "嗥吠：快速近战 5 骰",
+        "range": "0-0",
+        "targetRule": "区域",
+        "attackOrTraitLine": "嗥吠：快速近战 5 骰；传奇",
         "combatProfiles": {
           "attacks": [
             {
@@ -6400,9 +6515,10 @@
         "cardId": 2807,
         "spellType": "生物",
         "typeLine": "生物 / 蠕虫",
-        "schoolLine": "黑暗",
+        "schoolLine": "奥术",
         "level": 2,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "吸食噬咬：快速近战 2 骰，法力流失+1；吞食噬咬：完整行动近战 3 骰，法力流失+2；精神免疫",
         "combatProfiles": {
           "attacks": [
@@ -6484,7 +6600,8 @@
         "typeLine": "生物 / 动物、爬虫",
         "schoolLine": "自然",
         "level": 2,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "剧毒噬咬：快速近战 3 骰，效果骰 `8+=腐化",
         "combatProfiles": {
           "attacks": [
@@ -6559,9 +6676,10 @@
         "cardId": 2809,
         "spellType": "生物",
         "typeLine": "生物 / 爬虫、蜥蜴",
-        "schoolLine": "黑暗",
+        "schoolLine": "奥术",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "麻痹光束：完整行动远程 `0-2` 2 骰，效果骰 `7+=残废`；噬咬：快速近战 4 骰；迟缓",
         "combatProfiles": {
           "attacks": [
@@ -6650,9 +6768,10 @@
         "cardId": 2810,
         "spellType": "生物",
         "typeLine": "生物 / 长蛇",
-        "schoolLine": "黑暗",
+        "schoolLine": "奥术",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "毒弓：完整行动远程 `1-2` 4 骰，效果骰 `4-9=虚弱`、`10+=虚弱x2`；利爪：快速近战 2 骰；重生2；迟缓",
         "combatProfiles": {
           "attacks": [
@@ -6749,7 +6868,8 @@
         "typeLine": "生物 / 牧师",
         "schoolLine": "圣光",
         "level": 1,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "法杖：快速近战 2 骰；治疗之光：完整行动治疗 `0-1`，治疗目标活体生物，治疗效果等于掷骰的结果",
         "combatProfiles": {
           "attacks": [
@@ -6819,7 +6939,8 @@
         "typeLine": "生物 / 动物、犬科",
         "schoolLine": "自然",
         "level": 1,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "噬咬：快速近战 3 骰；迅捷",
         "combatProfiles": {
           "attacks": [
@@ -6889,7 +7010,8 @@
         "typeLine": "生物 / 骑士、士兵",
         "schoolLine": "圣光",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "斩首刃：快速近战 4 骰，无法回避，穿刺+3；闪电+2；传奇",
         "combatProfiles": {
           "attacks": [
@@ -6959,7 +7081,8 @@
         "typeLine": "生物 / 动物、马科",
         "schoolLine": "圣光",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "特角：快速近战 3 骰；重生2；冲锋+2",
         "combatProfiles": {
           "attacks": [
@@ -7029,7 +7152,8 @@
         "typeLine": "生物 / 高阶精灵、士兵",
         "schoolLine": "圣光",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "长弓：完整行动远程 `1-2` 4 骰，穿刺+1；小刀：快速近战 2 骰",
         "combatProfiles": {
           "attacks": [
@@ -7118,8 +7242,9 @@
         },
         "schoolLine": "圣光",
         "level": 5,
-        "targetRule": "0-0` / 区域",
-        "attackOrTraitLine": "闪电剑刃：快速近战闪电 4 骰，效果骰 `7-8=眩晕`、`9+=昏迷`；以太",
+        "range": "0-0",
+        "targetRule": "区域",
+        "attackOrTraitLine": "闪电剑刃：快速近战闪电 4 骰，效果骰 `7-8=眩晕`、`9+=昏迷`；以太；庇护1；飞行；闪电-2；传奇",
         "combatProfiles": {
           "attacks": [
             {
@@ -7201,9 +7326,11 @@
           "width": 0.142857,
           "height": 0.25
         },
-        "schoolLine": "黑暗",
-        "level": 4,
-        "targetRule": "0-0` / 区域",
+        "schoolLine": "黑暗、火焰",
+        "schoolLevels": {"黑暗": 4, "火焰": 2},
+        "level": 6,
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "狱火镰刀：快速近战火焰 6 骰，效果骰 `5-9=燃烧`、`10+=燃烧x2`，除霜；狱火扫割：完整行动近战火焰 4 骰，效果骰 `7-10=燃烧`、`11+=燃烧x2`，横扫，除霜；飞行；火焰免疫；传奇",
         "combatProfiles": {
           "attacks": [
@@ -7235,6 +7362,7 @@
             {
               "id": "attack-1",
               "name": "狱火扫割",
+              "sweeping": true,
               "action": "full",
               "rangeKind": "melee",
               "diceCount": 4,
@@ -7307,7 +7435,8 @@
         "typeLine": "生物 / 动物、犬科",
         "schoolLine": "自然",
         "level": 2,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "噬咬：快速近战 4 骰",
         "combatProfiles": {
           "attacks": [
@@ -7377,7 +7506,8 @@
         "typeLine": "生物 / 动物、鸟类",
         "schoolLine": "自然",
         "level": 1,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "剃刀鸟喙：快速近战 3 骰；飞行；迅捷",
         "combatProfiles": {
           "attacks": [
@@ -7452,8 +7582,9 @@
         },
         "schoolLine": "自然",
         "level": 2,
-        "targetRule": "0-0` / 区域",
-        "attackOrTraitLine": "噬咬：快速近战 2 骰，效果骰 `7+=眩晕`；遁逸；小型；传奇；限定兽王",
+        "range": "0-0",
+        "targetRule": "区域",
+        "attackOrTraitLine": "噬咬：快速近战 2 骰，效果骰 `7+=嘲讽`；遁逸；小型；传奇；限定兽王；防御图标 `5+ / ∞`",
         "combatProfiles": {
           "attacks": [
             {
@@ -7465,16 +7596,16 @@
               "pierce": 0,
               "strikeCount": 1,
               "damageTypes": [],
-              "statusEffects": [
-                {
-                  "statusTokenId": "daze",
-                  "minEffectDie": 7,
-                  "amount": 1
-                }
-              ]
+              "tauntMinEffectDie": 7
             }
           ],
-          "defenses": []
+          "defenses": [
+            {
+              "id": "defense-0",
+              "minRoll": 5,
+              "usesPerRound": null
+            }
+          ]
         },
         "printCode": "MW1C33",
         "spellActionSpeed": "standard",
@@ -7521,9 +7652,10 @@
         "cardId": 2822,
         "spellType": "生物",
         "typeLine": "生物 / 精怪",
-        "schoolLine": "黑暗",
+        "schoolLine": "奥术",
         "level": 2,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "利爪：快速近战 3 骰，穿刺+1；防御图标 `8+ / 1x`；小型",
         "combatProfiles": {
           "attacks": [
@@ -7599,7 +7731,8 @@
         "typeLine": "生物 / 动物、猫科",
         "schoolLine": "自然",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "利爪与噬咬：快速近战 4 骰；防御图标 `8+ / 1x`；迅捷；遁逸；传奇",
         "combatProfiles": {
           "attacks": [
@@ -7675,7 +7808,8 @@
         "typeLine": "生物 / 动物、蝙蝠",
         "schoolLine": "黑暗",
         "level": 1,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "致病噬咬：快速近战 2 骰，效果骰 `9+=腐化`；飞行",
         "combatProfiles": {
           "attacks": [
@@ -7752,7 +7886,8 @@
         "typeLine": "生物 / 亡灵、骷髅、士兵",
         "schoolLine": "黑暗",
         "level": 2,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "短剑：快速近战 4 骰；非活体；精神免疫",
         "combatProfiles": {
           "attacks": [
@@ -7820,9 +7955,10 @@
         "cardId": 2901,
         "spellType": "生物",
         "typeLine": "生物 / 长蛇",
-        "schoolLine": "黑暗",
+        "schoolLine": "奥术",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "猛力噬咬：快速近战 4 骰，反击；三重噬咬：完整行动近战 3 骰，三连击；重生2；迟缓",
         "combatProfiles": {
           "attacks": [
@@ -7907,7 +8043,8 @@
         },
         "schoolLine": "黑暗",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "尖牙：快速近战 5 骰，吸血；霜冻-2",
         "combatProfiles": {
           "attacks": [
@@ -7976,7 +8113,8 @@
         },
         "schoolLine": "自然",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "拳击：快速近战 4 骰；攀爬；狂怒+3",
         "combatProfiles": {
           "attacks": [
@@ -8043,10 +8181,11 @@
           "width": 0.142857,
           "height": 0.25
         },
-        "schoolLine": "自然",
+        "schoolLine": "奥术",
         "level": 2,
-        "targetRule": "0-0` / 区域",
-        "attackOrTraitLine": "电击：快速近战 2 骰，以太，对抗非活体+2；飞行；小型",
+        "range": "0-0",
+        "targetRule": "区域",
+        "attackOrTraitLine": "电击：快速近战 2 骰，以太，对抗虚体+2；飞行；小型；防御图标 `6+ / ∞`",
         "combatProfiles": {
           "attacks": [
             {
@@ -8060,7 +8199,13 @@
             "damageTypes": ["aether"]
             }
           ],
-          "defenses": []
+          "defenses": [
+            {
+              "id": "defense-0",
+              "minRoll": 6,
+              "usesPerRound": null
+            }
+          ]
         },
         "printCode": "MW1C27",
         "spellActionSpeed": "standard",
@@ -8091,12 +8236,15 @@
       "assetRefs": ["spell-card-2905-frame", "spell-card-back"],
       "data": {
         "cardId": 2905,
+        "rawCost": "12",
+        "printCode": "MW1C13",
         "spellType": "生物",
         "spellActionSpeed": "standard",
         "typeLine": "生物 / 妖精",
         "schoolLine": "自然",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "以太之触：快速近战 2 骰，以太；防御图标 6+ / ∞；魔宠；飞行；小型；传奇",
         "combatProfiles": {
           "attacks": [{ "id": "attack-0", "name": "以太之触", "action": "quick", "rangeKind": "melee", "diceCount": 2, "pierce": 0, "strikeCount": 1, "damageTypes": ["aether"] }],
@@ -8142,8 +8290,9 @@
         "typeLine": "生物 / 动物、猫科",
         "schoolLine": "自然",
         "level": 1,
-        "targetRule": "0-0` / 区域",
-        "attackOrTraitLine": "利爪：快速近战 2 骰；防御图标 `8+ / 1x`；冲锋+2",
+        "range": "0-0",
+        "targetRule": "区域",
+        "attackOrTraitLine": "利爪：快速近战 2 骰；防御图标 `8+ / 1x`（仅近战）；冲锋+2",
         "combatProfiles": {
           "attacks": [
             {
@@ -8161,6 +8310,7 @@
             {
               "id": "defense-0",
               "minRoll": 8,
+              "rangeKind": "melee",
               "usesPerRound": 1
             }
           ]
@@ -8218,7 +8368,8 @@
         "typeLine": "生物 / 天使",
         "schoolLine": "圣光",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "利剑：快速近战 4 骰；救赎献祭：完整行动治疗 6 骰，治疗竞技场中任一活体生物，治疗效果等于掷骰结果，然后摧毁灰衣天使；飞行",
         "combatProfiles": {
           "attacks": [
@@ -8284,12 +8435,15 @@
       ],
       "data": {
         "cardId": 2908,
+        "rawCost": "11",
+        "printCode": "MW1C21",
         "spellType": "生物",
         "spellActionSpeed": "standard",
         "typeLine": "生物 / 动物、鸟类",
         "schoolLine": "奥术",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "乌鸦：快速近战1骰，穿刺+1；飞行；小型；传奇",
         "combatProfiles": {
           "attacks": [
@@ -8365,7 +8519,8 @@
         "typeLine": "生物 / 骑士、士兵",
         "schoolLine": "圣光",
         "level": 3,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "长剑：快速近战 5 骰；防御图标 `8+ / 1x`；闪电+2",
         "combatProfiles": {
           "attacks": [
@@ -8446,7 +8601,8 @@
         },
         "schoolLine": "黑暗",
         "level": 4,
-        "targetRule": "0-0` / 区域",
+        "range": "0-0",
+        "targetRule": "区域",
         "attackOrTraitLine": "钩爪：快速近战 4 骰，穿刺+1；迟缓；毒素免疫；传奇",
         "combatProfiles": {
           "attacks": [
@@ -8462,6 +8618,12 @@
             }
           ],
           "defenses": []
+        },
+        "semantics": {
+          "abilityKind": "creature-aura",
+          "upkeepEffects": [
+            { "kind": "direct-damage", "amount": 2, "damageType": "毒素" }
+          ]
         },
         "printCode": "MW1C23",
         "spellActionSpeed": "standard",
@@ -8495,13 +8657,14 @@
         "咒语",
         "standard-starting-spell"
       ],
-      "text": "目标受到5颗攻击骰子的直接伤害。同时施法者治疗与目标生物所受伤害相等数量的伤害。",
+      "text": "法师专用·限定黑暗法师。目标受到5颗攻击骰子的直接伤害。同时施法者治疗与目标生物所受伤害相等数量的伤害。",
       "assetRefs": [
         "spell-card-3400-frame",
         "spell-card-back"
       ],
       "data": {
         "cardId": 3400,
+        "schoolLine": "黑暗",
         "spellType": "咒语",
         "spellActionSpeed": "quick",
         "typeLine": "咒语 / 吸血",
@@ -8552,6 +8715,7 @@
       ],
       "data": {
         "cardId": 3401,
+        "schoolLine": "火焰",
         "spellType": "咒语",
         "typeLine": "咒语 / 火焰",
         "level": 2,
@@ -8603,6 +8767,7 @@
       ],
       "data": {
         "cardId": 3402,
+        "schoolLine": "圣光",
         "spellType": "咒语",
         "spellActionSpeed": "quick",
         "typeLine": "咒语 / 治疗",
@@ -8655,6 +8820,7 @@
       ],
       "data": {
         "cardId": 3403,
+        "schoolLine": "自然",
         "spellType": "咒语",
         "typeLine": "咒语 / 自然",
         "level": 1,
@@ -8705,6 +8871,7 @@
       ],
       "data": {
         "cardId": 3404,
+        "schoolLine": "黑暗",
         "spellType": "咒语",
         "typeLine": "咒语 / 吸血",
         "level": 1,
@@ -8756,6 +8923,7 @@
       ],
       "data": {
         "cardId": 3405,
+        "schoolLine": "圣光",
         "spellType": "咒语",
         "spellActionSpeed": "standard",
         "typeLine": "咒语 / 治疗",
@@ -8806,6 +8974,7 @@
       ],
       "data": {
         "cardId": 3406,
+        "schoolLine": "水流",
         "spellType": "咒语",
         "typeLine": "咒语 / 酸性",
         "level": 1,
@@ -8850,6 +9019,7 @@
       ],
       "data": {
         "cardId": 3407,
+        "schoolLine": "战争",
         "spellType": "咒语",
         "typeLine": "咒语 / 律令",
         "level": 1,
@@ -8896,6 +9066,7 @@
       ],
       "data": {
         "cardId": 3408,
+        "schoolLine": "圣光",
         "spellType": "咒语",
         "spellActionSpeed": "quick",
         "typeLine": "咒语 / 治疗",
@@ -8947,6 +9118,7 @@
       ],
       "data": {
         "cardId": 3409,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 超魔",
         "level": 3,
@@ -8996,6 +9168,7 @@
       ],
       "data": {
         "cardId": 3410,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 传送",
         "level": 2,
@@ -9046,6 +9219,7 @@
       ],
       "data": {
         "cardId": 3411,
+        "schoolLine": "心灵",
         "spellType": "咒语",
         "typeLine": "咒语 / 精神",
         "level": 2,
@@ -9085,9 +9259,10 @@
         "deck-34",
         "咒语"
       ],
-      "text": "将你控制的目标结界移至一个新的合法目标上。结界和新目标必须都处于范围与视线内。如果是隐性结界，则X等于1。如果是显性结界，则X等于结界的等级。",
+      "text": "初级。将你控制的目标结界移至一个新的合法目标上。结界和新目标必须都处于范围与视线内。如果是隐性结界，则X等于1。如果是显性结界，则X等于结界的等级。",
       "data": {
         "cardId": 3412,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 超魔",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9136,6 +9311,7 @@
       "text": "将目标生物传送至竞技场外。放置3个放逐记号物到该生物上。在每个维持阶段移除1个放逐记号物。当最后一个放逐记号物被移除时，将该生物返回最后离场的区域。当生物在竞技场外时，其不能执行任何行动，它的行动标记保持不变，并仅能被所附属的法术、状态或其自身特性和能力影响。",
       "data": {
         "cardId": 3413,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 传送",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9186,6 +9362,7 @@
       "text": "摧毁一个隐性结界。一旦反隐驱散被施放，目标结界的控制方不能展示目标结界。",
       "data": {
         "cardId": 3414,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 超魔",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9237,6 +9414,7 @@
       "text": "从你的弃牌堆中选择一个被摧毁的活体生物，并将其召唤至施法者所在区域。X等于目标法术的法力费用与其法术等级之和。",
       "data": {
         "cardId": 3415,
+        "schoolLine": "圣光",
         "spellType": "咒语",
         "typeLine": "咒语 / 治疗",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9285,6 +9463,7 @@
       "text": "本回合中，目标生物进行下一次近战攻击时，如果该攻击不是反击，则在该攻击行动后，其可以立即进行另一次快速行动的近战攻击。本次额外的攻击视为同一次攻击行动的一部分。每回合你只能对同一生物施放一次战斗怒火。",
       "data": {
         "cardId": 3416,
+        "schoolLine": "战争",
         "spellType": "咒语",
         "typeLine": "咒语 / 律令",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9344,6 +9523,7 @@
       ],
       "data": {
         "cardId": 3417,
+        "schoolLine": "自然",
         "spellType": "咒语",
         "typeLine": "咒语 / 自然",
         "level": 1,
@@ -9386,6 +9566,7 @@
       "text": "从目标上移除你希望的任意数量毒素状态，为每个被移除的状态支付移除费用。然后，从目标上摧毁你希望的任意数量显性毒素结界，为每个被摧毁的结界支付结界法力总费用（施法费用与展示费用）。",
       "data": {
         "cardId": 3418,
+        "schoolLine": "圣光",
         "spellType": "咒语",
         "typeLine": "咒语 / 治疗",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9441,6 +9622,7 @@
       ],
       "data": {
         "cardId": 3419,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 超魔",
         "level": 1,
@@ -9477,6 +9659,7 @@
       "text": "摧毁目标对象上附属的所有结界（隐性和显性）。",
       "data": {
         "cardId": 3420,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 超魔",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9521,6 +9704,7 @@
       "objectType": "card",
       "name": "穿刺突击",
       "tags": [
+        "初级",
         "standard-starting-spell",
         "deck-34",
         "咒语"
@@ -9528,6 +9712,7 @@
       "text": "本回合中目标的下一次近战攻击获得穿刺+3特性。",
       "data": {
         "cardId": 3421,
+        "schoolLine": "战争",
         "spellType": "咒语",
         "typeLine": "咒语 / 律令",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9571,6 +9756,7 @@
       "objectType": "card",
       "name": "完美一击",
       "tags": [
+        "初级",
         "standard-starting-spell",
         "deck-34",
         "咒语"
@@ -9578,6 +9764,7 @@
       "text": "本回合中目标的下一次近战攻击获得无法回避特性。",
       "data": {
         "cardId": 3422,
+        "schoolLine": "战争",
         "spellType": "咒语",
         "typeLine": "咒语 / 律令",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9622,13 +9809,15 @@
       "objectType": "card",
       "name": "圣疗神恩",
       "tags": [
+        "史诗",
         "standard-starting-spell",
         "deck-34",
         "咒语"
       ],
-      "text": "治疗目标生物，投掷12颗攻击骰子结算治疗效果。支付状态的移除费用，从目标生物上移除你希望的任意数量状态标记。",
+      "text": "史诗·限定神圣法师。治疗目标生物，投掷12颗攻击骰子结算治疗效果。支付状态的移除费用，从目标生物上移除你希望的任意数量状态标记。",
       "data": {
         "cardId": 3423,
+        "schoolLine": "圣光",
         "spellType": "咒语",
         "typeLine": "咒语 / 治疗",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9679,6 +9868,7 @@
       "text": "目标处于瘫痪直到其下一个行动阶段开始，或直到本回合结束，以率先结算为准。击倒对稳固的生物无效。",
       "data": {
         "cardId": 3424,
+        "schoolLine": "心灵",
         "spellType": "咒语",
         "typeLine": "咒语 / 原力",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9738,6 +9928,7 @@
       ],
       "data": {
         "cardId": 3425,
+        "schoolLine": "心灵",
         "spellType": "咒语",
         "typeLine": "咒语 / 原力",
         "level": 1,
@@ -9781,6 +9972,7 @@
       "text": "目标获得遁逸特性直到本回合结束。",
       "data": {
         "cardId": 3426,
+        "schoolLine": "战争",
         "spellType": "咒语",
         "typeLine": "咒语 / 律令",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9831,6 +10023,7 @@
       "text": "法师专用。投掷8颗攻击骰子。目标从他的法力池中失去等量的法力。施法者获得所失去的等量法力。",
       "data": {
         "cardId": 3500,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 法力",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -9890,6 +10083,7 @@
       ],
       "data": {
         "cardId": 3523,
+        "schoolLine": "心灵",
         "spellType": "咒语",
         "typeLine": "咒语 / 原力",
         "level": 1,
@@ -9940,6 +10134,7 @@
       ],
       "data": {
         "cardId": 3605,
+        "schoolLine": "水流",
         "spellType": "咒语",
         "typeLine": "咒语 / 酸性",
         "level": 1,
@@ -9991,6 +10186,7 @@
       ],
       "data": {
         "cardId": 3606,
+        "schoolLine": "奥术",
         "spellType": "咒语",
         "typeLine": "咒语 / 超魔",
         "level": 1,
@@ -10048,7 +10244,8 @@
         "typeLine": "装备 / 胸甲",
         "schoolLine": "黑暗",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "恶魔气场：以太 1 骰，无法回避，致命伤害；法师获得护甲+2和反伤屏障",
         "combatTraits": {
           "damageBarrier": {
@@ -10108,9 +10305,11 @@
         "cardId": 3701,
         "spellType": "装备",
         "typeLine": "装备 / 武器",
-        "schoolLine": "火焰",
-        "level": 1,
-        "targetRule": "0-2` / 法师",
+        "schoolLine": "黑暗、火焰",
+        "schoolLevels": {"黑暗": 1, "火焰": 1},
+        "level": 2,
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "炽热鞭笞：快速近战火焰 4 骰，效果骰 `7-10=燃烧`、`11+=燃烧x2`，远触，除霜",
         "combatProfiles": {
           "attacks": [
@@ -10190,9 +10389,10 @@
         "cardId": 3702,
         "spellType": "装备",
         "typeLine": "装备 / 手套",
-        "schoolLine": "律令",
+        "schoolLine": "战争",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法师获得护甲+1",
         "printCode": "MW1Q16",
         "contractStatus": "locked",
@@ -10243,7 +10443,8 @@
         "typeLine": "装备 / 胸甲",
         "schoolLine": "火焰",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法师获得护甲+2和火焰-2特性",
         "printCode": "MW1Q06",
         "contractStatus": "locked",
@@ -10292,9 +10493,10 @@
         "cardId": 3704,
         "spellType": "装备",
         "typeLine": "装备 / 武器",
-        "schoolLine": "超魔",
+        "schoolLine": "奥术",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "奥术击打：快速近战 4 骰，以太，法力流失+1；奥术爆弹：完整行动远程 `1-1` 3 骰，以太，法力流失+1",
         "combatProfiles": {
           "attacks": [
@@ -10374,9 +10576,10 @@
         "cardId": 3705,
         "spellType": "装备",
         "typeLine": "装备 / 法力",
-        "schoolLine": "超魔",
+        "schoolLine": "奥术",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "限定巫师；近战攻击附加费用",
         "combatTraits": {
           "meleeAttackManaTax": {
@@ -10434,7 +10637,8 @@
         "typeLine": "装备 / 武器",
         "schoolLine": "圣光",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "天界神击：快速近战圣光 4 骰，效果骰 `5-10=眩晕`、`11+=昏迷`，以太，对抗非活体生物+2",
         "combatProfiles": {
           "attacks": [
@@ -10512,7 +10716,8 @@
         "typeLine": "装备 / 腰带",
         "schoolLine": "自然",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法师获得重生2特性",
         "printCode": "MW1Q23",
         "contractStatus": "locked",
@@ -10567,7 +10772,8 @@
         "typeLine": "装备 / 胸甲",
         "schoolLine": "风力",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法师获得护甲+2和风力-3特性",
         "printCode": "MW1Q33",
         "contractStatus": "locked",
@@ -10616,9 +10822,10 @@
         "cardId": 3709,
         "spellType": "装备",
         "typeLine": "装备 / 斗篷",
-        "schoolLine": "超魔",
+        "schoolLine": "奥术",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法师获得护甲+1、火焰-2、霜冻-2和闪电-2特性",
         "printCode": "MW1Q07",
         "contractStatus": "locked",
@@ -10669,7 +10876,8 @@
         "typeLine": "装备 / 武器",
         "schoolLine": "自然",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "蛮力一击：快速近战 4 骰",
         "combatProfiles": {
           "attacks": [
@@ -10750,7 +10958,8 @@
         "typeLine": "装备 / 胸甲",
         "schoolLine": "自然",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法师获得护甲+2和霜冻-2特性",
         "printCode": "MW1Q02",
         "contractStatus": "locked",
@@ -10811,8 +11020,9 @@
         "spellActionSpeed": "quick",
         "schoolLine": "圣光",
         "level": 1,
-        "targetRule": "0-2` / 法师",
-        "attackOrTraitLine": "护甲+1",
+        "range": "0-2",
+        "targetRule": "法师",
+        "attackOrTraitLine": "限定女祭司",
         "printCode": "MW1Q03",
         "rawCost": "1",
         "manaCost": 1
@@ -10859,9 +11069,10 @@
           "height": 0.25
         },
         "spellActionSpeed": "quick",
-        "schoolLine": "超魔",
+        "schoolLine": "奥术",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法术费用-1",
         "printCode": "MW1Q01",
         "rawCost": "2",
@@ -10870,7 +11081,7 @@
           "spellCostReduction": {
             "amount": 1,
             "oncePerRound": true,
-            "schoolLineIncludes": ["超魔", "法力"],
+            "typeLineIncludes": ["超魔", "法力"],
             "revealOnlyForEnchantments": true
           }
         }
@@ -10919,7 +11130,8 @@
         "spellActionSpeed": "quick",
         "schoolLine": "圣光",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "圣光攻击：近战+1；远程+1",
         "printCode": "MW1Q27",
         "rawCost": "3",
@@ -10957,10 +11169,11 @@
         "cardId": 3715,
         "spellType": "装备",
         "typeLine": "装备 / 防御",
-        "schoolLine": "律令",
+        "schoolLine": "战争",
         "level": 1,
-        "targetRule": "0-2` / 法师",
-        "attackOrTraitLine": "防御图标 `7+ / 1x",
+        "range": "0-2",
+        "targetRule": "法师",
+        "attackOrTraitLine": "防御图标 `7+ / 1x`，仅近战",
         "printCode": "MW1Q04",
         "contractStatus": "locked",
         "atlasId": "spell-equipment-core-atlas",
@@ -10979,6 +11192,7 @@
           "defenses": [
             {
               "id": "defense-0",
+              "rangeKind": "melee",
               "minRoll": 7,
               "usesPerRound": 1
             }
@@ -11018,9 +11232,10 @@
         "cardId": 3716,
         "spellType": "装备",
         "typeLine": "装备 / 法术绑定",
-        "schoolLine": "多元素 / 武器",
+        "schoolLine": "土或水流或风力或火焰",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法术绑定",
         "printCode": "MW1Q08",
         "contractStatus": "locked",
@@ -11082,7 +11297,8 @@
         "spellActionSpeed": "quick",
         "schoolLine": "火焰",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "火焰攻击：近战+1；远程+1",
         "printCode": "MW1Q10",
         "rawCost": "3",
@@ -11106,7 +11322,7 @@
         "deck-37",
         "装备"
       ],
-      "text": "限定邪术师。每当本法师成为一次近战攻击（反击除外）的目标时，在宣告攻击步骤开始时，投掷9颗骰子。掷出9+的攻击骰取消，并且在本回合后续中攻击方不可以攻击本法师（反击除外）。同时，攻击方可以立即对不同的目标进行相同的攻击，作为原本攻击行动的一部分。如果这是本次攻击行动的首次攻击，攻击方能取消整个攻击行动并使用守卫代替。具有非活体或精神免疫特性的攻击免疫恐惧头盔的效果。",
+      "text": "限定邪术师。每当本法师成为一次近战攻击（反击除外）的目标时，在宣告攻击步骤开始时，投掷效果骰。掷出9+时，本次攻击被取消，并且在本回合后续中攻击方不可以攻击本法师（反击除外）。同时，攻击方可以立即对不同的目标进行相同的攻击，作为原本攻击行动的一部分。如果这是本次攻击行动的首次攻击，攻击方能取消整个攻击行动并使用守卫代替。具有非活体或精神免疫特性的攻击免疫恐惧头盔的效果。",
       "data": {
         "cardId": 3720,
         "spellType": "装备",
@@ -11132,7 +11348,8 @@
         "spellActionSpeed": "quick",
         "schoolLine": "黑暗",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "限定邪术师",
         "printCode": "MW1Q12",
         "rawCost": "8",
@@ -11170,9 +11387,10 @@
         "cardId": 3721,
         "spellType": "装备",
         "typeLine": "装备 / 靴子",
-        "schoolLine": "律令",
+        "schoolLine": "战争",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法师获得护甲+1",
         "printCode": "MW1Q15",
         "contractStatus": "locked",
@@ -11231,9 +11449,10 @@
           "height": 0.25
         },
         "spellActionSpeed": "quick",
-        "schoolLine": "圣光",
+        "schoolLine": "战争",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "伏特力之箭：完整行动远程 `1-2` 4 骰，穿刺+1",
         "combatProfiles": {
           "attacks": [
@@ -11302,9 +11521,10 @@
           "height": 0.25
         },
         "spellActionSpeed": "quick",
-        "schoolLine": "超魔",
+        "schoolLine": "奥术",
         "level": 2,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法术绑定",
         "printCode": "MW1Q19",
         "rawCost": "5",
@@ -11354,7 +11574,8 @@
         "spellActionSpeed": "quick",
         "schoolLine": "黑暗",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "限定邪术师",
         "printCode": "MW1Q21",
         "rawCost": "3",
@@ -11395,11 +11616,15 @@
       "text": "法师获得聚魔+1特性。",
       "data": {
         "cardId": 3800,
+        "rawCost": "6",
+        "schoolLine": "奥术",
+        "printCode": "MW1Q22",
         "spellActionSpeed": "quick",
         "spellType": "装备",
         "typeLine": "装备 / 法力",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法师获得聚魔+1",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
         "contractStatus": "locked",
@@ -11445,11 +11670,15 @@
       "text": "限定女祭司。每回合一次，当本法师施放或展示一个神圣结界或咒语时可以少支付1点法力。结界仅能在被展示时获得本减免费用。",
       "data": {
         "cardId": 3801,
+        "rawCost": "2",
+        "schoolLine": "圣光",
+        "printCode": "MW1Q24",
         "spellActionSpeed": "quick",
         "spellType": "装备",
         "typeLine": "装备 / 法力",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法术费用-1",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
         "contractStatus": "locked",
@@ -11473,6 +11702,7 @@
           "spellCostReduction": {
             "amount": 1,
             "oncePerRound": true,
+            "allowedSpellTypes": ["咒语", "结界"],
             "schoolLineIncludes": ["圣光"],
             "revealOnlyForEnchantments": true
           }
@@ -11499,11 +11729,15 @@
       "text": "限定兽王。每回合一次，当本法师施放一个动物生物法术时可以少支付1点法力。",
       "data": {
         "cardId": 3802,
+        "rawCost": "2",
+        "schoolLine": "自然",
+        "printCode": "MW1Q25",
         "spellActionSpeed": "quick",
         "spellType": "装备",
         "typeLine": "装备 / 法力",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法术费用-1",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
         "contractStatus": "locked",
@@ -11553,11 +11787,15 @@
       "text": "限定邪术师。每回合一次，当本法师施放或展示一个诅咒法术时可以少支付1点法力。结界仅能在被展示时获得本减免费用。",
       "data": {
         "cardId": 3803,
+        "rawCost": "2",
+        "schoolLine": "黑暗",
+        "printCode": "MW1Q28",
         "spellActionSpeed": "quick",
         "spellType": "装备",
         "typeLine": "装备 / 法力",
         "level": 1,
-        "targetRule": "0-2` / 法师",
+        "range": "0-2",
+        "targetRule": "法师",
         "attackOrTraitLine": "法术费用-1",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
         "contractStatus": "locked",

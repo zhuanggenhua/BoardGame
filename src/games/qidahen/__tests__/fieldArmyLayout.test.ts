@@ -21,6 +21,16 @@ const ownership = (left: number, top: number, right: number, bottom: number) => 
 });
 const army = (id: string): QidahenMapToken => ({ id, type: 'army', faction: 'ming', location: 'field', regionId, x: .5, y: .5, size: 26, pieceId: id });
 
+it('没有陆地采样的据点兵堆也不能压住城池控制章', () => {
+    const stack = { ...army('stack'), regionId: 'gate' };
+    const seal = { ...army('seal'), type: 'control' as const, size: 29 };
+    const result = layoutQidahenFieldArmies([stack, seal], new Map(), width, height, new Set([stack.id]));
+    expect(result.callouts).toHaveLength(1);
+    expect(result.callouts[0].anchor).toEqual({ x: width / 2, y: height / 2 });
+    expect(result.tokens[1]).toBe(seal);
+    expect(Math.max(Math.abs(result.tokens[0].x - seal.x) * width, Math.abs(result.tokens[0].y - seal.y) * height)).toBeGreaterThan(30);
+});
+
 it('辽西兵牌和人口可以避开地图字牌同时放入真实边界', async () => {
     const w = 1265, h = 893, id = 'city-region-19-liaoxi';
     const data = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer();

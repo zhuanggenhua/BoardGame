@@ -240,7 +240,7 @@ const resolveQidahenTacticCardPlayedEvent = (
         : isArrowsLikeRain
             ? '箭如雨下：本次野战中攻方步兵先结算，并使对手拒马无效。'
             : isRaidGrain
-                ? '打草惊蛇：本次骑兵劫掠中劫掠部队不受守方反击伤害。'
+                ? '打草谷：本次骑兵劫掠中劫掠部队不受守方反击伤害。'
                 : isCavalryCharge
                     ? '骑兵冲锋：本次野战中攻方每个骑兵部队额外掷 2 颗骰。'
                     : isWarChariotFormation
@@ -453,7 +453,7 @@ const resolveQidahenTacticCardPlayedEvent = (
                     pendingTargetAction.restriction,
                     isYuanyangZhen ? '鸳鸯阵：攻方步兵骰子等级 +1' : null,
                     isArrowsLikeRain ? '箭如雨下：攻方步兵先结算' : null,
-                    isRaidGrain ? '打草惊蛇：骑兵劫掠不受反击伤害' : null,
+                    isRaidGrain ? '打草谷：骑兵劫掠不受反击伤害' : null,
                     isCavalryCharge ? '骑兵冲锋：攻方骑兵每部队额外掷 2 骰' : null,
                     isWarChariotFormation ? '战车阵：攻方步兵防御等级 +1' : null,
                     isBayaraAttack ? '巴雅喇：守方所有部队防御等级 -1' : null,
@@ -470,7 +470,7 @@ const resolveQidahenTacticCardPlayedEvent = (
                     pendingTargetAction.resolutionHint,
                     isYuanyangZhen ? '鸳鸯阵步兵+1' : null,
                     isArrowsLikeRain ? '箭如雨下步兵先结算' : null,
-                    isRaidGrain ? '打草惊蛇劫掠免伤' : null,
+                    isRaidGrain ? '打草谷劫掠免伤' : null,
                     isCavalryCharge ? '骑兵冲锋骑兵+2骰' : null,
                     isWarChariotFormation ? '战车阵步兵防御+1' : null,
                     isBayaraAttack ? '巴雅喇守方-1' : null,

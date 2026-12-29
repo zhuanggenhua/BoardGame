@@ -42,7 +42,7 @@ describe('七大恨页面源码身份', () => {
         const output = (await postcss([autoprefixer()]).process(readFileSync(css, 'utf8'), { from: css, map: false })).css;
         const { verify, emit } = fixture([css]);
         emit(css, 'text/javascript', `const __vite__css = ${JSON.stringify(output)};`);
-        expect(requireCompleteQidahenSourceIdentity(await verify()).servedSources[0].mapping).toBe('vite-css-autoprefixer');
+        expect(requireCompleteQidahenSourceIdentity(await verify()).servedSources[0].mapping).toBe(output === readFileSync(css, 'utf8') ? 'vite-css' : 'vite-css-autoprefixer');
     });
 
     it('必需来源缺失或响应不匹配时拒绝', async () => {

@@ -100,6 +100,16 @@ const getSourceAssetFile = (assetPath: string, extension: string): string => res
     `${assetPath}.${extension}`,
 );
 
+it('选阵营首屏提前读取三方实物兵面，不能等到后台加载', () => {
+    const faces = [
+        'qidahen/units/ming-regular-artillery-unit',
+        'qidahen/units/mongol-regular-cavalry-unit',
+        'qidahen/units/jin-regular-infantry-unit',
+    ];
+    expect(qidahenCriticalImageResolver(undefined).critical).toEqual(expect.arrayContaining(faces));
+    expect(QIDAHEN_MANIFEST.criticalImages).toEqual(expect.arrayContaining(faces));
+});
+
 describe('七大恨牌背资源路径合同', () => {
     it('棋盘、游戏清单和关键图片预加载都引用同一组正式牌背', () => {
         const criticalImages = qidahenCriticalImageResolver(undefined).critical;
@@ -107,7 +117,7 @@ describe('七大恨牌背资源路径合同', () => {
         for (const assetPath of REQUIRED_CARD_BACKS) {
             expect(boardSource).toContain(`'${assetPath}'`);
             expect([
-                ...QIDAHEN_MANIFEST.criticalImages,
+                ...(QIDAHEN_MANIFEST.criticalImages ?? []),
                 ...(QIDAHEN_MANIFEST.warmImages ?? []),
             ]).toContain(assetPath);
             expect([
@@ -138,7 +148,7 @@ describe('七大恨轮盘行动标记资源路径合同', () => {
 
         expect(boardSource).toContain(`'${REQUIRED_WHEEL_MARKER}'`);
         expect([
-            ...QIDAHEN_MANIFEST.criticalImages,
+            ...(QIDAHEN_MANIFEST.criticalImages ?? []),
             ...(QIDAHEN_MANIFEST.warmImages ?? []),
         ]).toContain(REQUIRED_WHEEL_MARKER);
         expect(criticalImages).toContain(REQUIRED_WHEEL_MARKER);
@@ -149,7 +159,7 @@ describe('七大恨轮盘行动标记资源路径合同', () => {
 describe('七大恨正式卡牌图集资源路径合同', () => {
     it('当前运行时会消费的卡牌图集应进入游戏清单和关键图片预加载', () => {
         const manifestImages = [
-            ...QIDAHEN_MANIFEST.criticalImages,
+            ...(QIDAHEN_MANIFEST.criticalImages ?? []),
             ...(QIDAHEN_MANIFEST.warmImages ?? []),
         ];
         const resolverImages = [
@@ -166,7 +176,7 @@ describe('七大恨正式卡牌图集资源路径合同', () => {
 
     it('纪年卡路径不得再登记为普通手牌图集的重复别名', () => {
         const manifestImages = [
-            ...QIDAHEN_MANIFEST.criticalImages,
+            ...(QIDAHEN_MANIFEST.criticalImages ?? []),
             ...(QIDAHEN_MANIFEST.warmImages ?? []),
         ];
         const resolverImages = [
@@ -198,7 +208,7 @@ describe('七大恨 TTS 标记资源路径合同', () => {
 describe('七大恨 TTS 部队资源路径合同', () => {
     it('地图运行时可能显示的正式部队素材应进入游戏清单和预加载暖图', () => {
         const manifestImages = [
-            ...QIDAHEN_MANIFEST.criticalImages,
+            ...(QIDAHEN_MANIFEST.criticalImages ?? []),
             ...(QIDAHEN_MANIFEST.warmImages ?? []),
         ];
         const resolverImages = [

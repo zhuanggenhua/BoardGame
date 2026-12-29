@@ -1,3 +1,4 @@
+import { findQidahenReachableRuntimeRegions, getQidahenMovementProfile } from './movement';
 import {
     getFriendlyReceivingRegionSnapshot,
     getPendingActionSourceForceSnapshot,
@@ -284,8 +285,9 @@ const findDefenderRetreatRegions = (
     state: QidahenCore,
     targetRegion: QidahenCore['regions'][number],
     defenderFactionId: QidahenFactionId,
+    destinations = targetRegion.adjacentRegionIds,
 ): QidahenCore['regions'][number][] => (
-    targetRegion.adjacentRegionIds
+    destinations
         .map((regionId) => state.regions.find((region) => !region.isLogicalRegion && region.id === regionId))
         .filter((region): region is NonNullable<typeof region> => region != null && isRegionFriendlyToFaction(region, defenderFactionId))
         .sort((left, right) => {
@@ -441,6 +443,18 @@ export const computeStructuredDefenderRout = (
     };
 };
 
+/** 规则第六、七页。避战依骑兵移动力，禁止水路，不能折返原战场。 */
+export const getCavalryEvasionDestinations = (
+    state: QidahenCore, target: QidahenCore['regions'][number], faction: QidahenFactionId,
+) => {
+    const profile = getQidahenMovementProfile('cavalry');
+    const reachable = findQidahenReachableRuntimeRegions(state, target.id, faction, profile.movementBudget, {
+        landOnly: true, movementProfileId: profile.id, allowEndOnNonFriendly: false,
+    });
+    return findDefenderRetreatRegions(state, target, faction,
+        reachable.filter(route => route.regionId !== target.id).map(route => route.regionId));
+};
+
 export const getDefenderCavalryEvasion = (
     state: QidahenCore,
     targetRegion: QidahenCore['regions'][number],
@@ -474,10 +488,10 @@ export const getDefenderCavalryEvasion = (
         return null;
     }
 
-    const retreatRegions = findDefenderRetreatRegions(state, targetRegion, pendingTargetAction.defenderFactionId);
-    const retreatRegion = retreatRegions.find((region) => region.id === preferredRetreatRegionId)
-        ?? retreatRegions[0]
-        ?? null;
+    const retreatRegions = getCavalryEvasionDestinations(state, targetRegion, pendingTargetAction.defenderFactionId);
+    const retreatRegion = preferredRetreatRegionId
+        ? retreatRegions.find(region => region.id === preferredRetreatRegionId)
+        : retreatRegions[0];
     if (!retreatRegion) {
         return null;
     }

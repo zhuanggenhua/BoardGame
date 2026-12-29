@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';import { QidahenDomain } from '../domain';
+import { start, move, choose } from './helpers/turnPipeline';
+import { handWindow, mingTurn } from './helpers/paymentSelectionHarness';
+import { resolveBattle } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { QidahenDomain } from '../domain';
 
 import { QIDAHEN_COMMANDS } from '../domain/commands';
 import { getActionChoicesForFaction } from '../domain/factionActionWindow';
 import { createInitialCore } from '../domain/initialCoreSetup';
-import { getQidahenScenarioPreset } from '../domain/scenarioPresets';import type { QidahenCore } from '../domain/types';
+import { getQidahenScenarioPreset } from '../domain/scenarioPresets';
+import type { QidahenCore } from '../domain/types';
 import { random, stateOf, apply, factionHandCards } from './helpers/paymentSelectionHarness';
 
 describe('七大恨剧本预设与人物冲突', () => {
@@ -11,7 +16,7 @@ it('剧本一预设会把固定人物、人物二择一与已开发军备结构�
         const preset = getQidahenScenarioPreset('post-sarhu-1619');
 
         expect(preset.yearIndex).toBe(0);
-        expect(preset.factionOrder).toEqual(['ming', 'mongol', 'jin']);
+        expect(preset.factionOrder).toEqual(['mongol', 'jin', 'ming']);
         expect(preset.factions.mongol.fixedCharacterIds).toEqual(['mongol-lindan-hutuktu']);
         expect(preset.factions.jin.characterChoiceGroups).toEqual([
             { count: 1, characterIds: ['jin-eidu', 'jin-fan-wencheng'] },
@@ -83,15 +88,16 @@ it('按剧本二预设生成的核心状态会消费固定项，但保留二择�
         expect(core.scenarioLabel).toBe('剧本二：山海关之议（1622）');
         expect(core.currentYearIndex).toBe(3);
         expect(core.currentYear).toBe('天命七年 1622');
-        expect(core.factions.ming.handCount).toBe(2);
+        expect(core.factions.ming.handCount).toBe(0);
         expect(core.factions.ming.characters.find((character) => character.id === 'ming-mao-wenlong')?.inPlay).toBe(true);
         expect(core.factions.ming.characters.find((character) => character.id === 'ming-wang-huazhen')?.inPlay).toBe(false);
         expect(core.factions.ming.characters.find((character) => character.id === 'ming-xiong-tingbi')?.inPlay).toBe(false);
         expect(core.factions.ming.armaments.find((armament) => armament.id === 'artillery-tech')?.level).toBe(1);
         expect(core.factions.mongol.armaments.find((armament) => armament.id === 'horse-breeding')?.level).toBe(1);
         expect(core.factions.jin.armaments.find((armament) => armament.id === 'manzhou-banners')?.level).toBe(1);
-        expect(core.currentPlayer).toBe('0');
-        expect(core.pendingScenarioCharacterChoices).toEqual([
+        expect(core.currentPlayer).toBe('1');
+        expect(core.pendingScenarioCharacterChoices).toHaveLength(3);
+        expect(core.pendingScenarioCharacterChoices).toEqual(expect.arrayContaining([
             {
                 id: 'shanhaiguan-1622:ming:character:0',
                 factionId: 'ming',
@@ -116,7 +122,7 @@ it('按剧本二预设生成的核心状态会消费固定项，但保留二择�
                 characterIds: ['jin-amin', 'jin-manggultai'],
                 characterNames: ['阿敏', '莽古尔泰'],
             },
-        ]);
+        ]));
         expect(core.pendingScenarioArmamentChoices).toEqual([
             {
                 id: 'shanhaiguan-1622:ming:armament:0',
@@ -147,7 +153,7 @@ it('按丁卯胡乱预设生成的核心状态会处理移出人物与后金三�
         expect(core.playerIds).toEqual(['0', '1']);
         expect(core.currentFactionOrder).toEqual(['ming', 'jin']);
         expect(core.currentPlayer).toBe('0');
-        expect(core.factions.ming.handCount).toBe(5);
+        expect(core.factions.ming.handCount).toBe(0);
         expect(core.factions.jin.playerId).toBe('1');
         expect(core.factions.mongol.playerId).toBe('qidahen-neutral-mongol');
         expect(core.factions.ming.characters.find((character) => character.id === 'ming-wei-zhongxian')?.inPlay).toBe(true);
@@ -230,7 +236,7 @@ it('剧本二开局会把关键本土与控制区兵力切到山海关之议起�
                 .sort(),
         ).toEqual(liaodongPieceIds.slice().sort());
         expect(core.regions.find((region) => region.id === 'city-region-19')).toMatchObject({
-            controller: 'mongol',
+            controller: 'neutral', diplomacyMarkerSide: 'friendly', diplomacyMarkerFaction: 'mongol',
             troops: 1,
             population: 1,
             specialTroops: [
@@ -246,7 +252,7 @@ it('剧本二开局会把关键本土与控制区兵力切到山海关之议起�
         expect(core.regions.find((region) => region.id === 'city-region-28-jizhen')).toMatchObject({
             controller: 'ming',
             troops: 4,
-            population: 4,
+            population: 5,
             specialTroops: expect.arrayContaining([
                 expect.objectContaining({ faction: 'ming', troopKind: 'infantry', count: 3, level: 3 }),
                 expect.objectContaining({ faction: 'ming', troopKind: 'artillery', count: 1, level: 2 }),
@@ -254,9 +260,9 @@ it('剧本二开局会把关键本土与控制区兵力切到山海关之议起�
         });
         expect(core.regions.find((region) => region.id === 'city-region-28')).toMatchObject({
             controller: 'ming',
-            troops: 0,
-            population: 1,
-            specialTroops: [],
+            troops: 4,
+            population: 5,
+            specialTroops: expect.arrayContaining([expect.objectContaining({troopKind:'artillery', level:2})]),
         });
         expect(core.regions.find((region) => region.id === 'city-region-26')).toMatchObject({
             controller: 'mongol',
@@ -300,15 +306,15 @@ it('丁卯胡乱开局会把关键前线与中立区切到 1627 起始状态，�
         expect(core.regions.find((region) => region.id === 'city-region-14')).toMatchObject({
             controller: 'neutral',
             troops: 0,
-            population: 0,
+            population: 2,
             specialTroops: [],
         });
         expect(core.regions.find((region) => region.id === 'city-region-19')).toMatchObject({
-            controller: 'jin',
+            controller: 'neutral', diplomacyMarkerSide: 'friendly', diplomacyMarkerFaction: 'jin',
             troops: 1,
             population: 1,
             specialTroops: expect.arrayContaining([
-                expect.objectContaining({ faction: 'mongol', troopKind: 'cavalry', count: 1, level: 1 }),
+                expect.objectContaining({ faction: 'jin', originalFaction: 'mongol', troopKind: 'cavalry', count: 1, level: 1 }),
             ]),
         });
         expect(core.regions.find((region) => region.id === 'city-region-19-liaoxi')).toMatchObject({
@@ -330,11 +336,11 @@ it('丁卯胡乱开局会把关键前线与中立区切到 1627 起始状态，�
             ]),
         });
         expect(core.regions.find((region) => region.id === 'city-region-26')).toMatchObject({
-            controller: 'ming',
+            controller: 'neutral', diplomacyMarkerFaction: 'ming', diplomacyMarkerSide: 'friendly',
             troops: 1,
             population: 3,
             specialTroops: [
-                expect.objectContaining({ faction: 'mongol', troopKind: 'cavalry', count: 1, level: 2 }),
+                expect.objectContaining({ faction: 'ming', originalFaction: 'mongol', troopKind: 'cavalry', count: 1, level: 2 }),
             ],
         });
     });
@@ -473,9 +479,7 @@ it('剧本待决项未清空前会阻断轮盘与势力行动，直到正式命�
         expect(core.pendingScenarioCharacterChoices).toEqual([]);
         expect(core.pendingScenarioArmamentChoices).toEqual([]);
         expect(QidahenDomain.validate(stateOf(core), {
-            type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
-            playerId: '0',
-            payload: { actionId: 'raid' },
+            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE, playerId:core.currentPlayer, payload:{moveId:'move-1-free'},
         })).toEqual({ valid: true });
     });
 
@@ -531,47 +535,17 @@ it('丁卯胡乱在清空待决项后只会在大明与后金之间轮转，不�
             },
         });
 
-        const afterMingAction = apply(core, {
-            type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
-            playerId: '0',
-            payload: { actionId: 'recruit' },
-        });
-        const afterMingResolve = apply(afterMingAction, {
-            type: QIDAHEN_COMMANDS.RESOLVE_RECRUIT_CHOICE,
-            playerId: '0',
-            payload: { choiceId: 'level-2-troops' },
-        });
-        const afterMingWheel = apply(afterMingResolve, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        });
-
-        expect(afterMingWheel.currentFactionOrder).toEqual(['ming', 'jin']);
-        expect(afterMingWheel.currentPlayer).toBe('1');
-        expect(getActionChoicesForFaction('jin').map((action) => action.label)).toEqual([
-            '突袭作战',
-            '联姻诱降',
-        ]);
-
-        const afterJinAction = apply(afterMingWheel, {
-            type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
-            playerId: '1',
-            payload: { actionId: 'raid' },
-        });
-        const afterJinWheel = apply(afterJinAction, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '1',
-            payload: { moveId: 'move-1-free' },
-        });
-
-        expect(afterJinWheel.currentPlayer).toBe('0');
-        expect(afterJinWheel.currentFactionOrder).toEqual(['ming', 'jin']);
-        expect(afterJinWheel.turnLabel).toContain('大明');
+        const first = choose(move(start(core)), 'finish-slot', 'skip-hand');
+        expect(first.core.currentFactionOrder).toEqual(['ming','jin']);
+        expect(first.core.currentPlayer).toBe('1');
+        expect(getActionChoicesForFaction('jin').map(a => a.label)).toEqual(['突袭作战','联姻诱降']);
+        const second = choose(move(first), 'finish-slot', 'skip-hand');
+        expect(second.core.currentPlayer).toBe('0');
+        expect(second.core.factions.mongol.handCount).toBe(0);
     });
 
 it('只有未开发军备时不会被 level 0 行误放开升级军备', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const blockedCore: QidahenCore = {
             ...core,
             factions: {
@@ -587,7 +561,7 @@ it('只有未开发军备时不会被 level 0 行误放开升级军备', () => {
             },
         };
 
-        const validation = QidahenDomain.validate(stateOf(blockedCore), {
+        const validation = QidahenDomain.validate(handWindow(stateOf(blockedCore)), {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '0',
             payload: { actionId: 'upgrade-armament' },
@@ -597,13 +571,14 @@ it('只有未开发军备时不会被 level 0 行误放开升级军备', () => {
     });
 
 it('升级军备在已识别军备牌目标时会优先升级对应军备行', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [armamentCard, paymentCard] = factionHandCards(core, 'ming');
         const targetedCore: QidahenCore = {
             ...core,
             selectedActionId: 'upgrade-armament',
             confirmedActionId: 'upgrade-armament',
-            selectedPaymentCardIds: [armamentCard.id, paymentCard.id],
+            selectedPaymentCardIds: [armamentCard.id,paymentCard.id],
+            selectedHandActionCardId: armamentCard.id,
             payment: {
                 required: 2,
                 selected: 2,
@@ -652,7 +627,7 @@ it('升级军备在已识别军备牌目标时会优先升级对应军备行', (
     });
 
 it('孙元化科技选牌会记录军备目标，并在确认后升级对应军备行', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [armamentCard, paymentCard] = factionHandCards(core, 'ming');
         const selectionCore: QidahenCore = {
             ...core,
@@ -759,7 +734,7 @@ it('皇太极在场时后金第一次手牌行动后仍可再执行一次不同�
             playerId: '2',
             payload: { actionId: 'marriage-subjugation' },
         });
-        const afterFirstResolution = apply(firstAction, {
+        const afterFirstResolution = resolveBattle(firstAction, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -774,12 +749,12 @@ it('皇太极在场时后金第一次手牌行动后仍可再执行一次不同�
         expect(afterFirstResolution.selectedRegionId).toBe('city-region-19-liaoxi');
         expect(afterFirstResolution.selectedActionId).not.toBe('marriage-subjugation');
 
-        const sameActionValidation = QidahenDomain.validate(stateOf(afterFirstResolution), {
+        const sameActionValidation = QidahenDomain.validate(handWindow(stateOf(afterFirstResolution)), {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '2',
             payload: { actionId: 'marriage-subjugation' },
         });
-        const secondActionValidation = QidahenDomain.validate(stateOf(afterFirstResolution), {
+        const secondActionValidation = QidahenDomain.validate(handWindow(stateOf(afterFirstResolution)), {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '2',
             payload: { actionId: 'raid' },
@@ -794,7 +769,7 @@ it('皇太极在场时后金第一次手牌行动后仍可再执行一次不同�
             payload: { actionId: 'raid' },
         });
 
-        expect(secondAction.pendingTargetAction).toBeNull();
+        expect(secondAction.pendingTargetAction?.actionId).toBe('raid');
         expect(secondAction.lastFactionActionId).toBe('raid');
         expect(secondAction.bonusFactionActionUsed).toBe(true);
         expect(secondAction.currentPlayer).toBe('2');
@@ -853,12 +828,9 @@ it('皇太极的额外手牌行动完成后，轮盘未用时仍留在本家；�
         expect(afterSecondAction.bonusFactionActionUsed).toBe(true);
         expect(afterSecondAction.wheelActionUsed).toBe(false);
 
-        const next = apply(afterSecondAction, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '2',
-            payload: { moveId: 'move-1-free' },
-        });
-
+        const fought = resolveBattle(afterSecondAction,{type:'RESOLVE_PENDING_ACTION',playerId:'2',payload:{}});
+        const settled = fought.postBattleSelection ? apply(fought,{type:'RESOLVE_POST_BATTLE_DECISION',playerId:'2',payload:{choiceId:'occupy'}}) : fought;
+        const next=choose(move(start(settled)), 'finish-slot').core;
         expect(next.currentPlayer).toBe('0');
         expect(next.factionActionUsed).toBe(false);
         expect(next.bonusFactionActionAvailable).toBe(false);

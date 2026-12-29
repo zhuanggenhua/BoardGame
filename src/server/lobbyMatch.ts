@@ -2,7 +2,7 @@ import { isAiSeatControllerLike, resolveSeatPlayerDisplayName } from '../engine/
 import type { MatchMetadata } from '../engine/transport/storage';
 import { resolveMatchStatus } from '../engine/transport/storage';
 import type { LobbyMatch } from '../shared/lobby';
-import { buildGamePublicRoomSummary } from '../games/serverLobbySummary';
+import { buildGamePublicRoomSummary, getPrivateRoomSetupFields } from '../games/serverLobbySummary';
 
 type SetupDataRecord = (Record<string, unknown> & {
     seatControllers?: Record<string, unknown>;
@@ -69,17 +69,48 @@ export function buildLobbyMatch(matchID: string, metadata: MatchMetadata, runtim
     };
 }
 
-function sanitizePublicSetupData(setupData: unknown): unknown {
+// 只有原房主座位可以在重赛时复用私有设置，凭据不进入 setupData。
+export function readPrivateRematchSetup(
+    gameName: string,
+    previous: MatchMetadata | null | undefined,
+    credentials: unknown,
+): Record<string, unknown> | null {
+    const fields = getPrivateRoomSetupFields(gameName);
+    if (!fields.length) return {};
+    if (!previous || normalizeGameName(previous.gameName) !== normalizeGameName(gameName)
+        || typeof credentials !== 'string' || !credentials || previous.players['0']?.credentials !== credentials) {
+        return null;
+    }
+    const record = readSetupDataRecord(previous);
+    const selections = record?.setupSelections;
+    const nested = selections && typeof selections === 'object' && !Array.isArray(selections)
+        ? selections as Record<string, unknown> : undefined;
+    const restored: Record<string, unknown> = {};
+    for (const field of fields) {
+        const value = record?.[field] ?? nested?.[field];
+        if (value !== undefined) restored[field] = value;
+    }
+    return restored;
+}
+
+function sanitizePublicSetupData(gameName: string, setupData: unknown): unknown {
     if (!setupData || typeof setupData !== 'object' || Array.isArray(setupData)) {
         return setupData;
     }
     const record = setupData as Record<string, unknown>;
-    if (!('password' in record) && !('inviteToken' in record)) {
+    const fields = getPrivateRoomSetupFields(gameName);
+    if (!fields.length && !('password' in record) && !('inviteToken' in record)) {
         return setupData;
     }
     const rest = { ...record };
     delete rest.password;
     delete rest.inviteToken;
+    for (const field of fields) delete rest[field];
+    if (fields.length && rest.setupSelections && typeof rest.setupSelections === 'object' && !Array.isArray(rest.setupSelections)) {
+        const selections = { ...rest.setupSelections } as Record<string, unknown>;
+        for (const field of fields) delete selections[field];
+        rest.setupSelections = selections;
+    }
     return rest;
 }
 
@@ -88,7 +119,7 @@ export function buildMatchDetailPayload(matchID: string, metadata: MatchMetadata
         matchID,
         gameName: metadata.gameName,
         players: buildMatchPlayers(metadata),
-        setupData: sanitizePublicSetupData(metadata.setupData),
+        setupData: sanitizePublicSetupData(metadata.gameName, metadata.setupData),
         createdAt: metadata.createdAt,
         updatedAt: metadata.updatedAt,
         gameover: metadata.gameover,

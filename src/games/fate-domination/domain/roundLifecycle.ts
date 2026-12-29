@@ -168,7 +168,7 @@ export function nextFateSituation(state:FateDominationCore):FateDominationCore['
     return nextRound >= 11 ? FATE_SITUATIONS.find((situation) => situation.name === '天之杯') ?? state.situation : nextRound === 10 ? FATE_SITUATIONS.find((situation) => situation.name === '身处地狱之门') ?? state.situation : nextRound === 9 ? FATE_SITUATIONS.find((situation) => situation.name === '命运之夜') ?? state.situation : state.situationDeck?.[0] ?? state.situation;
 }
 
-const eliminationLimitForCompletedRound = (round: number): number | undefined => {
+export const eliminationLimitForCompletedRound = (round: number): number | undefined => {
     if (round === 8) return 4;
     if (round === 9) return 3;
     if (round === 10) return 2;
@@ -196,24 +196,15 @@ export const fateEliminationCandidatesForRound = (
     return ranked.filter((entry) => entry.score < cutoff).map((entry) => entry.id);
 };
 
-/** Single end-of-round event writer, called after all committed choices have landed. */
-export function finishFateRoundEvents(core:FateDominationCore,results:BattleResult[],random:RandomFn,meta:{timestamp:number;sourceCommandType?:string}):FateDominationEvent[] {
-    const yellowRoseEvents = fateYellowRoseRemovalEvents(core, results, random, meta);
-    const medeaRecoveryEvents = fateMedeaRuleBreakerRecoveryEvents(core, results, meta);
+/** 已知战场结果的计分投影。实际回合与 AI 均从此处读取战果、个人奖惩和魔力。 */
+export function projectFateRoundScore(core: FateDominationCore, results: BattleResult[],
+    meta: { timestamp: number; sourceCommandType?: string }) {
     const trialEvents = fateHeraclesTrialEvents(core, results, meta);
     const trialCore = trialEvents.reduce(applyFateHeraclesTrial, core);
     const adjustedResults = trialEvents.length ? trialCore.resolvedResults : results;
     const awards=adjustedResults.filter(result=>result.status==='representative-win'||result.status==='recon');
-    const nextRound=core.round+1;
     const scoreEvents = fatePostBattleScoreEvents(trialCore, adjustedResults, meta);
     const withScoreEffects = scoreEvents.reduce(applyFateBattleScoreAdjustment, trialCore);
-    const rinSettlements: FateDominationEvent[] = core.round === 1 ? core.turnOrder.flatMap(playerId => {
-        const player = core.players[playerId];
-        if (player.masterId !== 'm_rin' || player.eliminated) return [];
-        const manaLost = Math.min(player.mana, player.rinManaSealDebt ?? 0);
-        const sealLost = !player.rinFirstRoundSealUsed && player.commandSpells > 0 ? 1 : 0;
-        return manaLost || sealLost ? [{ type: 'FATE_RIN_SEAL_SETTLED' as const, payload: { playerId, manaLost, sealLost }, ...meta }] : [];
-    }) : [];
     const roundEndManaGains = core.turnOrder.flatMap(playerId => fateRoundEndManaRewards(core, playerId)
         .map(reward => ({ type: 'FATE_MANA_GAINED' as const, payload: { playerId, ...reward }, ...meta })));
     const projectedPlayers = { ...withScoreEffects.players };
@@ -233,6 +224,23 @@ export function finishFateRoundEvents(core:FateDominationCore,results:BattleResu
         return [playerId, { previousTotal, locationDelta, adjustmentDelta: total - previousTotal - locationDelta, delta: total - previousTotal, total, ...(penalty ? { roundPenalty: penalty } : {}) }];
     }));
     const finalScoreCore = { ...withScoreEffects, players: projectedPlayers };
+    return { finalScoreCore, projectedPlayers, scoreChanges, scoreEvents, awards, roundEndManaGains, trialEvents, adjustedResults };
+}
+
+/** Single end-of-round event writer, called after all committed choices have landed. */
+export function finishFateRoundEvents(core:FateDominationCore,results:BattleResult[],random:RandomFn,meta:{timestamp:number;sourceCommandType?:string}):FateDominationEvent[] {
+    const yellowRoseEvents = fateYellowRoseRemovalEvents(core, results, random, meta);
+    const medeaRecoveryEvents = fateMedeaRuleBreakerRecoveryEvents(core, results, meta);
+    const { finalScoreCore, projectedPlayers, scoreChanges, scoreEvents, awards, roundEndManaGains, trialEvents, adjustedResults } =
+        projectFateRoundScore(core, results, meta);
+    const nextRound=core.round+1;
+    const rinSettlements: FateDominationEvent[] = core.round === 1 ? core.turnOrder.flatMap(playerId => {
+        const player = core.players[playerId];
+        if (player.masterId !== 'm_rin' || player.eliminated) return [];
+        const manaLost = Math.min(player.mana, player.rinManaSealDebt ?? 0);
+        const sealLost = !player.rinFirstRoundSealUsed && player.commandSpells > 0 ? 1 : 0;
+        return manaLost || sealLost ? [{ type: 'FATE_RIN_SEAL_SETTLED' as const, payload: { playerId, manaLost, sealLost }, ...meta }] : [];
+    }) : [];
     const rankingPlayerIds = core.playerIds.filter(id => !core.players[id].eliminated);
     const sakuraActivations = fateSakuraActivations(projectedPlayers, rankingPlayerIds, core.round);
     const occupied = new Set(core.playerIds.filter(id => !core.players[id].eliminated).map(id => core.players[id].servantId));

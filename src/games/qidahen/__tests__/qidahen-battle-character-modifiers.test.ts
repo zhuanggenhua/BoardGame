@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';import { QidahenDomain } from '../domain';
+import { resolveBattle } from './helpers/paymentSelectionHarness';
+import { mingTurn } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { QidahenDomain } from '../domain';
 
-import { QIDAHEN_COMMANDS } from '../domain/commands';import { random, dieSidesRandom, apply, setFactionCharactersInPlay } from './helpers/paymentSelectionHarness';
+import { QIDAHEN_COMMANDS } from '../domain/commands';
+import { random, dieSidesRandom, apply, setFactionCharactersInPlay } from './helpers/paymentSelectionHarness';
 
 describe('七大恨战斗人物修正', () => {
-it('后金步兵铁甲会增强结构化步兵掷骰并进入战斗损伤', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+it('后金步兵铁甲提升防御，不改变进攻掷骰并进入战斗损伤', () => {
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -71,22 +75,22 @@ it('后金步兵铁甲会增强结构化步兵掷骰并进入战斗损伤', () =
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
         });
 
         expect(resolved.postBattleSelection).toMatchObject({
-            attackerLosses: 3,
-            survivingTroops: 1,
+            attackerLosses: 0,
+            survivingTroops: 4,
         });
-        expect(resolved.actionLog[0]?.text).toContain('守4->5/4->5=10');
-        expect(resolved.actionLog[0]?.text).toContain('守方造成 3 损伤');
+        expect(resolved.actionLog[0]?.text).toContain('守4/4=8');
+        expect(resolved.actionLog[0]?.text).toContain('守方造成 2 损伤');
     });
 
 it('努尔哈赤在场时会让后金结构化步兵战斗掷骰等级 +1，最高到 4', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'raid',
             title: '突袭作战待结算',
@@ -170,18 +174,18 @@ it('努尔哈赤在场时会让后金结构化步兵战斗掷骰等级 +1，最�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
         });
 
-        expect(resolved.actionLog[0]?.text).toContain('守4->5/4->5=10');
-        expect(resolved.actionLog[0]?.text).toContain('守方造成 3 损伤');
+        expect(resolved.postBattleSelection!.battleRolls!.stages.flatMap(s=>s.defenderRolls.map(r=>r.level))).toEqual([4,4]);
+        expect(resolved.actionLog[0]?.text).toContain('守方造成 2 损伤');
     });
 
 it('额亦都在场时会让后金指定同兵种先掷骰，从而先压低对手同兵种回击', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.factions.jin.armaments = [];
         core.pendingTargetAction = {
@@ -249,7 +253,7 @@ it('额亦都在场时会让后金指定同兵种先掷骰，从而先压低对�
             return region;
         });
 
-        const baseline = apply(core, {
+        const baseline = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -257,38 +261,26 @@ it('额亦都在场时会让后金指定同兵种先掷骰，从而先压低对�
 
         setFactionCharactersInPlay(core, 'jin', ['jin-eidu']);
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
         });
 
         expect(baseline.postBattleSelection).toMatchObject({
-            survivingTroops: 1,
-            attackerLosses: 4,
+            survivingTroops: 5,
+            attackerLosses: 0,
         });
         expect(baseline.actionLog[0]?.text).toContain('步兵 攻4/4/4/4/4=20/守4/4/4=12');
-        expect(resolved.postBattleSelection).toBeNull();
-        expect(resolved.actionLog[0]?.text).toContain('步兵(额亦都指定步兵先掷) 攻4=4/守4/4/4=12');
-        expect(resolved.actionLog[0]?.text).toContain('守方造成 4 损伤');
-        expect(resolved.regions.find((region) => region.id === 'city-region-14')).toMatchObject({
-            controller: 'jin',
-            troops: 2,
-            specialTroops: [
-                {
-                    id: 'jin-infantry-lv2',
-                    label: '后金步兵',
-                    faction: 'jin',
-                    troopKind: 'infantry',
-                    count: 2,
-                    level: 2,
-                },
-            ],
-        });
+        const stage = resolved.postBattleSelection!.battleRolls!.stages.find(s=>s.phase==='infantry')!;
+        expect(stage.priorityNote).toContain('额亦都');
+        expect(stage.defenderDamage).toBe(4);
+        expect(stage.attackerRolls.filter(roll=>roll.level===1)).toHaveLength(4);
+        expect(stage.attackerRolls.filter(roll=>roll.level===2)).toHaveLength(1);
     });
 
-it('蒙古骑兵铁甲会增强结构化骑兵野战掷骰并进入战斗损伤', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+it('蒙古骑兵铁甲提升防御，不改变野战掷骰并进入战斗损伤', () => {
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'raid',
             title: '突袭作战待结算',
@@ -354,18 +346,18 @@ it('蒙古骑兵铁甲会增强结构化骑兵野战掷骰并进入战斗损伤'
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
         });
 
         expect(resolved.postBattleSelection).toMatchObject({
-            attackerLosses: 3,
-            survivingTroops: 1,
+            attackerLosses: 0,
+            survivingTroops: 4,
         });
-        expect(resolved.actionLog[0]?.text).toContain('骑兵 攻-=0/守4->5/4->5=10');
-        expect(resolved.actionLog[0]?.text).toContain('守方造成 3 损伤');
+        expect(resolved.actionLog[0]?.text).toContain('骑兵 攻-=0/守4/4=8');
+        expect(resolved.actionLog[0]?.text).toContain('守方造成 2 损伤');
     });
 
 it('齐赛诺延在场时会让蒙古进攻骑兵按高一级掷骰，最高 4 级', () => {
@@ -450,15 +442,15 @@ it('齐赛诺延在场时会让蒙古进攻骑兵按高一级掷骰，最高 4 �
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '1',
             payload: {},
         }, dieSidesRandom);
 
         expect(resolved.actionLog[0]?.text).toContain('骑兵 攻10/10=20/守-=0');
-        expect(resolved.actionLog[0]?.text).toContain('步兵 攻-=0/守8->9/8->9=18');
-        expect(resolved.actionLog[0]?.text).toContain('攻方造成 6 损伤');
+        expect(resolved.postBattleSelection!.battleRolls!.stages.flatMap(stage=>stage.defenderRolls)).toHaveLength(0);
+        expect(resolved.actionLog[0]?.text).toContain('攻方造成 2 损伤');
     });
 
 it('孙元化单独在场时不会让大明炮兵战斗掷骰点数加 2', () => {
@@ -546,7 +538,7 @@ it('孙元化单独在场时不会让大明炮兵战斗掷骰点数加 2', () =>
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -556,7 +548,7 @@ it('孙元化单独在场时不会让大明炮兵战斗掷骰点数加 2', () =>
     });
 
 it('孙元化与袁崇焕同时在场时会让大明每颗炮兵战斗骰点数加 2', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'raid',
             title: '突袭作战待结算',
@@ -640,14 +632,14 @@ it('孙元化与袁崇焕同时在场时会让大明每颗炮兵战斗骰点数�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
         });
 
-        expect(resolved.actionLog.map((entry) => entry.text).join(' | ')).toContain('炮兵 攻4->6/4->6=12/守-=0');
-        expect(resolved.actionLog.map((entry) => entry.text).join(' | ')).toContain('攻方造成 5 损伤');
+        expect(resolved.actionLog.map((entry) => entry.text).join(' | ')).toContain('炮兵 攻4->7=7/守-=0');
+        expect(resolved.actionLog.map((entry) => entry.text).join(' | ')).toContain('攻方造成 1 损伤');
     });
 
 it('待结算进攻可选择少投入部队并按选择数量进入战后处理', () => {
@@ -699,7 +691,7 @@ it('待结算进攻可选择少投入部队并按选择数量进入战后处理'
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { committedTroops: 2 },

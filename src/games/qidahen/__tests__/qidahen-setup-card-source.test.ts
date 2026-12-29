@@ -1,14 +1,18 @@
 import { createInitialCore } from '../domain/initialCoreSetup';
 import { syncFactionActionWindow } from '../domain/factionActionWindow';
-import { describe, expect, it } from 'vitest';import { getQidahenEventCharacterTargetSelectionForCore, getQidahenEventOpponentHandChoiceSelectionForCore, QidahenDomain } from '../domain';
+import { describe, expect, it } from 'vitest';
+import { getQidahenEventCharacterTargetSelectionForCore, getQidahenEventOpponentHandChoiceSelectionForCore, QidahenDomain } from '../domain';
 
 import { QIDAHEN_COMMANDS } from '../domain/commands';
-import { getActionChoicesForFaction } from '../domain/factionActionWindow';import { getQidahenDirectActionIdForHandCard, resolveQidahenAtlas05OrdinaryHandCardIdentity } from '../domain/handCardIdentity';
+import { getActionChoicesForFaction } from '../domain/factionActionWindow';
+import { getQidahenDirectActionIdForHandCard, resolveQidahenAtlas05OrdinaryHandCardIdentity } from '../domain/handCardIdentity';
 
-import { drawFromFactionPile, getQidahenOrdinaryDeckSequence, QIDAHEN_ATLAS05_TTS_DECK_SEQUENCE_BY_FACTION } from '../domain/handCardState';import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES, QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
+import { drawFromFactionPile, getQidahenOrdinaryDeckSequence, QIDAHEN_ATLAS05_TTS_DECK_SEQUENCE_BY_FACTION } from '../domain/handCardState';
+import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES, QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
 
 import { getQidahenFortificationConfigs } from '../domain/regionConfig';
-import { QIDAHEN_MAP_HEIGHT, QIDAHEN_MAP_REGION_SHAPES, QIDAHEN_MAP_WIDTH } from '../ui/mapRegions';import type { QidahenCore } from '../domain/types';
+import { QIDAHEN_MAP_HEIGHT, QIDAHEN_MAP_REGION_SHAPES, QIDAHEN_MAP_WIDTH } from '../ui/mapRegions';
+import type { QidahenCore } from '../domain/types';
 import { random, stateOf, apply, factionHandCards } from './helpers/paymentSelectionHarness';
 
 // 这些测试只验证大明手牌入口；正式开局顺位由正常年度链验证。
@@ -136,7 +140,8 @@ it('剧本一开局正式手牌会消费 atlas05 通过验收的普通手牌身�
             'qidahen-atlas05-1644-yuanyang-zhen',
             'qidahen-atlas05-1643-silver',
         ]);
-        expect(factionHandCards(core, 'ming')[0]?.previewRef.index).toBeGreaterThanOrEqual(31);
+        const preview = factionHandCards(core, 'ming')[0]!.previewRef;
+        expect('index' in preview && preview.index).toBeGreaterThanOrEqual(31);
         expect(factionHandCards(core, 'ming').some((card) => card.cardKind === 'armament')).toBe(false);
         expect(factionHandCards(core, 'jin').some((card) => card.cardKind === 'armament')).toBe(true);
     });

@@ -47,6 +47,7 @@ export function createQidahenTurnResolutionSystem(): EngineSystem<QidahenCore> {
             let next = state;
             let frame = getQidahenTurnResolutionFrame(next);
             if (!frame) return;
+            if (next.core.victoryStatus) return { state: completeResolutionFrame(next, frame.id) };
             for (const event of events) {
                 if (event.type === 'PREVIEW_ACTION_CANCELLED' && frame.metadata.qidahenTurn.step === 'await-hand') {
                     const data = frame.metadata.qidahenTurn;

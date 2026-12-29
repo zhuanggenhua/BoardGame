@@ -1,3 +1,4 @@
+import { QidahenDomain } from '../domain';
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import type { Command, MatchState, RandomFn } from '../../../engine/types';
@@ -132,8 +133,8 @@ const execute = (
     state: MatchState<QidahenCore>,
     command: Command,
 ): ReturnType<typeof executePipeline<QidahenCore>> => (
-    executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+    executePipeline<QidahenCore>(
+        { domain: QidahenDomain, systems: engineConfig.systems },
         state,
         command,
         random,

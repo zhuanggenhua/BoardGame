@@ -7,7 +7,7 @@ import { getQidahenHomelandFaction } from '../domain/regionConfig';
 
 const options = { actionCandidateIds: [], regularTroopPlacement: false, raidPreview: false };
 const opening = () => ({ ...QidahenDomain.setup(
-    ['0', '1', '2'], createSeededRandom(81), buildQidahenTutorialSetupData('basic-opening', true)!.setupData,
+    ['0', '1', '2'], createSeededRandom('81'), buildQidahenTutorialSetupData('basic-opening', true)!.setupData,
 ), currentPlayer: '0' });
 
 describe('地图合法候选与教程引导分层', () => {

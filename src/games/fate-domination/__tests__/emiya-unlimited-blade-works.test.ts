@@ -3,7 +3,7 @@ import { createReplayAdapter } from '../../../engine/adapter';
 import { FateDominationDomain } from '../domain';
 import type { FateDominationCommand } from '../domain';
 import { buildFateAiLegalActions } from '../ai';
-import { FATE_ATTACK_BY_ID, FATE_SERVANTS, FATE_SITUATIONS } from '../data';
+import { FATE_ATTACK_BY_ID, FATE_EVENTS, FATE_SERVANTS, FATE_SITUATIONS } from '../data';
 import { emptyFateBattleResult } from '../domain/battleAwards';
 import { fateNormalAttackRange } from '../domain/attackSelection';
 import { calculateFateAttackCardPower, calculateFatePowerBreakdown } from '../domain/power';
@@ -103,6 +103,22 @@ it('AI 会枚举无限剑制的零张确认', () => {
         && (candidate.commands[0].payload as { cardIds: string[] }).cardIds.length === 0)).toBe(true);
 });
 
+it('无限剑制收回整副牌时，预算优先覆盖零至四张的组合，保留合法首步', () => {
+    const state = fixture();
+    const player = state.core.players['0'];
+    const servant = FATE_SERVANTS.find(s => s.id === player.servantId)!;
+    player.activeSkills = ['sc_emiya_np'];
+    player.unlimitedBladeWorksActivatedRound = state.core.round - 1;
+    player.hand = servant.deck!.map((definitionId, i) => ({ id: 'hand-' + i, definitionId }));
+    player.deck = [];
+    player.discard = [];
+    const commands = buildFateAiLegalActions({ state, playerId: '0' }).flatMap(a => a.commands)
+        .filter(c => c.type === 'CONFIRM_ATTACK');
+    const first = commands.slice(0, 24);
+    expect(new Set(first.map(c => (c.payload as { cardIds: string[] }).cardIds.length))).toEqual(new Set([0,1,2,3,4]));
+    for (const c of first) expect(FateDominationDomain.validate(state, { ...c, playerId: '0' } as FateDominationCommand).valid).toBe(true);
+});
+
 it('准备阶段手牌为空时关闭，普通抽牌恢复，宝石换牌仍可穿透残留禁抽', () => {
     const state = fixture();
     const player = state.core.players['0'];
@@ -145,8 +161,8 @@ it('现有 sc_emiya_1 的迅捷归零只改变基础威力，场景和事件加�
         ...core.battlefield.miyama,
         playerIds: ['0', '1'],
         eventCards: [
-            { id: 'fuyuki_E4', name: '敏捷加成', kind: 'event', desc: '' },
-            { id: 'fuyuki_E6', name: '基础威力改写', kind: 'event', desc: '' },
+            FATE_EVENTS.find(e => e.id === 'fuyuki_E4')!,
+            FATE_EVENTS.find(e => e.id === 'fuyuki_E6')!,
         ],
     };
     core.situation = FATE_SITUATIONS.find(item => item.id === 'sit5')!;

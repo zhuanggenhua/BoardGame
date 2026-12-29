@@ -5,6 +5,7 @@ import { AudioManager } from "../../lib/audio/AudioManager";
 import { filmCaptions, filmSeconds, type Film } from "./scenarioFilms";
 import type { HauntDossierId } from "./scenarioReader";
 import { scenarioArt } from "./scenarioArt";
+import { useFilmControls } from "./manor/useFilmControls";
 import "./manor/waking.css";
 
 import { getDirectAssetPath } from "../../core/AssetLoader";
@@ -17,17 +18,17 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   const { t } = useTranslation("game-betrayal");
   const captions = React.useMemo(() => filmCaptions(film, text), [film, text]);
   const screen = React.useRef<HTMLVideoElement>(null);
-  const bar = React.useRef<HTMLInputElement>(null);
   const resumeAfterReading = React.useRef(false);
   const [index, show] = React.useState(0);
   const [reading, read] = React.useState(false);
   const [reduced, reduce] = React.useState(() =>
     window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
   const [failed, fail] = React.useState(false);
-  const [paused, pause] = React.useState(true);
+  const [paused, pause] = React.useState(false);
   const [ended, finish] = React.useState(false);
   const [muted, mute] = React.useState(AudioManager.muted);
   const full = reading || reduced || failed;
+  const controls = useFilmControls(full || paused || ended);
   const cue = captions[index] ?? captions[0]!;
   function sync(video: HTMLVideoElement) {
     const total = video.duration || filmSeconds(film);
@@ -35,10 +36,6 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     const next = captions.findIndex(c => c.at > video.currentTime);
     show(next < 0 ? captions.length - 1 : Math.max(0, next - 1));
     finish(position >= 1);
-    if (bar.current) {
-      bar.current.value = String(Math.round(position * 1000));
-      bar.current.style.backgroundSize = `${position * 100}% 2px,100% 2px`;
-    }
     video.volume = AudioManager.masterVolume * AudioManager.sfxVolume;
     if (AudioManager.muted && !video.muted) video.muted = true;
   }
@@ -48,7 +45,11 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     try {
       await video.play();
     } catch (error) {
-      if (!(error instanceof DOMException) || error.name !== "NotAllowedError" || !video.isConnected) return;
+      if (!video.isConnected) return;
+      if (!(error instanceof DOMException) || error.name !== "NotAllowedError") {
+        pause(video.paused);
+        return;
+      }
       video.muted = true;
       try { await video.play(); } catch { pause(true); }
     }
@@ -88,7 +89,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     read(!reading);
   }
   return (
-    <div className="crypt-film waking" data-testid={testId} data-film={film} data-cinematic-narration={variant}
+    <div {...controls} className="crypt-film waking" data-testid={testId} data-film={film} data-cinematic-narration={variant}
       data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
       data-relic={film === "waking" ? "scarab" : dossierId} data-reading={full} data-vow={!full && cue.vow}>
       <video ref={screen} playsInline preload={reduced ? "none" : "auto"} aria-hidden="true"
@@ -115,13 +116,6 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
             {ended || reduced ? <RotateCcw/> : paused ? <Play/> : <Pause/>}
           </button>}
           {!full && <>
-            <input ref={bar} data-testid="betrayal-prologue-position" aria-label={t("study.seek")}
-              type="range" min="0" max="1000" step="1" defaultValue="0"
-              onChange={e => {
-                const video = screen.current!;
-                video.currentTime = e.currentTarget.valueAsNumber / 1000 * (video.duration || filmSeconds(film));
-                sync(video);
-              }}/>
             <button type="button" aria-label={t(muted ? "study.soundOn" : "study.soundOff")}
               disabled={AudioManager.muted} onClick={() => {
                 const video = screen.current!;

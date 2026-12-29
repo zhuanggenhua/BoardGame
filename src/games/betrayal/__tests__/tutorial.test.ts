@@ -104,7 +104,7 @@ const LOCKED_EVENT_FRONT_FRAMES = {
 } as const;
 
 describe('Betrayal 教程配置', () => {
-    it('导出合并后的 TutorialCollection，并只把主线和叛徒视角放进玩家目录', () => {
+    it('导出合并后的 TutorialCollection，玩家目录只展示基础探索', () => {
         expect(tutorialCatalog.defaultTutorialId).toBe('basic-setup-and-turn');
         expect(Object.keys(tutorialCatalog.tutorials)).toEqual([
             'basic-setup-and-turn',
@@ -124,7 +124,6 @@ describe('Betrayal 教程配置', () => {
             .filter(([, entry]) => entry.hiddenFromCatalog !== true)
             .map(([id]) => id)).toEqual([
             'basic-setup-and-turn',
-            'traitor-path',
         ]);
         expect(tutorialCatalog.tutorials['basic-setup-and-turn']?.titleKey).toBe('tutorial.mainPath.title');
         for (const hiddenTutorialId of [
@@ -141,62 +140,28 @@ describe('Betrayal 教程配置', () => {
         ]) {
             expect(tutorialCatalog.tutorials[hiddenTutorialId]?.hiddenFromCatalog).toBe(true);
         }
-        expect(tutorialCatalog.tutorials['traitor-path']?.hiddenFromCatalog).not.toBe(true);
+        expect(tutorialCatalog.tutorials['traitor-path']?.hiddenFromCatalog).toBe(true);
     });
 
-    it('默认教程沿真实基础回合主线推进，只有叛徒视角另列目录章节', () => {
-        const manifest = tutorialCatalog.tutorials['basic-setup-and-turn']?.manifest;
-        expect(manifest?.revision).toBe(8);
-        expect(manifest?.steps.map((step) => step.id)).toEqual([
-            'setup-runtime',
-            'objective-and-turn',
-            'traits-and-speed',
-            'trait-track-reading',
-            'moves-remaining',
-            'room-board',
-            'observe-teammate',
-            'focus-self-room',
-            'haunt-risk-track',
-            'inventory-and-help',
-            'open-move-targets',
-            'move-to-hallway',
-            'explore-upper',
-            'rotate-room-placement',
-            'confirm-room-placement',
-            'discovery-card-type',
-            'roll-event',
-            'view-book',
-            'use-book',
-            'use-rabbit-foot',
-            'rabbit-foot-result',
-            'finish',
-            'return-to-table-after-damage',
-            'watch-teammate-one-omen-turn',
-            'watch-teammate-two-omen-turn',
-            'move-to-grand-staircase',
-            'switch-to-upper-floor',
-            'move-to-upper-landing',
-            'end-turn-from-upper-landing',
-            'watch-teammate-haunt-trigger',
-            'haunt-hero-reader',
-            'haunt-hero-reader-turn-page',
-            'haunt-hero-reader-goal',
-            'haunt-hero-reader-close',
-            'wait-for-hero-turn-after-haunt',
+    it('默认教程在第四张预兆的安全检定后结束，不预演剧本', () => {
+        const manifest = tutorialCatalog.tutorials['basic-setup-and-turn']!.manifest;
+        expect(manifest.revision).toBeGreaterThan(8);
+        expect(manifest.steps.map(step => step.id)).toEqual([
+            'setup-runtime', 'objective-and-turn', 'traits-and-speed', 'open-move-targets',
+            'move-to-hallway', 'explore-upper', 'rotate-room-placement', 'confirm-room-placement',
+            'discovery-card-type', 'roll-event', 'view-book', 'use-book', 'use-rabbit-foot',
+            'rabbit-foot-result', 'finish', 'return-to-table-after-damage',
+            'watch-teammate-one-omen-turn', 'watch-teammate-two-omen-turn',
+            'return-move', 'return-hall', 'open-omen-room', 'place-omen-room', 'read-omen', 'safe-return',
         ]);
-        expect(new Set(manifest?.steps.map((step) => step.id)).size).toBe(manifest?.steps.length);
-
-        const setupStep = manifest?.steps.find((step) => step.id === 'setup-runtime');
-        expect(setupStep?.aiActions).toHaveLength(1);
-        expect(setupStep?.aiActions?.[0]?.commandType).toBe('SYS_CHEAT_MERGE_STATE');
-        expect(setupStep?.hiddenAutomation?.kind).toBe('setup-precondition');
+        expect(manifest.randomPolicy).toEqual({ mode: 'fixed', values: [1] });
+        for (const locale of [zhCNLocale, enLocale]) {
+            const prompts = Object.values(locale.tutorial.walk);
+            expect(prompts).toHaveLength(manifest.steps.filter(step => !isHiddenTutorialAutomationStep(step)).length);
+            expect(prompts.join(' ')).not.toMatch(/叛徒|木乃伊|胜利|真名|驱逐|traitor|mummy|banish/i);
+        }
         expect(manifest?.steps.find((step) => step.id === 'objective-and-turn')?.highlightTarget).toBe('betrayal-current-explorer-token');
         expect(manifest?.steps.find((step) => step.id === 'traits-and-speed')?.highlightTarget).toBe('betrayal-current-traits');
-        expect(manifest?.steps.find((step) => step.id === 'trait-track-reading')?.highlightTarget).toBe('betrayal-current-traits');
-        expect(manifest?.steps.find((step) => step.id === 'moves-remaining')?.highlightTarget).toBe('betrayal-moves-remaining');
-        expect(manifest?.steps.find((step) => step.id === 'observe-teammate')?.highlightTarget).toBe('betrayal-bottom-teammate-1');
-        expect(manifest?.steps.find((step) => step.id === 'focus-self-room')?.highlightTarget).toBe('betrayal-focus-self-room');
-        expect(manifest?.steps.find((step) => step.id === 'haunt-risk-track')?.highlightTarget).toBe('betrayal-haunt-risk-status');
         for (const tradeStepId of [
             'start-trade',
             'choose-trade-item',
@@ -246,7 +211,7 @@ describe('Betrayal 教程配置', () => {
         expect(manifest?.steps.find((step) => step.id === 'watch-teammate-one-omen-turn')).toMatchObject({
             viewAs: '0',
             randomPolicy: { mode: 'fixed', values: [1] },
-            aiDelayMs: 0,
+            aiDelayMs: 380,
             hiddenAutomation: {
                 kind: 'compressed-repeat',
                 equivalentStepIds: ['return-to-table-after-damage'],
@@ -269,7 +234,7 @@ describe('Betrayal 教程配置', () => {
         expect(manifest?.steps.find((step) => step.id === 'watch-teammate-two-omen-turn')).toMatchObject({
             viewAs: '0',
             randomPolicy: { mode: 'fixed', values: [1] },
-            aiDelayMs: 0,
+            aiDelayMs: 380,
             hiddenAutomation: {
                 kind: 'compressed-repeat',
                 equivalentStepIds: ['return-to-table-after-damage'],
@@ -289,84 +254,9 @@ describe('Betrayal 教程配置', () => {
             { commandType: 'END_TURN', playerId: '2', payload: undefined },
         ]);
         expect(manifest?.steps.find((step) => step.id === 'teammate-two-omen-results')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'move-to-grand-staircase')).toMatchObject({
-            highlightTarget: 'betrayal-current-explorer-token',
-            requireAction: true,
-            allowedCommands: ['MOVE_TO_ROOM'],
-            allowedTargets: ['hallway', 'grand-staircase'],
-            advanceOnEvents: [{ type: 'EXPLORER_MOVED', match: { playerId: '0', roomId: 'grand-staircase' } }],
-            viewAs: '0',
-        });
-        expect(manifest?.steps.find((step) => step.id === 'switch-to-upper-floor')).toMatchObject({
-            highlightTarget: 'betrayal-room-floor-up',
-            requireAction: true,
-            allowedCommands: [],
-            viewAs: '0',
-        });
-        expect(manifest?.steps.find((step) => step.id === 'move-to-upper-landing')).toMatchObject({
-            highlightTarget: 'betrayal-room-upper-landing',
-            requireAction: true,
-            allowedCommands: ['MOVE_TO_ROOM'],
-            allowedTargets: ['upper-landing'],
-            advanceOnEvents: [{ type: 'EXPLORER_MOVED', match: { playerId: '0', roomId: 'upper-landing' } }],
-            viewAs: '0',
-        });
-        expect(manifest?.steps.find((step) => step.id === 'move-to-library-room')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'end-turn-from-library')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'end-turn-from-upper-landing')).toMatchObject({
-            highlightTarget: 'betrayal-action-endTurn',
-            requireAction: true,
-            allowedCommands: ['END_TURN'],
-            advanceOnEvents: [{ type: 'TURN_ENDED', match: { previousPlayerId: '0', nextPlayerId: '1' } }],
-            viewAs: '0',
-        });
-        const mainPathHauntAutomationStep = manifest?.steps.find((step) => step.id === 'watch-teammate-haunt-trigger');
-        expect(mainPathHauntAutomationStep).toMatchObject({
-            viewAs: '0',
-            randomPolicy: { mode: 'fixed', values: [3] },
-            aiDelayMs: 0,
-            hiddenAutomation: {
-                kind: 'compressed-repeat',
-                equivalentStepIds: ['end-turn-from-upper-landing'],
-            },
-        });
-        expect(isHiddenTutorialAutomationStep(mainPathHauntAutomationStep)).toBe(true);
-        expect(mainPathHauntAutomationStep?.infoStep).toBeUndefined();
-        expect(mainPathHauntAutomationStep?.highlightTarget).toBeUndefined();
-        expect(mainPathHauntAutomationStep?.autoAdvanceAfterAi).toBeUndefined();
-        expect(mainPathHauntAutomationStep?.aiActions?.map((action) => ({
-            commandType: action.commandType,
-            playerId: action.playerId,
-            payload: action.payload,
-        }))).toEqual([
-            { commandType: 'EXPLORE_ROOM', playerId: '1', payload: { roomId: 'frontier-ground-east-south' } },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '1', payload: undefined },
-        ]);
-        expect(manifest?.steps.find((step) => step.id === 'teammate-confirm-haunt-trigger')).toBeUndefined();
-        expect(manifest?.steps.filter((step) => (
-            (step.viewAs === '1' || step.viewAs === '2') &&
-            step.requireAction === true
-        ))).toEqual([]);
-        expect(manifest?.steps.find((step) => step.id === 'wait-for-hero-turn-after-haunt')).toMatchObject({
-            viewAs: '0',
-            aiDelayMs: 0,
-            hiddenAutomation: {
-                kind: 'compressed-repeat',
-                equivalentStepIds: ['end-turn-from-upper-landing'],
-            },
-        });
-        expect(isHiddenTutorialAutomationStep(manifest?.steps.find((step) => step.id === 'wait-for-hero-turn-after-haunt'))).toBe(true);
-        expect(manifest?.steps.find((step) => step.id === 'haunt-hero-reader')).toMatchObject({
-            infoStep: true,
-            viewAs: '0',
-        });
-        expect(manifest?.steps.find((step) => step.id === 'open-library-move-after-goal')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'move-to-library-after-goal')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'hero-study-name-roll')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'hero-study-name-result')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'hero-study-name-closeout')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'confirm-omen-card')).toBeUndefined();
-        expect(manifest?.steps.find((step) => step.id === 'banish-mummy')).toBeUndefined();
+        expect(manifest.steps.find(step => step.id === 'open-omen-room')?.highlightTarget).toBe('betrayal-room-ground-south');
+        expect(manifest.steps.find(step => step.id === 'read-omen')?.allowedCommands).toEqual(['ACKNOWLEDGE_CARD_RESOLUTION']);
+        expect(manifest.steps.at(-1)?.highlightTarget).toBe('betrayal-haunt-risk-status');
     });
 
     it('队友规则动作由系统执行，但规则原文和公开结果必须由可见卡承接', () => {
@@ -434,14 +324,14 @@ describe('Betrayal 教程配置', () => {
         const rabbitFootResultStep = manifest?.steps.find((step) => step.id === 'rabbit-foot-result');
         const finishStep = manifest?.steps.find((step) => step.id === 'finish');
         const returnToTableStep = manifest?.steps.find((step) => step.id === 'return-to-table-after-damage');
-        const moveToGrandStaircaseStep = manifest?.steps.find((step) => step.id === 'move-to-grand-staircase');
+        const returnMoveStep = manifest?.steps.find((step) => step.id === 'return-move');
         expect(viewBookStep).toBeTruthy();
         expect(useBookStep).toBeTruthy();
         expect(useRabbitFootStep).toBeTruthy();
         expect(rabbitFootResultStep).toBeTruthy();
         expect(finishStep).toBeTruthy();
         expect(returnToTableStep).toBeTruthy();
-        expect(moveToGrandStaircaseStep).toBeTruthy();
+        expect(returnMoveStep).toBeTruthy();
 
         const pendingEventRollBeforeModifiersState = {
             core: {
@@ -511,7 +401,7 @@ describe('Betrayal 教程配置', () => {
         expect(manifest?.stepValidator?.(pendingEventRollState, useRabbitFootStep!)).toBe(false);
         expect(manifest?.stepValidator?.(pendingEventRollState, finishStep!)).toBe(false);
         expect(manifest?.stepValidator?.(pendingEventRollState, returnToTableStep!)).toBe(false);
-        expect(manifest?.stepValidator?.(pendingEventRollState, moveToGrandStaircaseStep!)).toBe(false);
+        expect(manifest?.stepValidator?.(pendingEventRollState, returnMoveStep!)).toBe(false);
         expect(manifest?.stepValidator?.(pendingDamageState, finishStep!)).toBe(true);
         expect(manifest?.stepValidator?.(pendingDamageState, returnToTableStep!)).toBe(false);
 
@@ -575,8 +465,8 @@ describe('Betrayal 教程配置', () => {
             'finish',
             'return-to-table-after-damage',
         ]);
-        expect(defaultManifest?.steps.slice(0, manifest?.steps.length).map((step) => step.id))
-            .toEqual(manifest?.steps.map((step) => step.id));
+        expect(defaultManifest?.steps.filter(step => actionSteps.some(action => action.id === step.id)).map(step => step.id))
+            .toEqual(actionSteps.map(step => step.id));
         expect(tutorialCatalog.tutorials['move-explore-use']?.hiddenFromCatalog).toBe(true);
         expect(manifest?.steps.map((step) => step.id)).toContain('open-move-targets');
         expect(manifest?.steps.find((step) => step.id === 'open-move-targets')?.highlightTarget).toBe('betrayal-current-explorer-token');
@@ -1413,16 +1303,9 @@ describe('Betrayal 教程配置', () => {
         const basicSteps = zhCNLocale.tutorial.basicSetup.steps;
         const tradeSteps = zhCNLocale.tutorial.tradeAndAgreement.steps;
         const hauntTriggerSteps = zhCNLocale.tutorial.hauntNaturalTrigger.steps;
-        expect(zhCNLocale.tutorial.mainPath.title).toContain('主线教程');
-        expect(zhCNLocale.tutorial.mainPath.description).toContain('基础回合');
-        expect(zhCNLocale.tutorial.mainPath.description).toContain('事件处理');
-        expect(zhCNLocale.tutorial.mainPath.description).not.toContain('交易');
-        expect(zhCNLocale.tutorial.mainPath.description).not.toContain('驱逐木乃伊');
-        expect(enLocale.tutorial.mainPath.title).toContain('Main Tutorial');
-        expect(enLocale.tutorial.mainPath.description).toContain('core turn');
-        expect(enLocale.tutorial.mainPath.description).toContain('event resolution');
-        expect(enLocale.tutorial.mainPath.description).not.toContain('trading');
-        expect(enLocale.tutorial.mainPath.description).not.toContain('banishing the Mummy');
+        expect(zhCNLocale.tutorial.mainPath.title).toBe('初入洋馆');
+        expect(enLocale.tutorial.mainPath.title).toBe('First steps in the house');
+        expect(zhCNLocale.tutorial.mainPath.description).not.toMatch(/作祟公开|英雄|叛徒/);
         expect(zhCNLocale.tutorial.basicSetup.description).toContain('按任意顺序');
         expect(zhCNLocale.tutorial.basicSetup.description).toContain('探索新房间会结束你的回合');
         expect(enLocale.tutorial.basicSetup.description).toContain('in any order');

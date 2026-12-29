@@ -29,7 +29,7 @@ function openingMenu() {
         }
         const command = { type, payload, playerId, ...(authored ? { skipValidation: true } : {}) } as QidahenCommand;
         if (authored) expect(QidahenDomain.validate(state, command).valid).toBe(true);
-        const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
+        const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
         expect(result.success, result.error).toBe(true); state = result.state; sent.push(type);
     };
     send('SYS_TUTORIAL_START', { manifest: QIDAHEN_ANNUAL_TUTORIAL });

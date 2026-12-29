@@ -16,13 +16,15 @@ export function rollMageWarsAttackDice(random: RandomFn, count: number): MageWar
     return Array.from({ length: count }, () => ATTACK_DIE_FACES[random.d(6) - 1]);
 }
 
-export function summarizeMageWarsAttackDice(dice: readonly MageWarsAttackDieResult[]) {
+// 规则书第 45 页。保留原掷骰结果供回放，虚体只累计 1 点面。
+export function summarizeMageWarsAttackDice(dice: readonly MageWarsAttackDieResult[], onesOnly = false) {
+    const damage = (die: MageWarsAttackDieResult) => onesOnly && die.value === 2 ? 0 : die.value;
     const values = dice.map(die => die.value);
     const critical = dice.map(die => die.critical);
     return {
         values,
         critical,
-        total: dice.reduce((sum, die) => sum + die.value, 0),
-        normal: dice.reduce((sum, die) => sum + (die.critical ? 0 : die.value), 0),
+        total: dice.reduce((sum, die) => sum + damage(die), 0),
+        normal: dice.reduce((sum, die) => sum + (die.critical ? 0 : damage(die)), 0),
     };
 }

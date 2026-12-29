@@ -32,8 +32,9 @@ function restoreBattlefield(core: QidahenCore, report: QidahenPublicBattleReport
     if (!field) return core;
     const ids = new Set(field.pieces.map(piece => piece.id));
     const tokenIds = new Set(field.mapTokens.map(token => token.id));
+    // 撤退、入城或出城都会改变 token.id。重放期间按实体移除战后位置，包括战前被围城收起的兵牌。
     return { ...core, pieces: [...core.pieces.filter(piece => !ids.has(piece.id)), ...field.pieces],
-        mapTokens: [...core.mapTokens.filter(token => !tokenIds.has(token.id)), ...field.mapTokens] };
+        mapTokens: [...core.mapTokens.filter(token => !tokenIds.has(token.id) && !(token.pieceId && ids.has(token.pieceId))), ...field.mapTokens] };
 }
 
 /** 仅在战斗公开后读取权威事件或该次正式摘要；表现队列不写规则状态。 */
@@ -102,7 +103,7 @@ export function useQidahenBattlePresentation(core: QidahenCore, entries: EventSt
         previousCore.current = core;
     }, [consumeNew, core, tutorialPending, legacyActive, rollback.watermark]);
 
-    const cue = queue[0];
+    const cue = queue.at(0);
     const active = Boolean(cue) || legacyActive;
     const battle: QidahenPublicBattleReport | QidahenPendingTargetAction | QidahenPostBattleSelection | null =
         cue?.report ?? (legacyActive ? before?.pendingTargetAction : null) ?? core.pendingTargetAction ?? core.postBattleSelection ?? null;

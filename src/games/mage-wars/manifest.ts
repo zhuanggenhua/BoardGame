@@ -9,7 +9,6 @@ const entry: GameManifestEntry = {
     type: 'game',
     enabled: true,
     listed: true,
-    statusTag: 'under_construction',
     titleKey: 'games.mage-wars.title',
     descriptionKey: 'games.mage-wars.description',
     category: 'wargame',

@@ -1,3 +1,4 @@
+import { buildSeasonSummary } from './seasonSummaryBuilder';
 import { addFactionHandCards, appendDrawnHandCards, discardQidahenHandCards, drawFromFactionPile } from './handCardState';
 import { buildRegularTroopStack, buildMercenaryTroopStack } from './troopStacks';
 import { addSpecialTroopStackToRegion, collapseCompatPiecesToSpecialTroopStacks, expandSpecialTroopStacksToCompatPieces } from './troopCompat';
@@ -68,6 +69,9 @@ export function reduceQidahenTurnResolutionFact(core: QidahenCore, event: Qidahe
             const candidate = selection?.candidates.find(item => item.targetRuntimeRegionId === fact.regionId);
             if (!selection || !candidate) throw new Error('Dispatch battle request does not match its selected source');
             const pending = applyQidahenBattlePieceSelection(core, buildPendingTargetActionFromWheelDispatchChoice(selection, candidate), fact.pieceIds);
+            if (pending.forceCommitments?.[0].selectedSpecialPieceIds?.length !== fact.pieceIds.length) {
+                throw new Error('Dispatch could not preserve the selected pieces');
+            }
             next = { ...core, pendingTargetAction: pending, selectedRegionId: fact.regionId, explicitRegionId: fact.regionId, turnPhase: 'resolve-pending', wheelDispatchProgress: null,
                 regionFocusState: { ...core.regionFocusState, lockedSourceRegionId: fact.sourceRegionId, currentTargetRegionId: fact.regionId, displayAnchorRegionId: fact.regionId } };
             break;
@@ -118,10 +122,18 @@ export function reduceQidahenTurnResolutionFact(core: QidahenCore, event: Qidahe
         }
         case 'judgement': next = applyQidahenCharacterJudgement(core, fact.task, fact.outcome); break;
         case 'chronology':
-            if (fact.accept) next = { ...core, ...discardQidahenHandCards(core, fact.cardIds), factions: (() => {
-                const paid = discardQidahenHandCards(core, fact.cardIds).factions;
-                return { ...paid, [fact.factionId]: { ...paid[fact.factionId], vp: paid[fact.factionId].vp + 1 } };
-            })(), chronology: { ...core.chronology, claimedCardIds: { ...core.chronology.claimedCardIds, [fact.factionId]: [...(core.chronology.claimedCardIds[fact.factionId] ?? []), core.chronology.currentCardId] } } };
+            if (fact.accept) {
+                const paid = discardQidahenHandCards(core, fact.cardIds);
+                const faction = paid.factions[fact.factionId];
+                const claims = core.chronology.claimedCardIds;
+                next = applyQidahenVictoryStatus({
+                    ...core, ...paid,
+                    factions: { ...paid.factions, [fact.factionId]: { ...faction, vp: faction.vp + 1 } },
+                    chronology: { ...core.chronology, claimedCardIds: {
+                        ...claims, [fact.factionId]: [...(claims[fact.factionId] ?? []), core.chronology.currentCardId],
+                    } },
+                });
+            }
             break;
         case 'year-transition': next = applyQidahenChronologyTransition(core); break;
         case 'reveal-next-year': next = { ...core, yearCards: buildQidahenActualYearCardSlots(core.chronology) }; break;
@@ -131,6 +143,15 @@ export function reduceQidahenTurnResolutionFact(core: QidahenCore, event: Qidahe
             break;
         case 'finish-wheel': next = advanceQidahenTurnIfReady(applyQidahenVictoryStatus({ ...core, turnPhase: 'action-window', wheelActionUsed: true }, { allowHegemony: core.actionWheelPosition === 'wheel-new-year' }), event.timestamp); break;
         default: break;
+    }
+    if (fact.kind === 'reclaim' || fact.kind === 'military-farm') {
+        const reclaim = fact.kind === 'reclaim';
+        const ids = reclaim ? fact.regionIds : [fact.regionId];
+        const names = ids.map(id => core.regions.find(region => region.id === id)?.name).join('、');
+        const drawn = next.factions[factionId].handCount - core.factions[factionId].handCount;
+        next = { ...next, lastSeasonSummary: buildSeasonSummary(reclaim ? '开垦' : '军屯', event.timestamp, [
+            reclaim ? (names ? names + ' 各增加 1 人口' : '未增加人口') : names + ' 建立 1 支正规军，获得 ' + drawn + ' 张手牌',
+        ]) };
     }
     return next === core ? core : syncQidahenCorePieceCollections(next);
 }

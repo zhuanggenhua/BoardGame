@@ -8,6 +8,7 @@ import {
     isMageWarsSpellCounterResponseCardId,
     isMageWarsTargetSpellRedirectResponseCardId,
     isMageWarsTargetSpellResponseCardId,
+    isMageWarsTargetSpellCounterResponseCardId,
     type MageWarsAttackReversalResponseCardId,
     type MageWarsSpellCounterResponseCardId,
     type MageWarsTargetSpellRedirectResponseCardId,
@@ -18,6 +19,7 @@ export const MAGE_WARS_RESPONSE_METADATA_KEY = 'mageWarsResponse' as const;
 
 export type MageWarsSpellResponseContext = {
     kind: 'spell-counter';
+    otherMandatory?: string[];
     responseId: string;
     responseCardId: MageWarsSpellCounterResponseCardId;
     responseObjectId: string;
@@ -45,6 +47,8 @@ export type MageWarsSpellResponseContext = {
 
 export type MageWarsAttackResponseContext = {
     kind: 'attack-reversal';
+    otherMandatory?: string[];
+    spellAttack?: { command: MageWarsCastSpellCommand; chainPath?: import('./events').ChainPath };
     responseId: string;
     responseCardId: MageWarsAttackReversalResponseCardId;
     responseObjectId: string;
@@ -65,6 +69,7 @@ export type MageWarsAttackResponseContext = {
 
 export type MageWarsSpellRedirectResponseContext = {
     kind: 'spell-redirect';
+    otherMandatory?: string[];
     responseId: string;
     responseCardId: MageWarsTargetSpellRedirectResponseCardId;
     responseObjectId: string;
@@ -129,7 +134,9 @@ export function readMageWarsResponseContext(frame: ResolutionFrame | undefined):
             || typeof candidate.spellCardId !== 'number'
             || typeof candidate.manaCost !== 'number'
             || typeof candidate.castMode !== 'string'
-            || (isMageWarsTargetSpellResponseCardId(candidate.responseCardId) && typeof candidate.targetObjectId !== 'string')
+            || (isMageWarsTargetSpellResponseCardId(candidate.responseCardId)
+                && typeof candidate.targetObjectId !== 'string'
+                && !(isMageWarsTargetSpellCounterResponseCardId(candidate.responseCardId) && typeof candidate.targetPlayerId === 'string'))
             || typeof candidate.sourceCommandType !== 'string'
         ) return undefined;
         return candidate as MageWarsSpellResponseContext;

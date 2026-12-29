@@ -35,7 +35,9 @@ import {
 } from './defeatInDetail';
 import { buildQidahenFeignedRetreatSelection } from './feignedRetreatSelection';
 import { getDefenderCavalryEvasion, takePreferredCityGarrison } from './pendingBattleCombatSupport';
-import { subtractSpecialTroopStacks, mergeSpecialTroopStackGroupsAsPieces } from './troopCompat';
+import { subtractSpecialTroopStacks } from './troopCompat';
+import { materializeNonSiegedCityActionSourceRegion } from './actionSourceRegionState';
+import { addTroopsToFriendlyBesiegedCityInterior } from './cityInteriorTroopTransfer';
 import { getQidahenEffectivePopulation } from './populationRules';
 import { updateQidahenForceCommitmentsForCityBattle } from './battleForceCommitments';
 import type {
@@ -166,7 +168,10 @@ export const resolveQidahenPendingActionFromPayload = (
                 declaredState = { ...state, regions: state.regions.map((region) => region.id === target.id
                     ? { ...region, troops: region.troops - evasion.troops, specialTroops: subtractSpecialTroopStacks(region.specialTroops, evasion.specialTroops) }
                     : region.id === evasion.retreatRegion.id
-                        ? { ...region, troops: region.troops + evasion.troops, specialTroops: mergeSpecialTroopStackGroupsAsPieces(region.specialTroops, evasion.specialTroops) }
+                        ? addTroopsToFriendlyBesiegedCityInterior(
+                            materializeNonSiegedCityActionSourceRegion(region),
+                            evasion.troops, evasion.specialTroops, declarationLog,
+                        )
                         : region) };
             }
         }
@@ -310,7 +315,7 @@ export const resolveQidahenPendingTargetInteractionChoice = (
     const payload = { ...requestedPayload, ...pendingTargetAction?.defenderDeclaration };
     const awaitingFeignedResponse = pendingTargetAction && buildQidahenFeignedRetreatSelection(state, pendingTargetAction,
         { playerId: state.currentPlayer, attackerCavalryPlunder: payload.attackerCavalryPlunder });
-    const battleRolls = pendingTargetAction?.resolvedBattleRolls ?? (pendingTargetAction && pendingTargetAction.battleStep !== 'defender-declaration' && !awaitingFeignedResponse
+    const battleRolls = pendingTargetAction?.resolvedBattleRolls ?? (pendingTargetAction && pendingTargetAction.actionId !== 'marriage-subjugation' && pendingTargetAction.battleStep !== 'defender-declaration' && !awaitingFeignedResponse
         ? dependencies.createStructuredBattleRolls(state, pendingTargetAction, random, {
             defenderSortieBattle: payload.defenderSortieBattle === true,
             defenderHoldCity: payload.defenderHoldCity === true,

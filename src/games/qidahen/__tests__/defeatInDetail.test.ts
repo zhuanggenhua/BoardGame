@@ -180,7 +180,7 @@ const execute = (
     command: QidahenCommand,
 ): QidahenCore => {
     const result = executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+        { domain: QidahenDomain, systems: engineConfig.systems as any },
         stateOf(core),
         command,
         random,
@@ -233,11 +233,11 @@ describe('七大恨各个击破', () => {
 
     it('打出后才消耗手牌，并进入防守方地图选序态', () => {
         const core = buildDefeatInDetailCore();
-        const discardPileCount = core.discardPileCount;
+        const discardPileCount = core.factions.jin.discardPileCount;
         const selecting = playDefeatInDetail(core);
 
         expect(selecting.handCards.some((card) => card.id === 'jin-defeat-in-detail')).toBe(false);
-        expect(selecting.discardPileCount).toBe(discardPileCount + 1);
+        expect(selecting.factions.jin.discardPileCount).toBe(discardPileCount + 1);
         expect(selecting.pendingTargetAction?.defeatInDetail).toMatchObject({
             phase: 'select-order',
             orderedSourceRegionIds: [],
@@ -362,7 +362,7 @@ describe('七大恨各个击破', () => {
             sourceCount: 1,
         });
         const pendingBefore = core.pendingTargetAction;
-        const discardPileCount = core.discardPileCount;
+        const discardPileCount = core.factions[defenderFaction].discardPileCount;
         const resolved = execute(core, {
             type: QIDAHEN_COMMANDS.PLAY_BATTLE_RESPONSE_EVENT_CARD,
             playerId: defenderPlayerId,
@@ -370,7 +370,7 @@ describe('七大恨各个击破', () => {
         });
 
         expect(resolved.handCards.some((card) => card.id === `${defenderFaction}-defeat-in-detail`)).toBe(false);
-        expect(resolved.discardPileCount).toBe(discardPileCount + 1);
+        expect(resolved.factions[defenderFaction].discardPileCount).toBe(discardPileCount + 1);
         expect(resolved.pendingTargetAction).toEqual(pendingBefore);
         expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('使用无效果');
     });

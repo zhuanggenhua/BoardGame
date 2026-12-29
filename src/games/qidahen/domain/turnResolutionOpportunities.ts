@@ -11,19 +11,23 @@ export function getQidahenTurnResolutionFrame(state: MatchState<QidahenCore>): Q
     return frame?.kind === QIDAHEN_TURN_RESOLUTION_FRAME ? frame as QidahenTurnResolutionFrame : null;
 }
 
-export function discoverQidahenTurnOpportunities({ state, timing }: TimingOpportunityDiscoveryArgs<QidahenCore, QidahenCommand, QidahenEvent>): TimingOpportunityDiscoveryResult {
-    if (timing.event?.type !== 'WHEEL_MOVE_EXECUTED') return { opportunities: [] };
-    const position = getQidahenWheelPosition(state.core.actionWheelPosition);
+export function createQidahenTurnData(core: QidahenCore): QidahenTurnResolutionData {
+    const position = getQidahenWheelPosition(core.actionWheelPosition);
     if (!position) throw new Error('Wheel movement committed an unknown position');
-    const factionId = getCurrentFactionId(state.core);
-    const frameId = `qidahen:turn:${timing.id}`;
-    const data: QidahenTurnResolutionData = {
+    const factionId = getCurrentFactionId(core);
+    return {
         positionId: position.id, factionId,
         season: position.kind === 'midyear' || position.kind === 'new-year' ? position.kind : null,
         step: 'menu', completedSubactions: [], hireExecutions: 0, diplomacyRegionIds: [], paymentCardIds: [], incomeBonusIndex: 0, incomeBonusTasks: [],
         maintenanceIndex: 0, upkeepTasks: [], upkeepIndex: 0, judgementTasks: [], judgementIndex: 0,
         chronologyCandidates: [], chronologyIndex: 0, yearCharacterIndex: 0,
     };
+}
+
+export function discoverQidahenTurnOpportunities({ state, timing }: TimingOpportunityDiscoveryArgs<QidahenCore, QidahenCommand, QidahenEvent>): TimingOpportunityDiscoveryResult {
+    if (timing.event?.type !== 'WHEEL_MOVE_EXECUTED') return { opportunities: [] };
+    const data = createQidahenTurnData(state.core);
+    const frameId = `qidahen:turn:${timing.id}`;
     return { opportunities: [{
         id: frameId, timing, sourceRef: { kind: 'event', id: timing.id, ownerId: state.core.currentPlayer },
         controllerId: state.core.currentPlayer, class: 'mandatory', condition: true,

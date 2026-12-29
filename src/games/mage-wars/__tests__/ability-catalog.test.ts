@@ -1850,7 +1850,7 @@ describe('mage-wars ability catalog', () => {
         };
 
         expect(request.kind).toBe('choose-option');
-        expect(request.candidates.find((candidate) => candidate.id === 'target-player:0')).toBeUndefined();
+        expect(request.candidates.find((candidate) => candidate.id === 'target-player:0')).toBeDefined();
         expect(request.candidates).toEqual(expect.arrayContaining([
             expect.objectContaining({ id: 'target:fireball-target-cat', commands: [objectCommand] }),
             expect.objectContaining({ id: 'target-player:1', commands: [playerCommand] }),
@@ -2382,7 +2382,7 @@ describe('mage-wars ability catalog', () => {
             class: 'optional',
             condition: { satisfied: true },
             targetRequest: {
-                kind: 'select-object',
+                kind: 'choose-option',
                 min: 1,
                 max: 1,
                 metadata: {
@@ -2408,6 +2408,8 @@ describe('mage-wars ability catalog', () => {
             },
         };
         const candidateById = new Map(request.candidates.map((candidate) => [candidate.id, candidate]));
+        expect(candidateById.get('target-player:0')).toBeDefined();
+        expect(candidateById.get('target-player:1')).toBeDefined();
         expect(candidateById.get('target:contract-tanglevine-target')).toMatchObject({
             value: {
                 action: 'cast-spell',
@@ -2845,6 +2847,9 @@ describe('mage-wars ability catalog', () => {
             },
         };
         const candidateById = new Map(request.candidates.map((candidate) => [candidate.id, candidate]));
+        expect(candidateById.get('target-player:0:zone:a2')?.value).toMatchObject({
+            targetPlayerId: '0', targetZoneId: ARENA_ZONE_IDS.A2, manaCost: 3,
+        });
         expect(candidateById.get('target:contract-teleport-target:zone:b3')).toMatchObject({
             value: {
                 action: 'cast-spell',
@@ -3125,7 +3130,7 @@ describe('mage-wars ability catalog', () => {
         ]));
     });
 
-    test('projects Chain Lightning object chains through Ability -> Opportunity -> ChoiceRequest', () => {
+    test('projects only the first Chain Lightning target through Ability -> Opportunity -> ChoiceRequest', () => {
         const spellCardId = 1703;
         const firstTargetId = 'chain-contract-first';
         const secondTarget = makeMageWarsAbilityObject('chain-contract-second', '1', ARENA_ZONE_IDS.B3, {
@@ -3163,11 +3168,11 @@ describe('mage-wars ability catalog', () => {
             class: 'optional',
             condition: { satisfied: true },
             targetRequest: {
-                kind: 'select-object',
+                kind: 'choose-option',
                 min: 1,
                 max: 1,
                 metadata: {
-                    targetMode: 'object-chain',
+                    targetMode: 'direct-object',
                     spellCardId,
                 },
             },
@@ -3175,20 +3180,18 @@ describe('mage-wars ability catalog', () => {
         });
 
         const request = buildChoiceRequestFromOpportunity(opportunity!);
-        expect(request.kind).toBe('select-object');
+        expect(request.kind).toBe('choose-option');
         const expectedCommand = {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload: {
                 spellCardId,
                 manaCost: 12,
                 targetObjectId: firstTargetId,
-                chainLightningTargets: [
-                    { targetObjectId: secondTarget.id },
-                    { targetObjectId: thirdTarget.id },
-                ],
             },
         };
-        const candidateId = `target:${firstTargetId}:chain:${secondTarget.id}:${thirdTarget.id}`;
+        const candidateId = `target:${firstTargetId}`;
+        expect(request.candidates.some(c => c.id.includes(':chain:'))).toBe(false);
+        expect(request.candidates.some(c => c.id === 'target-player:0')).toBe(true);
         const candidateById = new Map(request.candidates.map((candidate) => [candidate.id, candidate]));
         expect(candidateById.get(candidateId)).toMatchObject({
             value: {
@@ -3197,10 +3200,6 @@ describe('mage-wars ability catalog', () => {
                 spellCardId,
                 manaCost: 12,
                 targetObjectId: firstTargetId,
-                chainLightningTargets: [
-                    { targetObjectId: secondTarget.id },
-                    { targetObjectId: thirdTarget.id },
-                ],
             },
             commands: [expectedCommand],
             metadata: {
@@ -3208,9 +3207,8 @@ describe('mage-wars ability catalog', () => {
                 abilitySourceId: `spell:${spellCardId}`,
                 abilityControllerId: '0',
                 targetObjectId: firstTargetId,
-                chainTargetObjectIds: [firstTargetId, secondTarget.id, thirdTarget.id],
                 spellCardId,
-                targetMode: 'object-chain',
+                targetMode: 'direct-object',
             },
         });
 

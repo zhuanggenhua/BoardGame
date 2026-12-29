@@ -42,6 +42,9 @@ export const syncQidahenCorePieceCollections = (
     return {
         ...state,
         regions,
+        factions: Object.fromEntries((['ming', 'mongol', 'jin'] as const).map(id => [id, {
+            ...state.factions[id], troops: pieces.filter(piece => piece.faction === id).length,
+        }])) as QidahenCore['factions'],
         nextPieceSerial: syncedPieceIdState.nextPieceSerial,
         pieces,
         mapTokens: syncQidahenMapTokensFromRegions(regions, pieces),

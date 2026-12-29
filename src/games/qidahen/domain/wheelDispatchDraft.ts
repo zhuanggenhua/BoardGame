@@ -9,7 +9,11 @@ import type { QidahenCore, QidahenFactionId } from './types';
 
 export function getQidahenDispatchSourcePieces(core: QidahenCore, factionId: QidahenFactionId, sourceRegionId: string) {
     const source = core.regions.find(region => !region.isLogicalRegion && region.id === sourceRegionId);
-    if (!source || source.siegeState || !isRegionFriendlyToFaction(source, factionId)) return [];
+    if (!source) return [];
+    if (source.siegeState) return source.siegeState.attackerFactionId === factionId
+        ? expandSpecialTroopStacksToCompatPieces(source.siegeState.attackerSpecialTroops).filter(piece => piece.faction === factionId)
+        : [];
+    if (!isRegionFriendlyToFaction(source, factionId)) return [];
     return expandSpecialTroopStacksToCompatPieces(getNonSiegedCityActionSourceSnapshot(source).specialTroops)
         .filter(piece => piece.faction === factionId);
 }
@@ -21,6 +25,15 @@ export function getQidahenDispatchDraftTargets(core: QidahenCore, factionId: Qid
     if (pieces.length === 0 || pieces.length !== pieceIds.length || new Set(pieceIds).size !== pieceIds.length || pieces.length > max) return [];
     const cavalryOnly = pieces.every(piece => piece.troopKind === 'cavalry');
     const profile = cavalryOnly ? 'cavalry' as const : 'infantry' as const;
+    const source = core.regions.find(region => region.id === sourceRegionId)!;
+    if (source.siegeState) {
+        // 已在城外的围城军可以续攻。原出发地仅用于退回，不会再次从那里抽兵。
+        const passage = getQidahenDirectedPassageRule(core, source.siegeState.sourceRegionId, source.id, factionId);
+        if (!passage || pieces.filter(piece => piece.troopKind !== 'artillery').length > 1) return [];
+        return [{regionId: source.id, regionName: source.name, controller: source.controller, totalTravelCost: 0,
+            pathRegionIds: [source.id], finalBoundaryType: passage.boundaryType, usesCoast: false, stopsOnEntry: true,
+            friendly: false, movementProfileId: profile, passage: {...passage, battleWidth: 1, unitCap: null, boundaryLabel: '围城续攻'}}];
+    }
     const movementBudget = cavalryOnly ? 2 : 1;
     const attacks = findQidahenReachableRuntimeRegions(core, sourceRegionId, factionId, movementBudget, { movementProfileId: profile });
     const dispatches = findQidahenReachableRuntimeRegions(core, sourceRegionId, factionId, movementBudget * 2, {
@@ -30,7 +43,7 @@ export function getQidahenDispatchDraftTargets(core: QidahenCore, factionId: Qid
     return [...new Map([...dispatches, ...attacks].map(target => [target.regionId, target])).values()]
         .flatMap(target => {
             const region = core.regions.find(item => item.id === target.regionId && !item.isLogicalRegion)!;
-            const friendly = isRegionFriendlyToFaction(region, factionId) && !region.siegeState;
+            const friendly = region.siegeState ? region.siegeState.attackerFactionId === factionId : isRegionFriendlyToFaction(region, factionId);
             // 加倍调度的整段必须在己方控制区域；友好中立区仍只适用正常移动。
             if (!normalTargetIds.has(target.regionId) && target.pathRegionIds.some(id => core.regions.find(item => item.id === id)?.controller !== factionId)) return [];
             const previous = target.pathRegionIds.at(-2) ?? sourceRegionId;
@@ -62,7 +75,7 @@ export function getQidahenDispatchTargetCandidatesForSource(core: QidahenCore, f
     }
     return [...candidates.values()].map(({ target }) => ({
         ...target,
-        cavalryOnly: !infantryReachable.has(target.regionId),
+        cavalryOnly: target.regionId !== sourceRegionId && !infantryReachable.has(target.regionId),
         battleWidth: target.passage.battleWidth,
         unitCap: target.passage.unitCap,
         boundaryLabel: target.passage.boundaryLabel,
@@ -91,6 +104,11 @@ export function applyQidahenFriendlyDispatch(core: QidahenCore, factionId: Qidah
                 specialTroops: collapseCompatPiecesToSpecialTroopStacks(expandSpecialTroopStacksToCompatPieces(source.specialTroops).filter(piece => !pieceIds.includes(piece.id))) };
         }
         if (region.id === targetRegionId) {
+            if (region.siegeState) {
+                const siege = region.siegeState;
+                return { ...region, siegeState: { ...siege, attackerTroops: siege.attackerTroops + selected.length,
+                    attackerSpecialTroops: mergeSpecialTroopStackGroupsAsPieces(siege.attackerSpecialTroops, movingStacks) } };
+            }
             const destination = materializeNonSiegedCityActionSourceRegion(region);
             return { ...destination, troops: destination.troops + selected.length, specialTroops: mergeSpecialTroopStackGroupsAsPieces(destination.specialTroops, movingStacks) };
         }

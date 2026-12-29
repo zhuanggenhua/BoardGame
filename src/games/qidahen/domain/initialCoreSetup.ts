@@ -2,9 +2,6 @@ import { buildInitialQidahenKoreaPile } from './koreaCardState';
 import { buildInitialQidahenChronology, buildQidahenActualYearCardSlots } from './chronologyCards';
 import type { PlayerId } from '../../../engine/types';
 import {
-    qidahenKoreaSpecialPreview,
-} from '../ui/cardAtlas';
-import {
     buildTurnLabel,
     getActionChoiceById,
 } from './factionActionWindow';
@@ -132,7 +129,7 @@ export const createInitialCore = (
         turnLabel: buildTurnLabel(1, factions[openingFactionId].name, 'action-window', false, false, false),
         ...actionWindowEntryState,
         actionWheelPosition: 'wheel-new-year',
-        wheelMoveChoices: getQidahenWheelMoveChoices(),
+        wheelMoveChoices: getQidahenWheelMoveChoices(scenarioId),
         lastSeasonSummary: null,
         activeEventCards: cardPiles.activeEventCards,
         hanseongPrestigeUnlocked: false,
@@ -154,36 +151,14 @@ export const createInitialCore = (
         koreaDiscardPile: [],
         koreaDeckCount: koreaDrawPile.length,
         koreaDiscardCount: 0,
-        koreaDiscardPreviewRef: qidahenKoreaSpecialPreview(0),
         drawPileCount: cardPiles.factions.ming.drawPileCount,
         discardPileCount: 0,
         handCards: cardPiles.handCards,
         nextPieceSerial: 1,
         pieces: [],
         mapTokens: [],
-        routeLines: [
-            {
-                id: 'ming-route',
-                tone: 'blue',
-                points: [
-                    { x: 0.57, y: 0.63 },
-                    { x: 0.57, y: 0.73 },
-                    { x: 0.76, y: 0.73 },
-                    { x: 0.76, y: 0.64 },
-                    { x: 0.845, y: 0.64 },
-                ],
-            },
-            {
-                id: 'target-route',
-                tone: 'red',
-                points: [
-                    { x: 0.89, y: 0.40 },
-                    { x: 0.86, y: 0.47 },
-                    { x: 0.84, y: 0.55 },
-                    { x: 0.84, y: 0.66 },
-                ],
-            },
-        ],
+        // 开局没有已下达的行军路线。实际路径随候选和选择状态显示。
+        routeLines: [],
         actionLog: [
             { id: 'log-1', faction: openingFactionId, text: `${factions[openingFactionId].name} 进入行动窗口，当前聚焦 ${getActionChoiceById(selectedActionId)?.label ?? selectedActionId}。` },
             { id: 'log-2', faction: 'jin', text: '后金 在 沿海据点 维持前线兵力。' },

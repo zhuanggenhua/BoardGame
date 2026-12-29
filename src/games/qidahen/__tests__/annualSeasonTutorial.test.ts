@@ -1,3 +1,4 @@
+import { createQidahenTurnData } from '../domain/turnResolutionOpportunities';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createInitialSystemState } from '../../../engine/pipeline';
@@ -17,10 +18,11 @@ import { useQidahenTurnInput } from '../ui/useQidahenTurnInput';
 function fixture(): { state: MatchState<QidahenCore>; data: QidahenTurnResolutionData } {
     const players = ['0', '1', '2'];
     const core = createInitialCore(players, 'post-sarhu-1619', true);
-    const data = {
+    const data: QidahenTurnResolutionData = {
+        ...createQidahenTurnData(core),
         step: 'upkeep', factionId: 'ming', upkeepTasks: buildQidahenUpkeepTasks(core), upkeepIndex: 0,
         chronologyCandidates: ['ming'], chronologyIndex: 0, paymentCardIds: [],
-    } as QidahenTurnResolutionData;
+    };
     const sys = createInitialSystemState(players, engineConfig.systems, 'qidahen-turn-frame');
     sys.resolution = { activeFrameId: 'season', frames: [{ id: 'season', kind: QIDAHEN_TURN_RESOLUTION_FRAME,
         ordering: 'explicit', status: 'running', metadata: { qidahenTurn: data } }] };

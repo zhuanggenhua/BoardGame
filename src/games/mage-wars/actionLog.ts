@@ -428,7 +428,7 @@ export function formatMageWarsActionEntry({
             case MAGE_WARS_EVENTS.GUARD_REMOVED: {
                 const payload = (event as MageWarsGuardRemovedEvent).payload;
                 pushEntry(entries, event.type, payload.ownerId, entryTimestamp, [
-                    i18nSeg('actionLog.guardRemoved', { objectId: payload.targetObjectId }),
+                    i18nSeg('actionLog.guardRemoved', { objectId: payload.targetObjectId ?? payload.targetPlayerId }),
                 ], index);
                 break;
             }
@@ -436,8 +436,8 @@ export function formatMageWarsActionEntry({
                 const payload = (event as MageWarsCounterstrikeAvailableEvent).payload;
                 pushEntry(entries, event.type, payload.ownerId, entryTimestamp, [
                     i18nSeg('actionLog.counterstrikeAvailable', {
-                        defenderObjectId: payload.defenderObjectId,
-                        attackerObjectId: payload.attackerObjectId,
+                        defenderObjectId: payload.defenderObjectId ?? payload.defenderId,
+                        attackerObjectId: payload.attackerObjectId ?? payload.attackerId,
                     }),
                 ], index);
                 break;

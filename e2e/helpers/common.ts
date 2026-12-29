@@ -251,7 +251,7 @@ export const dismissViteOverlay = async (page: Page) => {
 
 /** 挂载页面错误收集器（pageerror + console.error） */
 export const attachPageDiagnostics = (page: Page) => {
-    const existing = (page as Page & { __e2eDiagnostics?: { errors: string[] } })
+    const existing = (page as Page & { __e2eDiagnostics?: { errors: string[]; page: Page } })
         .__e2eDiagnostics;
     if (existing) return existing;
     const diagnostics = {

@@ -1,4 +1,5 @@
 import "./manor/hud.css";
+import { FirstRuleHint } from "./manor/FirstRuleHint";
 import "./manor/decisions.css";
 import "./manor/table.css";
 import "./manor/dialogs.css";
@@ -4600,7 +4601,7 @@ export default function BetrayalBoard({
   const handleMoveAction = React.useCallback(() => {
     const shouldAdvanceOpenMoveTutorial =
       isTutorialActive &&
-      (tutorialStep?.id === "open-move-targets" ||
+      (tutorialStep?.id === "open-move-targets" || tutorialStep?.id === "return-move" ||
         (tutorialStep?.id === "open-library-move-after-goal" &&
           tutorialStep?.requireAction === true &&
           tutorialStep?.allowedCommands?.length === 0)) &&
@@ -4751,7 +4752,7 @@ export default function BetrayalBoard({
       }));
       if (
         isTutorialActive &&
-        tutorialStep?.id === "explore-upper" &&
+        (tutorialStep?.id === "explore-upper" || tutorialStep?.id === "open-omen-room") &&
         tutorialStep?.requireAction === true &&
         tutorialStep?.allowedCommands?.length === 0
       ) {
@@ -6845,6 +6846,7 @@ export default function BetrayalBoard({
         aria-hidden={opening ? true : undefined}
         data-preparing-table={opening ? "true" : undefined}
         data-testid="betrayal-board"
+        data-manor-lesson={isTutorialActive && G.sys?.tutorial?.manifestId === "basic-setup-and-turn" ? tutorialStep?.id : undefined}
         data-betrayal-visual-busy={isVisualBusy ? "true" : "false"}
         className="relative h-full min-h-full overflow-hidden bg-[#0c1512] text-[#f1e8d4]"
         style={{
@@ -6854,6 +6856,13 @@ export default function BetrayalBoard({
           ].join(","),
         }}
       >
+        {!isTutorialMode && !isTutorialActive && !opening && !turnIntroKey && !isVisualBusy &&
+          !scenarioReaderOpen && !core.endgameResult && viewerPlayerId === core.currentPlayer &&
+          <FirstRuleHint topic={
+            previewState.tradeSelectionTouched && isTradeDraftActive ? "trade" :
+            previewState.hauntTargetingActionKind?.startsWith("attack-") || isAttackWeaponSelectionActive ? "attack" :
+            monsterMovementRollActionSlot?.groupId || monsterTurnStartActionSlot?.monsterId || isExclusiveMonsterTurnForCurrentPlayer ? "monster" : null
+          } />}
         {turnIntroKey && !shouldShowScenarioStartOpening && !isVisualBusy ? (
           <BetrayalTurnIntroSurface
             key={turnIntroKey}

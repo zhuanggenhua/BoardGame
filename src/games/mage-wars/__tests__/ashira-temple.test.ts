@@ -64,7 +64,7 @@ function makePentagram(
         sourceObjectId: 'spell-card-2209',
         name: '五星魔阵',
         life: 10,
-        armor: 1,
+        armor: 0,
         actionReady: false,
         typeLine: '魔物 / 传送门、符文',
         attackOrTraitLine: '再生点·区域独占·虚体；史诗·限定邪术师',
@@ -255,6 +255,23 @@ describe('阿希拉神殿', () => {
             },
         });
         expect(resolveMageWarsSpellCastChoiceFamily(spell!)).toBe('visible-area-conjuration');
+    });
+
+    test('五星魔阵计划和部署时均排除黑暗非活体生物', () => {
+        const base = setupState('planning');
+        const source = makePentagram('pentagram', 2);
+        const core = withArenaObject(withPlayerMage(base.core, '0', MAGE_IDS.WARLOCK_APPRENTICE), source);
+        core.players['0'].spellbookEntries = [{ spellCardId: 2826, count: 1 }];
+        core.players['0'].mana = 20;
+        expect(validateCommand({ ...base, core }, {
+            type: MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL, playerId: '0',
+            payload: { objectId: source.id, spellCardId: 2826 },
+        })).toBe('sourceRequiresLivingCreature');
+        const prepared = makePentagram(source.id, 2, { preparedSpellCardId: 2826, preparedSpellCount: 1 });
+        expect(validateCommand({ ...setupState('deployment'), core: withArenaObject(core, prepared) }, {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0',
+            payload: { casterObjectId: source.id, spellCardId: 2826, manaCost: 8, targetZoneId: source.zoneId },
+        })).toBe('sourceRequiresLivingCreature');
     });
 
     test('requires two mana and only summons dark creatures through the shared cast path', () => {

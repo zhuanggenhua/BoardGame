@@ -502,9 +502,7 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                     const roster = page.getByTestId('qidahen-dispatch-roster');
                     const units = roster.getByTestId(/^qidahen-dispatch-unit-/);
                     expect(await units.count()).toBeGreaterThan(0);
-                    await expect(roster.locator('[data-qidahen-army-block="flat"] > img')).toHaveCount(await units.count());
-                    await expect.poll(() => roster.locator('[data-qidahen-army-block="flat"] img').evaluateAll(images =>
-                        images.every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true);
+                    await expect(roster.locator('[data-qidahen-army-block="miniature"] canvas[data-rendered=true]')).toHaveCount(await units.count());
                 }
                 if (id === 'dispatch-source') await expect(page.getByTestId('qidahen-turn-choice')).toHaveCount(0);
                 if (id === 'dispatch-target') {
@@ -521,7 +519,7 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                     const panel = page.getByTestId('qidahen-battle-preparation');
                     await expect(panel.getByTestId('qidahen-battle-roster-attacker').locator('[data-piece-ids]')).not.toHaveCount(0);
                     await expect(panel.getByTestId('qidahen-battle-roster-defender').locator('[data-piece-ids]')).not.toHaveCount(0);
-                    await expect(panel.locator('[data-qidahen-army-block="flat"]')).toHaveCount(await panel.locator('[data-qidahen-army-block]').count());
+                    await expect(panel.locator('[data-qidahen-army-block="miniature"] canvas[data-rendered=true]')).toHaveCount(await panel.locator('[data-qidahen-army-block]').count());
                     await expect(page.getByTestId('qidahen-map-guide-route-overlay')).toHaveCount(0);
                 }
                 if (id === 'abandon-jinzhou') {
@@ -874,6 +872,9 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                     if (step.id === 'occupy' && viewport.name === 'desktop') {
                         const summary = await page.getByTestId('qidahen-post-battle-result-summary').innerText();
                         expect(summary.match(/幸存\s*\d+/g), 'the survivor result has one visible owner').toHaveLength(1);
+                        const review = page.getByTestId('qidahen-review-battle');
+                        await expect(review).toHaveAttribute('aria-expanded','false');
+                        await review.click();
                         const report = page.getByTestId('qidahen-battle-report');
                         await expect(report).toHaveAttribute('data-report-mode', 'expanded');
                         await expect(page.getByTestId('qidahen-post-battle-mode-occupy')).not.toContainText('种结果');
@@ -881,6 +882,7 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                         await expect(page.getByTestId('qidahen-post-battle-dice-summary')).toBeVisible();
                         await expect(page.getByTestId('qidahen-post-battle-dice-summary')).not.toContainText('未掷骰');
                         await capture(step.id, '-report');
+                        await review.click();
                         expect((await read(page)).core, '只读战报不改变对局').toEqual(coreBeforeReport);
                     }
                     if (step.id === 'recruit-payment' || (step.id === 'opening-farm-cycle' && step.content.endsWith('hand-recruit-rule') && openingHandStage === 0)) {
@@ -1027,7 +1029,7 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                         await expect(page.getByTestId('qidahen-battle-roll-context')).toHaveText('辽北 → 叶赫部');
                         const arena = page.getByTestId('qidahen-battle-arena');
                         await expect(arena).toBeVisible();
-                        await expect(arena.getByTestId('qidahen-battle-table')).toHaveAttribute('data-table-renderer', 'flat');
+                        await expect(arena.getByTestId('qidahen-battle-table')).toHaveAttribute('data-table-renderer', 'miniatures');
                         const [panel, attackerSlot, defenderSlot] = await Promise.all([
                             arena.getByTestId('qidahen-battle-roll-overlay').boundingBox(),
                             arena.locator('[data-qidahen-battle-label="attacker"]').boundingBox(),

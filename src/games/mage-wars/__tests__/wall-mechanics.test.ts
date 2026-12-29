@@ -182,7 +182,7 @@ describe('mage-wars wall mechanics', () => {
 
     it('applies wall passage damage when a creature crosses a wall edge', () => {
         const wallEdgeId = getMageWarsWallEdgeId(ARENA_ZONE_IDS.A3, ARENA_ZONE_IDS.B3);
-        const mover = makeArenaObject('wall-crossing-cat', '0', ARENA_ZONE_IDS.A3);
+        const mover = makeArenaObject('wall-crossing-cat', '0', ARENA_ZONE_IDS.A3, {life:12});
         const state: MatchState<MageWarsCore> = {
             ...setupState('creatureAction'),
             core: {
@@ -197,7 +197,7 @@ describe('mage-wars wall mechanics', () => {
                         edgeId: wallEdgeId,
                         zoneIds: [ARENA_ZONE_IDS.A3, ARENA_ZONE_IDS.B3],
                         blocksLineOfSight: true,
-                        passageDamage: { amount: 3, damageTypes: ['火焰'] },
+                        passageDamage: { amount: 5, damageTypes: ['火焰'] },
                     },
                 },
             },
@@ -230,7 +230,7 @@ describe('mage-wars wall mechanics', () => {
                     objectId: mover.id,
                     fromZoneId: ARENA_ZONE_IDS.A3,
                     toZoneId: ARENA_ZONE_IDS.B3,
-                    amount: 3,
+                    amount: 5,
                 }),
             }),
             expect.objectContaining({
@@ -240,14 +240,14 @@ describe('mage-wars wall mechanics', () => {
                     objectId: mover.id,
                     fromZoneId: ARENA_ZONE_IDS.A3,
                     toZoneId: ARENA_ZONE_IDS.B3,
-                    amount: 3,
+                    amount: 5,
                 }),
             }),
             expect.objectContaining({
                 type: 'DAMAGE_DEALT',
                 payload: expect.objectContaining({
                     targetId: mover.id,
-                    actualDamage: 3,
+                    actualDamage: 5,
                     sourceAbilityId: 'mw.wall.2500.passage',
                 }),
             }),
@@ -262,6 +262,6 @@ describe('mage-wars wall mechanics', () => {
         expect(availableIndex).toBeGreaterThanOrEqual(0);
         expect(triggeredIndex).toBeGreaterThan(availableIndex);
         expect(damageIndex).toBeGreaterThan(triggeredIndex);
-        expect(moved.state.core.objects[mover.id].damage).toBe(3);
+        expect(moved.state.core.objects[mover.id].damage).toBe(5);
     });
 });

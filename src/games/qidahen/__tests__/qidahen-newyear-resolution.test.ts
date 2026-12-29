@@ -98,7 +98,7 @@ describe('新年维护与由所属玩家分配的耗损', () => {
         const core = initial();
         const region = force(core, 'city-region-15-liaodong', 'ming', 4, 3);
         expect(task(core, region.id)?.required).toBe(1);
-        region.eventMarkers = [{ id: 'drought', kind: 'drought' }];
+        region.eventMarkers = [{ id: 'drought', kind: 'drought', label: '旱灾', sourceCardDefId: 'shanhaiguan-1622' }];
         expect(task(core, region.id)?.required).toBe(4);
         region.eventMarkers = []; region.controller = 'neutral'; region.diplomacyMarkerFaction = 'ming';
         expect(task(core, region.id)).toMatchObject({ required: 4, reason: 'neutral', factionId: 'ming' });

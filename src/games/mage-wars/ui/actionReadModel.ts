@@ -18,6 +18,7 @@ export const MAGE_WARS_MAGE_CAST_PHASES = [
 
 export type MageWarsArenaObjectActionableOptions = {
     canAct: boolean;
+    turnNumber: number;
     activePlayerId: PlayerId | undefined;
     phase: string;
     objectActionSourceIds?: ReadonlySet<string>;
@@ -78,11 +79,12 @@ export function canMageWarsObjectStartAction(
 
 export function canMageWarsObjectCastBoundSpell(
     object: MageWarsArenaObjectState | undefined,
-    options: Pick<MageWarsArenaObjectActionableOptions, 'canAct' | 'activePlayerId' | 'phase'>,
+    options: Pick<MageWarsArenaObjectActionableOptions, 'canAct' | 'activePlayerId' | 'phase' | 'turnNumber'>,
 ): object is MageWarsArenaObjectState {
     return Boolean(
         object
         && object.boundSpellCardId != null
+        && object.boundSpellLastCastRound !== options.turnNumber
         && options.canAct
         && options.activePlayerId
         && object.ownerId === options.activePlayerId

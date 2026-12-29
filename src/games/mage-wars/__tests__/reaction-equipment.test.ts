@@ -1,9 +1,12 @@
+import { getCurrentPrompt as readCurrentMageWarsPrompt } from './helpers/domainFlowHarness';
 import { describe, expect, it } from 'vitest';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import type { Command, MatchState } from '../../../engine/types';
 import { MAGE_WARS_COMMANDS } from '../domain';
 import { MAGE_WARS_EVENTS } from '../domain/events';
 import { resolveMageWarsObjectAttackEvents } from '../domain/execute';
+import { applyPlayerViewToState } from '../../../engine/ai/playerView';
+import { engineConfig } from '../game';
 import { reduceEvent } from '../domain/reducer';
 import {
     ARENA_ZONE_IDS,
@@ -60,7 +63,7 @@ describe('mage-wars reaction equipment', () => {
         if (choice === 'pay') expect(result.state.core.objects[target.id].damage).toBeGreaterThan(0);
         else expect(result.state.core.objects[target.id].damage).toBe(0);
         expect(result.state.core.objects[attacker.id].actionReady).toBe(false);
-        expect(result.state.sys.interaction?.current).toBeFalsy();
+        expect(readCurrentMageWarsPrompt(result.state)).toBeFalsy();
     });
     it('surfaces attack mana costs as a timing opportunity before the old attack owner pays or cancels', () => {
         const baseState = setupState('creatureAction');
@@ -759,7 +762,7 @@ describe('mage-wars reaction equipment', () => {
         expect(reset.players['1'].defenseUsesThisRound).toBeUndefined();
     });
 
-    it('uses the same mage defense window for a basic mage attack and an attack spell', () => {
+    it('uses bracers for melee and Force Orb for ranged spells', () => {
         const baseState = setupState('creatureAction');
         const bracers = makeArenaObject('offset-bracers-shared-3715', '1', PLAYER_ONE_START_ZONE, {
             kind: 'equipment',
@@ -772,6 +775,7 @@ describe('mage-wars reaction equipment', () => {
             combatProfilesSource: 'config',
             anchoredToPlayerId: '1',
         });
+        baseState.core.players['1'].guarding = true;
         const basic = runCommand({
             core: withArenaObject(withPlayerInZone(baseState.core, '0', PLAYER_ONE_START_ZONE), bracers),
             sys: baseState.sys,
@@ -786,6 +790,25 @@ describe('mage-wars reaction equipment', () => {
             expect.objectContaining({ id: 'defend-equipment-offset-bracers-shared-3715-defense-0' }),
         ]));
 
+        expect(basic.state.core.players['1'].guarding).toBe(true);
+        const avoided = runCommand(basic.state, {
+            type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
+            payload: {
+                interactionId: getPromptInteractionId(basic.state, 'mw.defense.choice'),
+                optionId: 'defend-equipment-offset-bracers-shared-3715-defense-0',
+            },
+        } as Command, { ...fixedRandom, d: () => 9 });
+        expect(avoided.success).toBe(true);
+        expect(avoided.events.some(event => event.type === MAGE_WARS_EVENTS.ATTACK_MISSED)).toBe(true);
+        expect(avoided.state.core.players['1'].guarding).toBe(true);
+        const pass = runCommand(avoided.state, {
+            type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
+            payload: { interactionId: getPromptInteractionId(avoided.state, 'mw.counterstrike.choice'), optionId: 'pass' },
+        } as Command);
+        expect(pass.success).toBe(true);
+        expect(pass.state.core.players['1'].guarding).toBe(false);
+        expect(pass.state.core.players['1'].actionReady).toBe(true);
+
         const spellState = {
             core: withArenaObject(
                 withPreparedPlayerMage(
@@ -795,7 +818,7 @@ describe('mage-wars reaction equipment', () => {
                     [1705],
                     20,
                 ),
-                bracers,
+                { ...bracers, kind:'enchantment', id:'orb', sourceSpellCardId:1819, sourceObjectId:'spell-1819', name:'原力法球', revealed:true },
             ),
             sys: { ...baseState.sys, phase: 'finalQuickcast' as const },
         };
@@ -824,7 +847,7 @@ describe('mage-wars reaction equipment', () => {
             playerId: '1',
             payload: {
                 interactionId: getPromptInteractionId(spell.state, 'mw.defense.choice'),
-                optionId: 'defend-equipment-offset-bracers-shared-3715-defense-0',
+                optionId: 'defend-equipment-orb-defense-0',
             },
         } as Command, {
             ...fixedRandom,
@@ -986,7 +1009,7 @@ describe('mage-wars reaction equipment', () => {
             }),
         ]));
         expect(attacked.state.core.players['0'].damage).toBe(1);
-        expect(attacked.state.core.players['1'].damage).toBe(3);
+        expect(attacked.state.core.players['1'].damage).toBe(4);
     });
 
     it('does not trigger Demon Cuirass for an attack spell', () => {
@@ -1239,7 +1262,7 @@ describe('mage-wars reaction equipment', () => {
             anchoredToPlayerId: '0',
             boundSpellCardId: 3500,
         });
-        const wizardCore = withPlayerMage(setupState('finalQuickcast').core, '0', MAGE_IDS.WIZARD_APPRENTICE);
+        const wizardCore = withPlayerMage(setupState('initiativeQuickcast').core, '0', MAGE_IDS.WIZARD_APPRENTICE);
         const core = withArenaObject(withPlayerInZone({
             ...wizardCore,
             players: {
@@ -1257,7 +1280,7 @@ describe('mage-wars reaction equipment', () => {
         }, '1', PLAYER_ZERO_START_ZONE), staff);
         const state = {
             core,
-            sys: setupState('finalQuickcast').sys,
+            sys: setupState('initiativeQuickcast').sys,
         };
         const command = {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
@@ -1299,6 +1322,44 @@ describe('mage-wars reaction equipment', () => {
         expect(cast.state.core.players['0'].quickcastReady).toBe(false);
         expect(cast.state.core.players['1'].mana).toBe(0);
         expect(cast.state.core.players['0'].mana).toBe(4 + targetManaBefore);
+        const revealed = applyPlayerViewToState(engineConfig, cast.state, '1') as typeof state;
+        expect(revealed.core.objects[staff.id].boundSpellCardId).toBe(3500);
+        const nextAction = { ...cast.state, sys: { ...cast.state.sys, phase: 'creatureAction' } };
+        nextAction.core = { ...nextAction.core, players: {
+            ...nextAction.core.players, '0': { ...nextAction.core.players['0'], mana: 20 },
+        } };
+        expect(validateCommand(nextAction, command)).toBe('boundSpellAlreadyCast');
+        const nextRound = { ...nextAction, core: { ...nextAction.core, turnNumber: nextAction.core.turnNumber + 1 } };
+        expect(runCommand(nextRound, command).success).toBe(true);
+    });
+
+    it('selects a specific wand copy for AI and leaves a prepared copy of the same spell untouched', () => {
+        const state = setupState('creatureAction');
+        const mage = state.core.players['0'];
+        mage.spellbookEntries = [{ spellCardId: 3402, count: 2 }, { spellCardId: 3725, count: 1 }];
+        mage.preparedSpellCardIds = [3402];
+        mage.preparedSpellSlots = 1;
+        mage.damage = 8;
+        const staff = makeArenaObject('wand-copy', '0', mage.mageZoneId, {
+            kind: 'equipment', anchoredToPlayerId: '0', sourceSpellCardId: 3725, boundSpellCardId: 3402,
+        });
+        state.core = withArenaObject(state.core, staff);
+        const options = buildMageWarsAiLegalActions({ state, playerId: '0' });
+        const cast = options.flatMap(a => a.commands).find(c =>
+            c.type === MAGE_WARS_COMMANDS.CAST_SPELL && (c.payload as { boundSourceObjectId?: string }).boundSourceObjectId === staff.id
+            && (c.payload as { targetPlayerId?: string }).targetPlayerId === '0');
+        expect(cast).toBeDefined();
+        const first = runCommand(state, { ...cast, playerId: '0' } as MageWarsCommand);
+        expect(first.success).toBe(true);
+        expect(first.state.core.players['0'].preparedSpellCardIds).toEqual([3402]);
+        expect(first.state.core.players['0'].damage).toBeLessThan(8);
+        const second = runCommand(first.state, {
+            playerId: '0', type: MAGE_WARS_COMMANDS.CAST_SPELL,
+            payload: { spellCardId: 3402, manaCost: 5, targetPlayerId: '0' },
+        });
+        expect(second.success).toBe(true);
+        expect(second.state.core.players['0'].preparedSpellCardIds).toEqual([]);
+        expect(second.state.core.players['0'].discardSpellCardIds).toEqual([3402]);
     });
 
     it('replaces Elemental Staff binding as a quick spell and charges exactly three mana', () => {
@@ -1314,6 +1375,7 @@ describe('mage-wars reaction equipment', () => {
             rulesText: '你可以从你的法术书中绑定一个非史诗攻击类法术到元素魔杖上。',
             anchoredToPlayerId: '0',
             boundSpellCardId: 1704,
+            boundSpellLastCastRound: wizardCore.turnNumber - 1,
         });
         const core = withArenaObject({
             ...wizardCore,
@@ -1351,6 +1413,9 @@ describe('mage-wars reaction equipment', () => {
             }),
         ]));
         expect(replaced.state.core.objects[staff.id].boundSpellCardId).toBe(1705);
+        const viewer = applyPlayerViewToState(engineConfig, replaced.state, '1') as typeof replaced.state;
+        expect(viewer.core.objects[staff.id].boundSpellCardId).toBeUndefined();
+        expect(JSON.stringify(viewer.sys)).not.toContain('"boundSpellCardId":1705');
         expect(replaced.state.core.players['0'].mana).toBe(7);
         expect(replaced.state.core.players['0'].quickcastReady).toBe(false);
         expect(replaced.state.core.players['0'].discardSpellCardIds).toEqual([]);

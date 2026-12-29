@@ -1,7 +1,7 @@
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { MAGE_WARS_EVENTS, type MageWarsArenaObjectAttackManaCostAvailableEvent, type MageWarsEvent } from './events';
 import type { MageWarsCore } from './types';
-import { resolveMageWarsObjectAttackEvents } from './execute';
+import { resolveMageWarsBasicAttackEvents, resolveMageWarsObjectAttackEvents } from './execute';
 
 export function resolveMageWarsAttackManaCost(state: MatchState<MageWarsCore>, event: MageWarsArenaObjectAttackManaCostAvailableEvent, random: RandomFn, pay: boolean): MageWarsEvent[] {
     const controller = state.core.players[event.payload.ownerId];
@@ -46,6 +46,8 @@ export function resolveMageWarsAttackManaCost(state: MatchState<MageWarsCore>, e
             } satisfies MageWarsEvent)),
         ]
         : [];
+    const actor = state.core.objects[event.payload.attackerObjectId];
+    const creatureId = actor?.kind === 'equipment' ? actor.ownerId : event.payload.attackerObjectId;
     const triggerEvents: MageWarsEvent[] = [
         ...(event.payload.mentalCalmSources.length > 0
             ? [{
@@ -64,7 +66,7 @@ export function resolveMageWarsAttackManaCost(state: MatchState<MageWarsCore>, e
             ? [{
                 type: MAGE_WARS_EVENTS.MELEE_ATTACK_MANA_TAX_TRIGGERED,
                 payload: {
-                    attackerObjectId: event.payload.attackerObjectId,
+                    attackerObjectId: creatureId,
                     targetPlayerId: event.payload.targetPlayerId,
                     sourceObjectIds: event.payload.meleeAttackManaTaxSources.map((source) => source.objectId),
                     roundNumber: state.core.turnNumber,
@@ -75,6 +77,23 @@ export function resolveMageWarsAttackManaCost(state: MatchState<MageWarsCore>, e
             } satisfies MageWarsEvent]
             : []),
     ];
+    if (!actor && creatureId === controller.id && event.payload.targetPlayerId) {
+        const defenderId = event.payload.targetPlayerId;
+        const actionCost = event.payload.actionCost;
+        if (!canPay) return [...triggerEvents, {
+            type: MAGE_WARS_EVENTS.ATTACK_DECLARED,
+            payload: { attackerId: creatureId, defenderId, actionCost, diceResults: [], baseDamage: 0 }, sourceCommandType, timestamp,
+        }, {
+            type: MAGE_WARS_EVENTS.ATTACK_MISSED,
+            payload: { attackerId: creatureId, targetPlayerId: defenderId, sourceAbilityId: 'mw.attack.additional-mana-cost' },
+            sourceCommandType, timestamp,
+        }];
+        return [...paymentEvents, ...triggerEvents, ...resolveMageWarsBasicAttackEvents({
+            state, random, sourceCommandType, timestamp, attackerId: creatureId, defenderId, actionCost,
+            skipFearHelmet: true, skipPreAttackManaCosts: true, skipEnchantmentRevealWindow: true,
+            allowDefenseOpportunity: event.payload.allowDefenseOpportunity,
+        })];
+    }
     const resolutionEvents: MageWarsEvent[] = canPay
         ? [
             ...paymentEvents,

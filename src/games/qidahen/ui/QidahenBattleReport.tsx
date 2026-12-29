@@ -10,9 +10,9 @@ export function QidahenBattleReport({ battleRolls, compact = false }: { battleRo
             {battleRolls.stages.map((stage, index) => (
                 <section
                     key={`${stage.phase}-${index}`}
-                    className={compact ? 'overflow-hidden rounded-[6px] border border-[#6e4633]/85 bg-[#2a140f]/85' : 'mb-3'}
+                    className={compact ? 'overflow-hidden rounded-[6px] border border-[#6e4633]/85 bg-[#102324]/85' : 'mb-3'}
                 >
-                    <h4 className={`px-2.5 py-1 text-[12px] font-black tracking-wide ${compact ? 'bg-[#4e2117] text-[#ffe5ae]' : 'sticky top-0 z-10 bg-[#4e2117] font-bold'}`}>
+                    <h4 className={`px-2.5 py-1 text-[12px] font-black tracking-wide ${compact ? 'bg-[#29443f] text-[#ffe5ae]' : 'sticky top-0 z-10 bg-[#29443f] font-bold'}`}>
                         {t(`board.battleRoll.phase.${stage.phase}`)}
                     </h4>
                     <div className={`grid grid-cols-2 gap-3 ${compact ? 'px-2.5 py-1.5 text-[12px]' : ''}`}>

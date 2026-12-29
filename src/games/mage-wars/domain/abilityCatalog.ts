@@ -21,6 +21,8 @@ export type MageWarsObjectAbilityActionSpeed = 'quick' | 'normal' | 'source-trai
 export type MageWarsObjectAbilityActionCost = 'normal' | 'none';
 export type MageWarsObjectAbilityTargetMode =
     | 'self'
+    | 'hidden-enchantment'
+    | 'living-nonmage'
     | 'living-object'
     | 'friendly-living-animal'
     | 'friendly-living-priest'
@@ -205,6 +207,44 @@ export const mageWarsObjectAbilityDefs: MageWarsObjectAbilityDef[] = [
         },
     },
     {
+        id: MAGE_WARS_OBJECT_ABILITY_IDS.VAMPIRESS_FLIGHT,
+        name: '死魂吸血鬼飞行',
+        description: '激活时支付 1 法力，获得飞行直到行动阶段结束。',
+        trigger: 'arena-object-ability',
+        effects: [{ type: 'object-ability-runtime', summary: 'grant flight for this action' }],
+        tags: ['mage-wars', 'object-ability', 'source:creature', 'implementation:implemented'],
+        meta: {
+            abilityId: MAGE_WARS_OBJECT_ABILITY_IDS.VAMPIRESS_FLIGHT,
+            sourceKind: 'creature',
+            sourceSpellCardId: 2902,
+            actionSpeed: 'normal',
+            actionCost: 'none',
+            manaCost: { type: 'fixed', amount: 1 },
+            targetMode: 'self',
+            implementationStatus: 'implemented',
+            stateDebt: ['temporaryTraits'],
+        },
+    },
+    {
+        id: MAGE_WARS_OBJECT_ABILITY_IDS.RAVEN_EYE,
+        name: '乌鸦之眼',
+        description: '查看距离 0 至 2 格的一个暗置结界，保持其暗置状态。',
+        trigger: 'arena-object-ability',
+        effects: [{ type: 'object-ability-runtime', summary: 'inspect one hidden enchantment privately' }],
+        tags: ['mage-wars', 'object-ability', 'source:creature', 'implementation:implemented'],
+        meta: {
+            abilityId: MAGE_WARS_OBJECT_ABILITY_IDS.RAVEN_EYE,
+            sourceKind: 'creature',
+            sourceSpellCardId: 2908,
+            actionSpeed: 'quick',
+            actionCost: 'normal',
+            manaCost: { type: 'fixed', amount: 0 },
+            targetMode: 'hidden-enchantment',
+            implementationStatus: 'implemented',
+            stateDebt: [],
+        },
+    },
+    {
         id: MAGE_WARS_OBJECT_ABILITY_IDS.ASYRAN_CLERIC_HEALING_LIGHT,
         name: '治疗之光',
         description: '治疗距离 1 内的一个活物对象。',
@@ -243,9 +283,9 @@ export const mageWarsObjectAbilityDefs: MageWarsObjectAbilityDef[] = [
     {
         id: MAGE_WARS_OBJECT_ABILITY_IDS.BINSARA_HAND,
         name: '宾莎拉之手',
-        description: '每回合一次，在任意友方生物的行动阶段之前或之后，使距离神殿 1 格内的一个活体生物获得护甲 +1，或治疗 1 点伤害。',
+        description: '每回合一次，在任意友方生物的行动阶段之前或之后，使一个活体生物获得护甲 +1 或近战 +1 直到本轮结束，或为其治疗 1 点伤害。',
         trigger: 'arena-object-ability',
-        effects: [{ type: 'object-ability-runtime', summary: 'grant round-scoped armor or heal one damage' }],
+        effects: [{ type: 'object-ability-runtime', summary: 'grant round-scoped armor or melee, or heal one damage' }],
         tags: ['mage-wars', 'object-ability', 'source:area-conjuration', 'implementation:implemented'],
         meta: {
             abilityId: MAGE_WARS_OBJECT_ABILITY_IDS.BINSARA_HAND,
@@ -275,6 +315,25 @@ export const mageWarsObjectAbilityDefs: MageWarsObjectAbilityDef[] = [
             manaCost: { type: 'fixed', amount: 0 },
             targetMode: 'self',
             implementationStatus: 'implemented',
+        },
+    },
+    {
+        id: MAGE_WARS_OBJECT_ABILITY_IDS.GUARDIAN_CROWN,
+        name: '天护皇冠',
+        description: '每轮一次，支付 2 点法力，给距离 0 至 1 格的非法师活体生物放置一枚护甲 +1 记号。',
+        trigger: 'arena-object-ability',
+        effects: [{ type: 'object-ability-runtime', summary: 'place one permanent armor marker' }],
+        tags: ['mage-wars', 'object-ability', 'source:attached-equipment', 'implementation:implemented'],
+        meta: {
+            abilityId: MAGE_WARS_OBJECT_ABILITY_IDS.GUARDIAN_CROWN,
+            sourceKind: 'attached-equipment',
+            sourceSpellCardId: 3712,
+            actionSpeed: 'quick',
+            actionCost: 'normal',
+            manaCost: { type: 'fixed', amount: 2 },
+            targetMode: 'living-nonmage',
+            implementationStatus: 'implemented',
+            stateDebt: ['abilityUseRoundNumbers'],
         },
     },
     {

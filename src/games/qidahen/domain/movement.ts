@@ -54,6 +54,7 @@ export interface QidahenReachableRuntimeRegion {
 }
 
 interface FindReachableOptions {
+    landOnly?: boolean;
     allowEndOnNonFriendly?: boolean;
     allowPassThroughNonFriendly?: boolean;
     movementProfileId?: QidahenMovementProfileId | string | null;
@@ -240,6 +241,7 @@ export const findQidahenReachableRuntimeRegions = (
         }
 
         for (const adjacent of getQidahenAdjacentRuntimeRegions(state, currentRegion.id, factionId)) {
+            if (options.landOnly && adjacent.passage.usesCoast) continue;
             if (current.usesCoast && !adjacent.passage.usesCoast) {
                 continue;
             }

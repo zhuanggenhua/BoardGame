@@ -1,0 +1,217 @@
+/* 战斗的地形、部队、武器和特效都由同一地图画布绘制。 */
+[data-map-playback-locked='true']
+    [data-testid='qidahen-map-content']:has([data-testid='qidahen-campaign-relief'][data-rendered='true'])
+    > :not([data-testid='qidahen-campaign-relief']) {
+    visibility: hidden;
+    pointer-events: none;
+}
+.qh-battle,
+.qh-battle [data-testid='qidahen-battle-roll-overlay'],
+.qh-field-readings {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.qh-battle {
+    position: fixed;
+    isolation: isolate;
+    background:
+        linear-gradient(90deg, transparent 62%, #07171638 69%, #081719ca 88%, #091716ed),
+        linear-gradient(180deg, #0b181aaf, transparent 19%, transparent 79%, #12181487),
+        radial-gradient(ellipse 68% 64% at 40% 47%, transparent 48%, #130e0530 92%);
+}
+.qh-battle .qh-battle-title {
+    position: absolute;
+    top: 5%;
+    left: 39%;
+    transform: translateX(-50%);
+    text-shadow:
+        0 2px 3px #221303,
+        0 0 10px #110e05;
+    font-family: 'STKaiti', 'KaiTi', serif;
+    white-space: nowrap;
+}
+.qh-battle-title > [data-qidahen-battle-label='phase'] {
+    font-size: clamp(21px, 3.6vh, 40px);
+    letter-spacing: 0.13em;
+}
+.qh-battle-title > [data-qidahen-battle-label='context'] {
+    font-size: clamp(16px, 2.2vh, 25px);
+}
+.qh-battle .qh-field-rank {
+    position: absolute;
+    visibility: hidden;
+    font:
+        900 clamp(16px, 2.1vh, 24px) / 1.35 Georgia,
+        'SimSun',
+        serif;
+    min-width: 1.35em;
+    border-radius: 100%;
+    background: #5b4119;
+    text-align: center;
+    box-shadow:
+        0 0 0 1.5px #f2d18d,
+        0 4px 6px #190f02ae;
+    transform: translate(-50%, -50%);
+}
+.qh-battle [data-faction='ming'] {
+    background: #8c3022;
+}
+.qh-battle [data-faction='jin'] {
+    background: #173961;
+}
+.qh-battle [data-lost='true'] {
+    white-space: nowrap;
+    padding: 0 6px;
+    color: #ffe7b1;
+    background: #6e2114;
+    border-radius: 4px;
+}
+.qh-before-hit,
+.qh-field-rank[data-in-flight] b {
+    display: none;
+}
+.qh-field-rank[data-in-flight] .qh-before-hit {
+    display: inline;
+}
+.qh-battle [data-lost='true'][data-in-flight] {
+    border-radius: 100%;
+    padding: 0;
+}
+.qh-battle [data-faction='jin'][data-in-flight] {
+    background: #173961;
+}
+.qh-battle [data-faction='ming'][data-in-flight] {
+    background: #8c3022;
+}
+.qh-roll-values [data-qidahen-battle-label*='-calculation-'] + [data-qidahen-battle-label*='-calculation-']::before {
+    content: '+';
+    color: #e1c48b;
+    margin-right: 0.45em;
+}
+.qh-flank {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: clamp(3px, 1vh, 12px);
+    width: clamp(230px, 27vw, 540px);
+    right: 1.4%;
+    height: 42%;
+    text-align: center;
+    text-shadow:
+        0 1px 4px #000,
+        0 2px 3px #1c1206;
+    font-weight: 700;
+}
+.qh-flank[data-testid$='defender'] {
+    top: 5%;
+}
+.qh-flank[data-testid$='attacker'] {
+    top: 50%;
+}
+.qh-flank-title {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: clamp(18px, 2.6vh, 29px);
+    gap: 0.8em;
+}
+.qh-flank-title img {
+    width: 1.3em;
+    height: 1.3em;
+}
+.qh-flank-title strong {
+    color: #ffb18c;
+    font-size: 1.4em;
+    line-height: 1;
+}
+.qh-rolls {
+    display: flex;
+    min-height: 45px;
+    height: clamp(65px, 17vh, 192px);
+    justify-content: center;
+    gap: 4px;
+}
+.qh-rolls > div:only-child {
+    max-width: 76%;
+}
+.qh-roll-values {
+    font-size: clamp(15px, 2.3vh, 23px);
+    min-height: clamp(49px, 10vh, 112px);
+}
+.qh-roll-values [data-qidahen-battle-label$='-total'] {
+    font-size: clamp(20px, 2.9vh, 32px);
+    line-height: 1.3;
+}
+.qh-roll-values [data-qidahen-battle-label$='-damage'] {
+    font-size: clamp(15px, 2vh, 21px);
+}
+.qh-roll-values [data-qidahen-battle-label*='-calculation-'] {
+    display: inline-block;
+    margin: 0 0.25em;
+}
+.qh-wait {
+    color: #e3d5bc;
+    font-size: clamp(14px, 2vh, 19px);
+}
+.qh-skip {
+    pointer-events: auto;
+    position: absolute;
+    bottom: 3%;
+    right: 4%;
+    padding: 8px 12px;
+    color: #ecd5a2;
+    font-size: clamp(14px, 1.75vh, 19px);
+    font-weight: 700;
+    cursor: pointer;
+}
+.qh-skip span {
+    letter-spacing: 0.08em;
+    font-size: 1.3em;
+}
+.qh-skip:hover,
+.qh-skip:focus-visible {
+    color: white;
+    text-shadow: 0 0 8px #ffd688;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .qh-battle [data-impact] strong,
+    .qh-battle [data-lost]:not([data-in-flight]) b {
+        display: inline-block;
+        animation: qh-loss 0.42s ease-out;
+    }
+    @keyframes qh-loss {
+        from {
+            scale: 1.5;
+            translate: 0 9px;
+            color: white;
+        }
+        to {
+            scale: 1;
+            translate: 0 0;
+        }
+    }
+}
+@media (max-height: 600px) {
+    .qh-flank {
+        width: 28%;
+        min-width: 188px;
+        gap: 2px;
+    }
+    .qh-rolls {
+        height: 14vh;
+    }
+    .qh-flank-title {
+        font-size: 16px;
+    }
+    .qh-roll-values [data-qidahen-battle-label] {
+        font-size: 14px;
+        line-height: 16px;
+        min-height: 0;
+    }
+    .qh-skip {
+        bottom: 0;
+    }
+}

@@ -8,9 +8,15 @@ const files = [];
 let baseRef = process.env.QUALITY_GATE_BASE || 'HEAD';
 let scanAll = false;
 let includeUntracked = true;
+let targetRef = '';
 
 for (let i = 0; i < args.length; i += 1) {
   const arg = args[i];
+  if (arg === '--target-ref') {
+    if (!args[i + 1]) throw new Error('--target-ref requires a commit');
+    targetRef = args[++i];
+    continue;
+  }
   if (arg === '--base') {
     baseRef = args[i + 1] || baseRef;
     i += 1;
@@ -63,6 +69,11 @@ function unique(values) {
 }
 
 function collectDefaultFiles() {
+  if (targetRef) {
+    return runGit(scanAll
+      ? ['ls-tree', '-r', '--name-only', targetRef]
+      : ['diff', '--name-only', '--diff-filter=ACMR', `${baseRef}...${targetRef}`]).split(/\r?\n/);
+  }
   if (scanAll) {
     return runGit(['ls-files'], { allowFail: true, silent: true }).split(/\r?\n/);
   }
@@ -91,7 +102,7 @@ function existsAtRef(ref, file) {
 }
 
 function getNumstat(file) {
-  const output = runGit(['diff', '--numstat', baseRef, '--', file], { allowFail: true, silent: true });
+  const output = runGit(['diff', '--numstat', baseRef, ...(targetRef ? [targetRef] : []), '--', file], { allowFail: true, silent: true });
   const line = output.split(/\r?\n/).find(Boolean);
   if (!line) return { added: 0, deleted: 0 };
   const [addedRaw, deletedRaw] = line.split(/\s+/);
@@ -300,11 +311,14 @@ const forbiddenDebugConsolePatterns = [
 const forbiddenSkippedTestPattern = /\b(?:it|test|describe)\.skip\s*\(/;
 
 function addedLinesSinceBase(file, existedAtBase) {
+  if (!existedAtBase && targetRef) {
+    return runGit(['show', `${targetRef}:${file}`]).split(/\r?\n/);
+  }
   if (!existedAtBase && fs.existsSync(path.join(repoRoot, file))) {
     return fs.readFileSync(path.join(repoRoot, file), 'utf8').split(/\r?\n/);
   }
 
-  const output = runGit(['diff', '--unified=0', baseRef, '--', file], { allowFail: true, silent: true });
+  const output = runGit(['diff', '--unified=0', baseRef, ...(targetRef ? [targetRef] : []), '--', file], { allowFail: true, silent: true });
   return output
     .split(/\r?\n/)
     .filter(line => line.startsWith('+') && !line.startsWith('+++'))
@@ -443,12 +457,17 @@ function checkTempArtifact(file, existedAtBase) {
   }
 
   const absolutePath = path.join(repoRoot, file);
-  const existsInWorkingTree = fs.existsSync(absolutePath);
+  const existsInWorkingTree = targetRef ? existsAtRef(targetRef, file) : fs.existsSync(absolutePath);
   if (!existsInWorkingTree && existedAtBase) {
     return;
   }
 
   violations.push(`${file}: 禁止把临时/备份/测试输出文件纳入仓库；请放入 temp/、test-results/ 等已忽略目录，或按 docs/temp-files-management.md 归档为正式证据/文档。`);
+}
+
+if (targetRef) {
+  targetRef = runGit(['rev-parse', '--verify', `${targetRef}^{commit}`]);
+  console.log(`[test-structure-guard] target commit: ${targetRef}`);
 }
 
 const targetFiles = unique((files.length > 0 ? files : collectDefaultFiles()).map(normalizeFile))

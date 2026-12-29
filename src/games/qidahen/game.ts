@@ -262,7 +262,7 @@ function formatQidahenActionEntry({
     const core = state.core as QidahenCore;
     const domainLog = findQidahenDomainLog(core, events);
     const timestamp = domainLog?.timestamp ?? events[0]?.timestamp ?? command.timestamp ?? 0;
-    const text = domainLog?.entry.text ?? formatQidahenFallbackLogText(core, command);
+    const text = domainLog?.entry.publicText ?? domainLog?.entry.text ?? formatQidahenFallbackLogText(core, command);
 
     return {
         id: domainLog?.entry.id ? `qidahen-${domainLog.entry.id}` : `${command.type}-${command.playerId}-${timestamp}`,
@@ -273,7 +273,7 @@ function formatQidahenActionEntry({
     };
 }
 
-const systems = [
+const systems: import('../../engine/systems/types').EngineSystem<QidahenCore>[] = [
     createActionLogSystem({
         commandAllowlist: ACTION_ALLOWLIST,
         formatEntry: formatQidahenActionEntry,

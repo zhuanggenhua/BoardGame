@@ -120,7 +120,7 @@ const buildCore = (): QidahenCore => {
         battleWidth: 2,
         boundaryUnitCap: null,
         sourceAvailableTroops: 2,
-        committedTroops: 2,
+        committedTroops: 1,
         movementProfileId: 'infantry',
         attackPressure: 2,
         attackBoundaryType: 'plain',
@@ -141,7 +141,7 @@ const stateOf = (core: QidahenCore): MatchState<QidahenCore> => (
 
 const executeResult = (core: QidahenCore, command: QidahenCommand) => {
     const result = executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+        { domain: QidahenDomain, systems: engineConfig.systems as any },
         stateOf(core),
         command,
         random,

@@ -51,10 +51,11 @@ export function getQidahenPopulationPlacements(regions: readonly QidahenMapPopul
 export const QidahenMapPopulationLayer: React.FC<{
     regions: readonly QidahenMapPopulationRegion[];
     placements: readonly PopulationPlacement[];
+    miniature?: boolean;
     protectedRegionIds?: readonly string[];
     candidateRegionIds?: readonly string[];
     reservedAreas?: readonly { left: number; top: number; width: number; height: number }[];
-}> = ({ regions, placements, protectedRegionIds = [], candidateRegionIds = [], reservedAreas = [] }) => {
+}> = ({ regions, placements, miniature=false, protectedRegionIds = [], candidateRegionIds = [], reservedAreas = [] }) => {
     const populationMaskId = React.useId().replace(/:/g, '');
     const regionById = new Map(regions.map(region => [region.id, region]));
     return (
@@ -75,9 +76,9 @@ export const QidahenMapPopulationLayer: React.FC<{
             return (
                 <div
                     key={region.id}
-                    className="pointer-events-none absolute flex items-center justify-center font-black tabular-nums"
+                    className="pointer-events-none absolute flex items-center justify-center font-bold tabular-nums"
                     data-testid={`qidahen-map-population-${region.id}`}
-                    data-qidahen-map-population="true"
+                    data-qidahen-map-population="true" data-population-model={miniature ? "farmer" : undefined}
                     data-qidahen-map-population-faction={region.controller}
                     data-qidahen-map-population-region={region.id}
                     data-qidahen-map-protected-population={protectedRegionIds.includes(region.id) ? 'true' : undefined}
@@ -91,24 +92,28 @@ export const QidahenMapPopulationLayer: React.FC<{
                         left: point.x,
                         top: point.y,
                         width: size,
-                        height: size,
+                        height: size * .7,
                         transform: 'translate(-50%, -50%)',
-                        border: '1.5px solid #1a1208',
+                        border: miniature ? undefined : '0.6px solid #e2c995',
                         borderRadius: '9999px',
-                        background: 'linear-gradient(180deg, rgba(64,45,25,0.92) 0%, rgba(34,23,13,0.94) 100%)',
-                        color: '#ffe566',
-                        fontSize: Math.max(10, 13 * size / QIDAHEN_POPULATION_SIZE),
+                        background: miniature ? undefined : 'rgba(17, 38, 37, .91)',
+                        color: '#ffedc1',
+                        fontSize: miniature ? size*.4 : 12.8 * size / QIDAHEN_POPULATION_SIZE,
+                        paddingLeft: miniature ? size*.64 : 0,
                         lineHeight: 1,
-                        boxShadow: 'inset 0 1px 0 rgba(255,229,102,0.34), 0 0 0 1.5px rgba(210,183,117,0.72), 0 3px 6px rgba(14,8,3,0.52)',
+                        boxShadow: miniature ? undefined : '0 1px 3px #0e080380',
                         zIndex: 14,
                     }}
                 >
-                    <svg aria-hidden="true" viewBox="0 0 10 14" style={{ width: size * 10 / QIDAHEN_POPULATION_SIZE, height: size * 14 / QIDAHEN_POPULATION_SIZE, flex: 'none' }}>
+                    {!miniature && <svg aria-hidden="true" viewBox="0 0 10 14" style={{ width: size * 10 / QIDAHEN_POPULATION_SIZE, height: size * 14 / QIDAHEN_POPULATION_SIZE, flex: 'none' }}>
                         <circle cx="3.3" cy="3" r="2" fill="currentColor" />
                         <circle cx="7.4" cy="3.8" r="1.5" fill="currentColor" />
                         <path d="M.5 11c0-2.8 1-4.7 2.8-4.7S6.1 8.2 6.1 11v1H.5zm5.6 1v-1c0-1.3-.2-2.5-.7-3.3.5-.5 1.1-.7 1.8-.7C9 7 9.7 8.5 9.7 11v1z" fill="currentColor" />
-                    </svg>
-                    <span>{region.population}</span>
+                    </svg>}
+                    <span style={miniature ? {
+                        background: '#192826', borderRadius: '50%', minWidth: '1.28em', lineHeight: 1.28, textAlign: 'center',
+                        boxShadow: '0 0 0 1px #dfc38d, 0 2px 3px #26180890',
+                    } : undefined}>{region.population}</span>
                 </div>
             );
         })}

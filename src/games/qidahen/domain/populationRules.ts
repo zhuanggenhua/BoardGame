@@ -9,6 +9,10 @@ const QIDAHEN_HORSE_POPULATION_CAP_BY_REGION_NAME: Record<string, number> = {
     '喀喇沁部': 2, '朵颜部': 1,
 };
 
+export function hasQidahenHorseSymbol(regionId: string): boolean {
+    return Object.hasOwn(QIDAHEN_HORSE_POPULATION_CAP_BY_REGION_NAME, resolveQidahenRuleRegionConfig(regionId).name);
+}
+
 export function getQidahenPopulationCap(regionId: string): number {
     if (isQidahenKoreaRuntimeRegionId(regionId)) return 0;
     return QIDAHEN_HORSE_POPULATION_CAP_BY_REGION_NAME[resolveQidahenRuleRegionConfig(regionId).name] ?? 5;

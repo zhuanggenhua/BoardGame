@@ -1,6 +1,10 @@
+import { createInitialCore } from '../domain/initialCoreSetup';
 import { describe, expect, it } from 'vitest';
 
 import {
+    addSpecialTroopStackToRegion,
+    syncRegionsPieceIds,
+    syncPiecesFromRegions,
     cloneSpecialTroopStacksAsPieces,
     collapseCompatPiecesToSpecialTroopStacks,
     expandSpecialTroopStacksToCompatPieces,
@@ -58,4 +62,15 @@ describe('七大恨部队身份', () => {
             }),
         ]);
     });
+});
+
+it('两地同类征兵不能共用编号，重连再同步时身份保持不变', () => {
+    const core = createInitialCore(['0', '1', '2']);
+    const regions = core.regions.filter(r => !r.isLogicalRegion && r.controller === 'ming').slice(0, 2)
+        .map(region => addSpecialTroopStackToRegion({ ...region, troops: 2, specialTroops: [] }, buildRegularTroopStack('ming', 'recruit', 2)));
+    const synced = syncRegionsPieceIds(regions, core.nextPieceSerial);
+    const pieces = syncPiecesFromRegions(synced.regions).filter(piece => piece.location === 'field');
+    expect(pieces).toHaveLength(4);
+    expect(new Set(pieces.map(p => p.id)).size).toBe(4);
+    expect(syncRegionsPieceIds(synced.regions, synced.nextPieceSerial)).toEqual(synced);
 });

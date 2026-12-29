@@ -169,7 +169,7 @@ describe('enchantment attack reveal window', () => {
         expect(reveal.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED);
     });
 
-    it('pauses a hidden spell before payment, protects its identity, and resumes the cast', () => {
+    it('pays for a hidden spell before the reveal window, protects identity and pays only once', () => {
         const base = setupState('creatureAction');
         const target = makeArenaObject('enemy', '1', ARENA_ZONE_IDS.A2, { life: 20 });
         const prior = makeArenaObject('hidden-rhino', '1', ARENA_ZONE_IDS.A2, { kind: 'enchantment', sourceSpellCardId: 1917, name: 'rhino', revealed: false, anchoredToObjectId: target.id });
@@ -178,7 +178,7 @@ describe('enchantment attack reveal window', () => {
         core = { ...core, players: { ...core.players, '0': { ...core.players['0'], spellbookEntries: [...(core.players['0'].spellbookEntries ?? []), { spellCardId: 1800, count: 1 }] }, '1': { ...core.players['1'], mana: 20 } } };
         const cast = runCommand({ ...base, core }, { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0', payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id } });
         expect(cast.success, cast.error).toBe(true);
-        expect(cast.state.core.players['0'].mana).toBe(20);
+        expect(cast.state.core.players['0'].mana).toBe(18);
         expect(cast.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ENCHANTMENT_REVEAL_WINDOW);
         const prompt = getCurrentPrompt(cast.state)!;
         expect(prompt.playerId).toBe('1');

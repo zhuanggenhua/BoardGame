@@ -1,3 +1,4 @@
+import { getPlunderOpponentDeck } from './plunderDeck';
 import type { QidahenPendingTargetChoiceValue } from './interactionContracts';
 import {
     isQidahenCityRuntimeRegion,
@@ -12,7 +13,7 @@ import {
     buildPendingTargetRearGuardChoiceValue,
     buildPendingTargetRoutChoiceValue,
 } from './pendingTargetChoicePayload';
-import { getQidahenEffectivePopulation } from './populationRules';
+import { getCavalryEvasionDestinations } from './pendingBattleCombatSupport';
 import type { QidahenCore, QidahenPlunderSource } from './types';
 
 interface QidahenPendingTargetChoiceOption {
@@ -48,18 +49,7 @@ const getDefenderCavalryEvasionRetreatChoices = (
     if (!targetRegion || countCompatTroopsByKind(targetRegion.specialTroops, 'cavalry') <= 0) {
         return [];
     }
-    return targetRegion.adjacentRegionIds
-        .map((regionId) => core.regions.find((region) => !region.isLogicalRegion && region.id === regionId))
-        .filter((region): region is NonNullable<typeof region> => region != null && (
-            region.controller === pending.defenderFactionId
-            || region.diplomacyMarkerFaction === pending.defenderFactionId
-        ))
-        .sort((left, right) => (
-            Number(right.controller === pending.defenderFactionId) - Number(left.controller === pending.defenderFactionId)
-            || right.troops - left.troops
-            || getQidahenEffectivePopulation(right) - getQidahenEffectivePopulation(left)
-            || left.name.localeCompare(right.name, 'zh-CN')
-        ))
+    return getCavalryEvasionDestinations(core, targetRegion, pending.defenderFactionId)
         .map((region) => ({ id: region.id, name: region.name }));
 };
 
@@ -97,8 +87,7 @@ const canUseAttackerCavalryPlunderDefenderDeck = (
 ): boolean => (
     isPendingTargetCavalryChoiceAction(pending)
     && canUseAttackerCavalryPlunder(core, pending)
-    && pending.defenderFactionId !== 'neutral'
-    && pending.defenderFactionId !== pending.attackerFactionId
+    && getPlunderOpponentDeck(core, pending.targetRuntimeRegionId, pending.defenderFactionId, pending.attackerFactionId) !== null
 );
 
 const buildPendingTargetCavalryPlunderChoiceOption = (

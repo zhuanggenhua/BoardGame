@@ -1,0 +1,35 @@
+/* The guide is rendered in a portal outside the game board. */
+body:has([data-manor-lesson]) [data-testid=tutorial-overlay-card], .manor-tip {
+    background:linear-gradient(110deg,#143432fa,#0a1c21fa 76%);
+    color:#f9edce;border:0;border-left:3px solid #d7ae6a;border-radius:0;
+    box-shadow:0 9px 24px #0006;font-family:Georgia,"Songti SC",SimSun,serif;
+    padding:clamp(10px,1.1vw,18px);
+}
+body:has([data-manor-lesson]) [data-testid=tutorial-overlay-content] {
+    color:#fff1d1;background:none;line-height:1.6;letter-spacing:.025em;
+    font-size:clamp(14px,1.24vw,21px);font-weight:500;margin-bottom:8px;
+}
+body:has([data-manor-lesson]) [data-testid=tutorial-highlight-ring] {
+    box-shadow:inset 0 0 0 2px #f0ce82,0 0 18px #fab54a55!important;
+}
+body:has([data-manor-lesson]) :is([data-tutorial-overlay-arrow],[data-testid=tutorial-action-hint]){display:none}
+body:has([data-manor-lesson]) [data-testid=tutorial-next-button]{
+    background:#e2c180;color:#172024;border:0;letter-spacing:.14em;
+}
+body:has([data-manor-lesson]) [data-testid=tutorial-previous-button]{
+    color:#dfc89e;background:none;border:0;padding:2px 6px;
+}
+body:has([data-manor-lesson]) [data-testid=tutorial-overlay-card] button:hover{filter:brightness(1.16)}
+body:has([data-manor-lesson]) [data-testid=tutorial-overlay-card]:has([data-testid=tutorial-action-hint]) {
+    flex-direction:row;align-items:center;gap:12px;
+}
+body:has([data-manor-lesson]) [data-testid=tutorial-overlay-card]:has([data-testid=tutorial-action-hint])>div:last-child {width:auto}
+body:has([data-manor-lesson]) [data-testid=tutorial-overlay-card]:has([data-testid=tutorial-action-hint]) [data-testid=tutorial-overlay-content]{margin:0}
+body:has(:is([data-manor-lesson=view-book],[data-manor-lesson=use-book],[data-manor-lesson=use-rabbit-foot],[data-manor-lesson=rabbit-foot-result])) [data-tutorial-step]>div:has(>[data-testid=tutorial-overlay-card]) {
+    left:50%!important;top:2.4%!important;transform:translateX(-50%)!important;width:min(39vw,560px)!important;
+}
+body:has([data-manor-lesson=objective-and-turn]):not(:has([data-map-resource-status=ready])) [data-tutorial-step]{visibility:hidden}
+body:has([data-manor-lesson]) [data-testid=tutorial-overlay-card]{max-width:min(90vw,420px)}
+body:has([data-manor-lesson]) [data-testid=tutorial-overlay-card]:has([data-testid=tutorial-action-hint]) [data-testid=tutorial-previous-button]{white-space:nowrap}
+.manor-tip{position:absolute;z-index:45;top:11%;left:50%;transform:translateX(-50%);width:min(40%,520px);font-size:clamp(14px,1.1vw,19px);line-height:1.6;display:flex;align-items:center;gap:12px;pointer-events:none}
+.manor-tip button{padding:8px;pointer-events:auto;color:#efcf90}

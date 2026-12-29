@@ -141,7 +141,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
             }}
         >
             <div
-                className="flex items-center justify-between gap-4 rounded-[8px] border px-4 py-2 backdrop-blur-md"
+                key={interaction.kind} className="qh-payment flex items-center justify-between gap-4 border px-6 py-3 backdrop-blur-md"
                 data-testid={panelTestId}
                 data-tutorial-id={interaction.kind === 'wheel-recruit-train' ? panelTestId : undefined}
                 data-ui-anchor="bottom-hand"

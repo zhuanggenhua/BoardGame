@@ -1,3 +1,4 @@
+import { respond } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import type { MatchState, RandomFn } from '../../../engine/types';
@@ -850,19 +851,21 @@ describe('mage-wars arena action flow', () => {
             actionReady: false,
         });
 
+        const declined = respond(summoned.state, 'skip', '0');
+        expect(declined.success, declined.error).toBe(true);
         const readyState: MatchState<MageWarsCore> = {
             core: {
-                ...summoned.state.core,
+                ...declined.state.core,
                 activeCreatureAction: undefined,
                 objects: {
-                    ...summoned.state.core.objects,
+                    ...declined.state.core.objects,
                     [foxId]: {
-                        ...summoned.state.core.objects[foxId],
+                        ...declined.state.core.objects[foxId],
                         actionReady: true,
                     },
                 },
             },
-            sys: { ...summoned.state.sys, phase: 'creatureAction' },
+            sys: { ...declined.state.sys, phase: 'creatureAction' },
         };
         const firstMove = runCommand(readyState, {
             type: MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT,
@@ -963,19 +966,21 @@ describe('mage-wars arena action flow', () => {
             actionReady: false,
         });
 
+        const declined = respond(summoned.state, 'skip', '0');
+        expect(declined.success, declined.error).toBe(true);
         const readyState: MatchState<MageWarsCore> = {
             core: {
-                ...summoned.state.core,
+                ...declined.state.core,
                 activeCreatureAction: undefined,
                 objects: {
-                    ...summoned.state.core.objects,
+                    ...declined.state.core.objects,
                     [falconId]: {
-                        ...summoned.state.core.objects[falconId],
+                        ...declined.state.core.objects[falconId],
                         actionReady: true,
                     },
                 },
             },
-            sys: { ...summoned.state.sys, phase: 'creatureAction' },
+            sys: { ...declined.state.sys, phase: 'creatureAction' },
         };
         const firstMove = runCommand(readyState, {
             type: MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT,
@@ -1332,7 +1337,7 @@ describe('mage-wars arena action flow', () => {
                 manaCost: 5,
                 targetPlayerId: '1',
             },
-        })).toBe('invalidTargetMode');
+        })).toBe('targetOutOfRange');
         for (const invalidTarget of [flyingTarget, uncontainableTarget, conjurationTarget]) {
             expect(validateCommand(readyToCast, {
                 type: MAGE_WARS_COMMANDS.CAST_SPELL,

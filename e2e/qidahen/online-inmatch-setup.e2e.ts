@@ -15,7 +15,8 @@ import {
     waitForFrontendAssets,
     waitForHomeGameList,
 } from '../helpers/common';
-import { getMatchState, injectMatchState } from '../helpers/state-injection';
+import { performWheelStep, finishTurn } from './onlineTurnSteps';
+import { getMatchState, patchMatchState } from '../helpers/state-injection';
 
 type PlayerPage = {
     context: BrowserContext;
@@ -147,7 +148,7 @@ async function joinAsSeat(
 async function waitForFactionSelectEntry(page: Page): Promise<void> {
     await expect(page.getByTestId('qidahen-board')).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId('qidahen-faction-selection-screen')).toBeVisible({ timeout: 30000 });
-    await expect(page.getByTestId('qidahen-faction-selection-title')).toContainText('选择你的阵营', { timeout: 15000 });
+    await expect(page.getByTestId('qidahen-faction-selection-title')).toContainText('起始剧本设置卡', { timeout: 15000 });
     await expect(page.getByTestId('qidahen-action-wheel')).toHaveCount(0);
     await expect(page.getByTestId('qidahen-scenario-vote-screen')).toHaveCount(0);
 }
@@ -258,10 +259,11 @@ async function resolveJinSetup(jinPage: Page): Promise<void> {
 
 async function injectMingArmamentHandCard(matchId: string, page: Page): Promise<void> {
     const state = await getMatchState(matchId, page);
-    const next = structuredClone(state);
-    const core = next.core as QidahenCoreHarnessPatch;
-    const withoutDuplicate = core.handCards.filter((card) => card.id !== E2E_ARTILLERY_TECH_CARD_ID);
-    core.handCards = [
+    const core = state.core as QidahenCoreHarnessPatch;
+    const original = core.handCards.find(card => card.faction === 'ming');
+    if (!original) throw new Error('未找到可替换的大明手牌');
+    const remaining = core.handCards.filter(card => card !== original);
+    const handCards = [
         {
             id: E2E_ARTILLERY_TECH_CARD_ID,
             label: '火炮技术',
@@ -280,21 +282,16 @@ async function injectMingArmamentHandCard(matchId: string, page: Page): Promise<
             previewKind: 'unknown',
             previewIdentityId: 'qidahen-atlas05-1626-artillery-tech',
         },
-        ...withoutDuplicate,
+        ...remaining,
     ];
-    core.factions.ming.handCount = core.handCards.filter((card) => card.faction === 'ming').length;
-    const playerIds = Array.isArray(core.playerIds)
-        ? core.playerIds.filter((playerId): playerId is string => typeof playerId === 'string')
-        : ['0', '1', '2'];
-    const currentPlayer = typeof core.currentPlayer === 'string'
-        ? core.currentPlayer
-        : playerIds[0] ?? '0';
-    next.sys = {
-        ...next.sys,
-        turnOrder: playerIds,
-        currentPlayerIndex: Math.max(0, playerIds.indexOf(currentPlayer)),
+    // 测试 API 验证通用顺位字段。沿用服务器当前席位，不改动真实轮盘和交互栈。
+    const turnOrder = core.playerIds;
+    if (!Array.isArray(turnOrder) || !turnOrder.includes(core.currentPlayer)) throw new Error('当前玩家不在房间席位中');
+    const patch = {
+        core: { handCards },
+        sys: { matchId, turnOrder, currentPlayerIndex: turnOrder.indexOf(core.currentPlayer) },
     };
-    await injectMatchState(matchId, next, page);
+    await patchMatchState(matchId, patch, page);
 }
 
 test.describe('七大恨联机局内前置选择', () => {
@@ -333,7 +330,8 @@ test.describe('七大恨联机局内前置选择', () => {
                 waitForFactionSelectEntry(jinPage),
             ]);
             await expect(page.getByTestId('qidahen-faction-selection-status')).toContainText('请先确认起始剧本设置卡');
-            await expect(page.getByTestId('qidahen-faction-selection-confirm')).toBeDisabled();
+            await expect(page.getByTestId('qidahen-faction-selection-confirm')).toHaveCount(0);
+            await expect(page.getByTestId('qidahen-scenario-menu-open')).toBeEnabled();
             await captureEvidence(page, testInfo, '七大恨-联机局内阵营选择-00-默认三列剧本关闭.png');
 
             await Promise.all([
@@ -411,15 +409,24 @@ test.describe('七大恨联机局内前置选择', () => {
             await expect(page.getByTestId('qidahen-action-wheel')).toBeVisible({ timeout: 30000 });
             await captureEvidence(page, testInfo, '七大恨-联机局内前置-05-全部前置完成后进入联机棋盘.png');
 
+            // 1622 的顺序是蒙古、后金、大明。只替换一张手牌，不注入行动权或跳过轮盘。
+            for (const [seat, faction] of [[mongolPage, 'mongol'], [jinPage, 'jin']] as const) {
+                await expect(seat.getByTestId(`qidahen-player-${faction}`)).toHaveAttribute('data-current', 'true');
+                await performWheelStep(seat, 'move-1-free');
+                await finishTurn(seat);
+            }
+            await expect(page.getByTestId('qidahen-player-ming')).toHaveAttribute('data-current', 'true', { timeout: 15000 });
             await injectMingArmamentHandCard(matchId, page);
-            const artilleryTechCard = page.locator('[data-tutorial-id="qidahen-atlas05-1626-artillery-tech"]').first();
+            await performWheelStep(page, 'move-1-free');
+            await expect(page.getByTestId('qidahen-action-raid')).toBeVisible();
+            const artilleryTechCard = page.getByTestId(`qidahen-hand-card-${E2E_ARTILLERY_TECH_CARD_ID}`);
             await expect(artilleryTechCard).toBeVisible({ timeout: 15000 });
             await artilleryTechCard.click();
             await expect(page.locator('[data-qidahen-hand-card-selected="true"]')).toBeVisible({ timeout: 15000 });
             await expect(page.getByTestId('qidahen-action-payment-panel')).toContainText('使用并升级', { timeout: 15000 });
             await captureEvidence(page, testInfo, '七大恨-联机局内前置-06-手牌选中完整描边与使用后弃牌文案.png');
 
-            assertNoFatalFrontendErrors([
+            await assertNoFatalFrontendErrors([
                 { label: 'qidahen-online-host', diagnostics: hostDiagnostics },
                 { label: 'qidahen-online-mongol', diagnostics: mongolDiagnostics },
                 { label: 'qidahen-online-jin', diagnostics: jinDiagnostics },

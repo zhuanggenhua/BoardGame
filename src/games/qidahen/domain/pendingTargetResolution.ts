@@ -1,3 +1,5 @@
+import { getPlunderOpponentDeck } from './plunderDeck';
+import { discardQidahenHandCards } from './handCardState';
 import { mergeSpecialTroopStackGroupsAsPieces } from './troopCompat';
 import { computeQidahenAttackPressure } from './attackRules';
 import {
@@ -97,7 +99,7 @@ type QidahenRuntimeRegion = QidahenCore['regions'][number];
 type QidahenPendingActionResolution = Pick<
     QidahenCore,
     'regions' | 'factions' | 'drawPileCount' | 'discardPileCount' | 'handCards'
-> & {
+> & Partial<Pick<QidahenCore, 'koreaDiscardPile' | 'koreaDiscardCount'>> & {
     logText: string;
     selectedRegionId: string;
     postBattleSelection: QidahenPostBattleSelection | null;
@@ -147,7 +149,7 @@ const buildPostBattleSelection = (
     );
     const isCityRegion = isQidahenCityRuntimeRegion(targetRegion.id);
     const battleMode = pendingTargetAction.battleMode ?? (isCityRegion ? 'city' : 'field');
-    const canPlunderDefenderDeck = targetRegion.controller !== 'neutral' && targetRegion.controller !== pendingTargetAction.attackerFactionId;
+    const defenderDeck = getPlunderOpponentDeck(state, targetRegion.id, targetRegion.controller, pendingTargetAction.attackerFactionId);
     const canBesiege = isCityRegion
         && targetRegion.controller !== 'neutral'
         && targetRegion.controller !== pendingTargetAction.attackerFactionId;
@@ -217,7 +219,7 @@ const buildPostBattleSelection = (
                             label: `劫掠 ${plunderPopulation} 人口并${retreatLabel}`,
                             detail: `移除 ${pendingTargetAction.targetRegionName} ${plunderPopulation} 人口；抽自己普通牌堆 ${plunderPopulation * 2} 张，手牌 +${plunderPopulation}、弃牌堆 +${plunderPopulation}。${choice.detail}`,
                         };
-                        if (!canPlunderDefenderDeck) {
+                        if (!defenderDeck) {
                             return [attackerDeckChoice];
                         }
                         return [
@@ -227,7 +229,7 @@ const buildPostBattleSelection = (
                                 id: `${choice.mode}-plunder-defender-${plunderPopulation}${suffix}`,
                                 plunderPopulation,
                                 plunderSource: 'defender' as const,
-                                label: `劫掠 ${plunderPopulation} 人口，抽${dependencies.toFactionLabel(targetRegion.controller)}牌堆并${retreatLabel}`,
+                                label: `劫掠 ${plunderPopulation} 人口，抽${dependencies.toFactionLabel(defenderDeck)}牌堆并${retreatLabel}`,
                                 detail: `移除 ${pendingTargetAction.targetRegionName} ${plunderPopulation} 人口；抽被占领者普通牌堆 ${plunderPopulation} 张进手牌。${choice.detail}`,
                             },
                         ];
@@ -544,7 +546,6 @@ type QidahenPendingBattleOutcomeFinalizeArgs = {
     cityHoldDefense: QidahenCityHoldDefense | null;
     captured: boolean;
     remainingTroops: number;
-    regionCasualtyLoss: number;
     battleSnapshotPopulation: number;
     loss: number;
     attackerLoss: number;
@@ -561,7 +562,6 @@ type QidahenPendingBattleOutcomeFinalizeArgs = {
     defenderRetreatEffectText: string;
     fieldSurvivingSpecialTroops: QidahenSpecialTroopStack[];
     defenderSortieCapturedSpecialTroops: QidahenSpecialTroopStack[];
-    defenderCasualtyPriority: QidahenCasualtyPriority;
 };
 
 const resolvePendingSiegeReinforcementAction = (
@@ -729,138 +729,43 @@ const resolvePendingBattleWithoutDefenders = (
     };
 };
 
-const resolvePendingMarriageSubjugationAction = (
-    state: QidahenCore,
-    pendingTargetAction: QidahenPendingTargetAction,
-    region: QidahenRuntimeRegion,
-    factions: QidahenCore['factions'],
-    dependencies: Pick<
-        QidahenPendingTargetResolutionDependencies,
-        'materializeNonSiegedCityActionSourceRegion' | 'getActionRuleDisplayRegionName' | 'toFactionLabel' | 'getRegionControlLabel'
-    >,
-): {
-    region: QidahenRuntimeRegion;
-    factions: QidahenCore['factions'];
-    logText: string;
-} | null => {
-    if (pendingTargetAction.actionId !== 'marriage-subjugation') {
-        return null;
-    }
-
-    const defenderFactionId = pendingTargetAction.defenderFactionId;
-    const actionTargetRegion = dependencies.materializeNonSiegedCityActionSourceRegion(region);
-    const requiredPayCost = pendingTargetAction.defenderPayCost ?? 0;
-    const defenderPays = defenderFactionId !== 'neutral'
-        && (requiredPayCost === 0 || state.factions[defenderFactionId].handCount >= requiredPayCost);
-
-    if (defenderPays) {
-        const nextFactions = {
-            ...factions,
-            [defenderFactionId]: {
-                ...factions[defenderFactionId],
-                handCount: Math.max(0, factions[defenderFactionId].handCount - requiredPayCost),
-            },
-        };
-        return {
-            factions: nextFactions,
-            logText: `${region.controlLabel} 支付 ${requiredPayCost} 张手牌，守住 ${dependencies.getActionRuleDisplayRegionName(region, region.name)}。`,
-            region: {
-                ...region,
-                note: `${dependencies.getActionRuleDisplayRegionName(region, region.name)} 面对联姻诱降后支付代价维持控制。`,
-            },
-        };
-    }
-
-    const convertedTroops = actionTargetRegion.troops > 0 ? 1 : 0;
-    let nextFactions = factions;
-    if (defenderFactionId !== 'neutral' && actionTargetRegion.troops > 0) {
-        nextFactions = {
-            ...factions,
-            [defenderFactionId]: {
-                ...factions[defenderFactionId],
-                troops: Math.max(0, factions[defenderFactionId].troops - actionTargetRegion.troops),
-            },
-            [pendingTargetAction.attackerFactionId]: {
-                ...factions[pendingTargetAction.attackerFactionId],
-                troops: factions[pendingTargetAction.attackerFactionId].troops + convertedTroops,
-            },
-        };
-    }
-
-    const convertedRegion = {
-        ...actionTargetRegion,
-        controller: pendingTargetAction.attackerFactionId,
-        diplomacyMarkerFaction: null,
-        diplomacyMarkerSide: null,
-        troops: convertedTroops,
-        specialTroops: [],
-        note: convertedTroops > 0
-            ? `${actionTargetRegion.name} 联姻失败后原守军全灭，仅余 1 个部队转为 ${dependencies.toFactionLabel(pendingTargetAction.attackerFactionId)}。`
-            : `${actionTargetRegion.name} 联姻失败后改由 ${dependencies.toFactionLabel(pendingTargetAction.attackerFactionId)} 控制。`,
-    };
-
-    return {
-        factions: nextFactions,
-        logText: `${state.factions[pendingTargetAction.attackerFactionId].name} 对 ${dependencies.getActionRuleDisplayRegionName(region, region.name)} 发动联姻诱降，守军未能支付代价，区域改由其控制，并有 ${convertedTroops} 个部队转为其麾下。`,
-        region: {
-            ...convertedRegion,
-            controlLabel: dependencies.getRegionControlLabel(convertedRegion),
-        },
-    };
-};
-
 const resolvePendingMarriageSubjugationTargetAction = (
     state: QidahenCore,
-    pendingTargetAction: QidahenPendingTargetAction,
-    dependencies: Pick<
-        QidahenPendingTargetResolutionDependencies,
-        | 'materializeNonSiegedCityActionSourceRegion'
-        | 'getActionRuleDisplayRegionName'
-        | 'toFactionLabel'
-        | 'getRegionControlLabel'
-        | 'refreshRuntimeRegionRules'
-    >,
+    pending: QidahenPendingTargetAction,
+    dependencies: Pick<QidahenPendingTargetResolutionDependencies,
+        'materializeNonSiegedCityActionSourceRegion' | 'getRegionControlLabel' | 'refreshRuntimeRegionRules'>,
 ): QidahenPendingActionResolution | null => {
-    if (pendingTargetAction.actionId !== 'marriage-subjugation') {
-        return null;
-    }
-
-    const runtimeRegions = state.regions.filter((region) => !region.isLogicalRegion);
-    let nextFactions = state.factions;
-    let logText = `${state.factions[pendingTargetAction.attackerFactionId].name} 完成 ${pendingTargetAction.title}。`;
-    let resolved = false;
-    const nextRuntimeRegions = runtimeRegions.map((region) => {
-        if (region.id !== pendingTargetAction.targetRuntimeRegionId) {
-            return region;
-        }
-
-        const marriageSubjugationResolution = resolvePendingMarriageSubjugationAction(
-            state,
-            pendingTargetAction,
-            region,
-            nextFactions,
-            dependencies,
-        );
-        if (!marriageSubjugationResolution) {
-            return region;
-        }
-        resolved = true;
-        nextFactions = marriageSubjugationResolution.factions;
-        logText = marriageSubjugationResolution.logText;
-        return marriageSubjugationResolution.region;
+    const defender = pending.defenderFactionId;
+    if (pending.actionId !== 'marriage-subjugation' || defender === 'neutral') return null;
+    const runtimeRegions = state.regions.filter(region => !region.isLogicalRegion);
+    const target = runtimeRegions.find(region => region.id === pending.targetRuntimeRegionId);
+    if (!target) return null;
+    const cost = pending.defenderPayCost ?? 0;
+    const cards = state.handCards.filter(card => card.faction === defender).slice(0, cost);
+    const pays = cards.length === cost;
+    const payment = discardQidahenHandCards(state, pays ? cards.map(card => card.id) : []);
+    const attacker = pending.attackerFactionId;
+    const siege = target.siegeState;
+    const region = dependencies.materializeNonSiegedCityActionSourceRegion(target);
+    const troops = siege?.attackerSpecialTroops ?? region.specialTroops;
+    const convert = troops.slice(0, 1).map(piece => ({ ...piece, count: 1, faction: attacker, originalFaction: piece.originalFaction ?? defender }));
+    const logText = pays
+        ? `${state.factions[defender].name} 支付 ${cost} 张手牌，抵御 ${target.name} 的联姻诱降。`
+        : `${target.name} 联姻诱降成功，${siege ? '只处理围城军，城内与控制权不变' : '区域改由后金控制'}，转降 ${convert.length} 个部队。`;
+    const nextRuntimeRegions = runtimeRegions.map(item => {
+        if (item !== target || pays) return item;
+        if (siege) return { ...item, note: logText, siegeState: { ...siege, attackerFactionId: attacker,
+            sourceRegionId: pending.sourceRegionId ?? siege.sourceRegionId,
+            attackerTroops: convert.length, attackerSpecialTroops: convert } };
+        const converted = { ...region, controller: attacker, diplomacyMarkerFaction: attacker,
+            diplomacyMarkerSide: 'vassal' as const, troops: convert.length, specialTroops: convert, note: logText };
+        return { ...converted, controlLabel: dependencies.getRegionControlLabel(converted) };
     });
-    if (!resolved) {
-        return null;
-    }
-
     return {
+        ...payment,
         regions: dependencies.refreshRuntimeRegionRules(nextRuntimeRegions, state.fortifications),
-        factions: nextFactions,
-        drawPileCount: state.drawPileCount,
-        discardPileCount: state.discardPileCount,
-        handCards: state.handCards,
         logText,
-        selectedRegionId: pendingTargetAction.targetRuntimeRegionId,
+        selectedRegionId: pending.targetRuntimeRegionId,
         postBattleSelection: null,
         pendingTargetAction: null,
     };
@@ -923,14 +828,10 @@ const resolvePendingCavalryPlunderAction = (
     const cavalryLoss = counterDamageDisabled ? 0 : Math.min(committedCavalryTroops, Math.ceil(counterPower / 3));
     const survivingCavalry = Math.max(0, committedCavalryTroops - cavalryLoss);
     const plunderPopulation = Math.min(survivingCavalry, battleRegion.population);
-    const canPlunderDefenderDeck = (
-        attackerCavalryPlunderSource === 'defender'
-        && pendingTargetAction.defenderFactionId !== 'neutral'
-        && pendingTargetAction.defenderFactionId !== pendingTargetAction.attackerFactionId
-    );
-    const defenderPlunderFactionId: QidahenFactionId | null = canPlunderDefenderDeck && pendingTargetAction.defenderFactionId !== 'neutral'
-        ? pendingTargetAction.defenderFactionId
+    const defenderPlunderFactionId = attackerCavalryPlunderSource === 'defender'
+        ? getPlunderOpponentDeck(state, pendingTargetAction.targetRuntimeRegionId, pendingTargetAction.defenderFactionId, pendingTargetAction.attackerFactionId)
         : null;
+    const canPlunderDefenderDeck = defenderPlunderFactionId !== null;
     const plunderSourceFactionId: QidahenFactionId = defenderPlunderFactionId ?? pendingTargetAction.attackerFactionId;
     const requestedCards = canPlunderDefenderDeck
         ? plunderPopulation
@@ -959,16 +860,13 @@ const resolvePendingCavalryPlunderAction = (
         pendingTargetAction.attackerFactionId,
         handGain,
     );
-    const drawPileCount = plunderSourceFactionId === 'ming'
-        ? Math.max(0, state.drawPileCount - drawCards)
-        : state.drawPileCount;
-    const discardPileCount = state.discardPileCount + discardGain;
+    const { drawPileCount, discardPileCount } = nextFactions.ming;
     const handCards = appendDrawnHandCards(state.handCards, drawResult.cards, pendingTargetAction.attackerFactionId);
     const plunderDeckText = canPlunderDefenderDeck
-        ? `抽${dependencies.toFactionLabel(pendingTargetAction.defenderFactionId)}牌堆获得 ${handGain} 张手牌`
+        ? `抽${dependencies.toFactionLabel(plunderSourceFactionId)}牌堆获得 ${handGain} 张手牌`
         : `抽自己牌堆获得 ${handGain} 张手牌、弃牌堆 +${discardGain}${attackerDeckPlunderHandBonus > 0 ? '（含人物额外摸牌）' : ''}`;
     const counterDamageText = counterDamageDisabled
-        ? '打草惊蛇使劫掠部队不受反击伤害'
+        ? '打草谷使劫掠部队不受反击伤害'
         : `先承受守方炮骑反击损失 ${cavalryLoss}`;
 
     return {
@@ -2142,7 +2040,6 @@ const resolvePendingGenericBattleOutcome = (
         cityHoldDefense,
         captured,
         remainingTroops,
-        regionCasualtyLoss: captured ? effectiveDefenderTroops : loss,
         battleSnapshotPopulation: battleRegionSnapshot.population,
         loss,
         attackerLoss,
@@ -2159,7 +2056,6 @@ const resolvePendingGenericBattleOutcome = (
         defenderRetreatEffectText,
         fieldSurvivingSpecialTroops,
         defenderSortieCapturedSpecialTroops,
-        defenderCasualtyPriority,
     }, dependencies);
     logText = finalizedBattleOutcome.logText;
 
@@ -2184,7 +2080,7 @@ const finalizePendingBattleOutcome = (
     args: QidahenPendingBattleOutcomeFinalizeArgs,
     dependencies: Pick<
         QidahenPendingTargetResolutionDependencies,
-        'getActionRuleDisplayRegionName' | 'applyCasualtyPriorityToRegion'
+        'getActionRuleDisplayRegionName' | 'pruneUnsupportedRetreatArtillery'
     >,
 ): {
     region: QidahenRuntimeRegion;
@@ -2200,7 +2096,6 @@ const finalizePendingBattleOutcome = (
         cityHoldDefense,
         captured,
         remainingTroops,
-        regionCasualtyLoss,
         battleSnapshotPopulation,
         loss,
         attackerLoss,
@@ -2217,7 +2112,6 @@ const finalizePendingBattleOutcome = (
         defenderRetreatEffectText,
         fieldSurvivingSpecialTroops,
         defenderSortieCapturedSpecialTroops,
-        defenderCasualtyPriority,
     } = args;
 
     const logText = captured
@@ -2249,11 +2143,11 @@ const finalizePendingBattleOutcome = (
             region: {
                 ...battleRegion,
                 troops: 0,
-                population: 0,
+                population: Math.max(0, battleRegion.population - 2),
                 specialTroops: [],
                 cityState: {
                     troops: remainingTroops,
-                    population: battleRegion.population,
+                    population: Math.min(2, battleRegion.population),
                     specialTroops: fieldSurvivingSpecialTroops,
                 },
                 note: `${battleRegion.name} 的守军出城野战后${remainingTroops > 0 ? `残余 ${remainingTroops} 个部队退回城市` : '城外部队全灭'}；攻方继续攻城。`,
@@ -2265,7 +2159,7 @@ const finalizePendingBattleOutcome = (
         const startedWithCityState = battleRegion.cityState != null;
         const waitingCityState = {
             troops: 0,
-            population: battleSnapshotPopulation,
+            population: Math.min(2, battleSnapshotPopulation),
             specialTroops: [],
         };
         return {
@@ -2275,7 +2169,7 @@ const finalizePendingBattleOutcome = (
                 troops: captured
                     ? startedWithCityState ? battleRegion.troops : 0
                     : startedWithCityState ? battleRegion.troops : remainingTroops,
-                population: captured && !startedWithCityState ? 0 : battleRegion.population,
+                population: captured ? (startedWithCityState ? battleRegion.population : 0) + Math.max(0, battleSnapshotPopulation - 2) : battleRegion.population,
                 specialTroops: captured
                     ? startedWithCityState ? battleRegion.specialTroops : []
                     : startedWithCityState ? battleRegion.specialTroops : fieldSurvivingSpecialTroops,
@@ -2297,20 +2191,22 @@ const finalizePendingBattleOutcome = (
         };
     }
 
+    // 战斗已按兵牌逐点结算士气。守方胜利也要保留降级结果，不能按阵亡数重新扣兵。
+    const fieldForce = dependencies.pruneUnsupportedRetreatArtillery(fieldSurvivingSpecialTroops, remainingTroops);
     return {
         logText,
-        region: dependencies.applyCasualtyPriorityToRegion({
+        region: {
             ...battleRegion,
             troops: captured
                 ? isCityRegion && defenderSortieBattle
                     ? remainingTroops
                     : 0
-                : remainingTroops,
+                : fieldForce.troops,
             specialTroops: captured
                 ? isCityRegion && defenderSortieBattle
                     ? defenderSortieCapturedSpecialTroops
                     : []
-                : battleRegion.specialTroops,
+                : fieldForce.specialTroops,
             controller: battleRegion.controller,
             controlLabel: battleRegion.controlLabel,
             note: captured
@@ -2326,7 +2222,7 @@ const finalizePendingBattleOutcome = (
                 : neutralGarrisonTroops > 0 && battleRegion.troops <= 0
                     ? `${battleRegion.name} 因人口临时建立 ${neutralGarrisonTroops} 个中立守军，并在${verb}后剩余 ${remainingTroops}。`
                     : `${battleRegion.name} 在${verb}后守军减少 ${loss}${cavalryEvasionText}，攻方损失 ${attackerLoss}${attackerRetreatEffectText}。`,
-        }, regionCasualtyLoss, null, defenderCasualtyPriority),
+        },
     };
 };
 

@@ -1,3 +1,9 @@
+import { attackDamage } from './damageRules';
+import { attackTarget } from './wallTargets';
+import { combatObjects } from './wallTargets';
+import { canFollowUpAttack } from './validate';
+import { MAGE_WARS_COMMANDS } from './commands';
+import { mageMeleeProfile } from './melee';
 import type { ChoiceRequestCandidate } from '../../../engine/ChoiceRequest';
 import { createDamageCalculation } from '../../../engine/primitives/damageCalculation';
 import { queueInteraction } from '../../../engine/systems/InteractionSystem';
@@ -25,6 +31,7 @@ import {
     type MageWarsEnchantmentResponseChoiceValue,
     type MageWarsRevealWindowChoiceValue,
     type MageWarsTeleportTrapChoiceValue,
+    type MageWarsInfernoTrapChoiceValue,
     type MageWarsUpkeepCostChoiceValue,
     type MageWarsUpkeepEquipmentDirectDamageChoiceValue,
     type MageWarsUpkeepHealTransferChoiceValue,
@@ -32,6 +39,7 @@ import {
 import {
     createMageWarsMageEquipmentArmorDamageModifiers,
     createMageWarsObjectArmorDamageModifiers,
+    resolveMageWarsMageEquipmentTraitText,
 } from './damageRules';
 import {
     MAGE_WARS_EVENTS,
@@ -44,7 +52,6 @@ import {
     type MageWarsArenaObjectAttackTemporaryTraitsClearAvailableEvent,
     type MageWarsArenaObjectAttackVampiricHealingAvailableEvent,
     type MageWarsBattleFuryAvailableEvent,
-    type MageWarsArenaObjectMovedEvent,
     type MageWarsArenaObjectSourceConsumeAvailableEvent,
     type MageWarsArenaObjectTemporaryTraitsClearAvailableEvent,
     type MageWarsBasicAttackDefeatAvailableEvent,
@@ -72,10 +79,8 @@ import {
     type MageWarsUpkeepRotDamageAvailableEvent,
     type MageWarsWallPassageDamageAvailableEvent,
 } from './events';
-import { resolveMageWarsObjectAttackEvents } from './execute';
 import {
     resolveMageWarsExplodeAttackAfterDestruction,
-    resolveMageWarsTrapAttack,
 } from './spellAbilityExecutors';
 import { STATUS_TOKEN_IDS } from './ids';
 import type { MageWarsCommand, MageWarsCore, MageWarsEvent } from './types';
@@ -87,13 +92,18 @@ import {
 import { getStatusTokenAmount } from './statusTokens';
 import {
     isMageWarsLivingArenaObject,
+    actualMageWarsHealing,
+    isMageWarsLimitedLifeArenaObject,
     isMageWarsBanishedArenaObject,
     getMageWarsObjectAttackProfiles,
-    isMageWarsObjectAttackTargetAllowed,
     isMageWarsObjectAttackTargetInRange,
     isMageWarsFearHelmetAttackBlocked,
     resolveMageWarsAttachedVisibleEnchantmentMovementDirectDamage,
     resolveMageWarsDamageTypeImmunity,
+    resolveMageWarsDamageTypeAdjustment,
+    resolveMageWarsModifiedAttackDiceCount,
+    resolveMageWarsObjectAegisAttackDiceModifier,
+    canMageWarsStatusTokenAffectArenaObject,
     resolveMageWarsMagebaneCurseDamageSource,
     resolveMageWarsObjectEffectiveLife,
     resolveMageWarsObjectEffectiveArmor,
@@ -101,10 +111,9 @@ import {
     isMageWarsPayableSpellCounterResponseCardId,
     isMageWarsTargetSpellTeleportResponseCardId,
     resolveMageWarsEnchantmentRevealManaCost,
-    resolveMageWarsEquipmentSpellCostReductionSource,
 } from './spellRules';
 import { getArenaZone, getOpponentId } from './utils';
-import { resolveMageWarsRedirectCosts } from './redirectCost';
+import { redirectDestination, redirectsEquipment, resolveMageWarsRedirectCosts } from './redirectCost';
 import { resolveMageWarsAttackManaCost } from './attackManaCost';
 
 export type MageWarsTimingOpportunityChoiceValue =
@@ -116,6 +125,7 @@ export type MageWarsTimingOpportunityChoiceValue =
     | MageWarsEnchantmentResponseChoiceValue
     | MageWarsRevealWindowChoiceValue
     | MageWarsTeleportTrapChoiceValue
+    | MageWarsInfernoTrapChoiceValue
     | MageWarsUpkeepCostChoiceValue
     | MageWarsUpkeepEquipmentDirectDamageChoiceValue
     | MageWarsUpkeepHealTransferChoiceValue;
@@ -323,8 +333,32 @@ function isDamageDealtEvent(event: GameEvent): event is MageWarsDamageDealtEvent
     return event.type === 'DAMAGE_DEALT';
 }
 
-function isArenaObjectMovedEvent(event: GameEvent): event is MageWarsArenaObjectMovedEvent {
-    return event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_MOVED;
+// 陷阱关心是否进入区域，剧痛锁链则只关心是否执行了移动行动。
+type ZoneEntry = Pick<MageWarsEvent, 'timestamp' | 'sourceCommandType'> & {
+    payload: import('./events').TrapOrder['entry'];
+};
+
+function zoneEntry(event: MageWarsEvent): ZoneEntry | undefined {
+    switch (event.type) {
+        case MAGE_WARS_EVENTS.ARENA_OBJECT_MOVED:
+            return { ...event, payload: { ...event.payload, movementMode: event.payload.movementMode ?? 'normal' } };
+        case MAGE_WARS_EVENTS.MAGE_MOVED:
+            return { ...event, payload: { ...event.payload, movementMode: 'normal' } };
+        case MAGE_WARS_EVENTS.SPELL_TELEPORT_RESOLVED:
+        case MAGE_WARS_EVENTS.SPELL_PUSH_RESOLVED:
+            return { ...event, payload: {
+                objectId: event.payload.targetObjectId, playerId: event.payload.targetPlayerId,
+                fromZoneId: event.payload.fromZoneId, toZoneId: event.payload.toZoneId,
+                movementMode: event.type === MAGE_WARS_EVENTS.SPELL_PUSH_RESOLVED ? 'push' : 'teleport',
+            } };
+    }
+}
+
+function entrant(core: MageWarsCore, event: ZoneEntry) {
+    const { objectId, playerId } = event.payload;
+    if (playerId) return core.players[playerId];
+    const object = objectId ? core.objects[objectId] : undefined;
+    return object?.kind === 'creature' ? object : undefined;
 }
 
 function isSpellCastResolvedEvent(event: GameEvent): event is MageWarsSpellCastResolvedEvent {
@@ -334,8 +368,8 @@ function isSpellCastResolvedEvent(event: GameEvent): event is MageWarsSpellCastR
 function counterstrikeInteractionId(event: MageWarsCounterstrikeAvailableEvent): string {
     return [
         'mw-counterstrike',
-        event.payload.defenderObjectId,
-        event.payload.attackerObjectId,
+        event.payload.defenderObjectId ?? event.payload.defenderId,
+        event.payload.attackerObjectId ?? event.payload.attackerId,
         event.payload.counterstrikeAttackProfileId,
         event.timestamp ?? 0,
     ].join('-');
@@ -450,7 +484,7 @@ function createDirectDamageResolutionEvents(
     const eventTimestamp = timestamp ?? 0;
 
     const targetPlayer = target.targetPlayerId ? state.core.players[target.targetPlayerId] : undefined;
-    const targetObject = target.targetObjectId ? state.core.objects[target.targetObjectId] : undefined;
+    const targetObject = target.targetObjectId ? attackTarget(state.core,target.targetObjectId) : undefined;
     if (!targetPlayer && !targetObject) return null;
     if (targetObject && !isMageWarsLivingArenaObject(targetObject)) return null;
 
@@ -491,7 +525,7 @@ function createDirectDamageResolutionEvents(
         };
     }
 
-    if (!targetPlayer || targetPlayer.damage + damageAmount < targetPlayer.life) {
+    if (!targetPlayer || targetPlayer.damage + damageAmount < resolveMageWarsObjectEffectiveLife(state.core, targetPlayer)) {
         return { damageEvents, defeatEvents: [] };
     }
     return {
@@ -514,7 +548,8 @@ function createArenaObjectAttackManaCostOpportunity(
 ): Opportunity<MageWarsTimingOpportunityChoiceValue> | null {
     const attacker = args.state.core.objects[event.payload.attackerObjectId];
     const controller = args.state.core.players[event.payload.ownerId];
-    if (!attacker || attacker.ownerId !== event.payload.ownerId || !controller) return null;
+    const mage = event.payload.attackerObjectId === controller?.id && event.payload.attackProfileId === 'mage-basic-melee';
+    if (!controller || (!mage && attacker?.ownerId !== event.payload.ownerId)) return null;
     if (!args.random) {
         throw new Error('Mage Wars attack mana cost opportunity requires the pipeline random source to continue attack resolution');
     }
@@ -723,7 +758,7 @@ function createSpellAttackPushOpportunity(
 ): Opportunity<MageWarsTimingOpportunityChoiceValue> | null {
     if (!event.payload.targetPlayerId && !event.payload.targetObjectId) return null;
     if (event.payload.targetPlayerId && !args.state.core.players[event.payload.targetPlayerId]) return null;
-    if (event.payload.targetObjectId && !args.state.core.objects[event.payload.targetObjectId]) return null;
+    if (event.payload.targetObjectId && !attackTarget(args.state.core,event.payload.targetObjectId)) return null;
 
     const targetId = event.payload.targetPlayerId ?? event.payload.targetObjectId;
     const opportunityId = [
@@ -792,7 +827,7 @@ function createArenaObjectAttackDefeatOpportunity(
         ? args.state.core.players[event.payload.targetPlayerId]
         : undefined;
     const targetObject = event.payload.targetObjectId
-        ? args.state.core.objects[event.payload.targetObjectId]
+        ? attackTarget(args.state.core,event.payload.targetObjectId)
         : undefined;
     if (!targetPlayer && !targetObject) return null;
 
@@ -867,7 +902,7 @@ function createSpellAttackDefeatOpportunity(
         ? args.state.core.players[event.payload.targetPlayerId]
         : undefined;
     const targetObject = event.payload.targetObjectId
-        ? args.state.core.objects[event.payload.targetObjectId]
+        ? attackTarget(args.state.core,event.payload.targetObjectId)
         : undefined;
     if (!targetPlayer && !targetObject) return null;
 
@@ -990,7 +1025,7 @@ function createSpellDirectDamageHealingOpportunity(
     const healingTarget = args.state.core.players[event.payload.healingTargetPlayerId];
     if (!healingTarget) return null;
 
-    const actualHealing = Math.min(healingTarget.damage, event.payload.healing);
+    const actualHealing = actualMageWarsHealing(args.state.core, healingTarget, event.payload.healing);
     const opportunityId = [
         'mw-spell-direct-damage-healing',
         event.payload.sourceAbilityId,
@@ -1058,7 +1093,7 @@ function createSpellDirectDamageDefeatOpportunity(
         ? args.state.core.objects[event.payload.targetObjectId]
         : undefined;
     if (!targetPlayer && !targetObject) return null;
-    if (targetPlayer && targetPlayer.damage < targetPlayer.life) return null;
+    if (targetPlayer && targetPlayer.damage < resolveMageWarsObjectEffectiveLife(args.state.core, targetPlayer)) return null;
     if (targetObject && targetObject.damage < resolveMageWarsObjectEffectiveLife(args.state.core, targetObject)) {
         return null;
     }
@@ -1211,7 +1246,9 @@ function createArenaObjectAttackVampiricHealingOpportunity(
     const controller = args.state.core.players[event.payload.playerId];
     if (!controller || event.payload.healing <= 0) return null;
 
-    const actualHealing = Math.min(controller.damage, event.payload.healing);
+    const attacker = event.payload.attackerObjectId ? args.state.core.objects[event.payload.attackerObjectId] : controller;
+    if (!attacker || isMageWarsLimitedLifeArenaObject(args.state.core, attacker)) return null;
+    const actualHealing = Math.min(attacker.damage, event.payload.healing);
     const opportunityId = [
         'mw-attack-vampiric-healing',
         event.payload.sourceAbilityId,
@@ -1245,7 +1282,7 @@ function createArenaObjectAttackVampiricHealingOpportunity(
                     playerId: event.payload.playerId,
                     spellCardId: event.payload.spellCardId,
                     sourceAbilityId: event.payload.sourceAbilityId,
-                    targetPlayerId: event.payload.playerId,
+                    ...('mageZoneId' in attacker ? { targetPlayerId: attacker.id } : { targetObjectId: attacker.id }),
                     diceResults: [],
                     healing: event.payload.healing,
                     actualHealing,
@@ -1440,7 +1477,7 @@ function createStatusTokenRemovalOpportunity(
         ? args.state.core.players[event.payload.targetPlayerId]
         : undefined;
     const targetObject = event.payload.targetObjectId
-        ? args.state.core.objects[event.payload.targetObjectId]
+        ? attackTarget(args.state.core,event.payload.targetObjectId)
         : undefined;
     if (event.payload.targetPlayerId && !targetPlayer) return null;
     if (event.payload.targetObjectId && !targetObject) return null;
@@ -1549,22 +1586,29 @@ function createWallPassageDamageOpportunity(
         sourceCommandType: event.sourceCommandType,
         timestamp: event.timestamp,
     };
-    let damageEvents: MageWarsEvent[];
-    if (wall.passageDamage.kind === 'level-based-attack') {
+    const damageEvents: MageWarsEvent[] = [];
+    const fire = wall.sourceSpellCardId === 2500;
+    const traits = targetObject ?? { attackOrTraitLine: resolveMageWarsMageEquipmentTraitText(args.state.core, targetPlayer!.id) };
+    const immune = fire && resolveMageWarsDamageTypeImmunity(['火焰'], traits).immune;
+    if (!immune) {
         if (!args.random) throw new Error('Mage Wars wall passage attack requires the pipeline random source');
         const level = targetPlayer ? 6 : getMageWarsSpellCardFromConfig(targetObject!.sourceSpellCardId)?.level;
         if (level === undefined) throw new Error(`Mage Wars wall passage target ${targetId} has no configured level`);
-        damageEvents = [];
+        const adjustment = resolveMageWarsDamageTypeAdjustment(fire ? ['火焰'] : [], traits);
+        const aegis = resolveMageWarsObjectAegisAttackDiceModifier(args.state.core, targetObject ?? targetPlayer!);
+        const dice = resolveMageWarsModifiedAttackDiceCount((fire ? 5 : 2) + aegis, adjustment);
+        const strikes = fire ? 1 : Math.max(0, level - 1);
         let damage = targetPlayer?.damage ?? targetObject!.damage;
-        const life = targetPlayer?.life ?? resolveMageWarsObjectEffectiveLife(args.state.core, targetObject!);
-        for (let index = 0; index < Math.max(0, level - 1) && damage < life; index += 1) {
-            const roll = summarizeMageWarsAttackDice(rollMageWarsAttackDice(args.random, wall.passageDamage.amount));
+        const life = resolveMageWarsObjectEffectiveLife(args.state.core, targetPlayer ?? targetObject!);
+        for (let index = 0; index < strikes && damage < life; index += 1) {
+            const roll = summarizeMageWarsAttackDice(rollMageWarsAttackDice(args.random, dice));
+            const effectDieResult = fire ? args.random.d(12) + adjustment.effectDieModifier : undefined;
             damageEvents.push({
                 type: MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED,
                 payload: {
                     playerId: wall.ownerId, spellCardId: wall.sourceSpellCardId,
                     sourceAbilityId: event.payload.sourceAbilityId,
-                    wallPassageId: wall.id,
+                    wallPassageId: wall.id, effectDieResult,
                     ...(targetPlayer ? { targetPlayerId: targetPlayer.id } : { targetObjectId: targetObject!.id }),
                     targetZoneId: event.payload.toZoneId,
                     diceResults: roll.values, diceCritical: roll.critical, baseDamage: roll.total,
@@ -1572,7 +1616,7 @@ function createWallPassageDamageOpportunity(
                 sourceCommandType: event.sourceCommandType,
                 timestamp: event.timestamp,
             });
-            const calculation = createDamageCalculation({
+            const calculation = attackDamage(args.state.core, damageEvents, {
                 state: args.state,
                 source: { playerId: wall.ownerId, abilityId: event.payload.sourceAbilityId },
                 target: { playerId: targetId }, baseDamage: roll.total,
@@ -1586,8 +1630,20 @@ function createWallPassageDamageOpportunity(
                     ...createMageWarsMageEquipmentArmorDamageModifiers(args.state.core, { targetPlayerId: targetPlayer?.id }, { normalDamage: roll.normal }),
                 ],
                 timestamp: event.timestamp ?? 0,
-            }).toEvents() as MageWarsEvent[];
+            });
             damageEvents.push(...calculation);
+            if (effectDieResult !== undefined && effectDieResult >= 5
+                && (!targetObject || canMageWarsStatusTokenAffectArenaObject(STATUS_TOKEN_IDS.BURN, targetObject))) {
+                damageEvents.push({
+                    type: MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED,
+                    payload: {
+                        ...(targetPlayer ? { targetPlayerId: targetPlayer.id } : { targetObjectId: targetObject!.id }),
+                        statusTokenId: STATUS_TOKEN_IDS.BURN, amount: effectDieResult >= 10 ? 2 : 1,
+                        spellCardId: wall.sourceSpellCardId, sourceAbilityId: event.payload.sourceAbilityId, effectDieResult,
+                    },
+                    sourceCommandType: event.sourceCommandType, timestamp: event.timestamp,
+                });
+            }
             damage += calculation.reduce((total, item) => item.type === 'DAMAGE_DEALT'
                 ? total + (item.payload.actualDamage ?? item.payload.amount) : total, 0);
         }
@@ -1602,18 +1658,6 @@ function createWallPassageDamageOpportunity(
                 sourceCommandType: event.sourceCommandType, timestamp: event.timestamp,
             });
         }
-    } else {
-        damageEvents = createDamageCalculation({
-            state: args.state,
-            source: { playerId: wall.ownerId, abilityId: event.payload.sourceAbilityId },
-            target: { playerId: targetId },
-            baseDamage: event.payload.amount,
-            autoCollectTokens: false,
-            autoCollectStatus: false,
-            autoCollectBonusDamage: false,
-            damageScope: 'direct',
-            timestamp: event.timestamp ?? 0,
-        }).toEvents() as MageWarsEvent[];
     }
 
     return {
@@ -1691,7 +1735,7 @@ function createDamageBarrierOpportunity(
                     - 1,
             )
             : attackerPlayer
-                ? Math.max(0, attackerPlayer.life - attackerPlayer.damage - 1)
+                ? Math.max(0, resolveMageWarsObjectEffectiveLife(args.state.core, attackerPlayer) - attackerPlayer.damage - 1)
                 : undefined;
     const baseDamage = nonLethalDamageCap === undefined
         ? event.payload.baseDamage
@@ -1699,7 +1743,7 @@ function createDamageBarrierOpportunity(
     const normalDamage = event.payload.diceCritical
         ? event.payload.diceResults.reduce((sum, value, index) => sum + (event.payload.diceCritical?.[index] ? 0 : value), 0)
         : undefined;
-    const damageEvents = createDamageCalculation({
+    const damageEvents = attackDamage(args.state.core, [], {
         state: args.state,
         source: { playerId: event.payload.targetPlayerId, abilityId: sourceAbilityId },
         target: { playerId: targetId },
@@ -1714,7 +1758,7 @@ function createDamageBarrierOpportunity(
                 ? createMageWarsObjectArmorDamageModifiers(attackerObject, { pierce: 0, normalDamage })
                 : createMageWarsMageEquipmentArmorDamageModifiers(args.state.core, { targetPlayerId: targetId }, { normalDamage }),
         timestamp: event.timestamp ?? 0,
-    }).toEvents() as MageWarsEvent[];
+    });
     const damageAmount = damageEvents.reduce((total, damageEvent) => (
         damageEvent.type === 'DAMAGE_DEALT'
             ? total + (damageEvent.payload.actualDamage ?? damageEvent.payload.amount)
@@ -1734,7 +1778,7 @@ function createDamageBarrierOpportunity(
                 timestamp: event.timestamp,
             });
         }
-    } else if (damageAmount > 0 && attackerPlayer && attackerPlayer.damage + damageAmount >= attackerPlayer.life) {
+    } else if (damageAmount > 0 && attackerPlayer && attackerPlayer.damage + damageAmount >= resolveMageWarsObjectEffectiveLife(args.state.core, attackerPlayer)) {
         defeatEvents.push({
             type: MAGE_WARS_EVENTS.MAGE_DEFEATED,
             payload: {
@@ -1796,15 +1840,7 @@ function createCounterstrikeOpportunity(
     event: MageWarsCounterstrikeAvailableEvent,
 ): Opportunity<MageWarsCounterstrikeChoiceValue> {
     const requestId = counterstrikeInteractionId(event);
-    const baseValue = {
-        attackerObjectId: event.payload.attackerObjectId,
-        defenderObjectId: event.payload.defenderObjectId,
-        incomingAttackProfileId: event.payload.incomingAttackProfileId,
-        counterstrikeAttackProfileId: event.payload.counterstrikeAttackProfileId,
-        ...(event.payload.counterstrikeSourceObjectId
-            ? { counterstrikeSourceObjectId: event.payload.counterstrikeSourceObjectId }
-            : {}),
-    };
+    const { ownerId: _owner, sourceAbilityId: _source, ...baseValue } = event.payload;
     const candidates: ChoiceRequestCandidate<MageWarsCounterstrikeChoiceValue>[] = [{
         id: 'counterstrike',
         label: 'interaction.counterstrike.options.counterstrike',
@@ -1863,8 +1899,8 @@ function createCounterstrikeOpportunity(
         metadata: {
             mageWarsTimingOpportunity: MAGE_WARS_TIMING_OPPORTUNITY_KINDS.COUNTERSTRIKE,
             sourceAbilityId: event.payload.sourceAbilityId,
-            attackerObjectId: event.payload.attackerObjectId,
-            defenderObjectId: event.payload.defenderObjectId,
+            attackerObjectId: event.payload.attackerObjectId ?? event.payload.attackerId,
+            defenderObjectId: event.payload.defenderObjectId ?? event.payload.defenderId,
         },
     };
 }
@@ -1873,58 +1909,46 @@ function createBattleFuryOpportunity(
     args: TimingOpportunityDiscoveryArgs<MageWarsCore, MageWarsCommand, MageWarsEvent>,
     event: MageWarsBattleFuryAvailableEvent,
 ): Opportunity<MageWarsBattleFuryChoiceValue> | null {
-    const attacker = args.state.core.objects[event.payload.attackerObjectId];
-    if (!attacker || attacker.temporaryTraits?.battleFuryExtraAttackAvailable !== true) return null;
+    const { attackerObjectId, ownerId } = event.payload;
+    const attacker = attackerObjectId ? args.state.core.objects[attackerObjectId] : args.state.core.players[ownerId];
+    const actorRef = attackerObjectId ? { attackerObjectId } : { attackerId: ownerId };
+    if (!attacker || ('defeated' in attacker && attacker.defeated) || attacker.temporaryTraits?.battleFuryExtraAttackAvailable !== true) return null;
 
-    const profiles = getMageWarsObjectAttackProfiles(attacker)
-        .filter((profile) => profile.actionKind === 'quick' && profile.rangeKind === 'melee');
+    const zone = 'kind' in attacker ? attacker.zoneId : attacker.mageZoneId;
+    const profiles = 'kind' in attacker
+        ? getMageWarsObjectAttackProfiles(attacker).map(profile => ({ profile, weaponId: undefined as string | undefined }))
+        : [{ profile: mageMeleeProfile(attacker), weaponId: undefined as string | undefined },
+            ...Object.values(args.state.core.objects)
+                .filter(o => o.kind === 'equipment' && o.anchoredToPlayerId === ownerId)
+                .flatMap(o => getMageWarsObjectAttackProfiles(o).map(profile => ({ profile, weaponId: o.id })))];
     const candidates: ChoiceRequestCandidate<MageWarsBattleFuryChoiceValue>[] = [{
         id: 'pass',
         label: 'interaction.battleFury.options.pass',
         labelKey: 'interaction.battleFury.options.pass',
-        value: { action: 'pass', attackerObjectId: attacker.id },
+        value: { action: 'pass', ...actorRef },
         displayMode: 'button',
     }];
 
-    for (const profile of profiles) {
-        for (const player of Object.values(args.state.core.players)) {
-            if (
-                player.id === attacker.ownerId
-                || player.damage >= player.life
-                || player.mageZoneId !== attacker.zoneId
-            ) continue;
+    const targets = [
+        ...Object.values(args.state.core.players).map(p => ({ id: p.id, kind: 'player', ref: { targetPlayerId: p.id } })),
+        ...combatObjects(args.state.core, zone).map(o => ({ id: o.id, kind: 'object', ref: { targetObjectId: o.id } })),
+    ];
+    for (const { profile, weaponId } of profiles) {
+        if (profile.actionKind !== 'quick' || profile.rangeKind !== 'melee') continue;
+        for (const target of targets) {
+            const payload = { attackProfileId: profile.id, ...target.ref };
+            const legal = canFollowUpAttack(args.state, attackerObjectId
+                ? { type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, playerId: ownerId, payload: { attackerObjectId, ...payload } }
+                : weaponId ? { type: MAGE_WARS_COMMANDS.DECLARE_EQUIPMENT_ATTACK, playerId: ownerId,
+                    payload: { equipmentObjectId: weaponId, ...payload } }
+                : { type: MAGE_WARS_COMMANDS.DECLARE_ATTACK, playerId: ownerId, payload: target.ref });
+            if (!legal) continue;
             candidates.push({
-                id: 'attack:' + profile.id + ':player:' + player.id,
+                id: 'attack:' + (weaponId ? weaponId + ':' : '') + profile.id + ':' + target.kind + ':' + target.id,
                 label: 'interaction.battleFury.options.attack',
                 labelKey: 'interaction.battleFury.options.attack',
-                value: {
-                    action: 'attack',
-                    attackerObjectId: attacker.id,
-                    attackProfileId: profile.id,
-                    targetPlayerId: player.id,
-                },
-                displayMode: 'button',
-            });
-        }
-        for (const target of Object.values(args.state.core.objects)) {
-            if (
-                target.ownerId === attacker.ownerId
-                || target.damage >= resolveMageWarsObjectEffectiveLife(args.state.core, target)
-                || target.zoneId !== attacker.zoneId
-                || isMageWarsBanishedArenaObject(target)
-                || !isMageWarsObjectAttackTargetAllowed(attacker, profile, target, args.state.core)
-                || !isMageWarsObjectAttackTargetInRange(args.state.core, attacker.zoneId, target.zoneId, profile)
-            ) continue;
-            candidates.push({
-                id: 'attack:' + profile.id + ':object:' + target.id,
-                label: 'interaction.battleFury.options.attack',
-                labelKey: 'interaction.battleFury.options.attack',
-                value: {
-                    action: 'attack',
-                    attackerObjectId: attacker.id,
-                    attackProfileId: profile.id,
-                    targetObjectId: target.id,
-                },
+                labelParams: { name: profile.attackName ?? profile.id, target: target.id },
+                value: { action: 'attack', ...actorRef, weaponId, ...payload },
                 displayMode: 'button',
             });
         }
@@ -1959,7 +1983,7 @@ function createBattleFuryOpportunity(
         metadata: {
             mageWarsTimingOpportunity: MAGE_WARS_TIMING_OPPORTUNITY_KINDS.BATTLE_FURY,
             sourceAbilityId: event.payload.sourceAbilityId,
-            attackerObjectId: attacker.id,
+            ...actorRef, attackerObjectId: attacker.id,
         },
     };
 }
@@ -1982,6 +2006,7 @@ function createDefenseOpportunity(
             ? { counterstrikeSourceObjectId: event.payload.counterstrikeSourceObjectId }
             : {}),
         ...(event.payload.spellCardId ? { spellCardId: event.payload.spellCardId } : {}),
+        ...(event.payload.chainPath ? { chainPath: event.payload.chainPath } : {}),
         ...(event.payload.spellPayload ? { spellPayload: event.payload.spellPayload } : {}),
     };
     const defenseOptions: ChoiceRequestCandidate<MageWarsDefenseChoiceValue>[] = event.payload.defenseProfileIds
@@ -2089,8 +2114,8 @@ function createUpkeepCostOpportunity(
         }] : []),
         {
             id: 'destroy',
-            label: 'interaction.upkeep.options.destroy',
-            labelKey: 'interaction.upkeep.options.destroy',
+            label: target.kind === 'enchantment' ? 'interaction.upkeep.options.destroyEnchantment' : 'interaction.upkeep.options.destroy',
+            labelKey: target.kind === 'enchantment' ? 'interaction.upkeep.options.destroyEnchantment' : 'interaction.upkeep.options.destroy',
             value: { action: 'destroy' as const, ...baseValue },
             displayMode: 'button' as const,
         },
@@ -2183,7 +2208,7 @@ function createFearHelmetOpportunity(
         displayMode: 'button',
     }];
 
-    if (event.payload.strikeIndex === 0 && (attacker?.kind === 'creature' || attackerMage)) {
+    if (event.payload.strikeIndex === 0) {
         candidates.push({
             id: 'guard',
             label: 'interaction.fearHelmet.options.guard',
@@ -2203,7 +2228,7 @@ function createFearHelmetOpportunity(
         if (
             player.id === attackerOwnerId
             || player.id === event.payload.targetPlayerId
-            || player.damage >= player.life
+            || player.damage >= resolveMageWarsObjectEffectiveLife(args.state.core, player)
             || (attacker
                 ? !isMageWarsObjectAttackTargetInRange(args.state.core, attacker.zoneId, player.mageZoneId, profile!)
                 : player.mageZoneId !== attackerMage!.mageZoneId)
@@ -2217,14 +2242,16 @@ function createFearHelmetOpportunity(
             displayMode: 'button',
         });
     }
-    for (const target of attacker ? Object.values(args.state.core.objects) : []) {
-        if (
-            target.ownerId === attackerOwnerId
-            || target.damage >= resolveMageWarsObjectEffectiveLife(args.state.core, target)
-            || isMageWarsBanishedArenaObject(target)
-            || !isMageWarsObjectAttackTargetAllowed(attacker!, profile!, target, args.state.core)
-            || !isMageWarsObjectAttackTargetInRange(args.state.core, attacker!.zoneId, target.zoneId, profile!)
-        ) continue;
+    for (const target of combatObjects(args.state.core, attacker?.zoneId ?? attackerMage!.mageZoneId)) {
+        if (target.id === event.payload.sweepFirstTargetId) continue;
+        const ref = { targetObjectId: target.id, attackProfileId: event.payload.attackProfileId };
+        const legal = canFollowUpAttack(args.state, attacker?.kind === 'creature'
+            ? { type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, playerId: attackerOwnerId,
+                payload: { attackerObjectId: attacker.id, ...ref } }
+            : attacker ? { type: MAGE_WARS_COMMANDS.DECLARE_EQUIPMENT_ATTACK, playerId: attackerOwnerId,
+                payload: { equipmentObjectId: attacker.id, ...ref } }
+            : { type: MAGE_WARS_COMMANDS.DECLARE_ATTACK, playerId: attackerOwnerId, payload: { targetObjectId: target.id } });
+        if (!legal) continue;
         candidates.push({
             id: `retarget:object:${target.id}`,
             label: 'interaction.fearHelmet.options.retarget',
@@ -2280,7 +2307,7 @@ function createUpkeepEquipmentDirectDamageOpportunity(
     event: MageWarsUpkeepEquipmentDirectDamageAvailableEvent,
 ): Opportunity<MageWarsUpkeepEquipmentDirectDamageChoiceValue> | null {
     const source = args.state.core.objects[event.payload.sourceObjectId];
-    const target = args.state.core.objects[event.payload.targetObjectId];
+    const target = args.state.core.players[event.payload.targetObjectId] || args.state.core.objects[event.payload.targetObjectId];
     const player = args.state.core.players[event.payload.playerId];
     if (
         !source
@@ -2289,9 +2316,10 @@ function createUpkeepEquipmentDirectDamageOpportunity(
         || source.ownerId !== event.payload.playerId
         || source.anchoredToPlayerId !== event.payload.playerId
         || !target
-        || !isMageWarsLivingArenaObject(target)
+        || ('kind' in target && target.kind !== 'creature')
         || !player
-        || resolveMageWarsDamageTypeImmunity([event.payload.damageType], target).immune
+        || resolveMageWarsDamageTypeImmunity([event.payload.damageType], args.state.core.objects[event.payload.targetObjectId]
+            ?? { attackOrTraitLine: resolveMageWarsMageEquipmentTraitText(args.state.core, event.payload.targetObjectId) }).immune
     ) return null;
 
     const requestId = upkeepEquipmentDirectDamageInteractionId(event);
@@ -2654,14 +2682,17 @@ function createUpkeepEnchantmentDirectDamageOpportunity(
         | MageWarsUpkeepAreaConjurationDirectDamageAvailableEvent,
 ): Opportunity<MageWarsTimingOpportunityChoiceValue> | null {
     const sourceObject = args.state.core.objects[event.payload.sourceObjectId];
-    const targetObject = args.state.core.objects[event.payload.targetObjectId];
-    if (!sourceObject || !targetObject || !isMageWarsLivingArenaObject(targetObject)) return null;
-    if (sourceObject.sourceSpellCardId !== event.payload.sourceSpellCardId) return null;
-    if (resolveMageWarsDamageTypeImmunity([event.payload.damageType], targetObject).immune) return null;
+    const target = event.payload.targetPlayerId !== undefined
+        ? { targetPlayerId: event.payload.targetPlayerId } : { targetObjectId: event.payload.targetObjectId };
+    if (!sourceObject || sourceObject.sourceSpellCardId !== event.payload.sourceSpellCardId) return null;
+    const object = target.targetObjectId ? args.state.core.objects[target.targetObjectId] : undefined;
+    if (!target.targetPlayerId && (!object || !isMageWarsLivingArenaObject(object) || isMageWarsBanishedArenaObject(object))) return null;
+    const traits = object ?? { attackOrTraitLine: resolveMageWarsMageEquipmentTraitText(args.state.core, target.targetPlayerId!) };
+    if (resolveMageWarsDamageTypeImmunity([event.payload.damageType], traits).immune) return null;
 
     const sourceAbilityId = `mw.spell.${event.payload.sourceSpellCardId}.upkeep`;
     const resolution = createDirectDamageResolutionEvents(args.state, {
-        targetObjectId: event.payload.targetObjectId,
+        ...target,
         sourcePlayerId: event.payload.sourcePlayerId,
         sourceAbilityId,
         amount: event.payload.amount,
@@ -2670,7 +2701,7 @@ function createUpkeepEnchantmentDirectDamageOpportunity(
     const opportunityId = [
         'mw-upkeep-enchantment-direct-damage',
         event.payload.sourceObjectId,
-        event.payload.targetObjectId,
+        target.targetPlayerId ?? target.targetObjectId,
         event.timestamp ?? 0,
     ].join('-');
 
@@ -2685,7 +2716,7 @@ function createUpkeepEnchantmentDirectDamageOpportunity(
             metadata: {
                 sourceObjectId: event.payload.sourceObjectId,
                 sourceSpellCardId: event.payload.sourceSpellCardId,
-                targetObjectId: event.payload.targetObjectId,
+                ...target,
             },
         },
         controllerId: sourceObject.ownerId,
@@ -2702,28 +2733,50 @@ function createUpkeepEnchantmentDirectDamageOpportunity(
             sourceAbilityId,
             sourceObjectId: event.payload.sourceObjectId,
             sourceSpellCardId: event.payload.sourceSpellCardId,
-            targetObjectId: event.payload.targetObjectId,
+            ...target,
             amount: event.payload.amount,
             damageType: event.payload.damageType,
         },
     };
 }
 
+// 同区强制陷阱由控制者决定先后，前一张处理完才重新计算下一张的费用和目标。
+function triggeredTraps(core: MageWarsCore, entry: ZoneEntry) {
+    const target = entrant(core,entry);
+    if (!target || entry.payload.fromZoneId===entry.payload.toZoneId) return [];
+    const owner = 'kind' in target ? target.ownerId : target.id;
+    return Object.values(core.objects).filter(o=>o.kind==='enchantment' && o.anchoredToZoneId===entry.payload.toZoneId
+        && (o.sourceSpellCardId===1823 || o.sourceSpellCardId===1907) && o.ownerId!==owner);
+}
+
+export function trapOrderEvents(core: MageWarsCore, event: MageWarsEvent): MageWarsEvent[] {
+    const entry = zoneEntry(event);
+    if (!entry) return [];
+    const traps = triggeredTraps(core,entry);
+    if (traps.length<2) return [];
+    const {objectId,playerId,fromZoneId,toZoneId,movementMode} = entry.payload;
+    return [{ type:MAGE_WARS_EVENTS.TRAP_ORDER, timestamp:event.timestamp, sourceCommandType:event.sourceCommandType,
+        payload:{entry:{objectId,playerId,fromZoneId,toZoneId,movementMode},
+            ownerId:traps[0].ownerId,sources:traps.map(o=>o.id)} }];
+}
+
 function createTeleportTrapOpportunities(
     args: TimingOpportunityDiscoveryArgs<MageWarsCore, MageWarsCommand, MageWarsEvent>,
-    event: MageWarsArenaObjectMovedEvent,
+    event: ZoneEntry,
+    selected?: string,
 ): Opportunity<MageWarsTimingOpportunityChoiceValue>[] {
     if (event.payload.fromZoneId === event.payload.toZoneId) return [];
 
-    const targetObject = args.state.core.objects[event.payload.objectId];
-    if (!targetObject || targetObject.kind !== 'creature') return [];
+    const targetObject = entrant(args.state.core, event);
+    if (!targetObject) return [];
 
     return Object.values(args.state.core.objects).flatMap<Opportunity<MageWarsTimingOpportunityChoiceValue>>((source) => {
         if (
-            source.kind !== 'enchantment'
+            (selected && source.id !== selected)
+            || source.kind !== 'enchantment'
             || source.sourceSpellCardId !== 1907
             || source.anchoredToZoneId !== event.payload.toZoneId
-            || source.ownerId === targetObject.ownerId
+            || source.ownerId === ('kind' in targetObject ? targetObject.ownerId : targetObject.id)
         ) return [];
 
         const cost = source.revealed === true ? 0 : resolveMageWarsEnchantmentRevealManaCost(args.state.core, source);
@@ -2766,7 +2819,7 @@ function createTeleportTrapOpportunities(
                 action: 'teleport' as const,
                 sourceObjectId: source.id,
                 sourceSpellCardId: 1907,
-                targetObjectId: targetObject.id,
+                ...('kind' in targetObject ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id }),
                 fromZoneId: event.payload.toZoneId,
                 toZoneId: candidate.zoneId,
                 distance: candidate.distance,
@@ -2791,7 +2844,7 @@ function createTeleportTrapOpportunities(
                 metadata: {
                     sourceObjectId: source.id,
                     sourceSpellCardId: 1907,
-                    targetObjectId: targetObject.id,
+                    ...('kind' in targetObject ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id }),
                     sourceZoneId: sourceZone.id,
                 },
             },
@@ -2817,7 +2870,7 @@ function createTeleportTrapOpportunities(
                 metadata: {
                     mageWarsTimingOpportunity: MAGE_WARS_TIMING_OPPORTUNITY_KINDS.TELEPORT_TRAP,
                     sourceObjectId: source.id,
-                    targetObjectId: targetObject.id,
+                    ...('kind' in targetObject ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id }),
                 },
             },
             metadata: {
@@ -2825,7 +2878,7 @@ function createTeleportTrapOpportunities(
                 sourceAbilityId,
                 sourceObjectId: source.id,
                 sourceSpellCardId: 1907,
-                targetObjectId: targetObject.id,
+                ...('kind' in targetObject ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id }),
                 fromZoneId: event.payload.toZoneId,
             },
         } satisfies Opportunity<MageWarsTimingOpportunityChoiceValue>];
@@ -2834,35 +2887,26 @@ function createTeleportTrapOpportunities(
 
 function createInfernoTrapOpportunities(
     args: TimingOpportunityDiscoveryArgs<MageWarsCore, MageWarsCommand, MageWarsEvent>,
-    event: MageWarsArenaObjectMovedEvent,
+    event: ZoneEntry,
+    selected?: string,
 ): Opportunity<MageWarsTimingOpportunityChoiceValue>[] {
     if (event.payload.fromZoneId === event.payload.toZoneId) return [];
 
-    const targetObject = args.state.core.objects[event.payload.objectId];
-    if (!targetObject || targetObject.kind !== 'creature') return [];
-    if (!args.random) throw new Error('Mage Wars inferno trap requires the pipeline random source to resolve the attack');
+    const targetObject = entrant(args.state.core, event);
+    if (!targetObject) return [];
 
-    return Object.values(args.state.core.objects).flatMap((source) => {
+
+    return Object.values(args.state.core.objects).flatMap<Opportunity<MageWarsTimingOpportunityChoiceValue>>((source) => {
         if (
-            source.kind !== 'enchantment'
+            (selected && source.id !== selected)
+            || source.kind !== 'enchantment'
             || source.sourceSpellCardId !== 1823
             || source.anchoredToZoneId !== event.payload.toZoneId
-            || source.ownerId === targetObject.ownerId
+            || source.ownerId === ('kind' in targetObject ? targetObject.ownerId : targetObject.id)
         ) return [];
 
         const cost = source.revealed === true ? 0 : resolveMageWarsEnchantmentRevealManaCost(args.state.core, source);
         const canPay = cost !== undefined && (args.state.core.players[source.ownerId]?.mana ?? 0) >= cost;
-        const spell = getMageWarsSpellCardFromConfig(source.sourceSpellCardId);
-        const reduction = source.revealed !== true && canPay && spell
-            ? resolveMageWarsEquipmentSpellCostReductionSource(args.state.core, source.ownerId, spell, 'reveal') : undefined;
-        const attackEvents = canPay ? resolveMageWarsTrapAttack({
-            state: args.state,
-            timestamp: event.timestamp ?? 0,
-            random: args.random!,
-            attackerId: source.ownerId,
-            targetObjectId: targetObject.id,
-            spellCardId: 1823,
-        }) : [];
         const sourceAbilityId = 'mw.spell.1823.inferno-trap';
         const destroyEvent: MageWarsEvent = {
             type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
@@ -2882,67 +2926,52 @@ function createInfernoTrapOpportunities(
             event.timestamp ?? 0,
         ].join('-');
 
-        return [{
-            id: opportunityId,
-            timing: args.timing,
-            sourceRef: {
-                kind: 'card' as const,
-                id: sourceAbilityId,
-                ownerId: source.ownerId,
-                controllerId: source.ownerId,
-                metadata: {
-                    sourceObjectId: source.id,
-                    sourceSpellCardId: 1823,
-                    targetObjectId: targetObject.id,
-                    fromZoneId: event.payload.fromZoneId,
-                    toZoneId: event.payload.toZoneId,
-                },
+        const target = 'kind' in targetObject ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id };
+        const metadata = { mageWarsTimingOpportunity: MAGE_WARS_TIMING_OPPORTUNITY_KINDS.INFERNO_TRAP,
+            sourceAbilityId, sourceObjectId: source.id, sourceSpellCardId: 1823, ...target,
+            fromZoneId: event.payload.fromZoneId, toZoneId: event.payload.toZoneId };
+        const base = { id: opportunityId, timing: args.timing, controllerId: source.ownerId,
+            sourceRef: { kind: 'card' as const, id: MAGE_WARS_INTERACTION_SOURCE_IDS.INFERNO_TRAP_CHOICE,
+                ownerId: source.ownerId, controllerId: source.ownerId, metadata },
+            class: 'mandatory' as const, condition: { satisfied: true }, metadata };
+        if (!canPay) return [{ ...base, resolution: { type: 'events', events: [destroyEvent] } }];
+        return [{ ...base,
+            targetRequest: { kind: 'choose-option', min: 1, max: 1, description: 'interaction.infernoTrap.title' },
+            resolution: { type: 'choice-request' },
+            choice: {
+                requestId: opportunityId, playerId: source.ownerId, kind: 'choose-option', metadata,
+                candidates: (['pay', 'decline-payment'] as const).map(action => {
+                    const label = action === 'pay' ? 'interaction.enchantmentResponse.options.payAndReveal'
+                        : 'interaction.enchantmentResponse.options.discardWithoutPaying';
+                    return { id: action, label, labelKey: label, labelParams: { amount: cost! }, displayMode: 'button' as const,
+                        value: { action, sourceObjectId: source.id, sourceSpellCardId: 1823 as const, ...target } };
+                }),
+                selection: { min: 1, max: 1 }, skipPolicy: 'forbidden',
+                resolution: { type: 'interaction-response', interactionId: opportunityId },
+                ai: { status: 'shared-policy', policyId: 'mage-wars-button-options' },
             },
-            controllerId: source.ownerId,
-            class: 'mandatory' as const,
-            condition: { satisfied: true },
-            resolution: {
-                type: 'events' as const,
-                events: [
-                    ...(source.revealed !== true && canPay ? [
-                        { type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: source.ownerId, amount: cost!, sourceAbilityId: 'mw.spell.1823.reveal', spellCardId: 1823 }, sourceCommandType: event.sourceCommandType, timestamp: event.timestamp } satisfies MageWarsEvent,
-                        ...(reduction ? [{ type: MAGE_WARS_EVENTS.SPELL_COST_REDUCTION_USED, payload: { sourceObjectId: reduction.objectId, sourceAbilityId: reduction.abilityId, roundNumber: args.state.core.turnNumber }, sourceCommandType: event.sourceCommandType, timestamp: event.timestamp } satisfies MageWarsEvent] : []),
-                        { type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED, payload: { objectId: source.id, sourceSpellCardId: 1823 }, sourceCommandType: event.sourceCommandType, timestamp: event.timestamp } satisfies MageWarsEvent,
-                    ] : []),
-                    ...attackEvents, destroyEvent,
-                ],
-            },
-            metadata: {
-                mageWarsTimingOpportunity: MAGE_WARS_TIMING_OPPORTUNITY_KINDS.INFERNO_TRAP,
-                sourceAbilityId,
-                sourceObjectId: source.id,
-                sourceSpellCardId: 1823,
-                targetObjectId: targetObject.id,
-                fromZoneId: event.payload.fromZoneId,
-                toZoneId: event.payload.toZoneId,
-            },
-        } satisfies Opportunity<MageWarsTimingOpportunityChoiceValue>];
+        }];
     });
 }
 
 function createArenaObjectMovementEnchantmentDirectDamageOpportunities(
     args: TimingOpportunityDiscoveryArgs<MageWarsCore, MageWarsCommand, MageWarsEvent>,
-    event: MageWarsArenaObjectMovedEvent,
+    event: ZoneEntry,
 ): Opportunity<MageWarsTimingOpportunityChoiceValue>[] {
-    if (event.payload.movementMode === 'teleport') return [];
+    if (event.payload.movementMode !== 'normal') return [];
 
-    const targetObject = args.state.core.objects[event.payload.objectId];
-    if (!targetObject || !isMageWarsLivingArenaObject(targetObject)) return [];
+    const targetObject = entrant(args.state.core, event);
+    if (!targetObject || ('kind' in targetObject && !isMageWarsLivingArenaObject(targetObject))) return [];
 
     return resolveMageWarsAttachedVisibleEnchantmentMovementDirectDamage(args.state.core, targetObject)
         .flatMap((source) => {
             const sourceObject = args.state.core.objects[source.sourceObjectId];
             if (!sourceObject || sourceObject.sourceSpellCardId !== source.sourceSpellCardId) return [];
-            if (resolveMageWarsDamageTypeImmunity([source.effect.damageType], targetObject).immune) return [];
+            if ('kind' in targetObject && resolveMageWarsDamageTypeImmunity([source.effect.damageType], targetObject).immune) return [];
 
             const sourceAbilityId = `mw.spell.${source.sourceSpellCardId}.movement`;
             const resolution = createDirectDamageResolutionEvents(args.state, {
-                targetObjectId: targetObject.id,
+                ...('kind' in targetObject ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id }),
                 sourcePlayerId: source.ownerId,
                 sourceAbilityId,
                 amount: source.effect.amount,
@@ -2965,7 +2994,7 @@ function createArenaObjectMovementEnchantmentDirectDamageOpportunities(
                     metadata: {
                         sourceObjectId: source.sourceObjectId,
                         sourceSpellCardId: source.sourceSpellCardId,
-                        targetObjectId: targetObject.id,
+                        ...('kind' in targetObject ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id }),
                         movementMode: event.payload.movementMode,
                     },
                 },
@@ -2981,7 +3010,7 @@ function createArenaObjectMovementEnchantmentDirectDamageOpportunities(
                     sourceAbilityId,
                     sourceObjectId: source.sourceObjectId,
                     sourceSpellCardId: source.sourceSpellCardId,
-                    targetObjectId: targetObject.id,
+                    ...('kind' in targetObject ? { targetObjectId: targetObject.id } : { targetPlayerId: targetObject.id }),
                     amount: source.effect.amount,
                     damageType: source.effect.damageType,
                     movementMode: event.payload.movementMode,
@@ -3086,20 +3115,15 @@ function createMagebaneCurseDamageOpportunities(
     args: TimingOpportunityDiscoveryArgs<MageWarsCore, MageWarsCommand, MageWarsEvent>,
     event: MageWarsSpellCastResolvedEvent,
 ): Opportunity<MageWarsTimingOpportunityChoiceValue>[] {
-    if (event.payload.caster.kind !== 'arena-object') return [];
-
-    const caster = args.state.core.objects[event.payload.caster.objectId];
-    if (
-        !caster
-        || caster.kind !== 'creature'
-        || caster.ownerId !== event.payload.caster.ownerId
-        || !caster.spellcastingSource
-    ) {
-        return [];
-    }
+    const ref = event.payload.caster;
+    const caster = ref.kind === 'mage' ? args.state.core.players[ref.playerId] : args.state.core.objects[ref.objectId];
+    if (!caster) return [];
+    if (ref.kind === 'arena-object' && (!('kind' in caster) || caster.kind !== 'creature'
+        || caster.ownerId !== ref.ownerId || !caster.spellcastingSource)) return [];
+    const target = ref.kind === 'mage' ? { targetPlayerId: caster.id } : { targetObjectId: caster.id };
 
     return Object.values(args.state.core.objects).flatMap((object) => {
-        const source = resolveMageWarsMagebaneCurseDamageSource(object, caster.id);
+        const source = resolveMageWarsMagebaneCurseDamageSource(object, caster);
         if (!source) return [];
         const opportunityId = [
             'mw-magebane-curse-damage',
@@ -3120,7 +3144,7 @@ function createMagebaneCurseDamageOpportunities(
                 metadata: {
                     sourceObjectId: source.sourceObjectId,
                     sourceSpellCardId: source.sourceSpellCardId,
-                    targetObjectId: caster.id,
+                    ...target,
                 },
             },
             controllerId: source.ownerId,
@@ -3145,7 +3169,7 @@ function createMagebaneCurseDamageOpportunities(
                 sourceAbilityId: source.sourceAbilityId,
                 sourceObjectId: source.sourceObjectId,
                 sourceSpellCardId: source.sourceSpellCardId,
-                targetObjectId: caster.id,
+                ...target,
                 amount: source.amount,
             },
         } satisfies Opportunity<MageWarsTimingOpportunityChoiceValue>];
@@ -3253,6 +3277,27 @@ function createEnchantmentResponseCandidates(
             value: { action: 'decline-payment', responseId: context.responseId, responseObjectId: context.responseObjectId, responseCardId: context.responseCardId },
             displayMode: 'button',
         };
+        if (redirectsEquipment(context.spellCardId) || redirectDestination(context.spellCardId)) {
+            const available = core.players[context.responseOwnerId].mana;
+            if (!costs || available < costs.revealCost) return [decline];
+            const option = (id: string, label: string, equipmentId?: string, destination?: MageWarsCore['arena'][number]['id']): ChoiceRequestCandidate<MageWarsEnchantmentResponseChoiceValue> => ({
+                id, label, displayMode: 'button', value: {
+                    action: 'redirect', responseId: context.responseId, responseCardId: context.responseCardId,
+                    responseObjectId: context.responseObjectId, equipmentId, destination, cancel: !equipmentId && !destination,
+                },
+            });
+            const choices = redirectDestination(context.spellCardId) ? core.arena.flatMap(zone => {
+                const price = resolveMageWarsRedirectCosts(core, context, undefined, zone.id);
+                if (!price || price.revealCost + price.manaDifference > available) return [];
+                return [option(`redirect:${zone.id}`, `逆转至 ${zone.id.toUpperCase()}（${price.revealCost + price.manaDifference} 法力）`, undefined, zone.id)];
+            }) : Object.values(core.objects).flatMap(item => {
+                if (item.kind !== 'equipment') return [];
+                const price = resolveMageWarsRedirectCosts(core, context, item.id);
+                if (!price || price.revealCost + price.manaDifference > available) return [];
+                return [option(`redirect:${item.id}`, `逆转至${item.name}（${price.revealCost + price.manaDifference} 法力）`, item.id)];
+            });
+            return [...choices, option('redirect:cancel', `支付 ${costs.revealCost} 法力取消法术`), decline];
+        }
         return canPay ? [createLiveRedirectOption(context), decline] : [decline];
     }
     const responseObject = core.objects[context.responseObjectId];
@@ -3533,15 +3578,38 @@ export function discoverMageWarsTimingOpportunities(
     if (isSpellCastResolvedEvent(event)) {
         return { opportunities: createMagebaneCurseDamageOpportunities(args, event) };
     }
-    if (isArenaObjectMovedEvent(event)) {
+    if (event.type === MAGE_WARS_EVENTS.TRAP_SELECTED) {
+        if (args.timing.position==='replace' || args.timing.position==='prevent') return { opportunities:[] };
+        const {entry,selected} = event.payload;
+        const source=args.state.core.objects[selected];
+        if (!source) return { opportunities:[] };
+        const trigger = { timestamp:event.timestamp, sourceCommandType:event.sourceCommandType, payload:entry };
+        const target = entrant(args.state.core,trigger);
+        if (!target || ('kind' in target ? target.zoneId : target.mageZoneId)!==entry.toZoneId
+            || ('mageZoneId' in target && target.defeated)) {
+            return { opportunities:[{
+                id:'mw-trap-expired-'+selected, timing:args.timing,
+                sourceRef:{kind:'card',id:selected,ownerId:source.ownerId,controllerId:source.ownerId},
+                controllerId:source.ownerId,class:'mandatory',condition:{satisfied:true},
+                resolution:{type:'events',events:[{type:MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
+                    payload:{objectId:selected,ownerId:source.ownerId,sourceAbilityId:'mw.trap.expired',spellCardId:source.sourceSpellCardId},
+                    timestamp:event.timestamp,sourceCommandType:event.sourceCommandType}]}
+            }] };
+        }
+        return {opportunities:[...createTeleportTrapOpportunities(args,trigger,selected),
+            ...createInfernoTrapOpportunities(args,trigger,selected)]};
+    }
+    const entry = zoneEntry(event);
+    if (entry) {
         if (args.timing.position === 'replace' || args.timing.position === 'prevent') {
             return { opportunities: [] };
         }
         return {
             opportunities: [
-                ...createArenaObjectMovementEnchantmentDirectDamageOpportunities(args, event),
-                ...createTeleportTrapOpportunities(args, event),
-                ...createInfernoTrapOpportunities(args, event),
+                ...createArenaObjectMovementEnchantmentDirectDamageOpportunities(args, entry),
+                ...(triggeredTraps(args.state.core,entry).length>1 ? [] : [
+                    ...createTeleportTrapOpportunities(args, entry), ...createInfernoTrapOpportunities(args, entry),
+                ]),
             ],
         };
     }
@@ -3686,6 +3754,9 @@ TimingOpportunitySystemConfig<MageWarsTimingOpportunityChoiceValue, MageWarsCore
                     targetType: 'button',
                     autoResolveIfSingle: false,
                 };
+            }
+            if (kind === MAGE_WARS_TIMING_OPPORTUNITY_KINDS.INFERNO_TRAP) {
+                return { title: 'interaction.infernoTrap.title', titleKey: 'interaction.infernoTrap.title', targetType: 'button', autoResolveIfSingle: false };
             }
             if (kind === MAGE_WARS_TIMING_OPPORTUNITY_KINDS.TELEPORT_TRAP) {
                 return {

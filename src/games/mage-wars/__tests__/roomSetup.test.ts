@@ -12,6 +12,7 @@ import { MAGE_IDS } from '../domain/ids';
 import { engineConfig } from '../game';
 import {
     buildMageWarsMageSetupData,
+    mageWarsSetupProblem,
     buildMageWarsSetupOptions,
     getMageWarsSelectableMageIds,
     MAGE_WARS_SEAT_0_MAGE_SETUP_FIELD,
@@ -30,6 +31,32 @@ const fixedRandom: RandomFn = {
 };
 
 describe('mage-wars room setup', () => {
+    it.each(Object.values(MAGE_IDS))('标准书 %s 可原样开局',mage=>{
+        const setup=buildMageWarsMageSetupData([mage,mage]);
+        expect(mageWarsSetupProblem(setup)).toBeUndefined();
+        expect(MageWarsDomain.setup(['0','1'],fixedRandom,setup).players['1'].spellbookCount).toBe(getPresetSpellbookCountFromConfig(mage));
+    });
+    it.each([
+        ['invalidCopies', [{spellCardId:1813,count:4},{spellCardId:1911,count:3}]],
+        ['invalidCopies', [{spellCardId:-36,count:1}]],
+        ['invalidCopies', [{spellCardId:1703,count:0}]],
+        ['restrictedSpell', [{spellCardId:1801,count:1}]],
+        ['overBudget', [1703,2817,2802,2816,2806,3410,1701,2800,2803,2808].map(spellCardId=>({spellCardId,count:4}))],
+    ] as const)('嵌套设置和领域开局都拒绝非法书 %s', (reason,book)=>{
+        const setup={setupSelections:{mageWarsSeat1MageId:MAGE_IDS.BEASTMASTER_APPRENTICE,
+            mageWarsSeat1SpellbookEntries:JSON.stringify(book)}};
+        expect(mageWarsSetupProblem(setup)).toMatchObject({seat:2,reason});
+        expect(()=>MageWarsDomain.setup(['0','1'],fixedRandom,setup)).toThrow(reason);
+    });
+    it('同印刷编号的神力加护合计最多六张，不能用不同卡号绕过', () => {
+        const entries = [
+            { spellCardId: 1911, count: 4 }, { spellCardId: 1813, count: 4 },
+            { spellCardId: 1911, count: 1 }, { spellCardId: 1917, count: 2 },
+        ];
+        expect(normalizeMageWarsSpellbookEntries(entries)).toEqual([
+            { spellCardId: 1813, count: 2 }, { spellCardId: 1911, count: 4 }, { spellCardId: 1917, count: 2 },
+        ]);
+    });
     it('exposes the four standard starting mages as setup options', () => {
         const setupOptions = buildMageWarsSetupOptions();
         const expectedMageIds = getPresetMageOrderFromConfig();

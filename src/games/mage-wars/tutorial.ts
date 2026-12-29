@@ -582,9 +582,19 @@ export const MageWarsTutorial: TutorialManifest = {
     allowManualSkip: true, closeOnGameOver: true,
     stayOnMatchAfterCompletion: true, continueWithLocalAiAfterCompletion: true,
     randomPolicy: { mode: 'fixed', values: [3] },
-    steps: dialogue,
+    // 既有固定对局按原计划保留法力，复用正式选择，不改变兽王的召唤规则。
+    steps: dialogue.flatMap(step => ['opening-summon-wolf','summon-second-wolf','deploy-fox','summon-falcon'].includes(step.id)
+        ? [step, { ...opponent(step.id + '-reserve-mana', [], INTERACTION_EVENTS.RESOLVED, undefined, {sourceId:'mw.mage-gift'}),
+            content:text('observe-summon'), allowedCommands:[INTERACTION_COMMANDS.RESPOND] }]
+        : [step]),
     resolveStep: (given, step) => {
         const state = given as MatchState<MageWarsCore>;
+        if (step.id.endsWith('-reserve-mana')) {
+            const interaction = state.sys.interaction.current;
+            return interaction?.id.startsWith('mw-gift-pet-') ? { ...step, aiActions:[
+                action(INTERACTION_COMMANDS.RESPOND, '0', {interactionId:interaction.id,optionId:'skip'}),
+            ] } : step;
+        }
         if (step.id === 'reveal-essence-drain') {
             const enchantment = Object.values(state.core.objects).find((object) => object.sourceSpellCardId === 1815 && object.ownerId === '1' && object.revealed === false);
             return enchantment ? { ...step, aiActions: [action(commands.REVEAL_ENCHANTMENT, '1', { objectId: enchantment.id })] } : step;
@@ -624,6 +634,7 @@ export const MageWarsTutorial: TutorialManifest = {
                 && state.sys.phase === 'upkeep' && transition.goal.phase === 'planning';
             return !waitingForUpkeep && !isMageWarsCourseGoal(state, transition.goal);
         }
+        if (step.id.endsWith('-reserve-mana')) return !!state.sys.interaction.current?.id.startsWith('mw-gift-pet-');
         if (step.id === 'restore-cleric') return Boolean(state.core.objects[cleric]?.statusTokens.daze);
         if (step.id === 'second-upkeep') return state.sys.phase === 'upkeep';
         return true;

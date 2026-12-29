@@ -1,3 +1,4 @@
+import { declineGift } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import type { Command, MatchState } from '../../../engine/types';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
@@ -198,7 +199,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
     it('implements 1819 Force Orb as a structured status-proof defense enchantment', () => {
         const target = makeArenaObject('force-orb-target-0', '0', PLAYER_ZERO_START_ZONE);
         const attacker = makeArenaObject('force-orb-attacker-1', '1', PLAYER_ZERO_START_ZONE, {
-            attackOrTraitLine: '利爪：快速近战 2 骰',
+            attackOrTraitLine: '弓箭：完整行动远程 `0-2` 2 骰',
         });
         const state: MatchState<MageWarsCore> = {
             core: [target, attacker].reduce(
@@ -423,16 +424,8 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
 
         expect(getMageWarsSpellCardFromConfig(3424)?.requiresCodeSupport).toBe(false);
         expect(cast.success).toBe(true);
-        expect(cast.events).toContainEqual(expect.objectContaining({
-            type: MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED,
-            payload: expect.objectContaining({
-                targetObjectId: target.id,
-                statusTokenId: STATUS_TOKEN_IDS.STUN,
-                amount: 1,
-                spellCardId: 3424,
-            }),
-        }));
-        expect(cast.state.core.objects[target.id].statusTokens[STATUS_TOKEN_IDS.STUN]).toBe(1);
+        expect(cast.state.core.objects[target.id].temporaryTraits?.knockedDown).toBe(true);
+        expect(cast.state.core.objects[target.id].statusTokens[STATUS_TOKEN_IDS.STUN]).toBeUndefined();
 
         const stableTarget = makeArenaObject('knockdown-stable-target-1', '1', PLAYER_ZERO_START_ZONE, {
             typeLine: '生物 / 稳固',
@@ -730,7 +723,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         expect(attack.state.core.players['1'].damage).toBe(4);
     });
 
-    it('implements 3712 Guardian Crown through the shared passive armor equipment chain', () => {
+    it('3712 Guardian Crown grants no passive armor to its wearer', () => {
         const spellCardId = 3712;
         const planningState = setupState('planning');
         const planned = runCommand({
@@ -758,9 +751,8 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             kind: 'equipment',
             name: '天护皇冠',
             anchoredToPlayerId: '0',
-            attackOrTraitLine: '护甲+1',
         });
-        expect(resolveMageWarsMageEquipmentArmor(cast.state.core, '0')).toBe(1);
+        expect(resolveMageWarsMageEquipmentArmor(cast.state.core, '0')).toBe(0);
     });
 
     it.each([
@@ -909,7 +901,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
                 activeCreatureAction: undefined,
                 objects: {
                     ...summoned.state.core.objects,
-                    [vampireId]: { ...vampire, actionReady: true },
+                    [vampireId]: { ...vampire, actionReady: true, damage: 4 },
                 },
             },
             sys: { ...summoned.state.sys, phase: 'creatureAction' },
@@ -940,11 +932,12 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
                 type: MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_VAMPIRIC_HEALING_AVAILABLE,
                 payload: expect.objectContaining({
                     spellCardId,
-                    healing: 5,
+                    healing: 3,
                 }),
             }),
         ]));
-        expect(attacked.state.core.players['0'].damage).toBe(0);
+        expect(attacked.state.core.players['0'].damage).toBe(4);
+        expect(attacked.state.core.objects[vampireId].damage).toBe(1);
     });
 
     it('implements 3413 Banish with upkeep ordering, attached-object transport, and action-readiness preservation', () => {
@@ -1008,11 +1001,11 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
                 core: { ...current.core, phaseReadyPlayerIds: ['1'], phaseActorId: '0' },
                 sys: { ...current.sys, phase: 'channel' },
             };
-            const upkeep = runCommand(current, {
+            const upkeep = declineGift(runCommand(current, {
                 type: FLOW_COMMANDS.ADVANCE_PHASE,
                 playerId: '0',
                 payload: {},
-            });
+            }));
             expect(upkeep.success).toBe(true);
             expect(upkeep.events).toEqual(expect.arrayContaining([
                 expect.objectContaining({
@@ -1099,7 +1092,9 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
                 payload: expect.objectContaining({ attackerObjectId: attacker.id }),
             }),
         ]));
-        expect(extra.state.core.objects[attacker.id].temporaryTraits?.battleFuryRoundNumber).toBeUndefined();
+        expect(extra.state.core.objects[attacker.id].temporaryTraits).toMatchObject({
+            battleFuryRoundNumber: base.core.turnNumber, battleFuryConsumed: true, battleFuryExtraAttackAvailable: false,
+        });
     });
 
     it('implements 2903 Mountain Gorilla through the generic creature summon and configured combat profile', () => {
@@ -1136,7 +1131,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         });
     });
 
-    it('implements 2206 and 2207 as same-zone animal area grants', () => {
+    it('applies 2206 and 2207 to animals attacking in the totem zone', () => {
         const animal = makeArenaObject('area-grant-animal-0', '0', PLAYER_ZERO_START_ZONE, {
             typeLine: '生物 / 动物',
             attackOrTraitLine: '利爪：快速近战 2 骰',
@@ -1300,16 +1295,16 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             rulesText: '当法力虹吸进场时，选择距离本法术最多2格区域之内并在视线中的一名法师。只要法力虹吸在场，该法师获得聚魔-2，并且与被选择法师所在竞技场的位置无关。',
         });
 
-        const channel = runCommand({
+        const channel = declineGift(runCommand({
             core: { ...cast.state.core, phaseReadyPlayerIds: [] },
             sys: { ...cast.state.sys, phase: 'reset' },
         }, {
             type: FLOW_COMMANDS.ADVANCE_PHASE,
             playerId: '0',
             payload: {},
-        });
+        }));
 
-        expect(channel.state.core.players['0'].mana).toBe(18);
+        expect(channel.state.core.players['0'].mana).toBe(17);
         expect(channel.state.core.players['1'].mana).toBe(18);
 
         const movedTarget = runCommand({
@@ -1495,7 +1490,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             rulesText: '每个维持阶段，所有位于毒气云雾所在区域的活体生物受到2点直接毒素伤害。如果一个活体生物进入本区域，或在本区域开始它的行动阶段，则它回合不可以执行多于一次的移动行动。',
         });
 
-        const upkeep = runCommand({
+        const upkeep = declineGift(runCommand({
             core: {
                 ...cast.state.core,
                 phaseReadyPlayerIds: ['1'],
@@ -1506,7 +1501,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             type: FLOW_COMMANDS.ADVANCE_PHASE,
             playerId: '0',
             payload: {},
-        });
+        }));
         const upkeepDamageEvent = upkeep.events.find((event) => event.type === 'DAMAGE_DEALT');
 
         expect(upkeep.success).toBe(true);
@@ -1634,7 +1629,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         expect(hand).toMatchObject({
             kind: 'conjuration',
             anchoredToZoneId: PLAYER_ZERO_START_ZONE,
-            rulesText: '每回合一次，在任意友方生物的行动阶段之前或之后，你可以以一个活体生物为目标，使其获得护甲+1特性直到本回合结束，或者你可以为其治疗1点伤害。使用一枚就绪标记来记录本能力。',
+            rulesText: '每回合一次，在任意友方生物的行动阶段之前或之后，你可以以一个活体生物为目标，使其获得护甲+1或近战+1特性直到本回合结束，或者你可以为其治疗1点伤害。使用一枚就绪标记来记录本能力。',
         });
 
         const armorCommand = {
@@ -1754,7 +1749,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         expect(healed.state.core.objects[healingTarget.id].damage).toBe(1);
     });
 
-    it('rejects Binsara Hand outside the creature action window, at distance, or on nonliving targets', () => {
+    it('allows distant Binsara Hand targets but rejects the wrong phase and nonliving targets', () => {
         const base = setupState('creatureAction');
         const hand = makeArenaObject('binsara-hand-source-0', '0', PLAYER_ZERO_START_ZONE, {
             kind: 'conjuration',
@@ -1785,7 +1780,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             },
         };
 
-        expect(validateCommand({ core: state, sys: base.sys }, command)).toBe('targetOutOfRange');
+        expect(validateCommand({ core: state, sys: base.sys }, command)).toBeUndefined();
         expect(validateCommand({ core: state, sys: { ...base.sys, phase: 'planning' } }, command)).toBe('wrongPhase');
         expect(validateCommand({ core: state, sys: base.sys }, {
             ...command,

@@ -1551,7 +1551,11 @@ export const expectVisiblePhysicalDiceBox = async (rollPanel: Locator) => {
     .toBe(true);
 };
 
-export const waitForPhysicalDiceSettled = async (rollPanel: Locator) => {
+export const waitForPhysicalDiceSettled = async (
+  rollPanel: Locator,
+  options: { readinessTimeout?: number } = {},
+) => {
+  const readinessTimeout = options.readinessTimeout ?? 15000;
   // A discovery result and the board review can briefly render the same roll
   // with one hidden copy. Always bind the wait to the visible physical dice
   // source so the E2E follows the player's actual roll panel.
@@ -1571,18 +1575,18 @@ export const waitForPhysicalDiceSettled = async (rollPanel: Locator) => {
       .count();
     await expect
       .poll(async () => physicsSource.getAttribute("data-dice-container-size-ready"), {
-        timeout: 15000,
+        timeout: readinessTimeout,
       })
       .toBe("true");
     await expect
       .poll(async () => physicsSource.getAttribute("data-dice-skins-ready"), {
-        timeout: 15000,
+        timeout: readinessTimeout,
       })
       .toBe("true");
     await expect
       .poll(
         async () => Number(await diceGroup.getAttribute("data-dice-physics-state-count")),
-        { timeout: 15000 },
+        { timeout: readinessTimeout },
       )
       .toBeGreaterThanOrEqual(expectedDiceCount);
     await expect

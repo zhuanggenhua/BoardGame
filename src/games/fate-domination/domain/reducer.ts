@@ -7,7 +7,8 @@ import { prepareFatePostBattleEvents } from './postBattleChoice';
 import { resolveFateAbilitySource, fateAbilityUsageKey } from './abilitySource';
 import { applyFateHeraclesTrial } from './heraclesTrials';
 import { reduceFateRound } from './roundLifecycle';
-import { applyFateBattleScoreAdjustment, buildFatePublicLocationSnapshot, fateBattleOpponents, fateExcaliburWasInvoked, fateLocationResults } from './battleAwards';
+import { applyFateBattleScoreAdjustment, buildFatePublicLocationSnapshot, fateExcaliburWasInvoked, fateLocationResults } from './battleAwards';
+import { fateFirstStrikeTargets } from './firstStrike';
 import {nextFateDeploymentSlot,fateDeploymentManaGain,fateOccupiedDeploymentSlots,fateDeploymentTerrain} from './deployment';
 import {fateNormalAttackRange,hasFateSpecialAttack,isFateUnlimitedBladeWorksActive,resolveFateAttack,resolveFateAttackConfirmation,selectedFateAttackCost,fateSasakiTsubameAvailable} from './attackSelection';
 import { fatePreBattleDefeatEvents } from './preBattleEffects';
@@ -22,7 +23,7 @@ import { reduceFateTokiomiItem, reduceFateGrimoireStep } from './tokiomiItems';
 import { resolveFateMovement } from './movement';
 import { executeFateAbility, resolveFatePlayerAbility } from './abilityRegistry';
 import { fateCopyCandidates, hasLancelotPassiveNoExternalReveal } from './copyEffects';
-import { fateRidingFrameId, fateRidingGeneration, isFateBasicAttackDefinition } from './ridingChoice';
+import { fateRidingFrameId, fateRidingGeneration } from './ridingChoice';
 import { fateArmyFrameId } from './armyChoice';
 import { fateChariotFrameId } from './chariotChoice';
 import { prepareFateChariotDraw } from './chariotEvents';
@@ -69,6 +70,16 @@ const removePlayerFromBattlefield = (
     ]),
 ) as FateDominationCore['battlefield'];
 
+
+/** 战力结算后仍有刺杀等效果，不能直接把初次排名当作战果。 */
+export function projectFateLocation(core: FateDominationCore, locationId: LocationId,
+    meta: { timestamp: number; sourceCommandType?: string }, powerFor?: (id: string) => number) {
+    const initial = fateLocationResults(core, locationId, powerFor);
+    const defeatEvents = fatePostPowerDefeatEvents(core, locationId, initial, meta);
+    const postPowerCore = defeatEvents.reduce(reduce, core);
+    const results = defeatEvents.length ? fateLocationResults(postPowerCore, locationId, powerFor) : initial;
+    return { results, defeatEvents, postPowerCore };
+}
 
 export function execute(state: MatchState<FateDominationCore>, command: FateDominationCommand, random: RandomFn): FateDominationEvent[] {
     const core = state.core;
@@ -182,14 +193,8 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
             if (definition.effects.some(effect => effect.type === 'sasaki-first-strike')) {
                 const powerCardId = command.payload.powerCardId;
                 if (!powerCardId) throw new Error('Validated Sasaki first strike has no power basic attack');
-                const targetPlayerId = command.payload.targetCardId === undefined ? undefined : fateBattleOpponents(core, command.playerId)
-                    .find(id => {
-                        const target = core.players[id];
-                        const targetAttack = resolveFateAttack(target, command.payload.targetCardId!);
-                        return target.activeAttackIds.includes(command.payload.targetCardId!)
-                            && !target.faceDownAttackIds.includes(command.payload.targetCardId!)
-                            && targetAttack?.kind === 'hand' && isFateBasicAttackDefinition(targetAttack.definition);
-                    });
+                const targetPlayerId = command.payload.targetCardId === undefined ? undefined
+                    : fateFirstStrikeTargets(core, command.playerId).find(card => card.id === command.payload.targetCardId)?.ownerId;
                 return [
                     { type: 'FATE_ABILITY_USED', payload: { playerId: command.playerId, skillId: skill.id,
                         usageKey: fateAbilityUsageKey(skill.id, 'battle'), manaSpent: 0 }, ...meta },
@@ -309,10 +314,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
         case 'INSPECT_CARD': return [{ type: 'CARD_INSPECTED', payload: { playerId: command.playerId, cardId: command.payload.cardId }, ...meta }];
         case 'RESOLVE_LOCATION': {
             const locationId = command.payload.locationId;
-            const initialResults = fateLocationResults(core, locationId);
-            const defeatEvents = fatePostPowerDefeatEvents(core, locationId, initialResults, meta);
-            const postPowerCore = defeatEvents.reduce(reduce, core);
-            const results = defeatEvents.length ? fateLocationResults(postPowerCore, locationId) : initialResults;
+            const { results, defeatEvents, postPowerCore } = projectFateLocation(core, locationId, meta);
             const noblePlayerIds = results.filter(result => {
                 const player = postPowerCore.players[result.playerId];
                 return player.isRevealed && fateExcaliburWasInvoked(player);

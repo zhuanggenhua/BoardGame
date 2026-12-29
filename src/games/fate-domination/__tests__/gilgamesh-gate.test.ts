@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
 import { createReplayAdapter } from '../../../engine/adapter';
-import { FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../data';
+import { FATE_SERVANT_BY_ID, FATE_SITUATIONS, FATE_EVENTS } from '../data';
 import { FateDominationDomain, type FateDominationCommand } from '../domain';
 import { resolveFateAttack } from '../domain/attackSelection';
-import { buildFateAiLegalActions } from '../ai';
+import { buildFateAiLegalActions, chooseFateAiAction } from '../ai';
+import { applyPlayerViewToState, buildAiDecisionContext, resolveAiActionDecision } from '../../../engine/ai';
+import { engineConfig } from '../game';
 
 const adapter = createReplayAdapter(FateDominationDomain, 'babylon');
 function fixture() {
@@ -46,7 +48,35 @@ it('不能虚报属性、重复计费或在别的牌上附加属性', () => {
 
 it('AI 可以从零到三种新增属性中合法选择', () => {
     const actions = buildFateAiLegalActions({state:fixture(), playerId:'0'});
+    expect(new Set(actions.map(a => a.actionId)).size).toBe(actions.length);
     const choices = actions.flatMap(action => action.commands).filter(c => c.type === 'CONFIRM_ATTACK')
         .map(c => c.payload as {cardIds:string[];gateTraits?:string[]}).filter(p => p.cardIds.includes('sc_gil_2'));
     expect(new Set(choices.map(p => p.gateTraits?.length ?? 0))).toEqual(new Set([0,1,2,3]));
+});
+
+it('专家选出的魔术属性经公共动作 ID 反查并实付，不能误打成力量', () => {
+    const state = fixture();
+    const { core } = state;
+    Object.assign(core, { round: 5, turnOrder: ['1', '2', '0'], currentTurnIndex: 2,
+        situation: FATE_SITUATIONS.find(item => item.id === 'sit6')! });
+    core.battlefield.miyama.playerIds = ['1', '2', '0'];
+    core.currentEvents.miyama = [FATE_EVENTS.find(card => card.id === 'fuyuki_E3')!];
+    core.battlefield.miyama.eventCards = core.currentEvents.miyama;
+    Object.assign(core.players['0'], { masterId: 'm_ryuunosuke', mana: 8, commandSpells: 0, deploymentSlot: null });
+    core.players['0'].hand.push({ id: 'quick', definitionId: 'cardQ1' });
+    for (const id of ['1', '2']) {
+        const hand = (id === '1' ? ['cardB2','cardB4'] : ['cardB1','cardB2']).map((definitionId, i) =>
+            ({ id: id + i, definitionId }));
+        Object.assign(core.players[id], { masterId: id === '1' ? 'm_shinji' : 'm_iliya', locationId: 'miyama',
+            hand, activeAttackIds: hand.map(card => card.id), deploymentSlot: Number(id) - 1, hasPassedAction: true });
+    }
+    const ctx = buildAiDecisionContext({ gameId: engineConfig.gameId, playerId: '0', matchId: 'gate',
+        source: 'local', rulesVersion: null, decisionBudgetMs: 0, visibleState: applyPlayerViewToState(engineConfig, state, '0'),
+        seatController: { type: 'local-ai', difficulty: 'expert' } });
+    const selected = resolveAiActionDecision(ctx, chooseFateAiAction(ctx))!;
+    const command = selected.commands[0];
+    expect(command).toMatchObject({ type: 'CONFIRM_ATTACK', payload: { gateTraits: ['魔术'] } });
+    const next = adapter.execute(state, { ...command, playerId: '0' } as FateDominationCommand).state.core;
+    expect(next.players['0'].gateTraits).toEqual(['魔术']);
+    expect(next.players['0'].mana).toBe(7);
 });

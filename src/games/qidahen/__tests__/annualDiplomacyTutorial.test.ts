@@ -23,7 +23,7 @@ function reachDiplomacySlot() {
         sys: createInitialSystemState(players, engineConfig.systems, 'annual-diplomacy-test'),
     };
     const send = (type: string, payload: unknown = {}, playerId = state.core.currentPlayer) => {
-        const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state,
+        const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state,
             { type, playerId, payload, timestamp: 100 } as QidahenCommand, random, players);
         expect(result.success, JSON.stringify({ type, payload, error: result.error })).toBe(true);
         state = result.state;

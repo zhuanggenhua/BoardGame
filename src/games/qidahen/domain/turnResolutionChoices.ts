@@ -60,12 +60,15 @@ export function buildQidahenTurnChoice(core: QidahenCore, data: QidahenTurnResol
                 metadata: { handAction: true, actionId, sourceHandCardId: card.id } }] : [];
         }),
     ];
+    const reclaimTargets = () => core.regions.filter(region => !region.isLogicalRegion && region.controller === factionId
+        && !region.siegeState && region.population + (region.cityState?.population ?? 0) < getQidahenPopulationCap(region.id));
     switch (data.step) {
         case 'finish-hand': return button('手牌行动', [...handChoices(), option('skip-hand', '不执行手牌行动', { kind: 'skip-hand' })]);
         case 'menu': {
             const available = getQidahenWheelSlotActions(data.positionId).filter(action => (
                 (action === 'hire' || !data.completedSubactions.includes(action))
                 && (!data.season || data.completedSubactions.length === 0 || (action === 'hire' && data.action === 'hire'))
+                && (action !== 'reclaim' || reclaimTargets().length > 0)
                 && (action !== 'military-farm' || getQidahenFarmTargets(core, factionId).length > 0)
                 && (action !== 'hire' || cards(factionId).length > 0 && getQidahenHireTargets(core, factionId).length > 0)
                 && (action !== 'dispatch' || cards(factionId).length > 0 && getQidahenDispatchSourceRegionIds(core, factionId).length > 0)
@@ -78,8 +81,7 @@ export function buildQidahenTurnChoice(core: QidahenCore, data: QidahenTurnResol
                 option('finish-slot', data.season ? '进入结算' : '结束轮盘行动', { kind: 'finish-slot' }),
             ]);
         }
-        case 'reclaim-targets': return regions('选择开垦区域（最多5处）', core.regions.filter(region => !region.isLogicalRegion && region.controller === factionId && !region.siegeState
-            && region.population + (region.cityState?.population ?? 0) < getQidahenPopulationCap(region.id)), ids => ({ kind: 'reclaim', regionIds: ids }), 0, 5);
+        case 'reclaim-targets': return regions('选择开垦区域（最多5处）', reclaimTargets(), ids => ({ kind: 'reclaim', regionIds: ids }), 0, 5);
         case 'farm-target': return regions('选择军屯区域', getQidahenFarmTargets(core, factionId), ids => ({ kind: 'military-farm', regionId: ids[0] }));
         case 'diplomacy-targets': return button(`外交（还可影响${3 - data.diplomacyRegionIds.length}处）`, [
             ...getQidahenWheelDiplomacyTargets(core, factionId).filter(region => !data.diplomacyRegionIds.includes(region.id)).map(region => option(region.id, region.name, { kind: 'diplomacy', regionIds: [region.id] })),
@@ -88,7 +90,10 @@ export function buildQidahenTurnChoice(core: QidahenCore, data: QidahenTurnResol
         case 'hire-payment': return cardChoices('弃1张手牌雇佣部队', factionId, ids => ({ kind: 'pay-hire', cardIds: ids }));
         case 'hire-target': return regions('选择雇佣军建立区域', getQidahenHireTargets(core, factionId), ids => ({ kind: 'hire', regionId: ids[0], troops: data.hireExecutions === 0 ? 2 : 1 }));
         case 'dispatch-payment': return cardChoices('弃1张手牌，指挥至多6支部队', factionId, ids => ({ kind: 'pay-dispatch', cardIds: ids }));
-        case 'dispatch-source': return regions('选择出兵来源', core.regions.filter(region => getQidahenDispatchSourceRegionIds(core, factionId).includes(region.id)), ids => ({ kind: 'select-dispatch-source', regionId: ids[0] }));
+        case 'dispatch-source': {
+            const sources = new Set(getQidahenDispatchSourceRegionIds(core, factionId));
+            return regions('选择出兵来源', core.regions.filter(region => sources.has(region.id)), ids => ({ kind: 'select-dispatch-source', regionId: ids[0] }));
+        }
         case 'dispatch-troops': return {
             title: '选择出动部队', factionId, min: 1, max: getQidahenCharacterCommittedTroopLimit(core, factionId, 'wheel-dispatch') ?? 6,
             candidates: [

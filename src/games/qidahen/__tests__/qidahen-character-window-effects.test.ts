@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';import { QidahenDomain } from '../domain';
+import { resolveBattle } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { QidahenDomain } from '../domain';
 
 import { QIDAHEN_COMMANDS } from '../domain/commands';
-import { getActionChoicesForFaction } from '../domain/factionActionWindow';import { random, lindanInfluenceRegionIds, apply, getDiplomacySelection, getInternalDispatchSelection, factionHandCards, keepOnlyMingHomelandFallback } from './helpers/paymentSelectionHarness';
+import { getActionChoicesForFaction } from '../domain/factionActionWindow';
+import { random, lindanInfluenceRegionIds, apply, getDiplomacySelection, getInternalDispatchSelection, factionHandCards, keepOnlyMingHomelandFallback } from './helpers/paymentSelectionHarness';
 
 describe('七大恨人物窗口效果', () => {
 it('齐赛诺延在场时会把奈曼部视为蒙古无标记本土，不能再对其执行外交', () => {
@@ -398,7 +401,7 @@ it('衮楚克图吉在场时，骑兵劫掠自己牌堆会每人口额外多摸 
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '1',
             payload: { attackerCavalryPlunder: true },

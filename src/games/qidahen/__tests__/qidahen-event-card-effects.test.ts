@@ -1,15 +1,19 @@
-import { describe, expect, it } from 'vitest';import { getQidahenDriveTigerConsentSelectionForCore, getQidahenEventCharacterTargetSelectionForCore, getQidahenEventOpponentHandChoiceSelectionForCore, QidahenDomain } from '../domain';
+import { mingTurn, grantPardonFixture, clearRuntimeBattleFixture } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { getQidahenDriveTigerConsentSelectionForCore, getQidahenEventCharacterTargetSelectionForCore, getQidahenEventOpponentHandChoiceSelectionForCore, QidahenDomain } from '../domain';
 
 import { QIDAHEN_COMMANDS } from '../domain/commands';
-import { getQidahenDirectedPassageRule } from '../domain/movement';import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
+import { getQidahenDirectedPassageRule } from '../domain/movement';
+import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
 import { isQidahenHanRuntimeRegionId, isQidahenJurchenRuntimeRegionId, isQidahenMongolRuntimeRegionId } from '../domain/regionEthnicity';
 
-import { getEffectiveHomelandController } from '../domain/regionRuleSemantics';import type { QidahenCore } from '../domain/types';
-import { random, stateOf, apply, getDriveTigerConsentSelection, getGrantPardonSelection, chooseGrantPardonDestinationAndTroop, setFactionCharactersInPlay, factionHandCards, setRegionCavalry } from './helpers/paymentSelectionHarness';
+import { getEffectiveHomelandController } from '../domain/regionRuleSemantics';
+import type { QidahenCore } from '../domain/types';
+import { random, handWindow, stateOf, apply, getDriveTigerConsentSelection, getGrantPardonSelection, chooseGrantPardonDestinationAndTroop, setFactionCharactersInPlay, factionHandCards, setRegionCavalry } from './helpers/paymentSelectionHarness';
 
 describe('七大恨事件牌结算合同', () => {
 it('反间计会进入人物目标选择，并排除努尔哈赤、林丹汗和阿巴凯', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [sourceCard, firstPaymentCard, secondPaymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1600-counter-spy-plot'
@@ -42,7 +46,7 @@ it('反间计会进入人物目标选择，并排除努尔哈赤、林丹汗和�
             playerId: '0',
             payload: { cardId: firstPaymentCard.id },
         });
-        expect(QidahenDomain.validate(stateOf(firstPaid), {
+        expect(QidahenDomain.validate(handWindow(stateOf(firstPaid)), {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '0',
             payload: {},
@@ -75,7 +79,7 @@ it('反间计会进入人物目标选择，并排除努尔哈赤、林丹汗和�
     });
 
 it('反间计选择合法目标后会移除人物，事件牌移出游戏，额外费用进弃牌堆', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [sourceCard, firstPaymentCard, secondPaymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1600-counter-spy-plot'
@@ -141,7 +145,7 @@ it('反间计选择合法目标后会移除人物，事件牌移出游戏，额�
     });
 
 it('反间计没有合法人物目标时不消耗手牌', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [sourceCard, firstPaymentCard, secondPaymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1600-counter-spy-plot'
@@ -197,7 +201,7 @@ it('反间计没有合法人物目标时不消耗手牌', () => {
     });
 
 it('各个击破不能从普通执行事件入口被当作已结算事件消耗', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [sourceCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1601-defeat-in-detail'
@@ -495,8 +499,8 @@ it('后金打出王公大会会按牌面无效果处理并进入当前势力弃�
         });
 
         expect(executed.handCards.some((card) => card.id === sourceCard.id)).toBe(false);
-        expect(executed.discardPileCount).toBe(core.discardPileCount + 1);
         expect(executed.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
+        expect(executed.factions.jin.discardPile.map(card => card.id)).toContain(sourceCard.id);
         expect(executed.lastSeasonSummary?.title).toBe('执行事件');
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('打出事件牌：王公大会');
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('后金使用王公大会无效果');
@@ -598,7 +602,7 @@ it('后金打出人参貂皮会指定对手，并由该对手选择给出手牌'
     });
 
 it('后金打出封贡敕书会额外弃 1 张手牌，再指定对手并由该对手选择赐印招安或驱虎吞狼', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
         const [sourceCard, paymentCard] = factionHandCards(core, 'jin');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1633-tribute-edict'
@@ -776,7 +780,7 @@ it('封贡敕书指定大明执行驱虎吞狼时，会进入既有驱虎吞狼�
     });
 
 it('封贡敕书指定大明执行赐印招安时，会先进入目标选择并免费结算所选目标', () => {
-        const baseCore = QidahenDomain.setup(['0', '1', '2'], random);
+        const baseCore = grantPardonFixture(QidahenDomain.setup(['0', '1', '2'], random));
         const core: QidahenCore = {
             ...baseCore,
             currentPlayer: '2',
@@ -881,7 +885,7 @@ it('封贡敕书指定大明执行赐印招安时，会先进入目标选择并�
     });
 
 it('封贡敕书指定蒙古执行赐印招安时，会进入目标选择并把部队转为蒙古部队', () => {
-        const baseCore = QidahenDomain.setup(['0', '1', '2'], random);
+        const baseCore = grantPardonFixture(QidahenDomain.setup(['0', '1', '2'], random), 'mongol');
         const core: QidahenCore = {
             ...baseCore,
             currentPlayer: '2',
@@ -1110,8 +1114,8 @@ it('蒙古打出人参貂皮会按牌面无效果处理并进入当前势力弃�
         });
 
         expect(executed.handCards.some((card) => card.id === sourceCard.id)).toBe(false);
-        expect(executed.discardPileCount).toBe(core.discardPileCount + 1);
         expect(executed.factions.mongol.discardPileCount).toBe(core.factions.mongol.discardPileCount + 1);
+        expect(executed.factions.mongol.discardPile.map(card => card.id)).toContain(sourceCard.id);
         expect(executed.lastSeasonSummary?.title).toBe('执行事件');
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('打出事件牌：人参貂皮');
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('蒙古使用人参貂皮无效果');
@@ -1568,7 +1572,7 @@ it('蒙古打出七大恨会按牌面无效果处理并移出游戏，不建立�
     });
 
 it('后金从手牌打出成立汉八旗会在已控制汉人区域建立 2 级次级步兵，并让汉人区域视为后金本土', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = grantPardonFixture(QidahenDomain.setup(['0', '1', '2'], random));
         const [sourceCard] = factionHandCards(core, 'jin');
         const hanBannersRulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1605-establish-han-banners'
@@ -1815,12 +1819,12 @@ it('后金从手牌打出成立蒙八旗会在已控制蒙古人区域建立 2 �
     });
 
 it.each([
-        { cardDefId: 'qidahen-atlas05-1605-establish-han-banners', cardName: '成立汉八旗', armamentId: 'han-banners' as const, factionId: 'ming' as const, playerId: '0', factionName: '大明' },
-        { cardDefId: 'qidahen-atlas05-1605-establish-han-banners', cardName: '成立汉八旗', armamentId: 'han-banners' as const, factionId: 'mongol' as const, playerId: '1', factionName: '蒙古' },
-        { cardDefId: 'qidahen-atlas05-1606-establish-manzhou-banners', cardName: '成立满八旗', armamentId: 'manzhou-banners' as const, factionId: 'ming' as const, playerId: '0', factionName: '大明' },
-        { cardDefId: 'qidahen-atlas05-1606-establish-manzhou-banners', cardName: '成立满八旗', armamentId: 'manzhou-banners' as const, factionId: 'mongol' as const, playerId: '1', factionName: '蒙古' },
-        { cardDefId: 'qidahen-atlas05-1607-establish-mongol-banners', cardName: '成立蒙八旗', armamentId: 'mongol-banners' as const, factionId: 'ming' as const, playerId: '0', factionName: '大明' },
-        { cardDefId: 'qidahen-atlas05-1607-establish-mongol-banners', cardName: '成立蒙八旗', armamentId: 'mongol-banners' as const, factionId: 'mongol' as const, playerId: '1', factionName: '蒙古' },
+        { cardDefId: 'qidahen-atlas05-1605-establish-han-banners' as const, cardName: '成立汉八旗', armamentId: 'han-banners' as const, factionId: 'ming' as const, playerId: '0', factionName: '大明' },
+        { cardDefId: 'qidahen-atlas05-1605-establish-han-banners' as const, cardName: '成立汉八旗', armamentId: 'han-banners' as const, factionId: 'mongol' as const, playerId: '1', factionName: '蒙古' },
+        { cardDefId: 'qidahen-atlas05-1606-establish-manzhou-banners' as const, cardName: '成立满八旗', armamentId: 'manzhou-banners' as const, factionId: 'ming' as const, playerId: '0', factionName: '大明' },
+        { cardDefId: 'qidahen-atlas05-1606-establish-manzhou-banners' as const, cardName: '成立满八旗', armamentId: 'manzhou-banners' as const, factionId: 'mongol' as const, playerId: '1', factionName: '蒙古' },
+        { cardDefId: 'qidahen-atlas05-1607-establish-mongol-banners' as const, cardName: '成立蒙八旗', armamentId: 'mongol-banners' as const, factionId: 'ming' as const, playerId: '0', factionName: '大明' },
+        { cardDefId: 'qidahen-atlas05-1607-establish-mongol-banners' as const, cardName: '成立蒙八旗', armamentId: 'mongol-banners' as const, factionId: 'mongol' as const, playerId: '1', factionName: '蒙古' },
     ])('$factionName 打出$cardName不会建立次级部队或改变后金本土判定', ({ cardDefId, cardName, armamentId, factionId, playerId, factionName }) => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         const [sourceCard] = factionHandCards(core, factionId);
@@ -1880,6 +1884,7 @@ it('从手牌打出蒙古大旱会在蒙古人区域放置可见旱灾标记', (
         ];
         const mappedCore: QidahenCore = {
             ...core,
+            actionWheelPosition: 'wheel-reclaim',
             currentPlayer: '2',
             selectedRegionId: 'city-region-14',
             handCards: core.handCards.map((card) => (
@@ -1939,6 +1944,7 @@ it('从手牌打出第二张蒙古大旱也会在蒙古人区域放置可见旱�
         ];
         const mappedCore: QidahenCore = {
             ...core,
+            actionWheelPosition: 'wheel-reclaim',
             currentPlayer: '2',
             selectedRegionId: 'city-region-14',
             handCards: core.handCards.map((card) => (
@@ -1998,6 +2004,7 @@ it('东北大旱不会在非女真人区域放置旱灾标记', () => {
         ];
         const mappedCore: QidahenCore = {
             ...core,
+            actionWheelPosition: 'wheel-reclaim',
             currentPlayer: '2',
             selectedRegionId: 'city-region-14',
             handCards: core.handCards.map((card) => (
@@ -2041,6 +2048,7 @@ it('从手牌打出东北大旱会在女真人区域放置可见旱灾标记', (
         ];
         const mappedCore: QidahenCore = {
             ...core,
+            actionWheelPosition: 'wheel-reclaim',
             currentPlayer: '2',
             selectedRegionId: 'city-region-13',
             handCards: core.handCards.map((card) => (
@@ -2193,6 +2201,7 @@ it('从手牌打出东北大军会在女真人区域放置结构化甲喇标记'
         ];
         const mappedCore: QidahenCore = {
             ...core,
+            actionWheelPosition: 'wheel-reclaim',
             currentPlayer: '2',
             selectedRegionId: 'city-region-13',
             handCards: core.handCards.map((card) => (
@@ -2254,6 +2263,7 @@ it('先在地图选择女真人区域后打出东北大军会把甲喇标记放�
         ];
         const mappedCore: QidahenCore = {
             ...core,
+            actionWheelPosition: 'wheel-reclaim',
             currentPlayer: '2',
             selectedRegionId: 'city-region-14',
             handCards: core.handCards.map((card) => (
@@ -2318,6 +2328,7 @@ it('东北大军不会在非女真人区域放置甲喇标记', () => {
         ];
         const mappedCore: QidahenCore = {
             ...core,
+            actionWheelPosition: 'wheel-reclaim',
             currentPlayer: '2',
             selectedRegionId: 'city-region-14',
             handCards: core.handCards.map((card) => (
@@ -2411,7 +2422,7 @@ it('翻山越岭会把本次进攻中的长城边界临时视为平原', () => {
         const mappedCore: QidahenCore = {
             ...core,
             currentPlayer: '1',
-            selectedRegionId: 'city-region-24',
+            selectedRegionId: 'city-region-1',
             handCards: core.handCards.map((card) => (
                 card.id === sourceCard.id
                     ? {
@@ -2425,7 +2436,7 @@ it('翻山越岭会把本次进攻中的长城边界临时视为平原', () => {
                     : card
             )),
             regions: core.regions.map((region) => {
-                if (region.id === 'city-region-20') {
+                if (region.id === 'city-region-21') {
                     return {
                         ...region,
                         controller: 'mongol' as const,
@@ -2434,7 +2445,7 @@ it('翻山越岭会把本次进攻中的长城边界临时视为平原', () => {
                         population: 1,
                     };
                 }
-                if (region.id === 'city-region-24') {
+                if (region.id === 'city-region-1') {
                     return {
                         ...region,
                         controller: 'ming' as const,
@@ -2447,7 +2458,7 @@ it('翻山越岭会把本次进攻中的长城边界临时视为平原', () => {
             }),
         };
 
-        const originalPassage = getQidahenDirectedPassageRule(mappedCore, 'city-region-20', 'city-region-24', 'mongol');
+        const originalPassage = getQidahenDirectedPassageRule(mappedCore, 'city-region-21', 'city-region-1', 'mongol');
         expect(originalPassage).toMatchObject({
             boundaryType: 'wall-convex',
             battleWidth: 1,
@@ -2467,10 +2478,10 @@ it('翻山越岭会把本次进攻中的长城边界临时视为平原', () => {
         expect(pending.turnPhase).toBe('resolve-pending');
         expect(pending.pendingTargetAction).toMatchObject({
             actionId: 'raid',
-            sourceRegionId: 'city-region-20',
-            sourceRegionName: '土默特部',
-            targetRuntimeRegionId: 'city-region-24',
-            targetRegionName: '宁远',
+            sourceRegionId: 'city-region-21',
+            sourceRegionName: '喀喇沁部',
+            targetRuntimeRegionId: 'city-region-1',
+            targetRegionName: '大同',
             battleWidth: 3,
             boundaryUnitCap: null,
             committedTroops: 3,
@@ -2481,7 +2492,7 @@ it('翻山越岭会把本次进攻中的长城边界临时视为平原', () => {
         expect(pending.pendingTargetAction?.resolutionHint).toContain('翻山越岭');
         expect(pending.actionLog[0]?.text).toContain('翻山越岭');
         expect(pending.lastSeasonSummary?.lines.join(' ')).toContain('规则摘要：执行一次进攻行动；本次进攻中，长城、山脉边界视为平原边界。');
-        expect(getQidahenDirectedPassageRule(pending, 'city-region-20', 'city-region-24', 'mongol')).toMatchObject({
+        expect(getQidahenDirectedPassageRule(pending, 'city-region-21', 'city-region-1', 'mongol')).toMatchObject({
             boundaryType: 'wall-convex',
             battleWidth: 1,
         });
@@ -2571,7 +2582,7 @@ it('翻山越岭会把本次进攻中的山脉边界临时视为平原', () => {
     });
 
 it('手牌直点来源必须匹配当前势力和动作，不能把任意手牌伪装成事件或军备入口', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [mingCard] = factionHandCards(core, 'ming');
         const [mongolCard] = factionHandCards(core, 'mongol');
         const mappedCore: QidahenCore = {
@@ -2609,7 +2620,7 @@ it('手牌直点来源必须匹配当前势力和动作，不能把任意手牌�
     });
 
 it('取消军备手牌预览后只保留当前聚焦动作，不再保留已确认动作', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         const [armamentCard] = factionHandCards(core, 'ming');
         const mappedCore: QidahenCore = {
             ...core,
@@ -2648,9 +2659,9 @@ it('取消军备手牌预览后只保留当前聚焦动作，不再保留已确�
     });
 
 it('抽象升级军备执行入口不再作为势力行动长期存在', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
 
-        const validation = QidahenDomain.validate(stateOf(core), {
+        const validation = QidahenDomain.validate(handWindow(stateOf(core)), {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '0',
             payload: { actionId: 'upgrade-armament' },
@@ -2659,8 +2670,8 @@ it('抽象升级军备执行入口不再作为势力行动长期存在', () => {
         expect(validation).toEqual({ valid: false, error: 'unknownAction' });
     });
 
-it('升级军备到低保真上限后会被校验拦截，避免白白弃牌', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+it('没有打出来源军备牌时即使选足费用也会被拦截，避免白白弃牌', () => {
+        const core = mingTurn(random);
         const maxedCore: QidahenCore = {
             ...core,
             factions: {
@@ -2686,31 +2697,22 @@ it('升级军备到低保真上限后会被校验拦截，避免白白弃牌', (
             },
         };
 
-        const directValidation = QidahenDomain.validate(stateOf(maxedCore), {
+        const directValidation = QidahenDomain.validate(handWindow(stateOf(maxedCore)), {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '0',
             payload: { actionId: 'upgrade-armament' },
         });
-        const selectedValidation = QidahenDomain.validate(stateOf(selectedCore), {
-            type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
+        const selectedValidation = QidahenDomain.validate(handWindow(stateOf(selectedCore)), {
+            type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION, payload: {},
             playerId: '0',
         });
 
         expect(directValidation).toEqual({ valid: false, error: 'unknownAction' });
-        expect(selectedValidation).toEqual({ valid: false, error: 'noUpgradableArmament' });
+        expect(selectedValidation).toEqual({ valid: false, error: 'paymentIncomplete' });
         expect(maxedCore.factions.ming.handCount).toBe(3);
         expect(factionHandCards(maxedCore, 'ming').filter((card) => card.status === 'payable')).toHaveLength(3);
-        expect(maxedCore.factions.ming.armaments).toEqual([
-            { id: 'artillery-tech', name: '火炮技术', level: 2 },
-            { id: 'infantry-armor', name: '步兵铁甲', level: 2 },
-            { id: 'cavalry-armor', name: '骑兵铁甲', level: 2 },
-            { id: 'western-bastion', name: '西式棱堡', level: 2 },
-            { id: 'long-barreled-musket', name: '长管火铳', level: 2 },
-            { id: 'cavalry-firearm', name: '骑兵火器', level: 2 },
-            { id: 'manzhou-banners', name: '满州八旗', level: 2 },
-            { id: 'horse-breeding', name: '骏马育种', level: 2 },
-            { id: 'mongol-banners', name: '蒙古八旗', level: 2 },
-            { id: 'han-banners', name: '汉军八旗', level: 2 },
-        ]);
+        expect(maxedCore.factions.ming.armaments).toEqual(
+            core.factions.ming.armaments.map(armament => ({ ...armament, level: 2 })),
+        );
     });
 });

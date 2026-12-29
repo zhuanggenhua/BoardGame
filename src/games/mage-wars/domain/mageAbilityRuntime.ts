@@ -33,7 +33,9 @@ import type {
     MageWarsPhase,
     MageWarsPlayerState,
 } from './types';
-import { getArenaObject } from './utils';
+import { hasTemporaryQuickActionAfterMove } from './temporaryTraits';
+import { isMageWarsFlyingArenaObject, isMageWarsBanishedArenaObject } from './spellRules';
+import { doesMageWarsWallBlockLineOfSight, getArenaObject } from './utils';
 
 type MageWarsMageAbilityTrigger = 'mage-ability:activation';
 
@@ -59,7 +61,8 @@ export interface MageWarsMageAbilityActivationChoiceValue {
     playerId: string;
     abilityId: MageWarsMageAbilityId;
     manaCost: number;
-    targetObjectId: string;
+    targetObjectId?: string;
+    targetPlayerId?: string;
     statusTokenIds: StatusTokenId[];
 }
 
@@ -101,13 +104,13 @@ function buildMageAbilityDef(ability: MageWarsConfigMageAbility): MageWarsMageAb
 }
 
 export function resolveMageWarsPriestessRestoreAbilityIdForPhase(
-    phase: string,
+    phase: string, moved = false,
 ): MageWarsMageAbilityId | undefined {
     if (phase === 'initiativeQuickcast' || phase === 'finalQuickcast') {
         return MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK;
     }
     if (phase === 'creatureAction') {
-        return MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_STANDARD;
+        return moved ? MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK : MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_STANDARD;
     }
     return undefined;
 }
@@ -126,7 +129,7 @@ export function resolveMageWarsMageAbilityActionTrack(
 }
 
 export function resolveMageWarsStatusRemovalCost(
-    targetObject: MageWarsArenaObjectState,
+    targetObject: MageWarsArenaObjectState | MageWarsPlayerState,
     statusTokenIds: readonly StatusTokenId[],
     statusTokenAmounts: Partial<Record<StatusTokenId, number>> = {},
 ): { manaCost: number } | { error: string } {
@@ -146,6 +149,10 @@ export function resolveMageWarsStatusRemovalCost(
             return { error: 'statusTokenCannotBeRemoved' };
         }
         if (statusToken.removalCostRule === 'target-creature-level') {
+            if ('mageZoneId' in targetObject) {
+                manaCost += requestedAmount * 6;
+                continue;
+            }
             const sourceSpell = getMageWarsSpellCardFromConfig(targetObject.sourceSpellCardId);
             if (typeof sourceSpell?.level !== 'number') {
                 return { error: 'missingTargetCreatureLevel' };
@@ -162,7 +169,7 @@ export function resolveMageWarsStatusRemovalCost(
     return { manaCost };
 }
 
-function resolveRemovableStatusTokenIds(targetObject: MageWarsArenaObjectState): StatusTokenId[] {
+function resolveRemovableStatusTokenIds(targetObject: MageWarsArenaObjectState | MageWarsPlayerState): StatusTokenId[] {
     return MAGE_WARS_MAGE_ABILITY_STATUS_TOKEN_PRIORITY.filter((statusTokenId) => (
         getStatusTokenAmount(targetObject, statusTokenId) > 0
         && !('error' in resolveMageWarsStatusRemovalCost(targetObject, [statusTokenId]))
@@ -171,7 +178,7 @@ function resolveRemovableStatusTokenIds(targetObject: MageWarsArenaObjectState):
 
 function buildStatusTokenSelections(
     ability: MageWarsConfigMageAbility,
-    targetObject: MageWarsArenaObjectState,
+    targetObject: MageWarsArenaObjectState | MageWarsPlayerState,
 ): StatusTokenId[][] {
     const removableStatusTokenIds = resolveRemovableStatusTokenIds(targetObject);
     if (ability.statusTokenScope === 'single-status-type') {
@@ -194,6 +201,7 @@ function createMageWarsMageAbilityCommand(args: {
     abilityId: MageWarsMageAbilityId;
     manaCost: number;
     targetObjectId?: string;
+    targetPlayerId?: string;
     statusTokenIds: StatusTokenId[];
     timestamp?: number;
 }): MageWarsUseMageAbilityCommand {
@@ -203,6 +211,7 @@ function createMageWarsMageAbilityCommand(args: {
         payload: {
             abilityId: args.abilityId,
             manaCost: args.manaCost,
+            ...(args.targetPlayerId ? { targetPlayerId: args.targetPlayerId } : {}),
             ...(args.targetObjectId ? { targetObjectId: args.targetObjectId } : {}),
             statusTokenIds: [...args.statusTokenIds],
         },
@@ -227,15 +236,19 @@ export function validateMageWarsMageAbilityStatusRemoval(
     const actionTrack = resolveMageWarsMageAbilityActionTrack(phase, ability);
     if (!actionTrack) return invalid(MAGE_WARS_QUICKCAST_PHASES.includes(phase) ? 'abilityNotQuick' : 'wrongPhase');
     if (actionTrack === 'quickcast' && !player.quickcastReady) return invalid('quickcastSpent');
-    if (actionTrack === 'action' && !player.actionReady) return invalid('actionSpent');
+    if (actionTrack === 'action' && (!player.actionReady || player.temporaryTraits?.movedThisAction)
+        && !(ability.actionSpeed === 'quick' && hasTemporaryQuickActionAfterMove(player))) return invalid('actionSpent');
     if (hasMageWarsStunStatus(player)) return invalid('playerStunned');
 
-    if (command.payload.targetPlayerId || !command.payload.targetObjectId) return invalid('invalidTargetMode');
-    const targetObject = getArenaObject(state.core, command.payload.targetObjectId);
-    if (!targetObject || targetObject.kind !== 'creature') return invalid('invalidTargetObject');
-
+    if (command.payload.casterObjectId || !!command.payload.targetPlayerId === !!command.payload.targetObjectId) return invalid('invalidTargetMode');
+    const targetObject = command.payload.targetPlayerId ? state.core.players[command.payload.targetPlayerId]
+        : getArenaObject(state.core, command.payload.targetObjectId!);
+    if (!targetObject || ('kind' in targetObject && (targetObject.kind !== 'creature' || isMageWarsBanishedArenaObject(targetObject)))) return invalid('invalidTargetObject');
+    const zone = 'kind' in targetObject ? targetObject.zoneId : targetObject.mageZoneId;
+    if (!('kind' in targetObject && isMageWarsFlyingArenaObject(targetObject,state.core))
+        && doesMageWarsWallBlockLineOfSight(state.core,player.mageZoneId,zone)) return invalid('lineOfSightBlockedByWall');
     const range = parseMageWarsRange(ability.range);
-    const distance = getMageWarsZoneDistance(state.core, player.mageZoneId, targetObject.zoneId);
+    const distance = getMageWarsZoneDistance(state.core, player.mageZoneId, zone);
     if (!range || distance === undefined || distance < range.min || distance > range.max) {
         return invalid('targetOutOfRange');
     }
@@ -244,6 +257,7 @@ export function validateMageWarsMageAbilityStatusRemoval(
     if (!Array.isArray(statusTokenIds) || statusTokenIds.length === 0) {
         return invalid('missingStatusToken');
     }
+    if (statusTokenIds.some(id => !MAGE_WARS_MAGE_ABILITY_STATUS_TOKEN_PRIORITY.includes(id))) return invalid('statusTokenCannotBeRemoved');
     if (new Set(statusTokenIds).size !== statusTokenIds.length) {
         return invalid('duplicateStatusToken');
     }
@@ -369,11 +383,12 @@ function buildMageWarsMageAbilityActivationCandidates(args: {
     condition: { satisfied: true } | { satisfied: false; reason: string };
     aiPolicyId: 'choice-request:simple-target';
 } {
-    const candidates = Object.values(args.state.core.objects)
+    const candidates = [...Object.values(args.state.core.objects), ...Object.values(args.state.core.players)]
         .sort((left, right) => left.id.localeCompare(right.id))
         .flatMap<ChoiceRequestCandidate<MageWarsMageAbilityActivationChoiceValue>>((targetObject) => {
             const selections = buildStatusTokenSelections(args.ability, targetObject);
             if (selections.length === 0) {
+                if (!('kind' in targetObject)) return [];
                 return [buildDisabledMageAbilityCandidate({
                     state: args.state,
                     player: args.player,
@@ -384,6 +399,8 @@ function buildMageWarsMageAbilityActivationCandidates(args: {
                 })];
             }
 
+            const ref = 'kind' in targetObject ? {targetObjectId:targetObject.id} : {targetPlayerId:targetObject.id};
+            const name = 'kind' in targetObject ? targetObject.name : targetObject.mageId;
             return selections.map((statusTokenIds) => {
                 const costResolution = resolveMageWarsStatusRemovalCost(targetObject, statusTokenIds);
                 const manaCost = 'error' in costResolution ? 0 : costResolution.manaCost;
@@ -391,7 +408,7 @@ function buildMageWarsMageAbilityActivationCandidates(args: {
                     playerId: args.player.id,
                     abilityId: args.ability.abilityId,
                     manaCost,
-                    targetObjectId: targetObject.id,
+                    ...ref,
                     statusTokenIds,
                     timestamp: args.timestamp,
                 });
@@ -400,13 +417,13 @@ function buildMageWarsMageAbilityActivationCandidates(args: {
                 const statusLabel = formatStatusTokenSelection(statusTokenIds);
                 return {
                     id: `target:${targetObject.id}:status:${statusPart}`,
-                    label: statusLabel ? `${targetObject.name} / ${statusLabel}` : targetObject.name,
+                    label: statusLabel ? `${name} / ${statusLabel}` : name,
                     value: {
                         action: 'activate-mage-ability' as const,
                         playerId: args.player.id,
                         abilityId: args.ability.abilityId,
                         manaCost,
-                        targetObjectId: targetObject.id,
+                        ...ref,
                         statusTokenIds: [...statusTokenIds],
                     },
                     displayMode: 'card' as const,
@@ -415,9 +432,9 @@ function buildMageWarsMageAbilityActivationCandidates(args: {
                         payload: command.payload,
                     }],
                     metadata: {
-                        targetObjectId: targetObject.id,
-                        targetOwnerId: targetObject.ownerId,
-                        targetZoneId: targetObject.zoneId,
+                        ...ref,
+                        targetOwnerId: 'kind' in targetObject ? targetObject.ownerId : targetObject.id,
+                        targetZoneId: 'kind' in targetObject ? targetObject.zoneId : targetObject.mageZoneId,
                         statusTokenIds: [...statusTokenIds],
                     },
                     actionKind: 'mage-wars-mage-ability-status-removal',

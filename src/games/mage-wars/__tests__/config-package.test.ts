@@ -4,7 +4,6 @@ import { describe, expect, test } from 'vitest';
 import { loadGameConfigPackageFromText } from '../../../game-config';
 import {
     APPRENTICE_MAGE_ORDER,
-    APPRENTICE_MAGE_SETUP,
     APPRENTICE_SPELLBOOKS,
     getApprenticeSpellbookCount,
 } from '../domain/data/apprenticeSpellbooks';
@@ -74,7 +73,7 @@ const assertNoDuplicateJsonObjectKeys = (text: string): void => {
             }
             index += 1;
         }
-        fail('Unterminated JSON string');
+        return fail('Unterminated JSON string');
     };
 
     const parseValue = (pathLabel: string): void => {
@@ -252,7 +251,8 @@ describe('mage-wars config package', () => {
             typeLine: '装备 / 腰带',
             schoolLine: '自然',
             level: 1,
-            targetRule: '0-2` / 法师',
+            range: '0-2',
+            targetRule: '法师',
             attackOrTraitLine: '法师获得重生2特性',
             requiresCodeSupport: false,
             spellActionSpeed: 'quick',
@@ -261,11 +261,18 @@ describe('mage-wars config package', () => {
         });
     });
 
+    const standardStats = {
+        beastmaster_apprentice: { displayName: '兽王', startingLife: 36, startingMana: 10, channeling: 9, baseMeleeDice: 3 },
+        priestess_apprentice: { displayName: '女祭司', startingLife: 32, startingMana: 10, channeling: 10, baseMeleeDice: 3 },
+        warlock_apprentice: { displayName: '邪术师', startingLife: 38, startingMana: 10, channeling: 9, baseMeleeDice: 3 },
+        wizard_apprentice: { displayName: '巫师', startingLife: 32, startingMana: 10, channeling: 10, baseMeleeDice: 3 },
+    };
+
     test('keeps preset mage stats aligned with the existing setup source', () => {
         const materialized = materializeMageWarsConfigPackage();
 
         for (const mageId of APPRENTICE_MAGE_ORDER) {
-            const setup = APPRENTICE_MAGE_SETUP[mageId];
+            const setup = standardStats[mageId];
             const object = materialized.objectsById.get(`mage-${mageId}`);
 
             expect(object?.name).toBe(setup.displayName);
@@ -334,7 +341,7 @@ describe('mage-wars config package', () => {
         expect(getPresetMageOrderFromConfig()).toEqual(STANDARD_STARTING_MAGE_ORDER);
 
         for (const mageId of STANDARD_STARTING_MAGE_ORDER) {
-            const sourceSetup = APPRENTICE_MAGE_SETUP[mageId];
+            const sourceSetup = standardStats[mageId];
             expect(getPresetMageSetupFromConfig(mageId)).toEqual({
                 mageId,
                 displayName: sourceSetup.displayName,
@@ -832,6 +839,7 @@ describe('mage-wars config package', () => {
             defenses: [{
                 id: 'defense-0',
                 minRoll: 7,
+                rangeKind: 'melee',
                 usesPerRound: 1,
             }],
         });

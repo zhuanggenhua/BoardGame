@@ -1,4 +1,6 @@
+import { recordCampaignAudio, saveCampaignAudio } from './recordCampaignAudio';
 import { mkdirSync } from 'node:fs';
+import sharp from 'sharp';
 import { dirname } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../framework';
@@ -13,14 +15,9 @@ import {
     waitForHomeGameList,
 } from '../helpers/common';
 import { getMatchState } from '../helpers/state-injection';
-import { QIDAHEN_REGION_GRAPH_NODE_BY_ID } from '../../src/games/qidahen/ui/mapGraph';
-import { QIDAHEN_MAP_HEIGHT, QIDAHEN_MAP_WIDTH } from '../../src/games/qidahen/ui/mapRegions';
+import { campaignPoint } from './raidTestHelpers';
 import { getQidahenWheelDestination } from '../../src/games/qidahen/domain/wheelRules';
 import { clickRaidRegion, payRaidCards } from './raidTestHelpers';
-
-const MAP_REGION_POINTS = {
-    songjin: { x: 0.683, y: 0.586 },
-} as const;
 
 async function ensureLobbyReady(page: Page): Promise<void> {
     await page.goto('/', { waitUntil: 'commit', timeout: 15000 });
@@ -29,40 +26,9 @@ async function ensureLobbyReady(page: Page): Promise<void> {
     await expect(page.locator('[data-game-id="qidahen"]')).toBeVisible({ timeout: 15000 });
 }
 
-async function hoverMapRegion(
-    page: Page,
-    regionId: keyof typeof MAP_REGION_POINTS,
-): Promise<void> {
-    const point = MAP_REGION_POINTS[regionId];
-    const canvas = page.getByTestId('qidahen-map-hitmap-canvas');
-    await expect(canvas).toBeVisible({ timeout: 15000 });
-    await canvas.evaluate((element, targetPoint) => {
-        const rect = element.getBoundingClientRect();
-        const init: PointerEventInit = {
-            clientX: rect.left + rect.width * targetPoint.x,
-            clientY: rect.top + rect.height * targetPoint.y,
-            pointerId: 1,
-            pointerType: 'mouse',
-            button: 0,
-            buttons: 1,
-            bubbles: true,
-            cancelable: true,
-        };
-        element.dispatchEvent(new PointerEvent('pointermove', init));
-    }, point);
-}
-
 async function clickMapRegionById(page: Page, regionId: string): Promise<void> {
-    const node = QIDAHEN_REGION_GRAPH_NODE_BY_ID.get(regionId);
-    if (!node?.center) throw new Error(`七大恨地图缺少 ${regionId} 的真实地区中心`);
-    const canvas = page.getByTestId('qidahen-map-hitmap-canvas');
-    await expect(canvas).toBeVisible({ timeout: 15000 });
-    const rect = await canvas.boundingBox();
-    if (!rect) throw new Error('七大恨地图画布没有可点击区域');
-    await page.mouse.click(
-        rect.x + rect.width * node.center.x / QIDAHEN_MAP_WIDTH,
-        rect.y + rect.height * node.center.y / QIDAHEN_MAP_HEIGHT,
-    );
+    const point = await campaignPoint(page, regionId);
+    await page.mouse.click(point.x, point.y);
 }
 
 async function captureEvidence(
@@ -78,7 +44,7 @@ async function captureEvidence(
     await page.screenshot({
         path: screenshotPath,
         fullPage: false,
-        animations: 'disabled',
+        animations: 'allow',
     });
     return screenshotPath;
 }
@@ -110,9 +76,18 @@ async function enterQidahenBoard(page: Page): Promise<void> {
     await expect(page.getByTestId('qidahen-scenario-pregame-screen')).toHaveCount(0);
     await expect(page.getByTestId('qidahen-faction-selection-screen')).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId('qidahen-action-wheel')).toHaveCount(0);
+    const figures = page.locator('.qh-display canvas[data-rendered="true"]');
+    await expect(figures).toHaveCount(3);
+    await captureEvidence(page, test.info(), '七大恨-开局选阵营.png');
+    if (!await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        const cannon = page.locator('.qh-display canvas[data-figure="artillery"]');
+        await cannon.hover({position:{x:12,y:60}});
+        await expect.poll(() => cannon.getAttribute('data-angle')).not.toBe('0');
+    }
     await page.getByTestId('qidahen-scenario-menu-open').click();
     await expect(page.getByTestId('qidahen-scenario-vote-screen')).toBeVisible({ timeout: 15000 });
     await page.getByTestId('qidahen-scenario-vote-option-post-sarhu-1619').click();
+    await captureEvidence(page, test.info(), '七大恨-选择剧本.png');
     await page.getByTestId('qidahen-scenario-vote-confirm').click();
     await expect(page.getByTestId('qidahen-scenario-vote-screen')).toHaveCount(0, { timeout: 30000 });
     const matchId = new URL(page.url()).pathname.split('/').pop();
@@ -184,7 +159,35 @@ async function enterQidahenBoard(page: Page): Promise<void> {
         });
     await expect(humanDefenderFight).toBeVisible({ timeout: 15000 });
     await expect(humanDefenderFight).toBeEnabled();
+    await expect(page.getByTestId('qidahen-pending-committed-troops')).toHaveCount(0);
+    await expect(page.getByTestId('qidahen-return-to-wheel')).toHaveCount(0);
+    await expect(page.locator('[data-pending-committed-selectable="true"]')).toHaveCount(0);
+    await captureEvidence(page, test.info(), '七大恨-战前部署.png');
     await humanDefenderFight.click();
+    await expect(page.getByTestId('qidahen-battle-table')).toBeVisible({ timeout: 20000 });
+    const terrain=page.getByTestId('qidahen-campaign-relief');
+    const deployed=page.getByTestId('qidahen-battle-table').locator('[data-qidahen-arena-unit][data-rendered=true]');
+    await expect(terrain).toHaveAttribute('data-clash','artillery');
+    await expect(terrain).toHaveAttribute('data-clash-state','advance');
+    await expect(deployed.filter({hasText:'4'}).first()).toBeVisible();
+    const fieldIds=JSON.parse(await terrain.getAttribute('data-combatants') ?? '[]') as string[];
+    expect(fieldIds.length).toBeGreaterThanOrEqual(4);
+    expect(await deployed.evaluateAll(items=>items.map(el=>el.getAttribute('data-piece-ids')))).toEqual(fieldIds);
+    await expect(page.getByTestId('qidahen-battle-table').locator('canvas[data-figure]')).toHaveCount(0);
+    await expect(page.getByTestId('qidahen-skip-clash')).toBeVisible();
+    await captureEvidence(page, test.info(), '七大恨-开局应战.png');
+    await expect(page.locator('[data-battle-roll-state="damage"]')).toBeVisible({ timeout: 25000 });
+    await expect(terrain).toHaveAttribute('data-clash-state','impact');
+    await captureEvidence(page, test.info(), '七大恨-应战结算.png');
+    await expect(terrain).toHaveAttribute('data-clash','infantry');
+    await expect(terrain).toHaveAttribute('data-clash-state','advance');
+    await expect(page.locator('[data-strike="infantry"]').first()).toBeAttached();
+    await expect(terrain).toHaveAttribute('data-contact','true');
+    await captureEvidence(page, test.info(), '七大恨-步兵接阵.png');
+    await expect(page.locator('[data-battle-roll-state="damage"]:not([data-battle-roll-phase="artillery"])')).toBeVisible({ timeout: 25000 });
+    const hit = await page.getByTestId('qidahen-battle-table').locator('[data-impact="hit"]').count();
+    test.info().annotations.push({type:'opening-infantry', description: hit ? 'hit' : 'miss'});
+    await captureEvidence(page, test.info(), '七大恨-双方士气.png');
     let latestOpeningAuthority: Record<string, unknown> | null = null;
     await expect.poll(async () => {
         const state = await getMatchState(matchId, page);
@@ -296,18 +299,31 @@ async function completeHostQidahenSetup(page: Page, kind: 'character' | 'armamen
     await expect(page.locator(`[data-testid^="${groupPrefix}"][data-qidahen-inline-choice="${kind}"][data-completed="false"]`)).toHaveCount(0);
 }
 
+// Windows 无头基线默认禁用 GPU。仅录制三维镜头时按需选择本机 D3D11。
+if (process.platform === 'win32' && process.env.PW_QIDAHEN_GPU === 'true') {
+    test.use({ launchOptions: { args: ['--enable-gpu', '--use-angle=d3d11'] } });
+}
+
 test.describe('七大恨主页首回合黄金链', () => {
     test.setTimeout(180000);
 
     test.beforeEach(async ({ context }) => {
         await setChineseLocale(context);
         await disableTutorial(context);
-        await disableAudio(context);
+        if (process.env.PW_QIDAHEN_SOUND === 'true') await recordCampaignAudio(context);
+        else await disableAudio(context);
         await injectSkipImageGate(context, true);
         await resetMatchStorage(context, '__qidahen_homepage_first_turn__');
     });
 
+    test.afterEach(async ({ page }, testInfo) => {
+        if (process.env.PW_QIDAHEN_SOUND === 'true' && !page.isClosed()) await saveCampaignAudio(page, testInfo);
+    });
+
     test('从主页创建七大恨房间后可完成首个基础回合', async ({ page }, testInfo) => {
+        const gpuErrors:string[]=[];
+        page.on('pageerror',error=>{if(error.stack?.includes('qidahen'))gpuErrors.push(error.stack)});
+        page.on('console',msg=>{if(/WebGL.*INVALID_|GL_INVALID|Shader Error|七大恨 TTS 牌面读取失败/.test(msg.text()))gpuErrors.push(msg.text())});
         await page.setViewportSize({ width: 1920, height: 1080 });
         await ensureLobbyReady(page);
         await openQidahenCreateRoomModal(page);
@@ -325,15 +341,187 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(confirmCreateRoomButton).toBeVisible({ timeout: 10000 });
         await confirmCreateRoomButton.click();
 
+        page.on('requestfailed', request => {
+            if (request.url().includes('/qidahen/units/')) console.warn('[QIDAHEN_UNIT_REQUEST]', request.url(), request.failure());
+        });
         await enterQidahenBoard(page);
 
         const wheelMoveTarget = page.getByTestId('qidahen-wheel-move-target-move-1-free');
         await expect(wheelMoveTarget).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('qidahen-map-scale')).toHaveText('101%');
         await captureEvidence(page, testInfo, '七大恨-首页进入并完成首回合-02-进入对局后可操作.png');
 
+        await expect(page.getByTestId('qidahen-campaign-relief')).toHaveAttribute('data-rendered', 'true');
+        await expect(page.getByTestId('qidahen-korea-discard-pile')).toBeDisabled();
+        const hidden = page.locator('[data-qidahen-army-face="hidden-back"]');
+        await expect(hidden.first()).toBeAttached();
+        const field = page.getByTestId('qidahen-campaign-relief');
+        await expect(field).toHaveAttribute('data-standards', String(await hidden.count()));
+        await expect(field).toHaveAttribute('data-models', String(await page.locator('[data-qidahen-army-face]').count()));
+        await expect(page.locator('[data-qidahen-army-face="hidden-back"]:is([data-qidahen-map-token-troop-kind],[data-qidahen-unit-level])')).toHaveCount(0);
+        await expect(page.locator('[data-qidahen-army-face="front"][data-qidahen-map-token-troop-kind]').first()).toBeAttached();
+
+        const yearThumbnail = page.getByTestId('qidahen-year-card-thumbnail-current-year');
+        await expect(yearThumbnail.locator('[data-card-atlas-frame]')).toBeVisible();
+        await yearThumbnail.click();
+        await expect(page.getByTestId('qidahen-card-magnify-content')).toBeVisible();
+        // 平台在鼠标进入牌面时显示关闭键。
+        await page.getByTestId('qidahen-card-magnify-content').hover();
+        await page.getByTestId('qidahen-card-magnify-overlay-close').click({ timeout: 5000 });
+        await expect(page.getByTestId('qidahen-card-magnify-overlay')).toBeHidden();
         await page.getByTestId('qidahen-map-zoom-reset').click();
-        await hoverMapRegion(page, 'songjin');
+        await expect(page.getByTestId('qidahen-map-scale')).toHaveText('101%');
+        // 验收真实字体和徽记加载后的文字边界，按钮间距本身无法识别字形溢出。
+        const seats = page.getByTestId('qidahen-player-float').locator('.qh-realm');
+        await expect(seats).toHaveCount(3);
+        const seatGaps = await seats.evaluateAll(buttons => {
+            const content = buttons.map(button => {
+                const boxes = Array.from(button.children)
+                    .filter(el=>getComputedStyle(el).position!=='absolute')
+                    .map(el=>el.getBoundingClientRect());
+                return { left: Math.min(...boxes.map(b=>b.left)), right: Math.max(...boxes.map(b=>b.right)) };
+            });
+            return content.slice(1).map(({left}, index) => left-content[index].right);
+        });
+        expect(Math.min(...seatGaps)).toBeGreaterThan(16);
+        const names = page.locator('[data-qh-label]');
+        const controls = page.locator('[data-qidahen-map-token-type="control"]');
+        await expect(page.locator('[data-qh-label="city-region-25"]')).toHaveText('山海关');
+        await expect(page.locator('[data-qh-label="city-region-28"]')).toHaveText('顺天');
+        await expect(names).toHaveCount(39);
+        await expect(page.locator('[data-qh-label][data-map-role="land"]')).toHaveCount(32);
+        await expect(page.locator('[data-qh-label][data-map-role="point"]')).toHaveCount(3);
+        await expect(page.locator('[data-qh-label][data-map-role="city"]')).toHaveCount(4);
+        await expect(page.getByTestId('qidahen-control-map')).toBeVisible();
+        await expect(controls).toHaveCount(0);
+        await expect(page.locator('[data-qidahen-map-population]')).toHaveCount(0);
+        await captureEvidence(page,testInfo,'七大恨-02-山海全图.png');
+        // 查浏览器合成结果，防止画布已有数据，纹理实际未上传。
+        const shot = await page.screenshot();
+        const mean = async (left:number,top:number) => {
+            const image = await sharp(shot).extract({left,top,width:138,height:74}).raw().toBuffer();
+            const sum=[0,0,0];
+            for(let i=0;i<image.length;i++)sum[i%3]+=image[i]/(138*74);
+            return sum.map(Math.round);
+        };
+        const south=await mean(392,790),north=await mean(745,376),east=await mean(1580,300);
+        console.log('[QIDAHEN_TINT]',{south,north,east});
+        expect(gpuErrors).toEqual([]);
+        expect(south[0]-south[1]).toBeGreaterThan(27);
+        expect(north[1]-north[2]).toBeGreaterThan(29);
+        expect(east[2]-east[0]).toBeGreaterThan(3);
+        const inkRevision = await field.getAttribute('data-ink-revision');
+        for (const id of ['city-region-25', 'song-jin']) {
+            const spot = await campaignPoint(page,id);
+            await page.mouse.move(spot.x,spot.y,{ steps: 7 });
+            await expect(page.getByTestId('qidahen-map-region-tip')).toContainText(id==='song-jin' ? '皮岛' : '山海关');
+        }
+        expect(inkRevision).toBeTruthy();
+        await expect(field).toHaveAttribute('data-ink-revision',inkRevision!);
+        await page.mouse.move(825, 542);
+        await page.mouse.down();
+        const intervals=await page.evaluateHandle(()=>{
+            const state={times:[] as number[],id:0};
+            const next=(now:number)=>{state.times.push(now);state.id=requestAnimationFrame(next)};
+            state.id=requestAnimationFrame(next);
+            return state;
+        });
+        await page.mouse.move(691, 506, { steps: 30 });
+        await page.mouse.up();
+        const drag = await intervals.evaluate(({id,times})=>{
+            cancelAnimationFrame(id);
+            const deltas=times.slice(1).map((t,i)=>Math.round(t-times[i])).sort((a,b)=>a-b);
+            return {count:deltas.length,median:deltas[Math.floor(deltas.length*.5)],p95:deltas[Math.floor(deltas.length*.95)]};
+        });
+        await intervals.dispose();
+        console.log('[QIDAHEN_DRAG_MS]',drag);
+        for(let i=0;i<3;i++) await page.mouse.wheel(0, -240);
+        await page.mouse.move(1000,24);
+        await expect(page.getByTestId('qidahen-control-map')).toBeVisible();
+        const coverage = await page.getByTestId('qidahen-control-map').evaluate((node: HTMLCanvasElement) => {
+            const pixels = node.getContext('2d')!.getImageData(0, 0, node.width, node.height).data;
+            const at = (x: number, y: number) => pixels[(y * node.width + x) * 4 + 3];
+            return { wheel: at(242, 214), land: at(450, 210) };
+        });
+        expect(coverage.wheel).toBe(0);
+        expect(coverage.land).toBeGreaterThan(0);
+        await expect(names).toHaveCount(39);
+        await expect(controls.first()).toBeAttached();
+        await expect(page.locator('[data-qidahen-map-population]').first()).toBeAttached();
+        // 兵堆使用真实棋盘尺寸判交，避免边缘裁切或缩放比例差异掩盖遮挡。
+        const overlaps = await page.locator('[data-qidahen-map-token-type]').evaluateAll(nodes => {
+            const seals = nodes.filter(n => n.getAttribute('data-qidahen-map-token-type') === 'control');
+            return nodes.filter(n => n.hasAttribute('data-qidahen-army-stack-size')).flatMap(stack => {
+                const a = stack.getBoundingClientRect();
+                return seals.filter(seal => {
+                    const b = seal.getBoundingClientRect();
+                    return Math.min(a.right,b.right) - Math.max(a.left,b.left) > a.width*.25
+                        && Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top) > a.height*.25;
+                }).map(seal => [stack.getAttribute('data-testid'),seal.getAttribute('data-testid')]);
+            });
+        });
+        expect(overlaps).toEqual([]);
+        await captureEvidence(page, testInfo, '七大恨-02a-缩放后查看势力.png');
+        await page.mouse.move(823, 558);
+        for(let i=0;i<4;i++) await page.mouse.wheel(0,-180);
+        await page.mouse.move(1000,24);
+        const farmers = page.locator('[data-population-model="farmer"]');
+        await expect(farmers.first()).toBeAttached();
+        await expect(field).toHaveAttribute('data-households', String(await farmers.count()));
+        await captureEvidence(page,testInfo,'七大恨-02a-辽西地区与城镇.png');
+        const jizhen = await page.locator('[data-qh-label]').filter({ hasText: /^蓟镇$/ }).boundingBox();
+        if (!jizhen) throw new Error('未找到蓟镇');
+        await page.mouse.move(jizhen.x + jizhen.width / 2, jizhen.y + jizhen.height / 2);
+        await expect(page.getByTestId('qidahen-map-region-tip').locator('canvas[data-figure="population"]')).toHaveAttribute('data-rendered','true');
+        await captureEvidence(page, testInfo, '七大恨-02a-人口与兵棋.png');
+        await page.mouse.move(823,558);
+        for(let i=0;i<4;i++) await page.mouse.wheel(0,180);
+        await page.getByTestId('qidahen-view-terrain').click();
+        await captureEvidence(page, testInfo, '七大恨-02b-近景地形.png');
+        expect(await names.count()).toBeLessThan(39);
+        await page.mouse.move(691,506);
+        for(let i=0;i<2;i++) await page.mouse.wheel(0,240);
+        await page.getByTestId('qidahen-orbit-tilt').click();
+        await expect(field).toHaveAttribute('data-tilt', '1.04');
+        await page.getByTestId('qidahen-orbit-left').click();
+        await expect(field).toHaveAttribute('data-yaw', String(-Math.PI / 6));
+        await captureEvidence(page,testInfo,'七大恨-02c-转动战场.png');
+        await page.mouse.move(856,604);
+        for (let i = 0; i < 6; i++) await page.mouse.wheel(0,-160);
+        await expect.poll(async () => parseInt(await page.getByTestId('qidahen-map-scale').innerText())).toBeGreaterThan(180);
+        await expect(names).toHaveCount(39);
+        await expect(controls).toHaveCount(0);
+        await captureEvidence(page,testInfo,'七大恨-02d-关隘近景.png');
+        const gate = await campaignPoint(page, 'city-region-25');
+        await page.mouse.move(gate.x,gate.y);
+        for(let i=0;i<4;i++) await page.mouse.wheel(0,-155);
+        await expect.poll(async () => parseInt(await page.getByTestId('qidahen-map-scale').innerText())).toBeGreaterThan(370);
+        await page.mouse.move(1000,24);
+        await captureEvidence(page,testInfo,'七大恨-02d-山海关城楼.png');
+        await page.mouse.move(934,577);
+        const passage = page.getByTestId('qidahen-runtime-region-graph').locator('line').first();
+        await expect(passage).toBeAttached();
+        const screenWidth=await passage.evaluate((line: SVGLineElement)=>{
+            const matrix = line.getScreenCTM()!;
+            return Math.hypot(matrix.a,matrix.b)*parseFloat(getComputedStyle(line).strokeWidth);
+        });
+        expect(screenWidth).toBeGreaterThan(1);
+        expect(screenWidth).toBeLessThan(3);
+        await captureEvidence(page,testInfo,'七大恨-02d-关口检视相邻通路.png');
+        await page.mouse.down();
+        await page.mouse.move(719,528,{steps:18});
+        await page.mouse.up();
+        await captureEvidence(page,testInfo,'七大恨-02d-转向拖动.png');
+        await page.getByTestId('qidahen-orbit-right').click();
+        await expect(field).toHaveAttribute('data-yaw', '0');
+        await captureEvidence(page,testInfo,'七大恨-02e-俯瞰.png');
+        await page.getByTestId('qidahen-map-zoom-reset').click();
+        await expect(field).toHaveAttribute('data-tilt','0.85');
+        await page.getByTestId('qidahen-view-control').click();
+        const island=await campaignPoint(page,'song-jin');
+        await page.mouse.move(island.x, island.y);
         await expect(page.getByTestId('qidahen-map-region-tip')).toContainText('皮岛 · 大明', { timeout: 15000 });
+        await expect(page.getByTestId('qidahen-map-region-tip')).toContainText('人口');
         const beforeWheelMoveState = await getMatchState(new URL(page.url()).pathname.split('/').pop()!, page);
         const beforeWheelPosition = (beforeWheelMoveState.core as { actionWheelPosition?: string }).actionWheelPosition;
         if (!beforeWheelPosition) throw new Error('轮盘移动前权威状态缺少起点');
@@ -408,7 +596,16 @@ test.describe('七大恨主页首回合黄金链', () => {
         }, { timeout: 15000, message: '等待服务端公布当前合法的军屯区域' }).toBe(true);
         if (!farmTargetState) throw new Error('军屯合法选项没有对应权威地区状态');
         const farmTargetId = farmTargetState.targetId;
+        await page.getByTestId('qidahen-view-control').click();
         await clickMapRegionById(page, farmTargetId);
+        // 多选区不能把控制印铺回全图，关名也不能越过城墙跑到北侧邻区。
+        expect(await controls.count()).toBeLessThanOrEqual(1);
+        const passPoint=await campaignPoint(page,'city-region-25');
+        const passName=await page.locator('[data-qh-label="city-region-25"]').boundingBox();
+        expect(passName).not.toBeNull();
+        expect(Math.hypot(passName!.x+passName!.width/2-passPoint.x,passName!.y+passName!.height/2-passPoint.y)).toBeLessThan(65);
+        await captureEvidence(page, testInfo, '七大恨-02c-势力图选择军屯.png');
+        await page.getByTestId('qidahen-view-terrain').click();
         await expect(page.getByTestId('qidahen-turn-choice')).toHaveAttribute('data-turn-step', 'farm-target');
         await expect(page.getByTestId('qidahen-turn-confirm')).toBeEnabled({ timeout: 15000 });
         await page.getByTestId('qidahen-turn-confirm').click();
@@ -490,6 +687,9 @@ test.describe('七大恨主页首回合黄金链', () => {
             await expect(postBattle).toBeVisible({ timeout: 15000 });
         }
         if (await postBattle.isVisible().catch(() => false)) {
+            const position = await postBattle.boundingBox();
+            expect(position!.x).toBeGreaterThan(page.viewportSize()!.width / 2);
+            await captureEvidence(page, test.info(), '七大恨-战后部署.png');
             await page.getByTestId('qidahen-post-battle-mode-occupy').click();
             await page.locator('button[data-testid^="qidahen-post-battle-choice-"]').first().click();
             await page.getByTestId('qidahen-post-battle-confirm').click();

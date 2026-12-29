@@ -1106,3 +1106,24 @@ describe('七大恨战斗军备效果', () => {
         expect(infantryStage?.defenderRolls).toHaveLength(0);
     });
 });
+
+it.each([
+    ['city-region-14', 2, 'cavalry', 2],
+    ['city-region-1', 5, 'infantry', 3],
+    ['city-region-1', 0, 'infantry', 0],
+] as const)('中立地区 %s 依有效人口 %i 建立最多三个二级守军并实际投骰', (id, population, kind, count) => {
+    const core = buildCavalryFirearmBattleCore();
+    // 不带骑兵火器抢攻，单独验证中立守军入场等级。
+    core.factions.ming.armaments = [];
+    const region = core.regions.find(item => item.id === id)!;
+    Object.assign(region, { controller: 'neutral', troops: 0, population, specialTroops: [], eventMarkers: [], cityState: null });
+    const pending = { ...core.pendingTargetAction!, defenderFactionId: 'neutral' as const, targetRuntimeRegionId: id, targetRegionId: id };
+    const rolls = createQidahenStructuredBattleRolls(core, pending, { ...testRandom, d: () => 1 }, {
+        defenderHoldCity: false, defenderSortieBattle: false, defenderCavalryEvasion: false, attackerCavalryPlunder: false,
+    })!;
+    const dice = rolls.stages.flatMap(stage => stage.defenderRolls);
+    expect(dice).toHaveLength(count);
+    expect(dice.every(die => die.troopKind === kind && die.level === 2)).toBe(true);
+    expect(rolls.defenderMorale.survivingCombatTroops).toBe(count);
+    expect(region.troops).toBe(0);
+});

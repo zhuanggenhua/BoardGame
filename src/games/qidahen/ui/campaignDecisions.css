@@ -1,0 +1,360 @@
+.qh-command-sheet {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #f6eccf;
+    background: linear-gradient(110deg, #152a2afa, #0a181bef);
+    border-block: 1px solid #ceae74;
+    box-shadow: 0 12px 34px #070f10a8;
+    padding: 18px 22px;
+    font:
+        15px/1.5 'Microsoft YaHei',
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+.qh-command-sheet h2 {
+    color: #ffe5ab;
+    font:
+        700 23px/1.3 'STKaiti',
+        'KaiTi',
+        serif;
+}
+.qh-command-sheet header p,
+.qh-command-sheet footer > button:not(.qh-commit),
+.qh-command-sheet small {
+    color: #d8c8a5;
+    font-size: 14px;
+}
+.qh-command-sheet button {
+    cursor: pointer;
+    min-height: 40px;
+}
+.qh-command-sheet button:disabled {
+    opacity: 0.46;
+    cursor: default;
+}
+.qh-command-sheet :is(input, button):focus-visible {
+    outline: 2px solid #ffdb8f;
+    outline-offset: -2px;
+}
+.qh-command-sheet button:enabled:hover {
+    color: #ffe19c;
+    background-color: #ecc77a14;
+}
+.qh-command-sheet footer {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+.qh-command-sheet footer > button {
+    padding: 8px 14px;
+}
+.qh-command-sheet .qh-commit {
+    min-height: 46px;
+    flex: 1;
+    background: linear-gradient(#a33724, #772419);
+    color: #fff0d6;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    box-shadow:
+        inset 0 1px #e9b17299,
+        0 2px 4px #06080861;
+}
+.qh-command-sheet .qh-commit:enabled:hover {
+    filter: brightness(1.18);
+}
+.qh-dispatch {
+    position: absolute;
+    right: 28px;
+    top: 176px;
+    z-index: 85;
+    width: 410px;
+    max-width: 38%;
+}
+.qh-muster,
+.qh-destinations {
+    max-height: 328px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.qh-destinations > button,
+.qh-muster-unit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 138px;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 8px;
+    border-top: 1px solid #d9bd8033;
+}
+.qh-destinations > button {
+    display: block;
+    text-align: left;
+    width: 100%;
+    min-height: 48px;
+}
+.qh-destinations > button[aria-pressed='true'],
+.qh-muster-unit:not([data-qidahen-dispatch-selected='0']),
+.qh-resolutions button[aria-pressed='true'] {
+    background: linear-gradient(90deg, #ac452950, #ac452910);
+    box-shadow: inset 3px 0 #d78348;
+}
+.qh-muster-unit[data-qidahen-dispatch-recommended] {
+    box-shadow: inset 3px 0 #ffdc82;
+}
+.qh-muster-piece {
+    display: flex;
+    align-items: center;
+    text-align: left;
+    gap: 12px;
+    font-weight: bold;
+}
+.qh-muster-piece b {
+    color: #dfbc7e;
+}
+.qh-muster-piece small {
+    display: block;
+    font-weight: normal;
+}
+.qh-quantity {
+    display: grid;
+    grid-template-columns: 40px 1fr 40px;
+    align-items: center;
+}
+.qh-quantity button {
+    color: #f0cd89;
+    font-size: 25px;
+}
+.qh-quantity input[type='number'] {
+    appearance: textfield;
+    width: 100%;
+    background: #081515ab;
+    color: #ffdf9f;
+    padding: 3px;
+    text-align: center;
+    font:
+        bold 22px/1.4 Georgia,
+        serif;
+}
+.qh-quantity input[type='number']::-webkit-inner-spin-button,
+.qh-quantity input[type='number']::-webkit-outer-spin-button {
+    appearance: none;
+}
+.qh-quantity input[type='range'] {
+    grid-column: 1/-1;
+    width: 100%;
+    height: 20px;
+    accent-color: #d4ac66;
+}
+.qh-quantity input:disabled {
+    opacity: 0.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .qh-command-sheet button {
+        transition:
+            background-color 0.15s,
+            color 0.15s,
+            scale 0.16s ease-out;
+    }
+    .qh-command-sheet button:active:enabled {
+        scale: 0.97;
+        transition-duration: 65ms;
+    }
+}
+
+.qh-aftermath {
+    position: fixed;
+    top: 48%;
+    right: 0;
+    transform: translateY(-50%);
+    width: clamp(366px, 30vw, 510px);
+    max-width: 96vw;
+    max-height: 76dvh;
+    padding: 28px clamp(20px, 2vw, 38px) 32px clamp(38px, 3vw, 58px);
+    border: none;
+    gap: 8px;
+    box-shadow: none;
+    background: linear-gradient(90deg, #07171900, #071719ed 9%, #071719f5 84%, #071719);
+    mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 22px), transparent);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.qh-aftermath > * {
+    flex-shrink: 0;
+}
+.qh-aftermath header {
+    text-align: left;
+}
+.qh-report-toggle {
+    align-self: flex-start;
+    color: #e6c891;
+    padding: 2px 8px 2px 0;
+    font-size: 15px;
+}
+.qh-report-toggle span {
+    margin-inline-start: 0.4em;
+}
+.qh-aftermath .qh-battle-orders {
+    grid-auto-flow: row;
+    background: none;
+}
+.qh-aftermath .qh-battle-orders button {
+    padding: 8px 2px;
+}
+.qh-aftermath .qh-battle-orders button + button {
+    border-left: 0;
+}
+.qh-aftermath .qh-battle-orders button strong::after {
+    content: '  ›';
+}
+.qh-aftermath .qh-battle-orders button:hover strong {
+    color: white;
+}
+.qh-aftermath .qh-resolution-list {
+    max-height: min(28vh, 215px);
+}
+.qh-aftermath .qh-resolution-list button {
+    padding: 8px;
+}
+.qh-aftermath .qh-force-name small {
+    width: 100%;
+    text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .qh-aftermath {
+        animation: qh-aftermath-in 0.22s ease-out;
+    }
+    @keyframes qh-aftermath-in {
+        from {
+            opacity: 0;
+            translate: 22px 0;
+        }
+    }
+}
+.qh-aftermath h2 {
+    font-size: 28px;
+    letter-spacing: 0.1em;
+    margin: 2px 0 5px;
+}
+.qh-outcome {
+    font-size: 16px;
+    font-weight: 700;
+    text-wrap: balance;
+}
+.qh-survivors {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+.qh-force-name {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 8px;
+    flex-wrap: wrap;
+}
+.qh-aftermath .qh-ranks {
+    min-height: 0;
+    padding-bottom: 0;
+}
+.qh-aftermath .qh-ranks [data-piece-ids],
+.qh-aftermath .qh-ranks .qh-piece {
+    width: 60px;
+}
+.qh-aftermath .qh-ranks .qh-piece {
+    height: 60px;
+}
+.qh-aftermath [data-rank-to='0'] .qh-piece {
+    filter: grayscale(1);
+    opacity: 0.5;
+}
+.qh-aftermath .qh-ranks [data-piece-ids] > span {
+    font-size: 13px;
+    gap: 3px;
+    white-space: nowrap;
+}
+.qh-aftermath [data-report-mode] {
+    border-top: 1px solid #d9bd8033;
+    padding-top: 5px;
+}
+.qh-aftermath [data-report-mode] section {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: center;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+}
+.qh-aftermath [data-report-mode] :is(h4, span) {
+    background: none;
+    border: none;
+    padding-inline: 2px;
+    min-width: 0;
+    font-size: 13px;
+}
+.qh-aftermath [data-report-mode] section > div {
+    padding: 3px 0;
+    gap: 20px;
+}
+.qh-battle-orders,
+.qh-resolutions {
+    border-top: 1px solid #d9bd8066;
+    padding-top: 8px;
+}
+.qh-battle-orders {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    background: linear-gradient(#cb954315, transparent);
+}
+.qh-battle-orders button,
+.qh-resolution-list button {
+    flex-shrink: 0;
+    text-align: left;
+    padding: 6px 14px;
+}
+.qh-battle-orders button {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.qh-battle-orders button + button {
+    border-left: 1px solid #d9bd8033;
+}
+.qh-battle-orders strong {
+    font:
+        700 20px/1.3 'STKaiti',
+        'KaiTi',
+        serif;
+    color: #ffda93;
+}
+.qh-resolution-list {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    max-height: 164px;
+    scrollbar-width: thin;
+    margin-bottom: 8px;
+}
+.qh-resolution-list small {
+    display: block;
+}
+@media (max-width: 650px) {
+    .qh-aftermath {
+        gap: 8px;
+        padding: 12px;
+    }
+    .qh-aftermath [data-report-mode] section {
+        grid-template-columns: 1fr;
+    }
+    .qh-battle-orders {
+        grid-auto-flow: row;
+    }
+    .qh-battle-orders button + button {
+        border-left: none;
+    }
+}

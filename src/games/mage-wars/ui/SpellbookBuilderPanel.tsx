@@ -101,7 +101,7 @@ function setEntryCount(
     spellCardId: number,
     nextCount: number,
 ): MageWarsPlayerSpellbookEntry[] {
-    const limit = getMageWarsSpellbookCopyLimitForCard(spellCardId);
+    const limit = getMageWarsSpellbookCopyLimitForCard(spellCardId, entries);
     const clamped = Math.max(0, Math.min(limit, nextCount));
     const remaining = entries.filter((entry) => entry.spellCardId !== spellCardId);
     if (clamped <= 0) return normalizeMageWarsSavedSpellbookEntries(remaining);
@@ -134,14 +134,15 @@ function formatSchools(spell: MageWarsConfigSpellCard): string {
     return schools.slice(0, 2).join(' / ');
 }
 
-function getTrainingMultiplierLabelKey(multiplier: 1 | 2 | 3 | undefined): string {
+function getTrainingMultiplierLabelKey(multiplier: 1 | 2 | 3 | 'mixed' | undefined): string {
+    if (multiplier === 'mixed') return 'spellbookBuilder.training.mixed';
     if (multiplier === 1) return 'spellbookBuilder.training.trained';
     if (multiplier === 3) return 'spellbookBuilder.training.opposed';
     return 'spellbookBuilder.training.untrained';
 }
 
 function parseImportedEntries(value: string): MageWarsPlayerSpellbookEntry[] {
-    const counts = new Map<number, number>();
+    const entries: MageWarsPlayerSpellbookEntry[] = [];
     value
         .split(/\r?\n|,/)
         .map((line) => line.trim())
@@ -151,13 +152,9 @@ function parseImportedEntries(value: string): MageWarsPlayerSpellbookEntry[] {
             const spellCardId = Number(idText);
             if (!Number.isInteger(spellCardId)) return;
             const count = Number.isInteger(Number(countText)) ? Math.max(1, Number(countText)) : 1;
-            const limit = getMageWarsSpellbookCopyLimitForCard(spellCardId);
-            if (limit <= 0) return;
-            counts.set(spellCardId, Math.min(limit, (counts.get(spellCardId) ?? 0) + count));
+            entries.push({ spellCardId, count });
         });
-    return [...counts.entries()]
-        .sort(([left], [right]) => left - right)
-        .map(([spellCardId, count]) => ({ spellCardId, count }));
+    return normalizeMageWarsSavedSpellbookEntries(entries);
 }
 
 function SpellCardArt({
@@ -284,7 +281,7 @@ export function MageWarsSpellbookBuilderPanel({
         return allCards.filter((spell) => {
             const selectedCount = getEntryCount(entries, spell.spellCardId);
             const cost = getMageWarsSpellbookCardCost(mageId, spell.spellCardId);
-            const limit = getMageWarsSpellbookCopyLimitForCard(spell.spellCardId);
+            const limit = getMageWarsSpellbookCopyLimitForCard(spell.spellCardId, entries);
             const restricted = Boolean(cost?.restrictionReason);
             const canAdd = selectedCount < limit
                 && !restricted
@@ -356,7 +353,7 @@ export function MageWarsSpellbookBuilderPanel({
         const cost = getMageWarsSpellbookCardCost(mageId, spell.spellCardId);
         if (cost?.restrictionReason) return;
         const currentCount = getEntryCount(entries, spell.spellCardId);
-        const limit = getMageWarsSpellbookCopyLimitForCard(spell.spellCardId);
+        const limit = getMageWarsSpellbookCopyLimitForCard(spell.spellCardId, entries);
         if (currentCount >= limit) return;
         if (summary.pointsUsed + (cost?.points ?? 0) > summary.pointLimit) return;
         applyEntries(setEntryCount(entries, spell.spellCardId, currentCount + 1));
@@ -950,7 +947,7 @@ export function MageWarsSpellbookBuilderPanel({
                                 {filteredCards.map((spell) => {
                                     const cost = getMageWarsSpellbookCardCost(mageId, spell.spellCardId);
                                     const currentCount = getEntryCount(entries, spell.spellCardId);
-                                    const limit = getMageWarsSpellbookCopyLimitForCard(spell.spellCardId);
+                                    const limit = getMageWarsSpellbookCopyLimitForCard(spell.spellCardId, entries);
                                     const restricted = Boolean(cost?.restrictionReason);
                                     const atLimit = currentCount >= limit;
                                     const pointBlocked = !restricted
@@ -1025,7 +1022,7 @@ export function MageWarsSpellbookBuilderPanel({
                         </div>
                         <div className="grid min-h-0 content-start gap-1.5 overflow-auto p-2.5" data-testid="mage-wars-spellbook-builder-deck-rows">
                             {selectedRows.map(({ entry, spell, cost }) => {
-                                const limit = getMageWarsSpellbookCopyLimitForCard(entry.spellCardId);
+                                const limit = getMageWarsSpellbookCopyLimitForCard(entry.spellCardId, entries);
                                 const rowPoints = (cost?.points ?? 0) * entry.count;
                                 const restricted = Boolean(cost?.restrictionReason);
                                 return (

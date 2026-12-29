@@ -125,8 +125,8 @@ export const getCityPopulationState = (
             };
         }
         return {
-            insidePopulation: region.population,
-            outsidePopulation: 0,
+            insidePopulation: Math.min(2, region.population),
+            outsidePopulation: Math.max(0, region.population - 2),
             totalPopulation: region.population,
         };
     }

@@ -1,4 +1,5 @@
 {
+  "arcaneZap": "Arcane Zap · 1 mana · range 0–1",
   "releaseUi": {
     "responseTriggered": "Response triggered",
     "counterTriggered": "{{name}} · Counter triggered",
@@ -29,10 +30,10 @@
     "active": "Acting"
   },
   "mages": {
-    "beastmaster_apprentice": "Apprentice Beastmaster",
-    "priestess_apprentice": "Apprentice Priestess",
-    "warlock_apprentice": "Apprentice Warlock",
-    "wizard_apprentice": "Apprentice Wizard"
+    "beastmaster_apprentice": "Beastmaster",
+    "priestess_apprentice": "Priestess",
+    "warlock_apprentice": "Warlock",
+    "wizard_apprentice": "Wizard"
   },
   "setup": {
     "seat0Mage": {
@@ -42,6 +43,9 @@
       "label": "P2 Spellbook"
     },
     "mageSelection": {
+      "invalidCopies": "Seat {{seat}} has an empty spellbook, an unknown spell or too many copies.",
+      "restrictedSpell": "The mage in seat {{seat}} cannot include card {{card}}.",
+      "overBudget": "Seat {{seat}} uses {{pointsUsed}} of {{pointLimit}} spellbook points.",
       "eyebrow": "Standard starting spellbooks",
       "title": "Choose Spellbooks",
       "description": "Choose one spellbook for each player. Each spellbook already binds its mage, and the match starts from the selected books.",
@@ -307,6 +311,7 @@
     "rebindSpell": "Rebind spell",
     "castBoundSpell": "Cast {{name}}",
     "planForObject": "Choose a spell from your spellbook for {{name}}",
+    "armorBonus": "Armor +1",
     "meleeBonus": "Melee bonus",
     "healMode": "Heal",
     "meleeBonusMarker": "Melee +{{amount}}",
@@ -318,10 +323,12 @@
       "manaCost": "Mana {{manaCost}}",
       "cancel": "Cancel"
     },
+    "infernoTrap": { "title": "Pay to reveal the trap and attack?" },
+    "teleportTrap": { "title": "Choose a teleport destination or decline payment" },
     "battleFury": {
       "title": "{{attackerObjectId}} may make a Battle Fury extra attack",
       "options": {
-        "attack": "Make extra attack",
+        "attack": "{{name}} against {{target}}",
         "pass": "Pass"
       }
     },
@@ -353,6 +360,7 @@
       "title": "Pay {{amount}} mana to keep {{targetName}} in play",
       "options": {
         "pay": "Pay upkeep",
+        "destroyEnchantment": "Decline and destroy enchantment",
         "destroy": "Decline and destroy creature"
       }
     },
@@ -375,6 +383,36 @@
       "reveal": "Pay {{cost}} mana to reveal {{name}}",
       "pass": "Keep face down",
       "decline": "Decline payment and destroy enchantment"
+    },
+    "counterOrder": "Choose which mandatory enchantment to reveal first",
+    "trapOrder": "Choose which trap resolves first",
+    "upkeepOrder": {
+      "title": "Choose the next upkeep effect",
+      "regenerate": "Regenerate · {{name}}",
+      "rot": "Rot · {{name}}",
+      "burn": "Burn · {{name}}",
+      "damage": "Damage · {{name}}",
+      "cost": "Upkeep cost · {{name}}",
+      "transfer": "Death Link · {{name}}"
+    },
+    "mageGift": {
+      "title": "Choose a mage ability",
+      "pet": "Make {{name}} a Pet for {{amount}} mana",
+      "reaper": "Make {{name}} a Bloodreaper for {{amount}} life",
+      "curse": "Curseweaving · Return {{name}}",
+      "heal": "Heal {{amount}} damage on the Warlock",
+      "shield": "Pay 2 mana for Voltaric Shield",
+      "skip": "Pass"
+    },
+    "sweep": {
+      "title": "Sweeping · Choose a different target",
+      "target": "{{name}} ({{id}})",
+      "stop": "Skip second attack"
+    },
+    "chain": {
+      "title": "Chain Lightning · Choose the next target",
+      "target": "{{name}} · {{zone}} ({{id}})",
+      "stop": "End chain"
     },
     "divineIntervention": {
       "title": "Divine Intervention: choose a zone",
@@ -423,6 +461,9 @@
     "zoneNotAdjacent": "Choose an adjacent zone to move there.",
     "wallRequiresStandardAction": "Passing this wall requires a full action, which is no longer available.",
     "creatureActionAlreadyStarted": "This creature's action has already started; finish it first.",
+    "bloodthirstRequired": "Bloodthirsty requires a melee attack on a wounded living enemy in this zone.",
+    "tauntRequired": "Make a melee attack against the taunter or another compulsory target.",
+    "arcaneZapUnavailable": "Only a Wizard may use Arcane Zap once per round.",
     "guardInterceptionRequired": "An enemy guard is intercepting this attack; attack an eligible guard first.",
     "meleeCannotAttackFlying": "This melee attack cannot hit that flying target; choose another target.",
     "rangedAttackForbiddenTarget": "This ranged attack cannot hit that target; choose another target.",
@@ -456,6 +497,7 @@
     "invalidSleepTarget": "This target cannot be put to sleep; choose another target.",
     "invalidToxinEnchantment": "The selected enchantment does not meet the toxin requirement.",
     "conjurationAlreadyAttached": "That conjuration is already attached to the target.",
+    "zoneExclusiveOccupied": "This zone already contains a Zone Exclusive conjuration. Choose another zone.",
     "legendaryObjectAlreadyInPlay": "A legendary object with this name is already in play.",
     "targetNotSummonedThisTurn": "Choose a creature summoned this round.",
     "targetAlreadyRousedThisTurn": "This creature has already been roused this round.",
@@ -471,6 +513,9 @@
     "equipmentNotAttachedToMage": "This equipment is not attached to your mage and cannot be used to attack.",
     "cannotAttackSelf": "You cannot attack yourself; choose another target.",
     "cannotTargetSelf": "This effect cannot target its source.",
+    "invalidEquipmentSlot": "Invalid equipment slot.",
+    "duplicateEquipment": "A mage cannot wear two copies of the same equipment.",
+    "equipmentSlotOccupied": "You cannot replace equipment on an enemy mage.",
     "cannotTargetOpponent": "This effect cannot target the opponent.",
     "invalidTargetZone": "That zone is not a legal target; choose another zone.",
     "invalidTargetPlayer": "That mage is not a legal target; choose another.",
@@ -513,6 +558,7 @@
     "insufficientMana": "Not enough mana to cast that spell.",
     "insufficientSourceMana": "That source object does not have enough mana to cast through this spellcasting point.",
     "manaCostMismatch": "The mana cost does not match the selected spell.",
+    "boundSpellAlreadyCast": "This bound spell has already been cast this round.",
     "spellNotPrepared": "That spell has not been prepared, so it cannot be cast.",
     "spellNotQuick": "That spell is not a quick spell, so it cannot be used in a quickcast window.",
     "quickcastSpent": "The quickcast marker is spent, so you cannot quickcast again.",
@@ -520,6 +566,7 @@
     "objectActionSpent": "That unit's action marker is spent, so it cannot act again.",
     "notYourObject": "You do not control that object.",
     "invalidTargetObject": "That target object is invalid.",
+    "sourceRequiresLivingCreature": "This spellcasting point can only summon living creatures.",
     "spellSchoolLineNotAllowed": "That spellcasting point does not allow that school.",
     "objectSpellRestriction": "{{sourceName}} cannot prepare {{spellName}} ({{spellType}}). {{reason}} Printed card text “{{rulesText}}”",
     "spellTypeNotAllowed": "This source cannot prepare that spell category.",
@@ -686,6 +733,7 @@
       "restricted": "Unavailable"
     },
     "training": {
+      "mixed": "Mixed training",
       "trained": "Trained",
       "untrained": "Untrained",
       "opposed": "Opposed"
@@ -894,11 +942,11 @@
     },
     "steps": {
       "intro": "Mage Wars lasts several rounds, until one mage has taken enough damage to be destroyed. The last mage standing wins the game.",
-      "selfHud": "Your mage panel shows life, damage, mana, channeling, action and quickcast markers. Apprentice mages start with Life 24, Mana 10 and Channeling 10. Starting channeling has already resolved, so you now have 20 mana.",
+      "selfHud": "Your mage panel shows life, damage, mana, channeling, action and quickcast markers. The Beastmaster starts with 36 life and 9 channeling.",
       "opponentHud": "The opponent panel shows the same readouts. Opponent prepared spells use card backs and a count, so card names stay hidden until revealed.",
       "stage": "The rules split a round into the Ready Stage and Action Stage. Ready includes Initiative, Reset, Channel, Upkeep, Planning, and Deployment; Action includes Initiative Quickcast, Creature Action, and Final Quickcast. The tutorial stops only when you need to decide.",
       "prepareChannelResult": "The ready stage is resolving.",
-      "channelResult": "Channeling already resolved at the start: the Beastmaster's initial 10 mana plus 10 channeling gives 20 mana now.",
+      "channelResult": "The Beastmaster starts with 10 mana and gains 9 from channeling, bringing the total to 19.",
       "prepareUpkeep": "Upkeep is resolving.",
       "preparePlanning": "Upkeep is resolving before planning begins.",
       "spellCardReading": "Use this spell-card legend first: cost, action, range, target, type, school, and level determine how you prepare and cast.",

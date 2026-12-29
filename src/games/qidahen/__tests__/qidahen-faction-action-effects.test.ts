@@ -1,16 +1,21 @@
-import { describe, expect, it } from 'vitest';import { getQidahenDriveTigerConsentSelectionForCore, QidahenDomain } from '../domain';
+import { resolveBattle } from './helpers/paymentSelectionHarness';
+import { mingTurn, grantPardonFixture } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { getQidahenDriveTigerConsentSelectionForCore, QidahenDomain } from '../domain';
 
 import { QIDAHEN_COMMANDS } from '../domain/commands';
 import { syncQidahenCorePieceCollections } from '../domain/coreDerivedState';
-import { getActionChoicesForFaction } from '../domain/factionActionWindow';import type { QidahenCore } from '../domain/types';
+import { getActionChoicesForFaction } from '../domain/factionActionWindow';
+import type { QidahenCore } from '../domain/types';
 import type { MatchState } from '../../../engine/types';
 import { createInitialSystemState } from '../../../engine/pipeline';
 
-import { engineConfig } from '../game';import { random, stateOf, apply, getDriveTigerConsentSelection, getRecruitSelection, getGrantPardonSelection, getMaShiTradeSelection, payGrantPardonAndResolveTroop, chooseGrantPardonDestinationAndTroop, getWheelDispatchSelection, applyPipeline, getPromptData, factionHandCards, keepOnlyMingHomelandFallback, setRegionCavalry } from './helpers/paymentSelectionHarness';
+import { engineConfig } from '../game';
+import { random, stateOf, apply, getDriveTigerConsentSelection, getRecruitSelection, getGrantPardonSelection, getMaShiTradeSelection, payGrantPardonAndResolveTroop, chooseGrantPardonDestinationAndTroop, getWheelDispatchSelection, applyPipeline, getPromptData, factionHandCards, keepOnlyMingHomelandFallback, setRegionCavalry } from './helpers/paymentSelectionHarness';
 
 describe('七大恨势力行动结算', () => {
 it('确认执行征召军队后会先进入建军方式选择', () => {
-        const selectedRegion = apply(QidahenDomain.setup(['0', '1', '2'], random), {
+        const selectedRegion = apply(mingTurn(random), {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'song-jin' },
@@ -37,20 +42,20 @@ it('确认执行征召军队后会先进入建军方式选择', () => {
             selected: 0,
             prompt: '需弃 1 / 已选 0',
         });
-        expect(next.discardPileCount).toBe(8);
+        expect(next.discardPileCount).toBe(1);
         expect(next.factions.ming.handCount).toBe(2);
-        expect(next.factions.ming.troops).toBe(18);
-        expect(next.regions.find((region) => region.id === 'song-jin')?.troops).toBe(2);
+        expect(next.factions.ming.troops).toBe(23);
+        expect(next.regions.find((region) => region.id === 'song-jin')?.troops).toBe(0);
         expect(factionHandCards(next, 'ming')).toHaveLength(2);
         expect(next.turnPhase).toBe('recruit-choice');
         expect(next.selectedRegionId).toBe('song-jin');
         expect(getRecruitSelection(next)?.targetRegionId).toBe('song-jin');
-        expect(getRecruitSelection(next)?.choices.map((choice) => choice.id)).toEqual(['level-2-troops', 'level-4-chuanbing', 'level-1-artillery']);
+        expect(getRecruitSelection(next)?.choices.map((choice) => choice.id)).toEqual(['level-2-troops', 'level-4-chuanbing']);
         expect(next.actionLog[0]?.text).toContain('进入征召军队建军选择');
     });
 
 it('没有火炮技术时征召军队不会出现炮兵选项', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'song-jin';
         core.factions.ming.armaments = [];
 
@@ -64,7 +69,7 @@ it('没有火炮技术时征召军队不会出现炮兵选项', () => {
     });
 
 it('征召军队选择等级 2 部队后会给目标区增加 6 兵', () => {
-        const core = apply(QidahenDomain.setup(['0', '1', '2'], random), {
+        const core = apply(mingTurn(random), {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'song-jin' },
@@ -82,13 +87,13 @@ it('征召军队选择等级 2 部队后会给目标区增加 6 兵', () => {
 
         expect(next.selectedActionId).toBe('recruit');
         expect(next.selectedPaymentCardIds).toEqual([]);
-        expect(next.discardPileCount).toBe(8);
+        expect(next.discardPileCount).toBe(1);
         expect(next.turnPhase).toBe('action-window');
         expect(next.selectedRegionId).toBe('song-jin');
         expect(next.recruitSelection).toBeNull();
         expect(next.factions.ming.handCount).toBe(2);
-        expect(next.factions.ming.troops).toBe(24);
-        expect(next.regions.find((region) => region.id === 'song-jin')?.troops).toBe(8);
+        expect(next.factions.ming.troops).toBe(29);
+        expect(next.regions.find((region) => region.id === 'song-jin')?.troops).toBe(6);
         expect(next.regions.find((region) => region.id === 'song-jin')?.specialTroops).toEqual(expect.arrayContaining([
             expect.objectContaining({
                 id: 'ming-recruit-regular-infantry-lv2',
@@ -99,7 +104,7 @@ it('征召军队选择等级 2 部队后会给目标区增加 6 兵', () => {
                 level: 2,
             }),
         ]));
-        expect(next.pieces.filter((piece) => piece.regionId === 'song-jin' && piece.location === 'field')).toHaveLength(8);
+        expect(next.pieces.filter((piece) => piece.regionId === 'song-jin' && piece.location === 'field')).toHaveLength(6);
         expect(next.pieces.filter((piece) => piece.regionId === 'song-jin' && piece.location === 'field' && piece.sourceStackId === 'ming-recruit-regular-infantry-lv2')).toHaveLength(6);
         expect(next.pieces.filter((piece) => piece.regionId === 'song-jin' && piece.location === 'field' && piece.sourceStackId === 'ming-recruit-regular-infantry-lv2').every((piece) => (
             piece.faction === 'ming'
@@ -113,7 +118,7 @@ it('征召军队选择等级 2 部队后会给目标区增加 6 兵', () => {
     });
 
 it('征召军队选择川兵后会记录特殊部队并保留总兵力 +2', () => {
-        const core = apply(QidahenDomain.setup(['0', '1', '2'], random), {
+        const core = apply(mingTurn(random), {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'song-jin' },
@@ -133,9 +138,9 @@ it('征召军队选择川兵后会记录特殊部队并保留总兵力 +2', () =
         expect(next.selectedRegionId).toBe('song-jin');
         expect(next.recruitSelection).toBeNull();
         expect(next.factions.ming.handCount).toBe(2);
-        expect(next.factions.ming.troops).toBe(20);
+        expect(next.factions.ming.troops).toBe(25);
         expect(next.regions.find((region) => region.id === 'song-jin')).toMatchObject({
-            troops: 4,
+            troops: 2,
             specialTroops: expect.arrayContaining([
                 expect.objectContaining({
                     id: 'ming-chuanbing-lv4',
@@ -152,53 +157,15 @@ it('征召军队选择川兵后会记录特殊部队并保留总兵力 +2', () =
         expect(next.actionLog[0]?.text).toContain('川兵 x2（4级）');
     });
 
-it('火炮技术允许征召军队建立等级 1 炮兵', () => {
-        const core = apply(QidahenDomain.setup(['0', '1', '2'], random), {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'song-jin' },
-        });
-        const selecting = apply(core, {
-            type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
-            playerId: '0',
-            payload: { actionId: 'recruit' },
-        });
-        expect(getRecruitSelection(selecting)?.choices.find((choice) => choice.id === 'level-1-artillery')).toMatchObject({
-            label: '建立 1 个等级 1 炮兵',
-        });
-
-        const next = apply(selecting, {
-            type: QIDAHEN_COMMANDS.RESOLVE_RECRUIT_CHOICE,
-            playerId: '0',
-            payload: { choiceId: 'level-1-artillery' },
-        });
-
-        expect(next.turnPhase).toBe('action-window');
-        expect(next.selectedRegionId).toBe('song-jin');
-        expect(next.recruitSelection).toBeNull();
-        expect(next.factions.ming.handCount).toBe(2);
-        expect(next.factions.ming.troops).toBe(19);
-        expect(next.regions.find((region) => region.id === 'song-jin')).toMatchObject({
-            troops: 3,
-            specialTroops: expect.arrayContaining([
-                expect.objectContaining({
-                    id: 'ming-recruit-regular-artillery-lv1',
-                    label: '大明炮兵',
-                    faction: 'ming',
-                    troopKind: 'artillery',
-                    count: 1,
-                    level: 1,
-                }),
-            ]),
-        });
-        expect(next.lastSeasonSummary?.title).toBe('征召军队');
-        expect(next.lastSeasonSummary?.lines.join(' | ')).toContain('建立 1 个等级 1 炮兵');
-        expect(next.lastSeasonSummary?.lines.join(' | ')).toContain('火炮技术允许建立炮兵');
-        expect(next.actionLog[0]?.text).toContain('炮兵 x1（1级）');
+it('规则第3页的征召只有两种建军方式，有火炮技术也不能用本行动直接造炮', () => {
+        const core = mingTurn(random);
+        const selecting = apply(core, {type:'EXECUTE_ACTION',playerId:'0',payload:{actionId:'recruit'}});
+        expect(getRecruitSelection(selecting)?.choices.map(c=>c.id)).toEqual(['level-2-troops','level-4-chuanbing']);
+        expect(QidahenDomain.validate(stateOf(selecting),{type:'RESOLVE_RECRUIT_CHOICE',playerId:'0',payload:{choiceId:'level-1-artillery'}}).valid).toBe(false);
     });
 
 it('征召军队不会把正规军建在附庸区，而会回退到本土控制区', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         keepOnlyMingHomelandFallback(core);
         core.selectedRegionId = 'city-region-22';
         core.regions = core.regions.map((region) => {
@@ -244,11 +211,11 @@ it('征召军队不会把正规军建在附庸区，而会回退到本土控制�
             controlLabel: '大明附庸',
             troops: 1,
         });
-        expect(resolved.regions.find((region) => region.id === 'song-jin')?.troops).toBe(8);
+        expect(resolved.regions.find((region) => region.id === 'song-jin')?.troops).toBe(6);
     });
 
 it('征召军队不会把围城区当正规军建军目标，而会回退到非围城己方控制区', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'song-jin';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -339,7 +306,7 @@ it('征召军队不会把围城区当正规军建军目标，而会回退到非�
     });
 
 it('征召军队以逻辑区宁远作为当前选区时，会保留当前焦点并把建军目标收到真实运行时区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'ning-yuan';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -422,7 +389,7 @@ it('征召军队以逻辑区宁远作为当前选区时，会保留当前焦点�
     });
 
 it('征召军队进入选择面板后点逻辑区宁远时，会保留已锁焦点并把建军目标重建到真实运行时区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'song-jin';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -486,7 +453,7 @@ it('征召军队进入选择面板后点逻辑区宁远时，会保留已锁焦�
     });
 
 it('征召军队以逻辑区辽东作为当前选区时，会保留当前焦点并把建军目标收到真实运行时区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'liao-dong';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -569,7 +536,7 @@ it('征召军队以逻辑区辽东作为当前选区时，会保留当前焦点�
     });
 
 it('征召军队进入选择面板后点逻辑区辽东时，会保留已锁焦点与规则名并把建军目标重建到真实运行时区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'song-jin';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -633,7 +600,7 @@ it('征召军队进入选择面板后点逻辑区辽东时，会保留已锁焦�
     });
 
 it('征召军队进入选择面板后就算 core.recruitSelection 被清空，点逻辑区辽东仍会按当前等待态重建', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'song-jin';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -695,7 +662,7 @@ it('征召军队进入选择面板后就算 core.recruitSelection 被清空，�
     });
 
 it('征召军队以逻辑区蓟镇作为当前选区时，会保留当前焦点并把建军目标收到真实运行时区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'ji-zhen';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -778,7 +745,7 @@ it('征召军队以逻辑区蓟镇作为当前选区时，会保留当前焦点�
     });
 
 it('征召军队进入选择面板后点逻辑区蓟镇时，会保留已锁焦点与规则名并把建军目标重建到真实运行时区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'song-jin';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -840,7 +807,7 @@ it('征召军队进入选择面板后点逻辑区蓟镇时，会保留已锁焦�
     });
 
 it('征召军队在非围城 cityState 城市建军时会先并回守军，再建立新部队', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
                 return region;
@@ -904,11 +871,11 @@ it('征召军队在非围城 cityState 城市建军时会先并回守军，再�
                 expect.objectContaining({ id: 'ming-recruit-regular-infantry-lv2', label: '大明步兵', faction: 'ming', count: 6, level: 2 }),
             ]),
         });
-        expect(resolved.factions.ming.troops).toBe(core.factions.ming.troops + 6);
+        expect(resolved.factions.ming.troops).toBe(syncQidahenCorePieceCollections(core).factions.ming.troops + 6);
     });
 
 it('征召军队自动回退目标时会按 cityState 合并后的兵力优先选择区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'city-region-22';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -999,7 +966,8 @@ it('征召军队自动回退目标时会按 cityState 合并后的兵力优先�
     });
 
 it('赐印招安执行后会把 1 个相邻敌军转入大明控制区域', () => {
-        const selectedRegion = apply(QidahenDomain.setup(['0', '1', '2'], random), {
+        const fixture = grantPardonFixture();
+        const selectedRegion = apply(fixture, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'jinzhou' },
@@ -1025,17 +993,17 @@ it('赐印招安执行后会把 1 个相邻敌军转入大明控制区域', () =
         expect(destinationRegion?.troops).toBe(3);
         expect(targetControlToken?.faction).toBe('jin');
         expect(targetControlToken?.imageSrc).toBe('qidahen/markers/jin-control-diplomacy-marker-a');
-        expect(next.discardPileCount).toBe(10);
+        expect(next.discardPileCount).toBe(3);
         expect(next.factions.ming.handCount).toBe(0);
-        expect(next.factions.ming.troops).toBe(19);
-        expect(next.factions.jin.troops).toBe(16);
+        expect(next.factions.ming.troops).toBe(fixture.factions.ming.troops + 1);
+        expect(next.factions.jin.troops).toBe(fixture.factions.jin.troops - 1);
         expect(next.selectedRegionId).toBe('city-region-25');
         expect(next.grantPardonSelection).toBeNull();
         expect(next.lastSeasonSummary?.title).toBe('赐印招安');
     });
 
 it('赐印招安先选大明接收区，再交给该地区关联的对手选择并转移真实部队', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = grantPardonFixture();
         const selectedRegion = apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: core.factions.ming.playerId,
@@ -1106,16 +1074,16 @@ it('赐印招安先选大明接收区，再交给该地区关联的对手选择�
         });
 
         expect(resolved.regions.find((region) => region.id === 'jinzhou')?.troops)
-            .toBe(core.regions.find((region) => region.id === 'jinzhou')?.troops - 1);
+            .toBe(core.regions.find((region) => region.id === 'jinzhou')!.troops - 1);
         expect(resolved.regions.find((region) => region.id === 'city-region-25')?.troops)
-            .toBe(core.regions.find((region) => region.id === 'city-region-25')?.troops + 1);
+            .toBe(core.regions.find((region) => region.id === 'city-region-25')!.troops + 1);
         expect(resolved.currentPlayer).toBe(core.factions.ming.playerId);
         expect(resolved.grantPardonSelection).toBeNull();
         expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('锦州部队 2→1；山海关部队 2→3；后金步兵归大明');
     });
 
 it('赐印招安接收区相邻多名对手时只补选所属方，再由该玩家亲自选兵', () => {
-        const baseCore = QidahenDomain.setup(['0', '1', '2'], random);
+        const baseCore = grantPardonFixture();
         const sourceRegionId = 'city-region-24';
         const sourceRegion = baseCore.regions.find((region) => region.id === sourceRegionId);
         expect(sourceRegion?.specialTroops).toHaveLength(1);
@@ -1207,9 +1175,9 @@ it('赐印招安接收区相邻多名对手时只补选所属方，再由该玩�
             payload: { regionId: sourceRegionId, tokenId: mongolSourceToken!.id },
         });
         expect(resolved.regions.find((region) => region.id === sourceRegionId)?.troops)
-            .toBe(mongolControlledCore.regions.find((region) => region.id === sourceRegionId)?.troops - 1);
+            .toBe(mongolControlledCore.regions.find((region) => region.id === sourceRegionId)!.troops - 1);
         expect(resolved.regions.find((region) => region.id === 'city-region-25')?.troops)
-            .toBe(mongolControlledCore.regions.find((region) => region.id === 'city-region-25')?.troops + 1);
+            .toBe(mongolControlledCore.regions.find((region) => region.id === 'city-region-25')!.troops + 1);
         expect(resolved.mapTokens.find((token) => token.pieceId === mongolSourceToken!.pieceId)).toMatchObject({
             faction: 'ming',
             regionId: 'city-region-25',
@@ -1218,7 +1186,7 @@ it('赐印招安接收区相邻多名对手时只补选所属方，再由该玩�
     });
 
 it('赐印招安可对非围城 cityState 敌城生效，并只从城内守军扣 1', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'jinzhou';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -1279,14 +1247,14 @@ it('赐印招安可对非围城 cityState 敌城生效，并只从城内守军�
             controlLabel: '大明',
             troops: 3,
         });
-        expect(next.factions.ming.troops).toBe(core.factions.ming.troops + 1);
-        expect(next.factions.jin.troops).toBe(core.factions.jin.troops - 1);
+        expect(next.factions.ming.troops).toBe(syncQidahenCorePieceCollections(core).factions.ming.troops + 1);
+        expect(next.factions.jin.troops).toBe(syncQidahenCorePieceCollections(core).factions.jin.troops - 1);
         expect(next.selectedRegionId).toBe('city-region-25');
         expect(next.lastSeasonSummary?.title).toBe('赐印招安');
     });
 
 it('赐印招安以逻辑区宁远作为当前选区时，会按真实敌区结算并把焦点收回真实接收区', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'ning-yuan';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -1356,7 +1324,7 @@ it('赐印招安以逻辑区宁远作为当前选区时，会按真实敌区结�
     });
 
 it('赐印招安会按玩家选择的接收区结算，不再自动猜目标', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = grantPardonFixture();
         core.selectedRegionId = 'jinzhou';
         const jinzhouAdjacentIds = new Set([
             'city-region-14',
@@ -1472,7 +1440,7 @@ it('赐印招安会按玩家选择的接收区结算，不再自动猜目标', (
     });
 
 it('赐印招安把部队转入己方被围城市时，会并入 cityState 而不是落到城市顶层', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = grantPardonFixture();
         core.selectedRegionId = 'jinzhou';
         const jinzhouAdjacentIds = new Set([
             'city-region-14',
@@ -1573,13 +1541,13 @@ it('赐印招安把部队转入己方被围城市时，会并入 cityState 而�
                 ]),
             },
         });
-        expect(next.factions.ming.troops).toBe(core.factions.ming.troops + 1);
-        expect(next.factions.jin.troops).toBe(core.factions.jin.troops - 1);
+        expect(next.factions.ming.troops).toBe(syncQidahenCorePieceCollections(core).factions.ming.troops + 1);
+        expect(next.factions.jin.troops).toBe(syncQidahenCorePieceCollections(core).factions.jin.troops - 1);
         expect(next.lastSeasonSummary?.title).toBe('赐印招安');
     });
 
 it('赐印招安可由玩家显式选择被围城市作为接收区并并入城内守军', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = grantPardonFixture();
         core.selectedRegionId = 'jinzhou';
         const jinzhouAdjacentIds = new Set([
             'city-region-14',
@@ -1715,7 +1683,7 @@ it('赐印招安可由玩家显式选择被围城市作为接收区并并入城�
     });
 
 it('驱虎吞狼执行后会先进入目标是否同意的选择状态', () => {
-        const selectedRegion = apply(setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2), {
+        const selectedRegion = apply(setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2), {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'jinzhou' },
@@ -1747,7 +1715,7 @@ it('驱虎吞狼执行后会先进入目标是否同意的选择状态', () => {
         });
 
         expect(next.factions.jin.handCount).toBe(10);
-        expect(next.discardPileCount).toBe(10);
+        expect(next.discardPileCount).toBe(3);
         expect(next.factions.ming.handCount).toBe(0);
         expect(next.turnPhase).toBe('drive-tiger-consent');
         expect(next.selectedRegionId).toBe('jinzhou');
@@ -1774,7 +1742,7 @@ it('驱虎吞狼执行后会先进入目标是否同意的选择状态', () => {
     });
 
 it('驱虎吞狼在目标同意后会让目标抽 6 张牌并进入指挥调度目标选择', () => {
-        const selectedRegion = apply(setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2), {
+        const selectedRegion = apply(setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2), {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'jinzhou' },
@@ -1805,7 +1773,7 @@ it('驱虎吞狼在目标同意后会让目标抽 6 张牌并进入指挥调度�
     });
 
 it('驱虎吞狼选中被围城城市时会按 siegeState 围城军识别被指挥方', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'city-region-25';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -1882,7 +1850,7 @@ it('驱虎吞狼选中被围城城市时会按 siegeState 围城军识别被指�
     });
 
 it('驱虎吞狼当前选中区只有步兵时，会回退到同势力的合法骑兵来源区', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'city-region-14';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -1971,7 +1939,7 @@ it('驱虎吞狼当前选中区只有步兵时，会回退到同势力的合法�
     });
 
 it('驱虎吞狼等待同意时点逻辑区辽西，会保留正式来源区并把显式焦点记到辽西', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'city-region-14';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -2061,9 +2029,9 @@ it('驱虎吞狼等待同意时点逻辑区辽西，会保留正式来源区并�
         });
     });
 
-it('驱虎吞狼同意等待时重新点地图，优先吃 interaction dispatch 快照并保留显式焦点', () => {
+it('驱虎吞狼同意等待时重新点地图，必须先处理同意提示且来源快照不变', () => {
         let state: MatchState<QidahenCore> = {
-            core: setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2),
+            core: setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2),
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
         };
 
@@ -2089,7 +2057,7 @@ it('驱虎吞狼同意等待时重新点地图，优先吃 interaction dispatch 
             sourceActionId: 'drive-tiger',
         });
 
-        const reselected = applyPipeline({
+        const result = applyPipeline({
             ...state,
             core: {
                 ...state.core,
@@ -2097,13 +2065,16 @@ it('驱虎吞狼同意等待时重新点地图，优先吃 interaction dispatch 
             },
         }, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
+            playerId: '2',
             payload: { regionId: 'liao-xi' },
-        }).state;
+        });
+        expect(result.success).toBe(false);
+        expect(result.error).toBe('请先完成当前选择');
+        const reselected = result.state;
 
         expect(reselected.core.turnPhase).toBe('drive-tiger-consent');
         expect(reselected.core.selectedRegionId).toBe('jinzhou');
-        expect(reselected.core.explicitRegionId).toBe('liao-xi');
+        expect(reselected.core.explicitRegionId).toBe(state.core.explicitRegionId);
         expect(getPromptData(reselected)).toMatchObject({
             sourceId: 'qidahen:drive-tiger-consent',
             qidahenDriveTigerConsentSelection: {
@@ -2119,7 +2090,7 @@ it('驱虎吞狼同意等待时重新点地图，优先吃 interaction dispatch 
     });
 
 it('驱虎吞狼在目标拒绝后会结束且不生效', () => {
-        const selectedRegion = apply(setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2), {
+        const selectedRegion = apply(setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2), {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'jinzhou' },
@@ -2148,7 +2119,7 @@ it('驱虎吞狼在目标拒绝后会结束且不生效', () => {
     });
 
 it('驱虎吞狼在同意后由大明锁定目标并保留出兵方为后金', () => {
-        const selectedRegion = apply(setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2), {
+        const selectedRegion = apply(setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 2, 2), {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'jinzhou' },
@@ -2186,7 +2157,7 @@ it('驱虎吞狼在同意后由大明锁定目标并保留出兵方为后金', (
     });
 
 it('杨镐在场时驱虎吞狼会按大明指挥把调度进攻投入上限提高到 10', () => {
-        const core = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 10, 2);
+        const core = setRegionCavalry(mingTurn(random), 'jinzhou', 'jin', 10, 2);
         core.factions = {
             ...core.factions,
             ming: {
@@ -2251,9 +2222,9 @@ it('马市贸易执行后会先进入建立 1-3 部队的选择状态', () => {
         expect(next.turnPhase).toBe('ma-shi-trade-choice');
         expect(getMaShiTradeSelection(next)?.targetRegionId).toBe('song-jin');
         expect(getMaShiTradeSelection(next)?.choices.map((choice) => choice.troopCount)).toEqual([1, 2, 3]);
-        expect(next.regions.find((region) => region.id === 'song-jin')?.troops).toBe(2);
+        expect(next.regions.find((region) => region.id === 'song-jin')?.troops).toBe(0);
         expect(next.factions.mongol.handCount).toBe(5);
-        expect(next.drawPileCount).toBe(20);
+        expect(next.drawPileCount).toBe(core.factions.ming.drawPileCount);
         expect(factionHandCards(next, 'mongol')).toHaveLength(5);
         expect(next.actionLog[0]?.text).toContain('进入马市贸易建兵数量选择');
     });
@@ -2281,7 +2252,7 @@ it('马市贸易在选择建立 3 个部队后会给大明加兵，并让蒙古�
         expect(next.maShiTradeSelection).toBeNull();
         expect(next.regions.find((region) => region.id === 'song-jin')).toMatchObject({
             controller: 'ming',
-            troops: 5,
+            troops: 3,
         });
         expect(next.regions.find((region) => region.id === 'song-jin')?.specialTroops).toEqual(expect.arrayContaining([
             expect.objectContaining({
@@ -2293,11 +2264,11 @@ it('马市贸易在选择建立 3 个部队后会给大明加兵，并让蒙古�
                 level: 2,
             }),
         ]));
-        expect(next.factions.ming.troops).toBe(21);
+        expect(next.factions.ming.troops).toBe(core.factions.ming.troops + 3);
         expect(next.factions.mongol.handCount).toBe(11);
-        expect(next.drawPileCount).toBe(20);
-        expect(next.factions.ming.drawPileCount).toBe(20);
-        expect(next.factions.mongol.drawPileCount).toBe(14);
+        expect(next.drawPileCount).toBe(core.factions.ming.drawPileCount);
+        expect(next.factions.ming.drawPileCount).toBe(core.factions.ming.drawPileCount);
+        expect(next.factions.mongol.drawPileCount).toBe(core.factions.mongol.drawPileCount - 6);
         expect(factionHandCards(next, 'mongol')).toHaveLength(11);
         expect(next.lastSeasonSummary?.title).toBe('马市贸易');
         expect(next.lastSeasonSummary?.lines.join(' | ')).toContain('建立 3 个部队');
@@ -2429,7 +2400,7 @@ it('马市贸易以逻辑区宁远作为当前选区时，会保留当前焦点�
                 }),
             ]),
         });
-        expect(resolved.factions.ming.troops).toBe(core.factions.ming.troops + 3);
+        expect(resolved.factions.ming.troops).toBe(syncQidahenCorePieceCollections(core).factions.ming.troops + 3);
         expect(resolved.factions.mongol.handCount).toBe(core.factions.mongol.handCount + 5);
         expect(resolved.lastSeasonSummary?.lines.join(' | ')).toContain('宁远');
     });
@@ -2614,12 +2585,12 @@ it('马市贸易在非围城 cityState 城市建兵时会先并回守军，再�
                 expect.objectContaining({ id: 'ming-ma-shi-trade-regular-infantry-lv2', count: 3, level: 2 }),
             ]),
         });
-        expect(resolved.factions.ming.troops).toBe(core.factions.ming.troops + 3);
+        expect(resolved.factions.ming.troops).toBe(syncQidahenCorePieceCollections(core).factions.ming.troops + 3);
         expect(resolved.factions.mongol.handCount).toBe(core.factions.mongol.handCount + 5);
     });
 
 it('突袭作战执行后会进入进攻待结算状态并记录目标区域', () => {
-        const selectedRegion = apply(QidahenDomain.setup(['0', '1', '2'], random), {
+        const selectedRegion = apply(grantPardonFixture(), {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'jinzhou' },
@@ -2629,7 +2600,9 @@ it('突袭作战执行后会进入进攻待结算状态并记录目标区域', (
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const first = apply(action, {
+        const source = apply(action, { type: QIDAHEN_COMMANDS.SELECT_REGION, playerId: '0', payload: { regionId: 'city-region-24' } });
+        const target = apply(source, { type: QIDAHEN_COMMANDS.SELECT_REGION, playerId: '0', payload: { regionId: 'jinzhou' } });
+        const first = apply(target, {
             type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
             playerId: '0',
             payload: { cardId: 'hand-1' },
@@ -2649,13 +2622,13 @@ it('突袭作战执行后会进入进攻待结算状态并记录目标区域', (
             defenderLabel: '后金',
             restriction: '仅进攻行动',
         });
-        expect(next.discardPileCount).toBe(8);
+        expect(next.discardPileCount).toBe(1);
         expect(next.factions.ming.handCount).toBe(2);
         expect(next.actionLog[0]?.text).toContain('进入 突袭待结算');
     });
 
 it('突袭作战不能把己方友好区当成进攻目标', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'city-region-22';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -2693,7 +2666,7 @@ it('突袭作战不能把己方友好区当成进攻目标', () => {
     });
 
 it('突袭作战可直接以友方被围城市为目标进入解围待结算，并在胜利后清空 siegeState', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'city-region-25';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -2750,7 +2723,7 @@ it('突袭作战可直接以友方被围城市为目标进入解围待结算，�
         });
         expect(pending.pendingTargetAction?.resolutionHint).toContain('解围');
 
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -2785,7 +2758,7 @@ it('突袭作战可直接以友方被围城市为目标进入解围待结算，�
     });
 
 it('突袭作战自动回退目标时会保留当前焦点，并按围城军兵力优先选择友方被围城市进行解围', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.selectedRegionId = 'city-region-24';
         core.regions = core.regions.map((region) => {
             if (region.isLogicalRegion) {
@@ -2858,45 +2831,15 @@ it('突袭作战自动回退目标时会保留当前焦点，并按围城军兵�
         expect(pending.actionLog[0]?.text).toContain('宁远 → 山海关');
     });
 
-it('联姻诱降执行后会进入目标结算状态并记录邻近区域', () => {
-        const selectedRegion = apply(QidahenDomain.setup(['0', '1', '2'], random), {
-            type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '0',
-            payload: { regionId: 'jinzhou' },
-        });
-        const action = apply(selectedRegion, {
-            type: QIDAHEN_COMMANDS.CONFIRM_PREVIEW_ACTION,
-            playerId: '0',
-            payload: { actionId: 'marriage-subjugation' },
-        });
-        const first = apply(action, {
-            type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
-            playerId: '0',
-            payload: { cardId: 'hand-1' },
-        });
-        const second = apply(first, {
-            type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
-            playerId: '0',
-            payload: { cardId: 'hand-2' },
-        });
-        const next = apply(second, {
-            type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
-            playerId: '0',
-            payload: {},
-        });
-
-        expect(next.pendingTargetAction).toMatchObject({
-            actionId: 'marriage-subjugation',
-            title: '联姻待结算',
-            targetRegionId: 'jinzhou',
-            targetRegionName: '锦州',
-            defenderFactionId: 'jin',
-            defenderLabel: '后金',
-            restriction: '邻近控制区域',
-        });
-        expect(next.discardPileCount).toBe(9);
-        expect(next.factions.ming.handCount).toBe(1);
-        expect(next.actionLog[0]?.text).toContain('进入 联姻待结算');
+it('后金联姻诱降要付两张牌并锁定邻近的敌方控制区', () => {
+        const core = QidahenDomain.setup(['0','1','2'], random);
+        core.currentPlayer = core.factions.jin.playerId;
+        core.selectedRegionId = 'city-region-15-liaodong';
+        core.actionChoices = getActionChoicesForFaction('jin');
+        const next = apply(core,{type:'EXECUTE_ACTION',playerId:core.currentPlayer,payload:{actionId:'marriage-subjugation'}});
+        expect(next.pendingTargetAction).toMatchObject({actionId:'marriage-subjugation',targetRuntimeRegionId:'city-region-15-liaodong',defenderFactionId:'ming',defenderPayCost:6});
+        expect(next.factions.jin.handCount).toBe(core.factions.jin.handCount-2);
+        expect(next.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount+2);
     });
 
 it('突袭作战以逻辑区蓟镇为当前选区时，会保留当前焦点和规则名，并把待结算目标收敛到真实运行时区域', () => {
@@ -2965,7 +2908,7 @@ it('突袭作战以逻辑区蓟镇为当前选区时，会保留当前焦点和�
 it('联姻诱降不能指定首都区域，且不会消耗手牌', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         core.currentPlayer = '2';
-        core.selectedRegionId = 'city-region-29';
+        core.selectedRegionId = 'city-region-28';
         core.actionChoices = getActionChoicesForFaction('jin');
         core.selectedActionId = 'marriage-subjugation';
 
@@ -3028,7 +2971,7 @@ it('联姻诱降不能指定长城以南区域，且不会消耗手牌', () => {
         expect(next.actionLog[0]?.text).toContain('长城以南');
     });
 
-it('联姻诱降不能指定围城区域，且不会消耗手牌', () => {
+it('联姻诱降不能指定本方围城军，且不会消耗手牌', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         core.currentPlayer = '2';
         core.selectedRegionId = 'city-region-19-liaoxi';

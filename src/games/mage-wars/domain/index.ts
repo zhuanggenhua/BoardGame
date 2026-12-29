@@ -1,3 +1,5 @@
+import { resumeUpkeep } from './flowHooks';
+import { collectMageGifts } from './standardMageChoices';
 import type { DomainCore, PlayerId, RandomFn } from '../../../engine/types';
 import {
     MAGE_WARS_GAME_ID,
@@ -9,15 +11,18 @@ import {
     getFormalStartingZoneIdFromConfig,
     getPresetMageSetupFromConfig,
 } from '../data/configPackage';
-import { executeCommand } from './execute';
+import { battleFuryEvent, executeCommand, resumeStrikes } from './execute';
 import { resolveMageWarsCreatureActionActor } from './creatureAction';
+import { MAGE_WARS_COMMANDS } from './commands';
 import { MAGE_WARS_EVENTS } from './events';
+import { getMageWarsObjectAttackProfile, resolveMageWarsObjectEffectiveLife } from './spellRules';
 import { reduceEvent } from './reducer';
 import { validateCommand } from './validate';
 import { migrateMageWarsLegacyHiddenIds } from './legacyHiddenIdMigration';
 import type { MageWarsCore, MageWarsCommand, MageWarsEvent, MageWarsPlayerState } from './types';
-import { discoverMageWarsTimingOpportunities } from './timingOpportunities';
+import { discoverMageWarsTimingOpportunities, trapOrderEvents } from './timingOpportunities';
 import {
+    mageWarsSetupProblem,
     resolveMageWarsSelectedMageIdForSeat,
     resolveMageWarsSpellbookEntriesForSeat,
 } from '../roomSetup';
@@ -82,10 +87,11 @@ function resolveStartingZoneId(seatIndex: number): ArenaZoneId {
 function createMageWarsPlayerView(core: MageWarsCore, playerId: PlayerId): Partial<MageWarsCore> {
         return {
             players: Object.fromEntries(Object.entries(core.players).map(([id, player]) => [id,
-                id === playerId ? player : { ...player, preparedSpellCardIds: [] },
+                id === playerId ? player : { ...player, spellbookEntries: [], preparedSpellCardIds: [] },
             ])) as MageWarsCore['players'],
             objects: Object.fromEntries(Object.entries(core.objects).map(([objectId, object]) => {
-                if (object.ownerId !== playerId && object.kind === 'enchantment' && object.revealed === false) {
+                if (object.ownerId !== playerId && !(playerId != null && object.inspectedBy === playerId)
+                    && object.kind === 'enchantment' && object.revealed === false) {
                     return [objectId, {
                         id: object.id, kind: object.kind, ownerId: object.ownerId,
                         sourceSpellCardId: 0, sourceObjectId: '', name: '', zoneId: object.zoneId,
@@ -96,11 +102,16 @@ function createMageWarsPlayerView(core: MageWarsCore, playerId: PlayerId): Parti
                         anchoredToZoneId: object.anchoredToZoneId,
                     }];
                 }
-                if (object.ownerId === playerId || object.preparedSpellCardId === undefined) {
+                if (object.ownerId === playerId
+                    || (object.preparedSpellCardId === undefined && object.boundSpellCardId === undefined)) {
                     return [objectId, object];
-            }
-            const { preparedSpellCardId: _hiddenPreparedSpellCardId, ...visibleObject } = object;
-                return [objectId, { ...visibleObject, preparedSpellCount: object.preparedSpellCount ?? 1 }];
+                }
+                const { preparedSpellCardId, boundSpellCardId, ...visible } = object;
+                return [objectId, {
+                    ...visible,
+                    ...(preparedSpellCardId === undefined ? {} : { preparedSpellCount: object.preparedSpellCount ?? 1 }),
+                    ...(object.boundSpellLastCastRound === undefined ? {} : { boundSpellCardId }),
+                }];
             })),
             walls: core.walls,
         };
@@ -111,6 +122,8 @@ export const MageWarsDomain: DomainCore<MageWarsCore, MageWarsCommand, MageWarsE
     normalizeRuntimeState: migrateMageWarsLegacyHiddenIds,
 
     setup: (playerIds: PlayerId[], _random: RandomFn, setupData?: unknown): MageWarsCore => {
+        const problem = mageWarsSetupProblem(setupData);
+        if (problem) throw new Error('Mage Wars seat ' + problem.seat + ' ' + problem.reason);
         const normalizedPlayerIds = normalizePlayerIds(playerIds);
         const players = Object.fromEntries(
             normalizedPlayerIds.map((playerId, index) => {
@@ -146,28 +159,74 @@ export const MageWarsDomain: DomainCore<MageWarsCore, MageWarsCommand, MageWarsE
     validate: validateCommand,
     execute: (state, command, random) => {
         const events = executeCommand(state, command, random);
-        if (state.sys.phase !== 'creatureAction' || state.core.activeCreatureAction) return events;
+        if (state.sys.phase !== 'creatureAction') return events;
+        // 战斗怒火看宣告的下一次近战，闪避和未造成伤害仍算一次。
+        const objectAttack = command.type === MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK ? command.payload : undefined;
+        const weapon = command.type === MAGE_WARS_COMMANDS.DECLARE_EQUIPMENT_ATTACK ? command.payload : undefined;
+        const sourceId = objectAttack?.attackerObjectId ?? weapon?.equipmentObjectId;
+        const profile = sourceId ? getMageWarsObjectAttackProfile(state.core.objects[sourceId],
+            (objectAttack ?? weapon)!.attackProfileId) : undefined;
+        if (command.type === MAGE_WARS_COMMANDS.DECLARE_ATTACK || profile?.rangeKind === 'melee') {
+            const host = objectAttack ? state.core.objects[objectAttack.attackerObjectId] : state.core.players[command.playerId];
+            const fury = battleFuryEvent(state.core, host, false, command.type, command.timestamp ?? 0);
+            if (fury) events.unshift(fury);
+        }
+        if (state.core.activeCreatureAction) return events;
         const actor = resolveMageWarsCreatureActionActor(state.core, command, events);
+        const attack = objectAttack;
+        const sweep = attack && profile?.sweeping
+            ? { attackerObjectId:attack.attackerObjectId, attackProfileId:attack.attackProfileId,
+                firstTargetId:attack.targetObjectId ?? attack.targetPlayerId! } : undefined;
         return actor ? [{
             type: MAGE_WARS_EVENTS.CREATURE_ACTION_STARTED,
-            payload: { ...actor, deferredStatusTokenCounts: {} },
+            payload: { ...actor, ...(sweep ? { sweep } : {}), deferredStatusTokenCounts: {} },
             sourceCommandType: command.type,
             timestamp: command.timestamp ?? 0,
         }, ...events] : events;
     },
     reduce: reduceEvent,
+    // 横扫在第一击的防御、屏障、死亡与反击全部结算后重新选取目标。
+    afterEventsIdle: (state,command,random) => {
+        if (state.sys.interaction.current || state.sys.interaction.queue?.length
+            || state.sys.responseWindow?.current || state.core.gameResult) return [];
+        const { sweep, pendingFury } = state.core.activeCreatureAction ?? {};
+        const source = { timestamp:command.timestamp ?? 0, sourceCommandType:command.type };
+        // 失去生命加成或多项伤害合计致死也必须处理。在本阶段待结算效果结束前不宣布胜者。
+        const dead = state.core.playerOrder.filter(id => {
+            const mage = state.core.players[id];
+            return !mage.defeated && mage.damage >= resolveMageWarsObjectEffectiveLife(state.core, mage);
+        });
+        if (dead.length) return dead.map(defeatedPlayerId => ({
+            ...source, type: MAGE_WARS_EVENTS.MAGE_DEFEATED,
+            payload: { defeatedPlayerId, winnerId: state.core.playerOrder.find(id=>id!==defeatedPlayerId)! },
+        }));
+        const traps = state.core.pendingTraps?.[0];
+        if (traps) return [{ ...source, type:MAGE_WARS_EVENTS.TRAP_SELECTED,
+            payload:{ ...traps,selected:traps.sources[0] } }];
+        if (state.core.pendingUpkeep) return resumeUpkeep(state.core, command.type, source.timestamp, random);
+        const strike = state.core.activeCreatureAction?.strike;
+        if (strike) return resumeStrikes(state, strike, source.sourceCommandType, source.timestamp, random);
+        if (sweep) return [{ type:MAGE_WARS_EVENTS.SWEEP_AVAILABLE, payload:sweep, ...source }];
+        if (pendingFury) return [{ type:MAGE_WARS_EVENTS.BATTLE_FURY_AVAILABLE, payload:pendingFury, ...source }];
+        const living = state.core.playerOrder.filter(id => !state.core.players[id].defeated);
+        if (living.length < 2) return [{ ...source, type: MAGE_WARS_EVENTS.MATCH_FINISHED,
+            payload: living.length ? { winner: living[0] } : { draw: true } }];
+        return [];
+    },
+    afterEventReduced: (state, event, _random, previous) => [
+        ...collectMageGifts(state.core,event,previous.core), ...trapOrderEvents(state.core,event),
+    ],
     discoverTimingOpportunities: discoverMageWarsTimingOpportunities,
     playerView: createMageWarsPlayerView,
     spectatorView: (core) => createMageWarsPlayerView(core, ''),
-    isGameOver: (core) => {
+    isGameOver: core => {
         if (core.gameResult) return core.gameResult;
-        const defeated = core.playerOrder.filter((playerId) => {
-            const player = core.players[playerId];
-            return player && player.damage >= player.life;
-        });
-        if (defeated.length === 0) return undefined;
-        if (defeated.length > 1) return { draw: true };
-        return { winner: core.playerOrder.find((playerId) => playerId !== defeated[0]) };
+        // 已提交死亡事件的对局等待阶段结束。独立状态查询也要识别移除生命加成造成的死亡。
+        const players = Object.values(core.players);
+        if (core.pendingUpkeep || core.pendingTraps?.length || core.activeCreatureAction || players.some(p=>p.defeated)) return undefined;
+        const survivors = players.filter(p=>p.damage < resolveMageWarsObjectEffectiveLife(core,p));
+        if (survivors.length === players.length) return undefined;
+        return survivors.length ? {winner:survivors[0].id} : {draw:true};
     },
 };
 

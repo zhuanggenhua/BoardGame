@@ -37,7 +37,7 @@ describe('Mage Wars tutorial match start', () => {
         expect(state.core.turnNumber).toBe(1);
         expect(state.core.phaseActorId).toBe('0');
         expect(state.core.players['0']).toMatchObject({
-            mana: 20, mageZoneId: 'a3', actionReady: true, quickcastReady: true, preparedSpellCardIds: [],
+            mana: 19, mageZoneId: 'a3', actionReady: true, quickcastReady: true, preparedSpellCardIds: [],
         });
         expect(state.core.players['1']).toMatchObject({
             mana: 20, mageZoneId: 'd1', actionReady: true, quickcastReady: true, preparedSpellCardIds: [],

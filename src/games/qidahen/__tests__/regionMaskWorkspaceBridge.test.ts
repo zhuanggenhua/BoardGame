@@ -1,3 +1,4 @@
+import { normalizeQidahenRegionMaskRuntimeGuideCandidates } from '../regionAuthoritativeGuideFormats';
 import { describe, expect, it } from 'vitest';
 import {
     createQidahenRegionMaskSavePayload,
@@ -66,9 +67,9 @@ describe('七大恨 region-mask 工作区 bridge', () => {
             authoritativeGuides: {
                 maskPngDataUrl: 'data:image/png;base64,guide',
                 regionIds: ['city-region-15', 'city-region-15'],
-                runtimeGuideCandidates: [
+                runtimeGuideCandidates: normalizeQidahenRegionMaskRuntimeGuideCandidates([
                     { runtimeRegionId: 'city-region-15-liaodong', printedRegionId: 'city-region-15', source: 'crop-a' },
-                ],
+                ]),
             },
         })).toEqual({
             saveScope: 'all',

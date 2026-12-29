@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { BookOpen, ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react";
 import { HudPortal } from "../../core";
 import { createPrologue } from "./manor/prologueShot";
-import "./manor/prologue.css";
+import { useFilmControls } from "./manor/useFilmControls";
 import { ScenarioProjection } from "./MummyProjection";
 
 type Props = {
@@ -55,6 +55,7 @@ function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: Proj
   const run=React.useRef(false);
   const full=reading || reduced || unavailable;
   const ended=time>=1;
+  const controls = useFilmControls(full || paused || ended);
   const line=Math.min(cues.length-1,Math.floor(time*cues.length));
   React.useLayoutEffect(()=>{run.current=!paused && !full && !ended;},[paused,full,ended]);
   React.useEffect(()=>{
@@ -106,7 +107,7 @@ function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: Proj
     } else setPaused(value=>!value);
   };
   return (
-    <div className="crypt-film" data-testid={testId} data-cinematic-narration="opening"
+    <div {...controls} className="crypt-film" data-testid={testId} data-cinematic-narration="opening"
       data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
       data-relic="clock" data-reading={full}>
       <canvas ref={canvas} aria-hidden="true" />
@@ -126,9 +127,6 @@ function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: Proj
             aria-label={t(ended||reduced?"study.replay":paused?"study.resume":"study.pause")}>
             {ended||reduced?<RotateCcw/>:paused?<Play/>:<Pause/>}
           </button>}
-          {!full && <input data-testid="betrayal-prologue-position" aria-label={t("study.seek")}
-            type="range" min="0" max="1000" step="1" value={Math.round(time*1000)}
-            style={{backgroundSize:(time*100)+"% 2px,100% 2px"}} onChange={e=>seek(Number(e.currentTarget.value)/1000)} />}
           {!reduced && <button type="button" data-testid="betrayal-prologue-transcript"
             aria-label={t(reading?"study.resume":"study.transcript")} aria-pressed={reading}
             onClick={()=>setReading(v=>!v)}>{reading?<X/>:<BookOpen/>}</button>}

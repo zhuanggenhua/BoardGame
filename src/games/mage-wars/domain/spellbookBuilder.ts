@@ -20,7 +20,7 @@ export interface MageWarsSpellbookCardCost {
     spellCardId: number;
     level: number;
     points: number;
-    multiplier: 1 | 2 | 3;
+    multiplier: 1 | 2 | 3 | 'mixed';
     schools: readonly string[];
     reason: string;
     restrictionReason?: string;
@@ -112,7 +112,7 @@ export const MAGE_WARS_SPELLBOOK_TRAINING_PROFILES: Record<MageId, MageWarsSpell
         mageId: MAGE_IDS.WIZARD_APPRENTICE,
         trainedSchools: ['奥术', '风力'],
         opposedSchools: [],
-        summary: '奥术与当前标准书元素方向受训。',
+        summary: '奥术、风力受训。',
     },
 };
 
@@ -147,10 +147,6 @@ function spellHasTag(spell: MageWarsConfigSpellCard, tag: string): boolean {
 
 function isNoviceSpell(spell: MageWarsConfigSpellCard): boolean {
     return spellHasTag(spell, '初级') || spell.rulesText?.includes('初级') === true;
-}
-
-function isEpicSpell(spell: MageWarsConfigSpellCard): boolean {
-    return spellHasTag(spell, '史诗') || spellHasTag(spell, 'epic') || spell.rulesText?.includes('史诗') === true;
 }
 
 function getMageRestrictionReason(
@@ -204,17 +200,40 @@ export function getMageWarsSpellbookCandidateCards(): readonly MageWarsConfigSpe
 }
 
 export function getMageWarsSpellSchools(spell: MageWarsConfigSpellCard): readonly string[] {
-    return unique([
-        ...extractSchoolsFromLine(spell.schoolLine),
-        ...extractSchoolsFromLine(spell.typeLine),
-    ]);
+    return unique(extractSchoolsFromLine(spell.schoolLine));
 }
 
-export function getMageWarsSpellbookCopyLimitForCard(spellCardId: number): number {
+// 规则书第 38 页。同名法术的不同图集编号（如 1813、1911）共享收录上限。
+export function getMageWarsSpellbookCopyLimitForCard(
+    spellCardId: number,
+    entries: readonly MageWarsPlayerSpellbookEntry[] = [],
+): number {
     const spell = getMageWarsSpellCardFromConfig(spellCardId);
-    if (!spell) return 0;
-    if (isEpicSpell(spell)) return 1;
-    return getSpellLevel(spell) === 1 ? 6 : 4;
+    if (!spell || spellCardId < 0) return 0;
+    const limit = spellHasTag(spell, '史诗') || spellHasTag(spell, 'epic') ? 1 : getSpellLevel(spell) === 1 ? 6 : 4;
+    const otherCopies = entries.reduce((total, entry) => (
+        entry.spellCardId !== spellCardId && getMageWarsSpellCardFromConfig(entry.spellCardId)?.name === spell.name
+            ? total + entry.count : total
+    ), 0);
+    return Math.max(0, limit - otherCopies);
+}
+
+export function limitMageWarsSpellbookCopies(
+    entries: readonly MageWarsPlayerSpellbookEntry[],
+): MageWarsPlayerSpellbookEntry[] {
+    const accepted = new Map<number, MageWarsPlayerSpellbookEntry>();
+    const usedByName = new Map<string, number>();
+    for (const { spellCardId, count } of entries) {
+        if (!Number.isInteger(spellCardId) || !Number.isInteger(count) || count <= 0) continue;
+        const spell = getMageWarsSpellCardFromConfig(spellCardId);
+        if (!spell) continue;
+        const used = usedByName.get(spell.name) ?? 0;
+        const added = Math.min(count, getMageWarsSpellbookCopyLimitForCard(spellCardId) - used);
+        if (added <= 0) continue;
+        usedByName.set(spell.name, used + added);
+        accepted.set(spellCardId, { spellCardId, count: (accepted.get(spellCardId)?.count ?? 0) + added });
+    }
+    return [...accepted.values()].sort((a, b) => a.spellCardId - b.spellCardId);
 }
 
 export function getMageWarsSpellbookCardCost(mageId: MageId, spellCardId: number): MageWarsSpellbookCardCost | undefined {
@@ -237,40 +256,18 @@ export function getMageWarsSpellbookCardCost(mageId: MageId, spellCardId: number
         };
     }
 
-    const trainedSchool = schools.find((school) => profile.trainedSchools.includes(school));
-    if (trainedSchool) {
-        return {
-            spellCardId,
-            level,
-            points: level,
-            multiplier: 1,
-            schools,
-            reason: `需 ${level} 点；${trainedSchool}受训 x1`,
-            restrictionReason,
-        };
-    }
-
-    const opposedSchool = schools.find((school) => profile.opposedSchools.includes(school));
-    if (opposedSchool) {
-        return {
-            spellCardId,
-            level,
-            points: level * 3,
-            multiplier: 3,
-            schools,
-            reason: `需 ${level * 3} 点；${opposedSchool}相斥 x3`,
-            restrictionReason,
-        };
-    }
-
+    const multiplierFor = (school: string) => profile.trainedSchools.includes(school) ? 1 as const
+        : profile.opposedSchools.includes(school) ? 3 as const : 2 as const;
+    // 第 37 页。并列派系各自计价，可选派系取最低费用。
+    const parts = spell.schoolLevels
+        ? Object.entries(spell.schoolLevels)
+        : [[schools.slice().sort((a, b) => multiplierFor(a) - multiplierFor(b))[0] ?? '', level] as const];
+    const points = parts.reduce((sum, [school, ranks]) => sum + ranks * multiplierFor(school), 0);
+    const first = multiplierFor(parts[0][0]);
     return {
-        spellCardId,
-        level,
-        points: level * 2,
-        multiplier: 2,
-        schools,
-        reason: `需 ${level * 2} 点；未受训 x2`,
-        restrictionReason,
+        spellCardId, level, points, schools, restrictionReason,
+        multiplier: parts.every(([school]) => multiplierFor(school) === first) ? first : 'mixed',
+        reason: `需 ${points} 点（${parts.map(([school, ranks]) => `${school} ${ranks}×${multiplierFor(school)}`).join(' + ')}）`,
     };
 }
 
@@ -286,12 +283,10 @@ export function calculateMageWarsSpellbookBuildSummary(
     entries: readonly MageWarsPlayerSpellbookEntry[],
 ): MageWarsSpellbookBuildSummary {
     const cardCount = entries.reduce((total, entry) => total + entry.count, 0);
-    const pointsUsed = isMageWarsStandardPresetSpellbook(mageId, entries)
-        ? MAGE_WARS_SPELLBOOK_POINT_LIMIT
-        : entries.reduce((total, entry) => {
-            const cost = getMageWarsSpellbookCardCost(mageId, entry.spellCardId);
-            return total + (cost?.points ?? 0) * entry.count;
-        }, 0);
+    const pointsUsed = entries.reduce((total, entry) => {
+        const cost = getMageWarsSpellbookCardCost(mageId, entry.spellCardId);
+        return total + (cost?.points ?? 0) * entry.count;
+    }, 0);
 
     return {
         pointLimit: MAGE_WARS_SPELLBOOK_POINT_LIMIT,

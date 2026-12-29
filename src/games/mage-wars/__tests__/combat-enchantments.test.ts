@@ -205,6 +205,7 @@ describe('mage-wars combat enchantments', () => {
             },
         };
         const attacker = makeArenaObject('blood-cat-0', '0', PLAYER_ZERO_START_ZONE, {
+            damage: 3,
             sourceSpellCardId: 2906,
             sourceObjectId: 'spell-card-2906',
             name: '野性山猫',
@@ -313,7 +314,7 @@ describe('mage-wars combat enchantments', () => {
                 playerId: '0',
                 spellCardId: bloodstrikeSpellId,
                 sourceAbilityId: 'mw.spell.3404',
-                targetPlayerId: '0',
+                targetObjectId: attacker.id,
                 diceResults: [],
                 healing: 1,
                 actualHealing: 1,
@@ -330,7 +331,8 @@ describe('mage-wars combat enchantments', () => {
             }),
         ]));
         expect(attacked.state.core.objects[attacker.id].temporaryTraits).toBeUndefined();
-        expect(attacked.state.core.players['0'].damage).toBe(6);
+        expect(attacked.state.core.players['0'].damage).toBe(7);
+        expect(attacked.state.core.objects[attacker.id].damage).toBe(2);
     });
 
     it('keeps Bloodstrike through ranged attacks and clears it at creature action end', () => {
@@ -447,6 +449,7 @@ describe('mage-wars combat enchantments', () => {
             },
         };
         const attacker = makeArenaObject('vampiric-cat-0', '0', PLAYER_ZERO_START_ZONE, {
+            damage: 3,
             sourceSpellCardId: 2906,
             sourceObjectId: 'spell-card-2906',
             name: '野性山猫',
@@ -531,11 +534,13 @@ describe('mage-wars combat enchantments', () => {
             payload: {
                 spellCardId,
                 sourceAbilityId: 'mw.spell.1910',
-                healing: 2,
-                actualHealing: 2,
+                targetObjectId: attacker.id,
+                healing: 1,
+                actualHealing: 1,
             },
         });
-        expect(attacked.state.core.players['0'].damage).toBe(5);
+        expect(attacked.state.core.players['0'].damage).toBe(7);
+        expect(attacked.state.core.objects[attacker.id].damage).toBe(2);
         expect(attacked.state.core.objects[enchantment!.id]).toMatchObject({
             sourceSpellCardId: spellCardId,
             anchoredToObjectId: attacker.id,
@@ -1108,8 +1113,9 @@ describe('mage-wars combat enchantments', () => {
         expect(attacked.state.core.objects[enchantment.id]).toBeDefined();
     });
 
-    it('heals once from actual damage accumulated across a multi-strike melee attack', () => {
+    it('吸血只治疗攻击者，按第一击实际伤害的一半向上取整', () => {
         const attacker = makeArenaObject('vampiric-hydra-0', '0', PLAYER_ZERO_START_ZONE, {
+            damage: 3,
             sourceSpellCardId: 2901,
             sourceObjectId: 'spell-card-2901',
             name: '暗沼九头蛇',
@@ -1173,12 +1179,14 @@ describe('mage-wars combat enchantments', () => {
             payload: {
                 spellCardId: 1910,
                 sourceAbilityId: 'mw.spell.1910',
-                healing: 12,
-                actualHealing: 10,
+                targetObjectId: attacker.id,
+                healing: 2,
+                actualHealing: 2,
             },
         });
         expect(attacked.state.core.objects[target.id]).toMatchObject({ damage: 12 });
-        expect(attacked.state.core.players['0'].damage).toBe(0);
+        expect(attacked.state.core.players['0'].damage).toBe(10);
+        expect(attacked.state.core.objects[attacker.id].damage).toBe(1);
         expect(attacked.state.core.objects[enchantment.id]).toBeDefined();
     });
 });

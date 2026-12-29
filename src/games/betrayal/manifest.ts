@@ -10,7 +10,6 @@ const entry: GameManifestEntry = {
     id: 'betrayal',
     type: 'game',
     enabled: true,
-    statusTag: 'under_construction',
     titleKey: 'games.betrayal.title',
     descriptionKey: 'games.betrayal.description',
     category: 'card',

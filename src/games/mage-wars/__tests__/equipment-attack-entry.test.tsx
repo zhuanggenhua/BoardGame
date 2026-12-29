@@ -74,7 +74,7 @@ describe('Mage Wars equipment attack entry', () => {
                 attackerObjectId: 'arcane-staff',
                 attackProfileId,
                 ...target,
-                diceResults: Array(attackProfileId === 'attack-0' ? 4 : 3).fill(1),
+                diceResults: Array(attackProfileId === 'attack-0' ? 5 : 3).fill(1),
             }),
         }));
     });

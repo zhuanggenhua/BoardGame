@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';import { QidahenDomain } from '../domain';
+import { resolveBattle } from './helpers/paymentSelectionHarness';
+import { mingTurn } from './helpers/paymentSelectionHarness';
+import { describe, expect, it } from 'vitest';
+import { QidahenDomain } from '../domain';
 
-import { QIDAHEN_COMMANDS } from '../domain/commands';import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
+import { QIDAHEN_COMMANDS } from '../domain/commands';
+import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID } from '../domain/ordinaryHandCardIdentities';
 import { random, diceSequence, apply, setFactionCharactersInPlay, factionHandCards, clearRuntimeBattleFixture } from './helpers/paymentSelectionHarness';
 
 describe('七大恨野战撤退与劫掠', () => {
 it('结构化川兵攻下空区后会随幸存部队进驻目标区', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
         core.regions = core.regions.map((region) => {
@@ -48,7 +52,7 @@ it('结构化川兵攻下空区后会随幸存部队进驻目标区', () => {
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -81,7 +85,7 @@ it('结构化川兵攻下空区后会随幸存部队进驻目标区', () => {
     });
 
 it('杨镐在场时大明突袭可指挥最多 10 个部队', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
         core.factions = {
@@ -137,7 +141,7 @@ it('杨镐在场时大明突袭可指挥最多 10 个部队', () => {
     });
 
 it('结构化守军野战败退时会把幸存特殊部队撤到相邻友方区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
@@ -217,7 +221,7 @@ it('结构化守军野战败退时会把幸存特殊部队撤到相邻友方区�
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -227,22 +231,22 @@ it('结构化守军野战败退时会把幸存特殊部队撤到相邻友方区�
         expect(resolved.selectedRegionId).toBe('city-region-14');
         expect(resolved.postBattleSelection).toMatchObject({
             targetRuntimeRegionId: 'city-region-14',
-            survivingTroops: 4,
-            attackerLosses: 2,
+            survivingTroops: 6,
+            attackerLosses: 0,
         });
         expect(resolved.regions.find((region) => region.id === 'city-region-14')).toMatchObject({
             troops: 0,
             specialTroops: [],
         });
         expect(resolved.regions.find((region) => region.id === 'city-region-17')).toMatchObject({
-            troops: 4,
+            troops: 5,
             specialTroops: [
                 {
                     id: 'jin-infantry-lv1',
                     label: '后金步兵',
                     faction: 'jin',
                     troopKind: 'infantry',
-                    count: 2,
+                    count: 3,
                     level: 1,
                 },
             ],
@@ -252,7 +256,7 @@ it('结构化守军野战败退时会把幸存特殊部队撤到相邻友方区�
     });
 
 it('守军败退后若只剩炮兵没有步骑掩护，炮兵不会撤到友方区域', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -306,12 +310,12 @@ it('守军败退后若只剩炮兵没有步骑掩护，炮兵不会撤到友方�
                     population: 0,
                     specialTroops: [
                         {
-                            id: 'jin-infantry-lv2',
+                            id: 'jin-infantry-lv1',
                             label: '后金步兵',
                             faction: 'jin',
                             troopKind: 'infantry',
                             count: 2,
-                            level: 2,
+                            level: 1,
                         },
                         {
                             id: 'jin-artillery-lv1',
@@ -346,7 +350,7 @@ it('守军败退后若只剩炮兵没有步骑掩护，炮兵不会撤到友方�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -362,7 +366,7 @@ it('守军败退后若只剩炮兵没有步骑掩护，炮兵不会撤到友方�
     });
 
 it('战斗损伤不会由炮兵承受，炮兵也不计入胜负兵力，步骑全灭后炮兵一并移除', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -437,11 +441,11 @@ it('战斗损伤不会由炮兵承受，炮兵也不计入胜负兵力，步骑�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
-        });
+        }, diceSequence(1, 4, 4));
 
         expect(resolved.turnPhase).toBe('action-window');
         expect(resolved.selectedRegionId).toBe('city-region-16');
@@ -456,7 +460,7 @@ it('战斗损伤不会由炮兵承受，炮兵也不计入胜负兵力，步骑�
     });
 
 it('攻方只剩炮兵时不会因为炮兵幸存而赢得战斗', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'raid',
             title: '突袭作战待结算',
@@ -530,11 +534,11 @@ it('攻方只剩炮兵时不会因为炮兵幸存而赢得战斗', () => {
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
-        });
+        }, diceSequence(1, 4, 4));
 
         expect(resolved.turnPhase).toBe('action-window');
         expect(resolved.selectedRegionId).toBe('city-region-16');
@@ -543,12 +547,12 @@ it('攻方只剩炮兵时不会因为炮兵幸存而赢得战斗', () => {
             troops: 0,
             specialTroops: [],
         });
-        expect(resolved.actionLog[0]?.text).toContain('守军减员 1，攻方损失 1，撤退断后损失 1');
+        expect(resolved.actionLog[0]?.text).toContain('守军减员 0，攻方损失 1');
         expect(resolved.actionLog[0]?.text).not.toContain('等待战后处理');
     });
 
 it('野战守军战败但未死光时会自动断后并把残部撤到相邻友方区域', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
         core.regions = core.regions.map((region) => {
@@ -598,7 +602,7 @@ it('野战守军战败但未死光时会自动断后并把残部撤到相邻友�
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -617,8 +621,8 @@ it('野战守军战败但未死光时会自动断后并把残部撤到相邻友�
         });
         expect(resolved.regions.find((region) => region.id === 'city-region-17')?.troops).toBe(3);
         expect(resolved.factions.jin.defeatMarkers).toBe(1);
-        expect(resolved.factions.jin.characters.find((character) => character.id === 'jin-nurhaci')?.defeatMarkers).toBe(1);
-        expect(resolved.factions.jin.characters.find((character) => character.id === 'jin-eidu')?.defeatMarkers).toBe(0);
+        expect(resolved.factions.jin.characters.find((character) => character.id === 'jin-nurhaci')?.defeatMarkers).toBe(0);
+        expect(resolved.factions.jin.characters.find((character) => character.id === 'jin-eidu')?.defeatMarkers).toBe(1);
         expect(resolved.factions.ming.defeatMarkers).toBe(0);
         expect(resolved.regions.find((region) => region.id === 'city-region-14')?.note).toContain('撤退断后损失 1');
         expect(resolved.regions.find((region) => region.id === 'city-region-14')?.note).toContain('撤退至 奈曼部');
@@ -627,7 +631,7 @@ it('野战守军战败但未死光时会自动断后并把残部撤到相邻友�
     });
 
 it('野战守军自动撤退选区时会按 cityState 合并后的兵力优先选择友方城市', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
         core.regions = core.regions.map((region) => {
@@ -696,7 +700,7 @@ it('野战守军自动撤退选区时会按 cityState 合并后的兵力优先�
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -804,7 +808,7 @@ it('守军败退撤入非围城 cityState 城市时会先并回守军，再接�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -917,7 +921,7 @@ it('守军败退撤入己方被围城市时会并入 cityState，而不是落到
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -1049,7 +1053,7 @@ it('守军自动败退选区时会按被围城市的 cityState 守军优先选�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -1083,7 +1087,7 @@ it('守军自动败退选区时会按被围城市的 cityState 守军优先选�
     });
 
 it('代善在场时后金守军战败撤退不执行部队损失惩罚', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
         core.factions = {
@@ -1143,7 +1147,7 @@ it('代善在场时后金守军战败撤退不执行部队损失惩罚', () => {
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -1155,7 +1159,7 @@ it('代善在场时后金守军战败撤退不执行部队损失惩罚', () => {
     });
 
 it('野战守军战败撤退时可选择溃败让残部全灭', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
         core.regions = core.regions.map((region) => {
@@ -1205,7 +1209,7 @@ it('野战守军战败撤退时可选择溃败让残部全灭', () => {
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { retreatLossMode: 'rout' },
@@ -1226,7 +1230,7 @@ it('野战守军战败撤退时可选择溃败让残部全灭', () => {
     });
 
 it('结构化守军溃败时会降级幸存步兵，而不是把高等级残部全灭', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -1304,7 +1308,7 @@ it('结构化守军溃败时会降级幸存步兵，而不是把高等级残部�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { retreatLossMode: 'rout' },
@@ -1319,16 +1323,16 @@ it('结构化守军溃败时会降级幸存步兵，而不是把高等级残部�
         });
         expect(resolved.regions.find((region) => region.id === 'city-region-17')).toMatchObject({
             controller: 'jin',
-            troops: 4,
+            troops: 5,
             specialTroops: [
                 {
                     id: 'jin-infantry-lv2-rout-lv1',
                     label: '后金步兵',
                     faction: 'jin',
                     troopKind: 'infantry',
-                    count: 2,
+                    count: 3,
                     level: 1,
-                    pieceIds: ['jin-piece-1', 'jin-piece-2'],
+                    pieceIds: ['jin-piece-2', 'jin-piece-3', 'jin-piece-4'],
                 },
             ],
         });
@@ -1336,7 +1340,7 @@ it('结构化守军溃败时会降级幸存步兵，而不是把高等级残部�
             resolved.pieces
                 .filter((piece) => piece.regionId === 'city-region-17' && piece.location === 'field')
                 .map((piece) => piece.id),
-        ).toEqual(['jin-piece-1', 'jin-piece-2']);
+        ).toEqual(['jin-piece-2', 'jin-piece-3', 'jin-piece-4']);
         expect(
             resolved.pieces
                 .filter((piece) => piece.regionId === 'city-region-17' && piece.location === 'field')
@@ -1351,11 +1355,11 @@ it('结构化守军溃败时会降级幸存步兵，而不是把高等级残部�
                 .filter((token) => token.type === 'army' && token.id.startsWith('city-region-17-army-jin-piece-'))
                 .every((token) => token.rotationDeg === 90),
         ).toBe(true);
-        expect(resolved.actionLog[0]?.text).toContain('守军溃败损伤 2 后撤至 奈曼部');
+        expect(resolved.actionLog[0]?.text).toContain('守军溃败损伤 4 后撤至 奈曼部');
     });
 
 it('战斗后步骑全灭时不会留下孤立炮兵', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -1430,11 +1434,11 @@ it('战斗后步骑全灭时不会留下孤立炮兵', () => {
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
-        }, diceSequence(6, 6, 1));
+        }, diceSequence(1, 6, 4));
 
         expect(resolved.turnPhase).toBe('action-window');
         expect(resolved.selectedRegionId).toBe('city-region-16');
@@ -1530,7 +1534,7 @@ it('结构化守方骑兵可在野战避战并撤到相邻友方区且不视为�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { defenderCavalryEvasion: true },
@@ -1581,11 +1585,11 @@ it('守方骑兵避战撤入非围城 cityState 城市时会先并回守军，�
             actionId: 'raid',
             title: '突袭作战待结算',
             attackerFactionId: 'jin',
-            sourceRegionId: 'city-region-28',
-            sourceRegionName: '顺天',
-            targetRegionId: 'city-region-27',
-            targetRegionName: '保定',
-            targetRuntimeRegionId: 'city-region-27',
+            sourceRegionId: 'jinzhou',
+            sourceRegionName: '锦州',
+            targetRegionId: 'city-region-19-liaoxi',
+            targetRegionName: '辽西',
+            targetRuntimeRegionId: 'city-region-19-liaoxi',
             defenderFactionId: 'ming',
             defenderLabel: '大明',
             restriction: '测试',
@@ -1603,7 +1607,7 @@ it('守方骑兵避战撤入非围城 cityState 城市时会先并回守军，�
             if (region.isLogicalRegion) {
                 return region;
             }
-            if (region.id === 'city-region-28') {
+            if (region.id === 'jinzhou') {
                 return {
                     ...region,
                     controller: 'jin',
@@ -1613,7 +1617,7 @@ it('守方骑兵避战撤入非围城 cityState 城市时会先并回守军，�
                     specialTroops: [],
                 };
             }
-            if (region.id === 'city-region-27') {
+            if (region.id === 'city-region-19-liaoxi') {
                 return {
                     ...region,
                     controller: 'ming',
@@ -1674,7 +1678,7 @@ it('守方骑兵避战撤入非围城 cityState 城市时会先并回守军，�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: { defenderCavalryEvasion: true, defenderCavalryEvasionRegionId: 'city-region-24' },
@@ -1690,7 +1694,7 @@ it('守方骑兵避战撤入非围城 cityState 城市时会先并回守军，�
                 expect.objectContaining({ id: 'ming-cavalry-lv2', count: 2, level: 2 }),
             ]),
         });
-        expect(resolved.regions.find((region) => region.id === 'city-region-27')).toMatchObject({
+        expect(resolved.regions.find((region) => region.id === 'city-region-19-liaoxi')).toMatchObject({
             controller: 'ming',
             troops: 0,
             population: 0,
@@ -1707,11 +1711,11 @@ it('守方骑兵避战撤入己方被围城市时会并入 cityState，而不是
             actionId: 'raid',
             title: '突袭作战待结算',
             attackerFactionId: 'jin',
-            sourceRegionId: 'city-region-28',
-            sourceRegionName: '顺天',
-            targetRegionId: 'city-region-27',
-            targetRegionName: '保定',
-            targetRuntimeRegionId: 'city-region-27',
+            sourceRegionId: 'jinzhou',
+            sourceRegionName: '锦州',
+            targetRegionId: 'city-region-19-liaoxi',
+            targetRegionName: '辽西',
+            targetRuntimeRegionId: 'city-region-19-liaoxi',
             defenderFactionId: 'ming',
             defenderLabel: '大明',
             restriction: '测试',
@@ -1729,7 +1733,7 @@ it('守方骑兵避战撤入己方被围城市时会并入 cityState，而不是
             if (region.isLogicalRegion) {
                 return region;
             }
-            if (region.id === 'city-region-28') {
+            if (region.id === 'jinzhou') {
                 return {
                     ...region,
                     controller: 'jin',
@@ -1739,7 +1743,7 @@ it('守方骑兵避战撤入己方被围城市时会并入 cityState，而不是
                     specialTroops: [],
                 };
             }
-            if (region.id === 'city-region-27') {
+            if (region.id === 'city-region-19-liaoxi') {
                 return {
                     ...region,
                     controller: 'ming',
@@ -1770,7 +1774,7 @@ it('守方骑兵避战撤入己方被围城市时会并入 cityState，而不是
                         attackerFactionId: 'jin',
                         attackerTroops: 2,
                         attackerSpecialTroops: [],
-                        sourceRegionId: 'city-region-28',
+                        sourceRegionId: 'jinzhou',
                     },
                     cityState: {
                         troops: 2,
@@ -1806,7 +1810,7 @@ it('守方骑兵避战撤入己方被围城市时会并入 cityState，而不是
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: { defenderCavalryEvasion: true, defenderCavalryEvasionRegionId: 'city-region-24' },
@@ -1829,7 +1833,7 @@ it('守方骑兵避战撤入己方被围城市时会并入 cityState，而不是
                 ]),
             },
         });
-        expect(resolved.regions.find((region) => region.id === 'city-region-27')).toMatchObject({
+        expect(resolved.regions.find((region) => region.id === 'city-region-19-liaoxi')).toMatchObject({
             controller: 'ming',
             troops: 0,
             population: 0,
@@ -1916,7 +1920,7 @@ it('结构化守方骑兵避战可指定相邻友方撤退目标', () => {
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { defenderCavalryEvasion: true, defenderCavalryEvasionRegionId: 'city-region-19' },
@@ -1945,7 +1949,7 @@ it('结构化守方骑兵避战可指定相邻友方撤退目标', () => {
     });
 
 it('结构化攻方骑兵可在旱灾区域按真实人口劫掠并按存活骑兵移除人口后撤', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'wheel-dispatch',
             title: '调骑 4 待结算',
@@ -2019,7 +2023,7 @@ it('结构化攻方骑兵可在旱灾区域按真实人口劫掠并按存活骑�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { attackerCavalryPlunder: true },
@@ -2066,8 +2070,8 @@ it('结构化攻方骑兵可在旱灾区域按真实人口劫掠并按存活骑�
         expect(resolved.actionLog[0]?.text).toContain('劫掠 2 人口');
     });
 
-it('打草惊蛇战斗劫掠层底座会让骑兵劫掠不受守方反击伤害', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+it('打草谷战斗劫掠层底座会让骑兵劫掠不受守方反击伤害', () => {
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'wheel-dispatch',
             title: '调骑 4 待结算',
@@ -2079,7 +2083,7 @@ it('打草惊蛇战斗劫掠层底座会让骑兵劫掠不受守方反击伤害'
             targetRuntimeRegionId: 'city-region-14',
             defenderFactionId: 'jin',
             defenderLabel: '后金',
-            restriction: '测试 · 打草惊蛇',
+            restriction: '测试 · 打草谷',
             battleWidth: 3,
             boundaryUnitCap: null,
             sourceAvailableTroops: 3,
@@ -2093,7 +2097,7 @@ it('打草惊蛇战斗劫掠层底座会让骑兵劫掠不受守方反击伤害'
                 {
                     id: 'test-raid-grain',
                     sourceCardDefId: 'qidahen-atlas05-1612-raid-grain',
-                    label: '打草惊蛇',
+                    label: '打草谷',
                     side: 'attacker',
                     troopKind: 'cavalry',
                     levelBonus: 0,
@@ -2145,7 +2149,7 @@ it('打草惊蛇战斗劫掠层底座会让骑兵劫掠不受守方反击伤害'
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { attackerCavalryPlunder: true },
@@ -2169,13 +2173,13 @@ it('打草惊蛇战斗劫掠层底座会让骑兵劫掠不受守方反击伤害'
         });
         expect(resolved.factions.ming.handCount).toBe(core.factions.ming.handCount + 3);
         expect(resolved.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount + 3);
-        expect(resolved.actionLog[0]?.text).toContain('打草惊蛇使劫掠部队不受反击伤害');
+        expect(resolved.actionLog[0]?.text).toContain('打草谷使劫掠部队不受反击伤害');
         expect(resolved.actionLog[0]?.text).toContain('劫掠 3 人口');
         expect(resolved.actionLog[0]?.text).not.toContain('损失 1');
     });
 
-it('打草惊蛇正式打出后会让本次攻方骑兵劫掠不受守方反击伤害', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+it('打草谷正式打出后会让本次攻方骑兵劫掠不受守方反击伤害', () => {
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'wheel-dispatch',
             title: '调骑 4 待结算',
@@ -2200,13 +2204,10 @@ it('打草惊蛇正式打出后会让本次攻方骑兵劫掠不受守方反击�
         };
         core.handCards = [
             {
-                id: 'test-raid-grain-card',
-                label: '打草惊蛇',
+                id: 'test-raid-grain-card', accent:'ming',
+                label: '打草谷',
                 faction: 'ming',
-                previewRef: {
-                    source: 'qidahen-atlas05',
-                    cardDefId: 'qidahen-atlas05-1612-raid-grain',
-                },
+                previewRef: core.handCards[0].previewRef,
                 status: 'payable',
                 cardKind: 'tactic',
                 armamentId: null,
@@ -2267,14 +2268,14 @@ it('打草惊蛇正式打出后会让本次攻方骑兵劫掠不受守方反击�
         expect(tacticPlayed.pendingTargetAction?.tacticModifiers).toEqual(expect.arrayContaining([
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1612-raid-grain',
-                label: '打草惊蛇',
+                label: '打草谷',
                 side: 'attacker',
                 troopKind: 'cavalry',
                 cavalryPlunderCounterDamageDisabled: true,
             }),
         ]));
 
-        const resolved = apply(tacticPlayed, {
+        const resolved = resolveBattle(tacticPlayed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { attackerCavalryPlunder: true },
@@ -2296,13 +2297,13 @@ it('打草惊蛇正式打出后会让本次攻方骑兵劫掠不受守方反击�
                 },
             ],
         });
-        expect(resolved.actionLog[0]?.text).toContain('打草惊蛇使劫掠部队不受反击伤害');
+        expect(resolved.actionLog[0]?.text).toContain('打草谷使劫掠部队不受反击伤害');
         expect(resolved.actionLog[0]?.text).toContain('劫掠 3 人口');
         expect(resolved.actionLog[0]?.text).not.toContain('损失 1');
     });
 
 it('结构化攻方骑兵劫掠可选择抽守方普通牌堆', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         core.pendingTargetAction = {
             actionId: 'wheel-dispatch',
             title: '调骑 4 待结算',
@@ -2369,7 +2370,7 @@ it('结构化攻方骑兵劫掠可选择抽守方普通牌堆', () => {
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { attackerCavalryPlunder: true, attackerCavalryPlunderSource: 'defender' },
@@ -2401,7 +2402,7 @@ it('结构化攻方骑兵劫掠可选择抽守方普通牌堆', () => {
     });
 
 it('野战攻方未突破但仍有残部时会自动断后再撤回源区', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
         core.regions = core.regions.map((region) => {
@@ -2434,7 +2435,7 @@ it('野战攻方未突破但仍有残部时会自动断后再撤回源区', () =
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
@@ -2504,7 +2505,7 @@ it('代善在场时后金攻方未突破撤回源区不执行部队损失惩罚'
             playerId: '2',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '2',
             payload: {},
@@ -2519,7 +2520,7 @@ it('代善在场时后金攻方未突破撤回源区不执行部队损失惩罚'
     });
 
 it('野战攻方未突破撤退时可选择溃败让残部全灭', () => {
-        const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
+        const core = clearRuntimeBattleFixture(mingTurn(random));
         core.selectedRegionId = 'city-region-14';
         core.selectedActionId = 'raid';
         core.regions = core.regions.map((region) => {
@@ -2552,7 +2553,7 @@ it('野战攻方未突破撤退时可选择溃败让残部全灭', () => {
             playerId: '0',
             payload: { actionId: 'raid' },
         });
-        const resolved = apply(pending, {
+        const resolved = resolveBattle(pending, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { retreatLossMode: 'rout' },
@@ -2577,7 +2578,7 @@ it('野战攻方未突破撤退时可选择溃败让残部全灭', () => {
     });
 
 it('结构化攻方未突破溃败时会降级幸存步兵，而不是把高等级残部全灭', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
+        const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
             actionId: 'raid',
@@ -2635,7 +2636,7 @@ it('结构化攻方未突破溃败时会降级幸存步兵，而不是把高等�
             return region;
         });
 
-        const resolved = apply(core, {
+        const resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { retreatLossMode: 'rout' },
@@ -2646,25 +2647,25 @@ it('结构化攻方未突破溃败时会降级幸存步兵，而不是把高等�
         expect(resolved.postBattleSelection).toBeNull();
         expect(resolved.regions.find((region) => region.id === 'city-region-16')).toMatchObject({
             controller: 'ming',
-            troops: 3,
+            troops: 2,
             specialTroops: [
                 {
                     id: 'ming-infantry-lv2-rout-lv1',
                     label: '大明步兵',
                     faction: 'ming',
                     troopKind: 'infantry',
-                    count: 3,
+                    count: 2,
                     level: 1,
                 },
             ],
         });
         expect(resolved.regions.find((region) => region.id === 'city-region-14')).toMatchObject({
             controller: 'jin',
-            troops: 4,
+            troops: 5,
         });
         expect(resolved.factions.ming.defeatMarkers).toBe(1);
-        expect(resolved.regions.find((region) => region.id === 'city-region-16')?.note).toContain('撤退溃败损伤 3');
-        expect(resolved.actionLog[0]?.text).toContain('攻方损失 2，撤退溃败损伤 3');
+        expect(resolved.regions.find((region) => region.id === 'city-region-16')?.note).toContain('损失 3 个部队');
+        expect(resolved.actionLog[0]?.text).toContain('攻方损失 0，幸存部队溃败降级');
         expect(resolved.actionLog[0]?.text).toContain('大明 获得 1 个战败标记');
     });
 });

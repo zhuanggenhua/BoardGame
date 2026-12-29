@@ -84,6 +84,7 @@ describe('mage-wars guard and defense window', () => {
         const defender = makeArenaObject('counter-defense-guard', '1', PLAYER_ZERO_START_ZONE, {
             life: 20,
             guarding: true,
+            temporaryTraits: { battleFuryRoundNumber: base.core.turnNumber },
             attackOrTraitLine: '短剑：快速近战 2 骰',
         });
         const state: MatchState<MageWarsCore> = {
@@ -103,6 +104,7 @@ describe('mage-wars guard and defense window', () => {
         } as Command);
         expect(countered.success).toBe(true);
         expect(countered.state.core.objects[defender.id].guarding).toBe(true);
+        expect(countered.state.core.objects[defender.id].temporaryTraits?.battleFuryConsumed).toBe(true);
         const defenseChoice = getSimpleChoicePrompt(countered.state, 'mw.defense.choice');
         const random: RandomFn = { ...fixedRandom, d: (sides) => sides === 12 ? roll : 3 };
         const resolved = runCommand(countered.state, {
@@ -217,6 +219,44 @@ describe('mage-wars guard and defense window', () => {
             playerId: '0',
             payload: { attackerObjectId: object.id, attackProfileId: 'attack-0', targetPlayerId: '1' },
         })).toBe('objectActionSpent');
+    });
+
+    it('applies interception to bare mage melee and lets the mage attack a guarding mage', () => {
+        const state = setupState('creatureAction');
+        const guard = makeArenaObject('interceptor', '1', PLAYER_ZERO_START_ZONE, { guarding: true });
+        state.core = withArenaObject(withPlayerInZone(state.core, '1', PLAYER_ZERO_START_ZONE), guard);
+        const command = { type: MAGE_WARS_COMMANDS.DECLARE_ATTACK, playerId: '0', payload: { targetPlayerId: '1' } } as const;
+        const blocked = runCommand(state, command);
+        expect(blocked.success).toBe(false);
+        expect(blocked.error).toBe('guardInterceptionRequired');
+        expect(blocked.state.core.players['0'].actionReady).toBe(true);
+        expect(blocked.state.core.players['1'].damage).toBe(0);
+        state.core.players['1'].guarding = true;
+        const attack = runCommand(state, command);
+        expect(attack.success).toBe(true);
+        expect(attack.state.core.players['0'].actionReady).toBe(false);
+        expect(attack.state.core.players['1'].guarding).toBe(true);
+        const pass = runCommand(attack.state, {
+            type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
+            payload: { interactionId: getPromptInteractionId(attack.state, 'mw.counterstrike.choice'), optionId: 'pass' },
+        } as Command);
+        expect(pass.success).toBe(true);
+        expect(pass.state.core.players['1'].guarding).toBe(false);
+        expect(pass.state.core.players['1'].actionReady).toBe(true);
+        expect(attack.state.core.players['1'].actionReady).toBe(true);
+    });
+
+    it('allows a ground attacker to hit a flying creature while it guards', () => {
+        const state = setupState('creatureAction');
+        const attacker = makeArenaObject('ground', '0', PLAYER_ZERO_START_ZONE);
+        const defender = makeArenaObject('bird', '1', PLAYER_ZERO_START_ZONE, {
+            guarding: true, attackOrTraitLine: '飞行；利爪：快速近战 2 骰',
+        });
+        state.core = withArenaObject(withArenaObject(state.core, attacker), defender);
+        expect(validateCommand(state, {
+            type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, playerId: '0',
+            payload: { attackerObjectId: attacker.id, attackProfileId: 'attack-0', targetObjectId: defender.id },
+        })).toBeUndefined();
     });
 
     it('requires same-zone melee object attacks to target enemy guarding creatures first', () => {

@@ -10,6 +10,7 @@ import type {
 import { resolveAiDifficultyProfile } from './difficulty';
 import { evaluateLocalAiActions } from './scoring';
 import { buildDeterministicAiNoise } from './noise';
+import { aiSearchBudget } from './sequenceSearch';
 
 export interface AiProjectedActionScore {
     score: number;
@@ -214,6 +215,7 @@ export function createLookaheadLocalAiPolicy(
             );
             const shortlist = new Set(projectionRanking.slice(0, shortlistSize).map((item) => item.actionId));
             const startedAt = Date.now();
+            const searchBudgetMs = aiSearchBudget(normalizedContext);
 
             const buildFinalEvaluation = (
                 evaluation: LocalAiActionEvaluation & { index: number },
@@ -254,12 +256,14 @@ export function createLookaheadLocalAiPolicy(
                     && shortlistedForSearch,
                 );
 
+                let searched = false;
                 if (shouldSearch) {
                     const remainingBudgetMs = Math.max(
                         0,
-                        difficulty.simulationBudgetMs - (Date.now() - startedAt),
+                        searchBudgetMs - (Date.now() - startedAt),
                     );
                     if (remainingBudgetMs > 0) {
+                        searched = true;
                         const projected = options.projectAction?.({
                             context: normalizedContext,
                             action: evaluation.action,
@@ -321,7 +325,7 @@ export function createLookaheadLocalAiPolicy(
                         noiseScore,
                         finalScore,
                         belowUtilityThreshold,
-                        searched: shouldSearch,
+                        searched,
                         shortlisted,
                         contributions,
                         ...(metadata ? { metadata } : {}),

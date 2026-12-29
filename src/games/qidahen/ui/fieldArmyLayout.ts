@@ -255,8 +255,12 @@ export function layoutQidahenFieldArmies(
 ): { tokens: readonly QidahenMapToken[]; callouts: QidahenArmyCallout[] } {
     const isLandArmy = (token: QidahenMapToken) => token.type === 'army' && token.location === 'field'
         && Boolean(token.regionId && sites.has(token.regionId) && QIDAHEN_RUNTIME_REGION_BY_ID.get(token.regionId)?.mapRole === 'land');
+    // 城池、据点没有陆地区域采样。原锚点发生冲突时，也要为兵堆找空位并保留归属引线。
+    const isAnchoredStack = (token: QidahenMapToken) => token.type === 'army'
+        && stackAccessoryTokenIds.has(token.id) && !isLandArmy(token);
     const armies = tokens.filter(isLandArmy).sort((a, b) => sites.get(a.regionId!)!.clearance - sites.get(b.regionId!)!.clearance || a.id.localeCompare(b.id));
-    const obstacles = tokens.filter(token => !isLandArmy(token)).map(token =>
+    armies.push(...tokens.filter(isAnchoredStack));
+    const obstacles = tokens.filter(token => !isLandArmy(token) && !isAnchoredStack(token)).map(token =>
         getArmyMapBounds({ x: token.x * width, y: token.y * height }, (token.size ?? 30) / 2));
     obstacles.push(...QIDAHEN_MAP_NAMEPLATE_OBSTACLES.map(obstacle => getArmyMapBounds(obstacle, obstacle.size / 2)),
         ...QIDAHEN_PRINTED_NAMEPLATE_BOUNDS);
@@ -270,7 +274,9 @@ export function layoutQidahenFieldArmies(
             const bounds = getArmyMapBounds(point, half, extension);
             return obstacles.every(box => armyMapBoundsSeparate(bounds, box, 10));
         };
-        const placement = placeQidahenMapObject(sites.get(token.regionId!)!, { x: token.x * width, y: token.y * height }, free, half + 9);
+        const preferred = { x: token.x * width, y: token.y * height };
+        const site = isAnchoredStack(token) ? { anchor: preferred, candidates: [preferred] } : sites.get(token.regionId!)!;
+        const placement = placeQidahenMapObject(site, preferred, free, half + 9);
         if (!placement) throw new Error(`兵牌没有可用显示位置：${token.id}`);
         placements.set(token.id, placement.point);
         obstacles.push(getArmyMapBounds(placement.point, half, extension));

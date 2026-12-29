@@ -1280,9 +1280,38 @@
     }
   },
   "tutorial": {
+    "hints": {
+      "trade": "Trade items or omens with an explorer in your room. Both sides must agree before the cards change hands.",
+      "attack": "Choose a target and check the attack trait. The lower roll usually takes damage equal to the difference.",
+      "monster": "Check the available monster actions. After rolling for movement, select a monster and then a highlighted room.",
+      "close": "Close hint"
+    },
+    "walk": {
+      "welcome": "Find your figure at the entrance. Follow connected doors to discover the house.",
+      "speed": "Might and Speed are physical traits. Knowledge and Sanity are mental traits. Speed at the start of your turn sets your movement.",
+      "move": "Select your figure to see where you can move.",
+      "hall": "Crossing a connected doorway costs one move. Select the Hallway and watch your moves decrease.",
+      "door": "A question mark marks an unexplored doorway. Select the lit one to reveal a room.",
+      "turn": "Rotate right. The doorway must connect to the room you came from.",
+      "place": "Confirm to enter. Discovering a room ends movement. Resolve its symbols next.",
+      "symbols": "Resolve events immediately. Keep items and omens. Read this event’s Might check.",
+      "roll": "Might determines how many dice you roll. Roll and compare the total with the card.",
+      "read": "You carry a Book and a Rabbit’s Foot. Hover over the Book and use the magnifier, or hold it on touch. Tap outside to return.",
+      "book": "Use the Book. Lose one Sanity to reroll this noncombat check with Knowledge.",
+      "reroll": "Use the Rabbit’s Foot, select a low die and confirm. You must keep the new result.",
+      "result": "Check your new total and return to the board. This failed check causes physical damage.",
+      "hurt": "Each point lowers Might or Speed by one step. Mental damage lowers Knowledge or Sanity. Assign one point and confirm.",
+      "pass": "End your turn and watch the others explore. Your moves reset on your next turn.",
+      "back": "Your turn again. Both teammates found an omen. With your Book that makes three. Select your figure.",
+      "returnHall": "Return to the Hallway.",
+      "secondDoor": "Explore the question mark on the other side of the Hallway.",
+      "secondPlace": "Confirm placement and check the new symbol.",
+      "omen": "You found the Mask. Each omen prompts a roll with one die per omen held by the group. Read the four dice and confirm.",
+      "close": "A total of 5 or more starts the haunt. This roll fell short. In a real game follow the prompts to read your objectives when the house changes."
+    },
     "mainPath": {
-      "title": "Main Tutorial: Core Turn to Public Haunt",
-      "description": "Start before the haunt and move naturally through one core turn: movement, exploration, event resolution, Book use, Rabbit's Foot reroll, damage allocation, and the natural haunt reveal into the Hero Scenario Book.",
+      "title": "First steps in the house",
+      "description": "Practice movement, exploration, checks and items in a separate game.",
       "steps": {
         "endTurnAfterEvent": "After damage allocation, discovering the Event room has already ended your turn. Choose End Turn to pass play to the next explorer.",
         "watchTeammateOneOmenTurn": "The next explorer takes their own turn, moves, discovers an Omen room, and gains an Omen. You do not operate for them; read the public result. If the haunt roll fails, turn order continues.",

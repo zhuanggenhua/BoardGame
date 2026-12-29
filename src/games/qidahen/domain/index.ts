@@ -16,6 +16,7 @@ import { syncQidahenSpecialRuleState } from './specialRuleState';
 import { syncQidahenJadeCasketControlAfterRegionChange } from './jadeCasketControl';
 import { applyQidahenVictoryStatus } from './victoryResolution';
 import type { QidahenCommand, QidahenCore, QidahenEvent } from './types';
+import { SPECTATOR_PLAYER_ID } from '../../../engine/playerView';
 import { playerView } from './view';
 import { discoverQidahenTurnOpportunities } from './turnResolutionOpportunities';
 import { reduceQidahenTurnResolutionFact } from './turnResolutionFacts';
@@ -60,6 +61,14 @@ export const QidahenDomain: DomainCore<QidahenCore, QidahenCommand, QidahenEvent
     discoverTimingOpportunities: discoverQidahenTurnOpportunities,
 
     normalizeRuntimeState: (state: MatchState<QidahenCore>): MatchState<QidahenCore> => {
+        // 投影已包含公开兵块的位置，重建会把暗兵补成默认兵种，还会重建已过滤的交互。
+        if (state.core.isPlayerView) {
+            const current = state.sys.interaction?.current;
+            if (!current || !(current.data as { qidahenGrantPardonSelection?: unknown } | undefined)?.qidahenGrantPardonSelection) return state;
+            return { ...state, sys: { ...state.sys, interaction: { ...state.sys.interaction, current: {
+                ...current, data: { ...(current.data as object), qidahenGrantPardonSelection: state.core.grantPardonSelection },
+            } } } };
+        }
         const normalizedState = {
             ...state,
             core: syncQidahenSpecialRuleState(state.core),
@@ -99,6 +108,7 @@ export const QidahenDomain: DomainCore<QidahenCore, QidahenCommand, QidahenEvent
     },
 
     playerView,
+    spectatorView: state => playerView(state, SPECTATOR_PLAYER_ID),
 
     isGameOver: (state) => {
         const winnerFactionId = state.victoryStatus?.winnerFactionId;

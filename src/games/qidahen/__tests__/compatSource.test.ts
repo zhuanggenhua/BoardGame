@@ -2675,7 +2675,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(initialCoreSetupSource).toContain("import { getQidahenScenarioPreset } from './scenarioPresets';");
         expect(initialCoreSetupSource).toContain("} from './wheelMoves';");
         expect(initialCoreSetupSource).toContain('getQidahenWheelMoveChoices,');
-        expect(initialCoreSetupSource).toContain('wheelMoveChoices: getQidahenWheelMoveChoices(),');
+        expect(initialCoreSetupSource).toContain('wheelMoveChoices: getQidahenWheelMoveChoices(scenarioId),');
         expect(initialCoreSetupSource).not.toContain('wheelMoveChoices: QIDAHEN_WHEEL_MOVE_CHOICES,');
         expect(indexSource).not.toContain('getScenarioOpeningFactionOrder,');
         expect(indexSource).not.toContain('buildWheelMoveSummary,');
@@ -2735,7 +2735,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(scenarioPresetsSource).toContain('export const getQidahenScenarioPreset = (scenarioId: QidahenScenarioId): QidahenScenarioPreset => {');
         expect(wheelMovesSource).not.toContain('export const QIDAHEN_WHEEL_MOVE_CHOICES: QidahenWheelMoveChoice[] = [');
         expect(wheelMovesSource).toContain('const QIDAHEN_WHEEL_MOVE_CHOICES: QidahenWheelMoveChoice[] = [');
-        expect(wheelMovesSource).toContain('export const getQidahenWheelMoveChoices = (): QidahenWheelMoveChoice[] => (');
+        expect(wheelMovesSource).toContain('export const getQidahenWheelMoveChoices = (scenarioId?: QidahenScenarioId): QidahenWheelMoveChoice[] => (');
         expect(wheelMovesSource).toContain('export const buildQidahenWheelMoveSummary = (');
         expect(wheelMovesSource).toContain('moveId: string,');
     });
@@ -3847,14 +3847,12 @@ describe('Qidahen compatibility source guards', () => {
         expect(pendingBattleFlowDependenciesSource).toBe('');
         expect(pendingBattleFlowSource).toContain('resolvePendingTargetAction: resolvePendingTargetActionByActionType,');
         expect(pendingTargetResolutionSource).not.toContain('export const resolvePendingMarriageSubjugationAction = (');
-        expect(pendingTargetResolutionSource).toContain('const resolvePendingMarriageSubjugationAction = (');
         expect(pendingTargetResolutionSource).not.toContain('export const resolvePendingMarriageSubjugationTargetAction = (');
         expect(pendingTargetResolutionSource).toContain('const resolvePendingMarriageSubjugationTargetAction = (');
-        expect(pendingTargetResolutionSource).toContain('const marriageSubjugationResolution = resolvePendingMarriageSubjugationAction(');
-        expect(pendingTargetResolutionSource).toContain("if (pendingTargetAction.actionId !== 'marriage-subjugation') {");
-        expect(pendingTargetResolutionSource).toContain('const defenderPays = defenderFactionId !== \'neutral\'');
-        expect(pendingTargetResolutionSource).toContain('const convertedTroops = actionTargetRegion.troops > 0 ? 1 : 0;');
-        expect(pendingTargetResolutionSource).toContain('controlLabel: dependencies.getRegionControlLabel(convertedRegion),');
+        expect(pendingTargetResolutionSource).toContain("pending.actionId !== 'marriage-subjugation'");
+        expect(pendingTargetResolutionSource).toContain('discardQidahenHandCards(state, pays ? cards.map(card => card.id) : [])');
+        expect(pendingTargetResolutionSource).toContain('siege?.attackerSpecialTroops ?? region.specialTroops');
+        expect(pendingTargetResolutionSource).toContain('controlLabel: dependencies.getRegionControlLabel(converted)');
     });
 
     it('pending target 顶层路由应由 pendingTargetResolution owner 承接，index 只保留薄 wrapper', () => {
@@ -3991,9 +3989,9 @@ describe('Qidahen compatibility source guards', () => {
         expect(pendingTargetResolutionSource).not.toContain('export const finalizePendingBattleOutcome = (');
         expect(pendingTargetResolutionSource).toContain('const finalizePendingBattleOutcome = (');
         expect(pendingTargetResolutionSource).toContain('const finalizedBattleOutcome = finalizePendingBattleOutcome({');
-        expect(pendingTargetResolutionSource).toContain('regionCasualtyLoss: number;');
+        expect(pendingTargetResolutionSource).not.toContain('regionCasualtyLoss: number;');
         expect(pendingTargetResolutionSource).toContain("currentBattleMode === 'city'");
-        expect(pendingTargetResolutionSource).toContain('dependencies.applyCasualtyPriorityToRegion({');
+        expect(pendingTargetResolutionSource).toContain('dependencies.pruneUnsupportedRetreatArtillery(fieldSurvivingSpecialTroops, remainingTroops)');
     });
 
     it('siege-attacker outcome 应由 pendingTargetResolution owner 承接，index 不再本地内联解围成败收口', () => {
@@ -4219,7 +4217,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(battleStateSource).toContain('export const resolvePendingBattleMode = (');
         expect(battleStateSource).toContain('export const getBattleRegionSnapshot = (');
         expect(pendingTargetActionBuilderSource).toContain("} from './battleState';");
-        expect(pendingTargetActionBuilderSource).toContain('getBattleRegionSnapshot,');
+        expect(pendingTargetActionBuilderSource).toContain('targetRegion.siegeState?.attackerTroops ?? materializeNonSiegedCityActionSourceRegion(targetRegion).troops');
         expect(battleStateSource).toContain('export const getFriendlyReceivingRegionSnapshot = (');
         expect(battleStateSource).toContain("import { isQidahenCityRuntimeRegion, isQidahenKoreaRuntimeRegionId } from './regionConfig';");
         expect(battleStateSource).not.toContain('export const isQidahenCityRuntimeRegion = (');
@@ -4729,7 +4727,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(pendingTargetActionBuilderSource).not.toContain("targetConfig.tags.includes('korea')");
         expect(pendingTargetActionBuilderSource).not.toContain("targetConfig.tags.includes('south-of-wall')");
         expect(pendingTargetActionBuilderSource).toContain('const targetRuleRegionConfig = resolveQidahenRuleRegionConfig(targetRuntimeRegionId);');
-        expect(pendingTargetActionBuilderSource).toContain('if (targetRuleRegionConfig.capitalOf != null) {');
+        expect(pendingTargetActionBuilderSource).toContain('if (targetRuleRegionConfig.capitalOf != null && state.playerIds.includes(state.factions[targetRuleRegionConfig.capitalOf].playerId)) {');
         expect(pendingTargetActionBuilderSource).toContain('if (isQidahenKoreaRuntimeRegionId(targetRuntimeRegionId)) {');
         expect(pendingTargetActionBuilderSource).toContain("if (targetRuleRegionConfig.tags.includes('south-of-wall')) {");
     });

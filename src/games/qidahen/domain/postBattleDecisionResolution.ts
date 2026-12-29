@@ -1,3 +1,4 @@
+import { getPlunderOpponentDeck } from './plunderDeck';
 import { drawQidahenKoreaCards } from './koreaCardState';
 import {
     materializeNonSiegedCityActionSourceRegion,
@@ -169,8 +170,8 @@ export const resolvePostBattleDecision = (
             specialTroops: [],
         }
         : null;
-    const plunderSourceFactionId = choice.plunderSource === 'defender' && selection.originalController !== 'neutral'
-        ? selection.originalController
+    const plunderSourceFactionId = choice.plunderSource === 'defender'
+        ? getPlunderOpponentDeck(state, selection.targetRuntimeRegionId, selection.originalController, selection.attackerFactionId) ?? selection.attackerFactionId
         : selection.attackerFactionId;
     const plunderRequestedCards = plunderPopulation > 0
         ? choice.plunderSource === 'defender' ? plunderPopulation : plunderPopulation * 2
@@ -186,7 +187,7 @@ export const resolvePostBattleDecision = (
     const plunderDiscardGain = Math.max(0, plunderDrawCards - plunderHandGain);
     const plunderText = plunderPopulation > 0
         ? choice.plunderSource === 'defender'
-            ? `并劫掠 ${selection.targetRegionName} ${plunderPopulation} 人口，抽${dependencies.toFactionLabel(selection.originalController)}牌堆获得 ${plunderHandGain} 张手牌`
+            ? `并劫掠 ${selection.targetRegionName} ${plunderPopulation} 人口，抽${dependencies.toFactionLabel(plunderSourceFactionId)}牌堆获得 ${plunderHandGain} 张手牌`
             : `并劫掠 ${selection.targetRegionName} ${plunderPopulation} 人口，获得 ${plunderHandGain} 张手牌、弃牌堆 +${plunderDiscardGain}${attackerDeckPlunderHandBonus > 0 ? '（含人物额外摸牌）' : ''}`
         : '';
     const sourceRemovalRegionId = selection.attackerPositionRegionId ?? selection.sourceRegionId;
@@ -450,8 +451,8 @@ export const resolvePostBattleDecision = (
         koreaDrawPile: koreaDrawResult.koreaDrawPile,
         koreaDiscardPile: koreaDrawResult.koreaDiscardPile,
         koreaDiscardCount: koreaDrawResult.koreaDiscardCount,
-        drawPileCount: plunderSourceFactionId === 'ming' ? state.drawPileCount - plunderDrawCards : state.drawPileCount,
-        discardPileCount: state.discardPileCount + plunderDiscardGain,
+        drawPileCount: koreaDrawResult.factions.ming.drawPileCount,
+        discardPileCount: koreaDrawResult.factions.ming.discardPileCount,
         handCards: koreaDrawResult.handCards,
         selectedRegionId,
         logText: choice.mode === 'occupy'

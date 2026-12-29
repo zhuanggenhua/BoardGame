@@ -122,7 +122,7 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
     return (
         <div
             ref={containerRef}
-            className="relative h-full min-h-0 w-full overflow-hidden"
+            className="qh-campaign relative h-full min-h-0 w-full overflow-hidden"
             data-testid="qidahen-board"
             data-qidahen-layout-mode="desktop"
             style={{
@@ -148,6 +148,8 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
                 >
                     {scene}
                 </div>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0"
+                    style={{ background: 'linear-gradient(#0b191c80, transparent 21%, transparent 73%, #07131599)', boxShadow: 'inset 0 0 7vw #07131559' }} />
             </div>
             <div
                 className="pointer-events-none absolute inset-0 overflow-hidden"

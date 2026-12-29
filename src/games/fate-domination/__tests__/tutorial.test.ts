@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import type { MatchState } from '../../../engine/types';
 import { FateDominationDomain } from '../domain';
-import type { FateDominationCore } from '../domain';
+import type { DeployMasterCommand, FateDominationCore } from '../domain';
 import { buildLocalDispatchCommand } from '../../../engine/transport/localDispatchCommand';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import { cancelPrompt, createRespondToPromptCommand } from '../../../engine/testing/interactionTestFacade';
@@ -10,9 +10,9 @@ import { engineConfig } from '../game';
 import { FateDominationTutorial, buildFateTutorialPlan, FATE_TUTORIAL_SEED } from '../tutorial';
 import {buildTutorialProgressSeed} from '../../../pages/useMatchRoomTutorialLifecycle';
 import {applyPlayerViewToState} from '../../../engine/ai/playerView';
-import type {AiDecisionContext} from '../../../engine/ai';
+import { resolveAiActionDecision, type AiDecisionContext } from '../../../engine/ai';
 import {buildFateAiLegalActions,chooseFateAiAction} from '../ai';
-import {fateTutorialAllows} from '../ui/tutorialContract';
+import {fateTutorialAllows, type FateTutorialStep} from '../ui/tutorialContract';
 
 it('教程进度版本变化与固定教学牌序的随机种子独立',()=>{
     const manifest=FateDominationTutorial;
@@ -147,7 +147,7 @@ it.each([{locationId:'workshop',slot:1},{locationId:'workshop',slot:2},{location
     send('SYS_TUTORIAL_START',{manifest:FateDominationTutorial});
     let branchChosen:string|undefined;
     for(let iteration=0;state.sys.tutorial.active&&iteration<1000;iteration++){
-        const step=state.sys.tutorial.step!;
+        const step=state.sys.tutorial.step as FateTutorialStep;
         if(step.aiActions?.length){for(const action of step.aiActions)send(action.commandType,action.payload,action.playerId,true);send('SYS_TUTORIAL_AI_CONSUMED',{stepId:step.id});if(state.sys.tutorial.step?.id===step.id)send('SYS_TUTORIAL_NEXT',{reason:step.autoAdvanceAfterAi===false?'manual':'auto'});continue;}
         if(!branchChosen&&step.fateCommandOptions?.length){
             expect(new Set(step.fateCommandOptions.map(option=>option.payload.locationId))).toEqual(new Set(['workshop','miyama','shinto']));
@@ -187,7 +187,7 @@ it.each(['workshop','shinto'])('后续手动部署到 %s 后沿真实局面完�
     let found=false;
     const lessons=new Set<string>();
     for(let iteration=0;state.sys.tutorial.active&&iteration<1000;iteration++){
-        const step=state.sys.tutorial.step!;
+        const step=state.sys.tutorial.step as FateTutorialStep;
         if(step.fateCopy?.lessonId)lessons.add(step.fateCopy.lessonId);
         if(step.aiActions?.length){for(const action of step.aiActions)send(action.commandType,action.payload,action.playerId,true);send('SYS_TUTORIAL_AI_CONSUMED',{stepId:step.id});if(state.sys.tutorial.step?.id===step.id)send('SYS_TUTORIAL_NEXT',{reason:step.autoAdvanceAfterAi===false?'manual':'auto'});continue;}
         if(!found&&step.fateCommand?.type==='DEPLOY_MASTER'&&state.core.round>1){
@@ -198,7 +198,7 @@ it.each(['workshop','shinto'])('后续手动部署到 %s 后沿真实局面完�
             const decisionIndex=state.sys.tutorial.stepIndex;
             expect(alternative).toBeDefined();found=true;send(alternative.type,alternative.payload);
             expect(state.core.players['0'].locationId).toBe(target);
-            expect(state.sys.tutorial.steps[decisionIndex].fateCommandOptions).toEqual(step.fateCommandOptions);
+            expect((state.sys.tutorial.steps[decisionIndex] as FateTutorialStep).fateCommandOptions).toEqual(step.fateCommandOptions);
             const selectedState=state.core;
             const selectedStep=state.sys.tutorial.step?.id;
             const selectedRoute=state.sys.tutorial.route;
@@ -281,13 +281,14 @@ it('首轮先移动到战场再出牌，骑乘在实际战场触发且不强迫�
         }
         if(step?.fateCopy?.observer)expect(step.fateCopy.observer.playerId).toBe(command.playerId);
         if(command.playerId!=='0'&&!['SELECT_MASTER','SELECT_SERVANT'].includes(command.type)){
-            const authoredWorkshopOpening=command.playerId==='1'&&command.type==='DEPLOY_MASTER'&&command.payload.locationId==='workshop'&&command.payload.deploymentSlot===0;
-            if(authoredWorkshopOpening)expect(FateDominationDomain.validate(state,command).valid).toBe(true);
+            const deployment = command.type === 'DEPLOY_MASTER' ? command as DeployMasterCommand : undefined;
+            if (deployment?.playerId === '1' && deployment.payload.locationId === 'workshop' && deployment.payload.deploymentSlot === 0)
+                expect(FateDominationDomain.validate(state, deployment).valid).toBe(true);
             else{
-                const visibleState=applyPlayerViewToState({gameId:engineConfig.gameId,domain:engineConfig.domain,systems:engineConfig.systems},state,command.playerId);
+                const visibleState=applyPlayerViewToState(engineConfig,state,command.playerId);
                 const legalActions=buildFateAiLegalActions({playerId:command.playerId,state:visibleState});
                 const context={gameId:'fate-domination',matchId:'tutorial-audit',playerId:command.playerId,visibleState,legalActions,interaction:null,responseWindow:null,source:'local'} as AiDecisionContext;
-                expect(legalActions.find(action=>action.actionId===chooseFateAiAction(context)?.actionId)?.commands[0]).toMatchObject({type:command.type,payload:command.payload});
+                expect(resolveAiActionDecision(context, chooseFateAiAction(context))?.commands[0]).toMatchObject({type:command.type,payload:command.payload});
             }
         }
         if(command.playerId==='0'){

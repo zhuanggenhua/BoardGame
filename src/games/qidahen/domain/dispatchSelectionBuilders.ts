@@ -465,8 +465,8 @@ const buildSiegeContinueDispatchSelection = (
     const passage = targetRegion.siegeState?.sourceRegionId
         ? getQidahenDirectedPassageRule(state, targetRegion.siegeState.sourceRegionId, targetRegion.id, attackerFactionId)
         : null;
-    const boundaryUnitCap = passage?.unitCap ?? null;
-    const battleWidth = passage?.battleWidth ?? 3;
+    const boundaryUnitCap = null;
+    const battleWidth = 1;
     const attackBoundaryType = passage?.boundaryType ?? 'plain';
     const committedTroops = computeQidahenEffectiveCommittedTroops({
         actionId: actionId === 'drive-tiger' ? 'drive-tiger' : 'wheel-dispatch',
@@ -540,7 +540,7 @@ export const buildWheelDispatchSelectionFromRegionSemantics = (
     const sourceRegionBase = state.regions.find((region) => (
         !region.isLogicalRegion
         && region.id === resolveQidahenPrimaryRuntimeRegionId(preferredSourceRegionId)
-        && region.controller === attackerFactionId
+        && isRegionFriendlyToFaction(region, attackerFactionId)
     ));
     if (!sourceRegionBase) {
         return null;

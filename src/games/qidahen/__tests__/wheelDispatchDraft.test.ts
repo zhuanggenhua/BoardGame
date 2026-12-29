@@ -44,3 +44,17 @@ describe('轮盘调度按来源、具体部队、真实目标形成命令', () =
         expect(getQidahenPopulationCap('xian-xing')).toBe(0);
     });
 });
+
+import { dispatch, siegeBoard, source } from './helpers/dispatchPipeline';
+it('调度增援本方围城军不进入战斗，城内部队与人口不变',()=>{
+    const result=dispatch(siegeBoard(),source,'jinzhou',1);
+    const city=result.core.regions.find(r=>r.id==='jinzhou')!;
+    expect(result.core.pendingTargetAction).toBeNull();
+    expect(city).toMatchObject({controller:'jin', troops:0,cityState:{troops:1,population:1},siegeState:{attackerTroops:3}});
+    expect(result.core.regions.find(r=>r.id===source)?.troops).toBe(1);
+});
+it('城外续攻只投入一支步兵及不占宽度的炮兵，原出发地不扣兵',()=>{
+    const result=dispatch(siegeBoard(),'jinzhou','jinzhou');
+    expect(result.core.pendingTargetAction).toMatchObject({battleMode:'city',battleWidth:1,committedTroops:2,attackerPositionRegionId:'jinzhou',sourceRegionId:source});
+    expect(result.core.regions.find(r=>r.id===source)?.troops).toBe(2);
+});

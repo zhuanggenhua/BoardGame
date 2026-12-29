@@ -249,7 +249,7 @@ describe('MageWarsMageSelectionGate spellbook builder', () => {
         expect(builder.textContent).not.toMatch(/席位|\bP1\b|\bP2\b|xN|兽王标准书|当前法师：|当前法术书|当前法师法术书库|编辑当前书|更新当前副本|给当前书取名|新书从当前书|新书从选中书|从选中书新建|从选中书保存命名副本|当前书内|详情|缺图|DIY 法术书|空白自组|还没有 DIY/u);
         expect(builder.textContent).not.toMatch(/全部卡牌/u);
         expect(countText(builder, /法术点/g)).toBe(1);
-        expect(countText(builder, /120\s*\/\s*120/g)).toBe(1);
+        expect(countText(builder, /118\s*\/\s*120/g)).toBe(1);
         expect(countText(builder, /兽王/g)).toBeLessThanOrEqual(1);
         const typeOptions = Array.from(
             within(builder).getByTestId('mage-wars-spellbook-builder-filter-type').querySelectorAll('option'),

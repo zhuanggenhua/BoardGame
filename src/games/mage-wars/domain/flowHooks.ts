@@ -1,11 +1,14 @@
+import { combatObjects } from './wallTargets';
 import type { FlowHooks } from '../../../engine/systems/FlowSystem';
 import type { RandomFn } from '../../../engine/types';
 import { resolveMageWarsMageEquipmentRegeneration } from './damageRules';
 import { MAGE_WARS_EVENTS } from './events';
-import { MAGE_WARS_OBJECT_ABILITY_IDS, STATUS_TOKEN_IDS, type StatusTokenId } from './ids';
+import { MAGE_IDS, MAGE_WARS_OBJECT_ABILITY_IDS, STATUS_TOKEN_IDS, type StatusTokenId } from './ids';
 import type { MageWarsCore, MageWarsEvent, MageWarsPhase } from './types';
 import {
+    actualMageWarsHealing,
     isMageWarsLivingArenaObject,
+    isMageWarsBanishedArenaObject,
     resolveMageWarsAreaConjurationUpkeepDirectDamage,
     resolveMageWarsAttachedVisibleEnchantmentUpkeepDirectDamage,
     resolveMageWarsAttachedVisibleEnchantmentUpkeepHealTransfers,
@@ -132,9 +135,9 @@ function createUpkeepRegenerationEvents(
     sourceCommandType: string,
     timestamp: number,
 ): MageWarsEvent[] {
-    const objectRegenerationEvents = Object.values(core.objects).flatMap((object) => {
+    const objectRegenerationEvents = combatObjects(core).flatMap((object) => {
         const regeneration = resolveMageWarsObjectRegeneration(core, object);
-        if (regeneration.value <= 0 || object.damage <= 0) return [];
+        if (regeneration.value <= 0) return [];
 
         return [{
             type: MAGE_WARS_EVENTS.ARENA_OBJECT_REGENERATED,
@@ -152,7 +155,7 @@ function createUpkeepRegenerationEvents(
 
     const mageRegenerationEvents = Object.values(core.players).flatMap((player) => {
         const regeneration = resolveMageWarsMageEquipmentRegeneration(core, player.id);
-        if (regeneration.value <= 0 || player.damage <= 0) return [];
+        if (regeneration.value <= 0 || player.defeated) return [];
 
         return [{
             type: MAGE_WARS_EVENTS.MAGE_REGENERATED,
@@ -297,63 +300,34 @@ function createUpkeepRotDamageAvailableEvents(
     return events;
 }
 
-function createUpkeepEnchantmentDirectDamageAvailableEvents(
+function createUpkeepDirectDamageAvailableEvents(
     core: MageWarsCore,
     sourceCommandType: string,
     timestamp: number,
 ): MageWarsEvent[] {
     const events: MageWarsEvent[] = [];
-
-    for (const object of Object.values(core.objects)) {
-        if (!isMageWarsLivingArenaObject(object)) continue;
-
-        for (const source of resolveMageWarsAttachedVisibleEnchantmentUpkeepDirectDamage(core, object)) {
-            events.push({
-                type: MAGE_WARS_EVENTS.UPKEEP_ENCHANTMENT_DIRECT_DAMAGE_AVAILABLE,
-                payload: {
-                    sourceObjectId: source.sourceObjectId,
-                    sourceSpellCardId: source.sourceSpellCardId,
-                    sourcePlayerId: source.ownerId,
-                    targetObjectId: object.id,
-                    amount: source.effect.amount,
-                    damageType: source.effect.damageType,
-                },
-                sourceCommandType,
-                timestamp,
-            });
+    const targets = [
+        ...Object.values(core.objects).filter(object => isMageWarsLivingArenaObject(object) && !isMageWarsBanishedArenaObject(object)),
+        ...Object.values(core.players),
+    ];
+    for (const target of targets) {
+        const ref = 'mageZoneId' in target ? { targetPlayerId: target.id } : { targetObjectId: target.id };
+        for (const [type, sources] of [
+            [MAGE_WARS_EVENTS.UPKEEP_ENCHANTMENT_DIRECT_DAMAGE_AVAILABLE, resolveMageWarsAttachedVisibleEnchantmentUpkeepDirectDamage(core, target)],
+            [MAGE_WARS_EVENTS.UPKEEP_AREA_CONJURATION_DIRECT_DAMAGE_AVAILABLE, resolveMageWarsAreaConjurationUpkeepDirectDamage(core, target)],
+        ] as const) {
+            for (const source of sources) {
+                events.push({
+                    type,
+                    payload: {
+                        ...ref, sourceObjectId: source.sourceObjectId, sourceSpellCardId: source.sourceSpellCardId,
+                        sourcePlayerId: source.ownerId, amount: source.effect.amount, damageType: source.effect.damageType,
+                    },
+                    sourceCommandType, timestamp,
+                });
+            }
         }
     }
-
-    return events;
-}
-
-function createUpkeepAreaConjurationDirectDamageAvailableEvents(
-    core: MageWarsCore,
-    sourceCommandType: string,
-    timestamp: number,
-): MageWarsEvent[] {
-    const events: MageWarsEvent[] = [];
-
-    for (const object of Object.values(core.objects)) {
-        if (!isMageWarsLivingArenaObject(object)) continue;
-
-        for (const source of resolveMageWarsAreaConjurationUpkeepDirectDamage(core, object)) {
-            events.push({
-                type: MAGE_WARS_EVENTS.UPKEEP_AREA_CONJURATION_DIRECT_DAMAGE_AVAILABLE,
-                payload: {
-                    sourceObjectId: source.sourceObjectId,
-                    sourceSpellCardId: source.sourceSpellCardId,
-                    sourcePlayerId: source.ownerId,
-                    targetObjectId: object.id,
-                    amount: source.effect.amount,
-                    damageType: source.effect.damageType,
-                },
-                sourceCommandType,
-                timestamp,
-            });
-        }
-    }
-
     return events;
 }
 
@@ -362,8 +336,7 @@ function createUpkeepEquipmentDirectDamageAvailableEvents(
     sourceCommandType: string,
     timestamp: number,
 ): MageWarsEvent[] {
-    return Object.values(core.objects)
-        .filter((object) => isMageWarsLivingArenaObject(object))
+    return [...Object.values(core.players), ...Object.values(core.objects)]
         .flatMap((object) => resolveMageWarsEquipmentUpkeepDirectDamage(core, object)
             .map((source): MageWarsEvent => ({
                 type: MAGE_WARS_EVENTS.UPKEEP_EQUIPMENT_DIRECT_DAMAGE_AVAILABLE,
@@ -386,7 +359,16 @@ function createUpkeepEnchantmentCostEvents(
     timestamp: number,
 ): MageWarsEvent[] {
     return Object.values(core.objects).flatMap((object) => {
-        if (object.kind !== 'creature') return [];
+        // 维持+3 印在原力之握自身。精华汲取则给予受术生物维持+2。
+        if (object.kind === 'enchantment' && object.revealed && object.sourceSpellCardId === 1908) {
+            return [{
+                type: MAGE_WARS_EVENTS.UPKEEP_COST_AVAILABLE,
+                payload: { playerId: object.ownerId, sourceObjectId: object.id, sourceSpellCardId: object.sourceSpellCardId,
+                    targetObjectId: object.id, amount: 3 },
+                sourceCommandType, timestamp,
+            } satisfies MageWarsEvent];
+        }
+        if (object.kind !== 'creature' || isMageWarsBanishedArenaObject(object)) return [];
 
         return resolveMageWarsAttachedVisibleEnchantmentUpkeepManaCosts(core, object)
             .map((source): MageWarsEvent => ({
@@ -415,7 +397,7 @@ function createUpkeepEnchantmentHealTransferEvents(
         return resolveMageWarsAttachedVisibleEnchantmentUpkeepHealTransfers(core, object)
             .flatMap((source): MageWarsEvent[] => {
                 const player = core.players[source.playerId];
-                const availableHealing = Math.min(source.maxHealing, player?.damage ?? 0);
+                const availableHealing = player ? actualMageWarsHealing(core, player, source.maxHealing) : 0;
                 if (availableHealing <= 0) return [];
                 return [{
                     type: MAGE_WARS_EVENTS.UPKEEP_HEAL_TRANSFER_AVAILABLE,
@@ -438,7 +420,6 @@ function createUpkeepBurnRollAvailableEvents(
     core: MageWarsCore,
     sourceCommandType: string,
     timestamp: number,
-    random: RandomFn,
 ): MageWarsEvent[] {
     const events: MageWarsEvent[] = [];
 
@@ -450,14 +431,14 @@ function createUpkeepBurnRollAvailableEvents(
             payload: {
                 targetPlayerId: player.id,
                 sourcePlayerId: player.id,
-                burnRolls: Array.from({ length: burnAmount }, () => random.range(0, 2)),
+                burnRolls: [],
             },
             sourceCommandType,
             timestamp,
         });
     }
 
-    for (const object of Object.values(core.objects)) {
+    for (const object of combatObjects(core)) {
         const burnAmount = getStatusTokenAmount(object, STATUS_TOKEN_IDS.BURN);
         if (burnAmount <= 0) continue;
         events.push({
@@ -465,7 +446,7 @@ function createUpkeepBurnRollAvailableEvents(
             payload: {
                 targetObjectId: object.id,
                 sourcePlayerId: object.ownerId,
-                burnRolls: Array.from({ length: burnAmount }, () => random.range(0, 2)),
+                burnRolls: [],
             },
             sourceCommandType,
             timestamp,
@@ -598,6 +579,107 @@ function createArenaObjectTemporaryTraitsClearAvailableEvents(
                 timestamp,
             }];
         });
+}
+
+export function beginUpkeep(core: MageWarsCore, sourceCommandType: string, timestamp: number,
+    random: RandomFn, remaining = [core.currentPlayerId, ...core.playerOrder.filter(id => id !== core.currentPlayerId)]): MageWarsEvent[] {
+    const [playerId, ...rest] = remaining.filter(id => core.players[id].mageId === MAGE_IDS.WIZARD_APPRENTICE && core.players[id].mana >= 2);
+    if (playerId) return [{
+        type: MAGE_WARS_EVENTS.MAGE_GIFT_AVAILABLE,
+        payload: { kind:'shield', playerId, remaining:rest }, sourceCommandType, timestamp,
+    }];
+    return [
+        ...createUpkeepBanishTickEvents(core, sourceCommandType, timestamp),
+        ...resumeUpkeep(core, sourceCommandType, timestamp, random),
+    ];
+}
+
+type UpkeepStep = {
+    id: string; hostId: string; playerId: string; name: string;
+    label: 'regenerate' | 'rot' | 'burn' | 'damage' | 'cost' | 'transfer';
+    event: MageWarsEvent;
+};
+
+function upkeepSteps(core: MageWarsCore, sourceCommandType: string, timestamp: number): UpkeepStep[] {
+    const facts = [
+        ...createUpkeepRegenerationEvents(core, sourceCommandType, timestamp),
+        ...createUpkeepRotDamageAvailableEvents(core, sourceCommandType, timestamp),
+        ...createUpkeepDirectDamageAvailableEvents(core, sourceCommandType, timestamp),
+        ...createUpkeepEquipmentDirectDamageAvailableEvents(core, sourceCommandType, timestamp),
+        ...createUpkeepEnchantmentCostEvents(core, sourceCommandType, timestamp),
+        ...createUpkeepEnchantmentHealTransferEvents(core, sourceCommandType, timestamp),
+        ...createUpkeepBurnRollAvailableEvents(core, sourceCommandType, timestamp),
+    ];
+    const hosts = new Map(combatObjects(core).map(object => [object.id, object]));
+    const steps: UpkeepStep[] = [];
+    for (const event of facts) {
+        let label: UpkeepStep['label'];
+        let hostId: string;
+        let source = '';
+        switch (event.type) {
+            case MAGE_WARS_EVENTS.MAGE_REGENERATED:
+                label='regenerate'; hostId=event.payload.playerId; break;
+            case MAGE_WARS_EVENTS.ARENA_OBJECT_REGENERATED:
+                label='regenerate'; hostId=event.payload.objectId; break;
+            case MAGE_WARS_EVENTS.UPKEEP_ROT_DAMAGE_AVAILABLE:
+            case MAGE_WARS_EVENTS.UPKEEP_BURN_ROLL_AVAILABLE:
+                label=event.type===MAGE_WARS_EVENTS.UPKEEP_ROT_DAMAGE_AVAILABLE?'rot':'burn';
+                hostId=event.payload.targetPlayerId ?? event.payload.targetObjectId!; break;
+            case MAGE_WARS_EVENTS.UPKEEP_ENCHANTMENT_DIRECT_DAMAGE_AVAILABLE:
+            case MAGE_WARS_EVENTS.UPKEEP_AREA_CONJURATION_DIRECT_DAMAGE_AVAILABLE:
+                label='damage'; hostId=event.payload.targetObjectId ?? event.payload.targetPlayerId!;
+                source=event.payload.sourceObjectId; break;
+            case MAGE_WARS_EVENTS.UPKEEP_EQUIPMENT_DIRECT_DAMAGE_AVAILABLE:
+            case MAGE_WARS_EVENTS.UPKEEP_COST_AVAILABLE:
+                label=event.type===MAGE_WARS_EVENTS.UPKEEP_COST_AVAILABLE?'cost':'damage';
+                hostId=event.payload.targetObjectId; source=event.payload.sourceObjectId; break;
+            case MAGE_WARS_EVENTS.UPKEEP_HEAL_TRANSFER_AVAILABLE:
+                label='transfer'; hostId=event.payload.playerId; source=event.payload.sourceObjectId; break;
+            default: continue;
+        }
+        const host = hosts.get(hostId);
+        const playerId = host?.ownerId ?? hostId;
+        if (core.players[hostId]?.defeated || (core.players[playerId]?.defeated && label==='cost')) continue;
+        const name = (host?.name ?? core.players[playerId].mageId) + (source ? ' · '+core.objects[source].name : '');
+        steps.push({ id:[label,hostId,source].join('/'), label, playerId, hostId, name, event });
+    }
+    return steps;
+}
+
+// 规则书第 9 页。只保存未结算项的标识，每次选择后重新查询数值、存活目标和效果来源。
+// 燃烧在选定时才投骰，选择顺序和重连均不会提前暴露骰面或多消耗随机数。
+export function resumeUpkeep(core: MageWarsCore, sourceCommandType: string, timestamp: number,
+    random: RandomFn, selected?: string): MageWarsEvent[] {
+    const pending = core.pendingUpkeep;
+    const candidates = upkeepSteps(core,sourceCommandType,timestamp).filter(s=>!pending || pending.includes(s.id));
+    const steps = candidates.filter(s=>s.label!=='regenerate'
+        || ('actualHealing' in s.event.payload && s.event.payload.actualHealing>0)
+        || candidates.some(other=>other.hostId===s.hostId && ['burn','rot','damage'].includes(other.label)));
+    function resolve(step: UpkeepStep): MageWarsEvent {
+        const event = step.event;
+        if (event.type !== MAGE_WARS_EVENTS.UPKEEP_BURN_ROLL_AVAILABLE) return event;
+        const host = core.players[step.hostId] ?? combatObjects(core).find(o=>o.id===step.hostId)!;
+        const length = getStatusTokenAmount(host, STATUS_TOKEN_IDS.BURN);
+        return { ...event, payload:{...event.payload, burnRolls:Array.from({length},()=>random.range(0,2))} };
+    }
+    const remainder = (rest: UpkeepStep[], choice?: import('./events').UpkeepRemainder['choice']): MageWarsEvent => ({
+        type:MAGE_WARS_EVENTS.UPKEEP_REMAINING, sourceCommandType,timestamp,
+        payload:{keys:rest.map(s=>s.id),choice},
+    });
+    if (selected) {
+        const chosen = steps.find(s=>s.id===selected);
+        if (chosen) return [remainder(steps.filter(s=>s!==chosen)), resolve(chosen)];
+    }
+    for (const playerId of [core.currentPlayerId,...core.playerOrder.filter(id=>id!==core.currentPlayerId)]) {
+        if (core.players[playerId].defeated) continue;
+        const owned = steps.filter(s=>s.playerId===playerId);
+        const matters = owned.some(s=>owned.some(t=>s!==t && (
+            (s.hostId===t.hostId && (s.label==='regenerate' || s.label==='transfer' || s.label==='cost'))
+            || (s.label==='cost' && t.label==='cost')
+        )));
+        if (matters) return [remainder(steps,{playerId,options:owned.map(({id,label,name})=>({id,label,name}))})];
+    }
+    return [...(pending ? [remainder([])] : []), ...steps.map(resolve)];
 }
 
 export const mageWarsFlowHooks: FlowHooks<MageWarsCore> = {
@@ -812,17 +894,7 @@ export const mageWarsFlowHooks: FlowHooks<MageWarsCore> = {
                     phaseReadyPlayerIds: [],
                     phaseActorId,
                 }),
-                events: [
-                    ...createUpkeepBanishTickEvents(state.core, command.type, timestamp),
-                    ...createUpkeepRegenerationEvents(state.core, command.type, timestamp),
-                    ...createUpkeepRotDamageAvailableEvents(state.core, command.type, timestamp),
-                    ...createUpkeepEnchantmentDirectDamageAvailableEvents(state.core, command.type, timestamp),
-                    ...createUpkeepAreaConjurationDirectDamageAvailableEvents(state.core, command.type, timestamp),
-                    ...createUpkeepEquipmentDirectDamageAvailableEvents(state.core, command.type, timestamp),
-                    ...createUpkeepEnchantmentCostEvents(state.core, command.type, timestamp),
-                    ...createUpkeepEnchantmentHealTransferEvents(state.core, command.type, timestamp),
-                    ...createUpkeepBurnRollAvailableEvents(state.core, command.type, timestamp, random),
-                ],
+                events: beginUpkeep(state.core, command.type, timestamp, random),
             };
         }
 

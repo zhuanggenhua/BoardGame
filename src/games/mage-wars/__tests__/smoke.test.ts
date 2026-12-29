@@ -81,7 +81,6 @@ describe('mage-wars foundation', () => {
     test('manifest declares enabled foundation entry with required runtime metadata', () => {
         expect(manifest.id).toBe('mage-wars');
         expect(manifest.enabled).toBe(true);
-        expect(manifest.statusTag).toBe('under_construction');
         expect(manifest.allowLocalMode).toBe(false);
         expect(manifest.playerOptions).toEqual([2]);
         expect(manifest.mobileProfile).toBe('landscape-adapted');
@@ -111,7 +110,8 @@ describe('mage-wars foundation', () => {
         expect(core.players['1'].mageId).toBe(getFormalStartingMageIdFromConfig(1));
         expect(core.players['0'].mageZoneId).toBe(getFormalStartingZoneIdFromConfig(0));
         expect(core.players['1'].mageZoneId).toBe(getFormalStartingZoneIdFromConfig(1));
-        expect(core.players['0'].life).toBe(24);
+        expect(core.players['0'].life).toBe(36);
+        expect(core.players['1'].life).toBe(32);
         expect(core.players['0'].baseMeleeDice).toBe(3);
         expect(core.players['1'].mana).toBe(10);
         expect(core.players['0'].spellbookCount).toBe(67);

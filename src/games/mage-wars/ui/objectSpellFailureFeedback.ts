@@ -8,7 +8,7 @@ export function getObjectSpellFailureContext(
     spellCardId: number | undefined,
 ) {
     if (!source || spellCardId === undefined || !reason
-        || !['spellTypeNotAllowed', 'spellTypeLineNotAllowed', 'spellLevelNotAllowed', 'spellSchoolLineNotAllowed'].includes(reason)) return undefined;
+        || !['spellTypeNotAllowed', 'spellTypeLineNotAllowed', 'spellLevelNotAllowed', 'spellSchoolLineNotAllowed', 'sourceRequiresLivingCreature'].includes(reason)) return undefined;
     const sourceCard = getMageWarsSpellCardFromConfig(source.sourceSpellCardId);
     const spell = getMageWarsSpellCardFromConfig(spellCardId);
     if (!sourceCard?.rulesText || !spell) return undefined;

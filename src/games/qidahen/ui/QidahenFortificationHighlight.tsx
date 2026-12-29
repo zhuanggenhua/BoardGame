@@ -1,10 +1,18 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { getQidahenFortificationGeometry } from './fortificationGeometry';
 
+import {projectGround,type CampaignLens} from './campaignTerrain';
+
 /** 当前维护对象的地图位置；墙线不成为新的点击候选。 */
-export function QidahenFortificationHighlight({ id, label }: { id: string | null; label: string }) {
+export function QidahenFortificationHighlight({ id, label, lens }: { id: string | null; label: string; lens?: CampaignLens }) {
     const maskId = useId().replace(/:/g, '') + '-wall-cost';
-    const geometry = getQidahenFortificationGeometry(id);
+    const wall = getQidahenFortificationGeometry(id);
+    const onWall = ([x,y]:readonly [number,number])=>{
+        const p=lens ? projectGround(lens,{x,y},6) : {x,y};
+        return [p.x,p.y] as const;
+    };
+    const geometry = wall && { ...wall, points:wall.points.map(onWall), labelAnchor:onWall(wall.labelAnchor),
+        costMarker:lens?{...wall.costMarker,...projectGround(lens,wall.costMarker)}:wall.costMarker };
     const textRef = useRef<SVGTextElement>(null);
     const [position, setPosition] = useState<{ id: string | null; point: readonly [number, number] } | null>(null);
     const point = position?.id === id ? position.point : geometry?.labelAnchor;

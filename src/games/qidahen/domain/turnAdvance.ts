@@ -151,6 +151,8 @@ export function advanceQidahenTurnIfReady(
         currentPlayer: nextState.factions[nextFactionId].playerId,
         roundNumber,
         ...actionWindowEntryState,
+        wheelMoveSummary: nextState.scenarioId === 'dingmao-rebellion-1627'
+            ? nextState.wheelMoveChoices[0].drawText : actionWindowEntryState.wheelMoveSummary,
         explicitRegionId: null,
         actionLog: [
             {

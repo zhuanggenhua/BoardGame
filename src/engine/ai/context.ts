@@ -19,6 +19,11 @@ export function createAiLegalActionId(...parts: Array<string | number | undefine
         .join(':');
 }
 
+/** 动作参数可能包含中文属性及多值选择。逐字编码以保留各个分支的唯一标识。 */
+export function createAiPayloadActionId(kind: string, payload: object): string {
+    return `${kind}:${encodeURIComponent(JSON.stringify(payload))}`;
+}
+
 interface BuildAiDecisionContextArgs {
     gameId: string;
     matchId: string;

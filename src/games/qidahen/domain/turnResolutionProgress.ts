@@ -34,7 +34,7 @@ export function advanceQidahenTurnResolutionData(core: QidahenCore, data: Qidahe
         case 'skip-hand': return { ...data, step: 'complete' };
         case 'choose-action': return { ...data, action: fact.action, step: ({ reclaim: 'reclaim-targets', 'military-farm': 'farm-target', diplomacy: 'diplomacy-targets', hire: 'hire-payment', dispatch: 'dispatch-payment', 'play-character': 'slot-character', 'recruit-train': 'await-child' } as const)[fact.action] };
         case 'cancel-selection': return fromStep === 'dispatch-troops'
-            ? { ...data, step: 'dispatch-target', selectedPieceIds: [] }
+            ? { ...data, step: 'dispatch-target', targetRegionId: undefined, selectedPieceIds: [] }
             : fromStep === 'dispatch-target'
                 ? { ...data, step: 'dispatch-source', sourceRegionId: undefined, targetRegionId: undefined, selectedPieceIds: [] }
                 : { ...data, step: 'menu' };

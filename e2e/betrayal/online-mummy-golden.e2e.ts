@@ -2,7 +2,7 @@ import { measureMummyOpening } from './measureMummyOpening';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import msgpackParser from 'socket.io-msgpack-parser';
 import type { MatchState } from '../../src/engine/types';
 import { createTrackedRandom } from '../../src/engine/transport/trackedRandom';
@@ -22,6 +22,11 @@ import { getMatchState, injectMatchState } from '../helpers/state-injection';
 import { buildMummyGoldenSteps, type MummyGoldenMoment } from './onlineMummyGoldenEvidence';
 import { createBetrayalDynamicEvidenceRecorder } from './betrayalDynamicEvidence';
 import { clickBetrayalSceneFigure, clickBetrayalSceneGirl, getBetrayalSceneFigurePoint, initBetrayalContext, resolveBetrayalEvidencePath, waitForBetrayalFloatingTextGone, waitForPhysicalDiceSettled, warmBetrayalFrontend } from './betrayalTestHelpers';
+
+async function clickFilmControl(control: Locator) {
+    await control.locator('xpath=ancestor::*[@data-controls][1]').hover();
+    await control.click();
+}
 
 function moveToFront<T>(records: T[], predicate: (record: T) => boolean): T[] {
     const record = records.find(predicate);
@@ -78,7 +83,9 @@ async function openSeat(context: BrowserContext, page: Page, matchId: string, pl
     await expect(page.getByTestId('betrayal-character-select-screen')).toBeVisible({ timeout: 45000 });
 }
 
-if (process.env.PW_BETRAYAL_D3D11 === '1') test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=d3d11'] } });
+const useD3D11 = process.env.PW_BETRAYAL_D3D11 === '1'
+    || (process.platform === 'win32' && process.env.PW_BETRAYAL_D3D11 !== '0');
+if (useD3D11) test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=d3d11'] } });
 test.use({ viewport: { width: 1600, height: 900 }, actionTimeout: 15000 });
 
 test('木乃伊横行正式在线黄金链：三类发现、物品、交易、公开作祟、攻防、返棺和三席终局', async ({ browser, context, page, baseURL }, testInfo) => {
@@ -206,7 +213,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
                 room.floor === 'ground' && resolveNextRoomDiscoveryDeckKind(core, { roomId: room.id }) === kind);
             expect(slot, `当前席位有可探索的${kind}门位`).toBeDefined();
             const mapRoomButton = active.getByTestId(`betrayal-room-${slot!.id}`);
-            await mapRoomButton.click();
+            await clickBetrayalSceneFigure(mapRoomButton);
             await expect(active.getByTestId('betrayal-room-placement-panel')).toBeVisible();
             await expect(active.getByTestId('betrayal-room-placement-preview')).toHaveCount(0);
             await snapshot(slotTitle, active);
@@ -215,7 +222,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
                 const panel = active.getByTestId('betrayal-room-placement-panel');
                 const before = await panel.getAttribute('data-room-orientation-turns');
                 const entrance = await panel.getAttribute('data-room-entry-edge');
-                await mapRoomButton.click();
+                await clickBetrayalSceneFigure(mapRoomButton);
                 await expect(panel).not.toHaveAttribute('data-room-orientation-turns', before!);
                 await expect(panel).toHaveAttribute('data-room-entry-edge', entrance!);
                 await expect(active.getByTestId('betrayal-room-exits')).toBeVisible();
@@ -286,7 +293,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
                 await expect(grid).toHaveAttribute('data-visible-explorer-models', '3', { timeout: 1000 });
                 await expect(page.getByTestId('betrayal-board')).toHaveAttribute('inert', '');
             }
-            if (await opening.isVisible()) await opening.click();
+            if (await opening.isVisible()) await clickFilmControl(opening);
             await expect(player.page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-visible-explorer-models', '3', { timeout: 30000 });
         }
         await expect.poll(async () => (await read()).core.currentPlayer).toBe('0');
@@ -298,7 +305,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
             .toHaveAttribute('data-map-figure-highlights', /"player:0":"selected"/);
         await snapshot('01b-房主席选中真实三维棋子', page);
         const target = page.getByTestId('betrayal-room-hallway');
-        await target.click();
+        await clickBetrayalSceneFigure(target);
         await expect.poll(async () => (await read()).core.currentExplorer.roomId).toBe('hallway');
         await expect(second.page.getByTestId('betrayal-room-occupant-hallway-0')).toBeVisible();
         await snapshot('02-三维棋桌进门厅', page);
@@ -320,7 +327,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await expect(discovery).toHaveAttribute('aria-label', /外星几何/);
         await snapshot('05-放置房间并翻出外星几何', page);
         await page.getByTestId('betrayal-event-roll-start').click();
-        await waitForPhysicalDiceSettled(page.getByTestId('betrayal-recent-roll-panel'));
+        await waitForPhysicalDiceSettled(page.getByTestId('betrayal-recent-roll-panel'), { readinessTimeout: 45000 });
         await snapshot('06-知识检定骰停稳', page);
         const continueDiscovery = page.getByTestId('betrayal-discovery-continue');
         await expect(continueDiscovery).toBeEnabled({ timeout: 30000 });
@@ -367,15 +374,23 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
             await expect.poll(async () => (await read()).core.currentPlayer, { timeout: 15000 }).toBe(next.id);
         };
         const continueCards = async () => {
-            for (const player of players) {
+            while (true) {
                 const state = (await read()).core;
                 const pending = state.pendingCardResolutionQueue[0];
-                if (!pending || !resolvePendingCardResolutionRequiredPlayerIds(pending).includes(player.id)
-                    || resolvePendingCardResolutionAcknowledgedPlayerIds(pending).includes(player.id)) continue;
-                await player.page.bringToFront();
-                await player.page.getByTestId('betrayal-discovery-continue').click();
+                if (!pending) {
+                    expect(state.pendingCardResolutionQueue).toHaveLength(0);
+                    return;
+                }
+                const player = players.find(candidate =>
+                    resolvePendingCardResolutionRequiredPlayerIds(pending).includes(candidate.id)
+                    && !resolvePendingCardResolutionAcknowledgedPlayerIds(pending).includes(candidate.id));
+                expect(player, '排队卡牌必须存在尚未确认的真人席位').toBeDefined();
+                const before = JSON.stringify(pending);
+                await player!.page.bringToFront();
+                await player!.page.getByTestId('betrayal-discovery-continue').click();
+                await expect.poll(async () => JSON.stringify((await read()).core.pendingCardResolutionQueue[0]),
+                    { timeout: 15000, message: `席位 ${player!.id} 的卡牌确认应由服务器接受` }).not.toBe(before);
             }
-            await expect.poll(async () => (await read()).core.pendingCardResolutionQueue.length).toBe(0);
         };
         const continueRoll = async () => {
             for (const player of players) {
@@ -475,7 +490,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await reveal(third.page, 'omen', '16-第三席选择预兆房');
         const omen = third.page.getByTestId('betrayal-discovery-panel');
         await expect(omen).toHaveAttribute('aria-label', /圣符/, { timeout: 30000 });
-        await waitForPhysicalDiceSettled(omen.getByTestId('betrayal-recent-roll-panel'));
+        await waitForPhysicalDiceSettled(omen.getByTestId('betrayal-recent-roll-panel'), { readinessTimeout: 45000 });
         await expect(omen).toContainText('作祟开始');
         const hauntRoll = (await read()).core.recentRoll;
         expect(hauntRoll?.kind).toBe('hauntRoll');
@@ -496,7 +511,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
             if (await cue.isVisible()) await cue.click();
             if (!await reader.isVisible()) await openReader.click();
             const next = reader.getByTestId('betrayal-scenario-reader-next-zone');
-            if (await reader.getByTestId('betrayal-scenario-opening-stage').isVisible()) await next.click();
+            if (await reader.getByTestId('betrayal-scenario-opening-stage').isVisible()) await clickFilmControl(next);
             const role = player.id === third.id ? 'traitor' : 'heroes';
             await expect(reader.getByTestId('betrayal-scenario-objective-page')).toHaveAttribute('data-scenario-reader-scope', role);
             await expect(reader.getByTestId('betrayal-scenario-book-turning-sheet')).toHaveCount(0);
@@ -665,7 +680,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         const seatOutcomes: Record<string, string> = {};
         for (const player of players) {
             await expect(player.page.getByTestId(end)).toBeVisible();
-            await player.page.getByTestId('betrayal-endgame-ending-continue').click();
+            await clickFilmControl(player.page.getByTestId('betrayal-endgame-ending-continue'));
             await expect(player.page.getByTestId('betrayal-endgame-result-report')).toBeVisible();
             await expect(player.page.getByTestId('betrayal-endgame-survivor-0')).toBeVisible();
             await expect(player.page.getByTestId('betrayal-endgame-survivor-1')).toBeVisible();

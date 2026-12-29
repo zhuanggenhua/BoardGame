@@ -3,7 +3,7 @@ import type { MatchState } from '../../../engine/types';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { QidahenDomain } from '../domain';
 import { QIDAHEN_COMMANDS } from '../domain/commands';
-import type { QidahenCore } from '../domain/types';
+import type { QidahenCore, QidahenCommand, QidahenEvent } from '../domain/types';
 import { engineConfig } from '../game';
 import { QIDAHEN_IN_MATCH_SCENARIO_VOTE_FIELD } from '../roomSetup';
 
@@ -26,8 +26,8 @@ const createVoteState = (playerIds: string[]): MatchState<QidahenCore> => ({
 const applyCommand = (
     state: MatchState<QidahenCore>,
     command: { type: string; playerId: string; payload: Record<string, unknown> },
-) => executePipeline(
-    { domain: engineConfig.domain, systems: engineConfig.systems as any },
+) => executePipeline<QidahenCore, QidahenCommand, QidahenEvent>(
+    { domain: QidahenDomain, systems: engineConfig.systems as any },
     state,
     command as never,
     testRandom,
@@ -115,7 +115,7 @@ describe('七大恨局内剧本选择', () => {
         expect(state.core.scenarioId).toBe('shanhaiguan-1622');
         expect(state.core.scenarioLabel).toBe('剧本二：山海关之议（1622）');
         expect(state.core.factionSelection).toEqual({
-            availableFactionIds: ['ming', 'mongol', 'jin'],
+            availableFactionIds: ['mongol', 'jin', 'ming'],
             selections: {},
         });
         expect(state.core.pendingScenarioCharacterChoices).toHaveLength(3);
@@ -156,7 +156,7 @@ describe('七大恨局内剧本选择', () => {
         expect(state.core.factions.jin.playerId).toBe('0');
         expect(state.core.factions.ming.playerId).toBe('1');
         expect(state.core.factions.mongol.playerId).toBe('2');
-        expect(state.core.currentPlayer).toBe('1');
+        expect(state.core.currentPlayer).toBe('2');
     });
 
     it('局内剧本选择后，各阵营完成前置项才会放行正式行动', () => {
@@ -180,15 +180,11 @@ describe('七大恨局内剧本选择', () => {
         expect(state.core.factionSelection).toBeNull();
         expect(state.core.pendingScenarioCharacterChoices).toEqual([]);
         expect(state.core.pendingScenarioArmamentChoices).toEqual([]);
-        const interactionData = state.sys.interaction?.current?.data as {
-            qidahenInternalDispatchSelection?: { candidates: Array<{ id: string }> };
-        } | undefined;
-        const internalDispatchChoiceId = interactionData?.qidahenInternalDispatchSelection?.candidates[0]?.id;
-        expect(internalDispatchChoiceId).toBeTruthy();
+        expect(state.core.currentPlayer).toBe(state.core.factions.mongol.playerId);
         expect(QidahenDomain.validate(state, {
-            type: QIDAHEN_COMMANDS.RESOLVE_INTERNAL_DISPATCH,
+            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
             playerId: state.core.currentPlayer,
-            payload: { choiceId: internalDispatchChoiceId },
+            payload: { moveId: 'move-1-free' },
         } as never)).toEqual({ valid: true });
     });
 });

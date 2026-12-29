@@ -29,7 +29,7 @@ export const QidahenOperationBanner: React.FC<{
             }}
         >
             <div
-                className="rounded-[6px] border px-5 py-1.5 text-[15px] font-black leading-6 tracking-[0.04em]"
+                key={text} className="qh-message border px-8 py-2 text-[17px] font-black leading-6 tracking-[0.04em]"
                 style={{
                     borderColor: 'rgba(243,210,155,0.68)',
                     background: BANNER_SKIN.background,

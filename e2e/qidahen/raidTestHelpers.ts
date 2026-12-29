@@ -1,19 +1,34 @@
 import { expect, type Page } from '@playwright/test';
 import { getQidahenRuntimeRegionAnchorTargetPoint } from '../../src/games/qidahen/ui/mapGraph';
 
+import {projectGround} from '../../src/games/qidahen/ui/campaignTerrain';
+
+export async function campaignPoint(page:Page, regionId:string) {
+    const point=getQidahenRuntimeRegionAnchorTargetPoint(regionId);
+    if (!point) throw new Error(`地区 ${regionId} 缺少地图落点`);
+    const content=page.getByTestId('qidahen-map-content');
+    const bounds=await content.boundingBox();
+    const field=page.getByTestId('qidahen-campaign-relief');
+    await expect(field).toHaveAttribute('data-rendered','true');
+    const lens=await field.evaluate((node:HTMLCanvasElement)=>{
+        const width=parseFloat(node.style.width),height=parseFloat(node.style.height);
+        return {x:parseFloat(node.style.left)+width/2,y:parseFloat(node.style.top)+height/2,
+            width,height,tilt:Number(node.dataset.tilt),yaw:Number(node.dataset.yaw)}
+    });
+    const canvas=await field.boundingBox();
+    if (!bounds || !canvas) throw new Error('地图缺少可点击边界');
+    const p=projectGround(lens,point);
+    return {x:bounds.x+p.x*canvas.width/lens.width,y:bounds.y+p.y*canvas.height/lens.height};
+}
+
 /** 在当前地图变换下通过真实鼠标点击突袭候选。 */
 export async function clickRaidRegion(page: Page, regionId: string): Promise<void> {
     const overlay = page.getByTestId('qidahen-map-region-mask-overlay');
     await expect(overlay).toHaveAttribute('data-qidahen-candidate-region-ids', /.+/);
     const candidates = (await overlay.getAttribute('data-qidahen-candidate-region-ids'))?.split('|') ?? [];
     expect(candidates, `突袭候选应包含 ${regionId}`).toContain(regionId);
-    const point = getQidahenRuntimeRegionAnchorTargetPoint(regionId);
-    if (!point) throw new Error(`地区 ${regionId} 缺少地图落点`);
-    const content = page.getByTestId('qidahen-map-content');
-    const bounds = await content.boundingBox();
-    const size = await content.evaluate(element => ({ width: element.offsetWidth, height: element.offsetHeight }));
-    if (!bounds) throw new Error('地图缺少可点击边界');
-    await page.mouse.click(bounds.x + point.x * bounds.width / size.width, bounds.y + point.y * bounds.height / size.height);
+    const point=await campaignPoint(page,regionId);
+    await page.mouse.click(point.x,point.y);
 }
 
 /** 点击手牌露出且没有被遮挡的区域，再提交支付。 */

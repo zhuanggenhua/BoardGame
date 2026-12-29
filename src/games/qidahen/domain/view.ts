@@ -1,3 +1,4 @@
+import { projectArmies } from './armyVisibility';
 import type { PlayerId } from '../../../engine/types';
 import type {
     QidahenCore,
@@ -32,6 +33,17 @@ const maskHandLimitDiscardSelection = (
     };
 };
 
+// 招安方先选接收地及势力，只有出兵方能读取具体兵号。
+function projectGrantPardon(selection: QidahenCore['grantPardonSelection'], viewer: QidahenFactionId | null) {
+    if (!selection || selection.opponentFactionId === viewer && viewer !== null) return selection;
+    return {
+        ...selection, sourceTokenId: null, selectedChoiceId: null,
+        choices: selection.choices.map(({ sourceTokenId, sourcePieceId, ...choice }, index) => ({
+            ...choice, id: `grant-option-${index}`,
+        })),
+    };
+}
+
 export function playerView(state: QidahenCore, viewingPlayerId: PlayerId): Partial<QidahenCore> {
     const viewingFactionId = resolveViewingFactionId(state, viewingPlayerId);
     const visibleHandCards = viewingFactionId
@@ -41,7 +53,32 @@ export function playerView(state: QidahenCore, viewingPlayerId: PlayerId): Parti
         : [];
     const visibleHandCardIdSet = new Set(visibleHandCards.map((card) => card.id));
 
+    const active = viewingFactionId != null && state.currentPlayer === viewingPlayerId;
     return {
+        isPlayerView: true,
+        grantPardonSelection: projectGrantPardon(state.grantPardonSelection, viewingFactionId),
+        actionLog: state.actionLog.map(entry => entry.publicText && entry.faction !== viewingFactionId
+            ? { ...entry, text: entry.publicText } : entry),
+        lastSeasonSummary: state.lastSeasonSummary?.privateArmyDetailsFor
+            && state.lastSeasonSummary.privateArmyDetailsFor !== viewingFactionId
+            ? { ...state.lastSeasonSummary, lines: [] } : state.lastSeasonSummary,
+        wheelDispatchProgress: state.wheelDispatchProgress?.attackerFactionId === viewingFactionId
+            ? state.wheelDispatchProgress : null,
+        gaoDiDispatchSelection: active ? state.gaoDiDispatchSelection : null,
+        sunYuanhuaTechSelection: active ? state.sunYuanhuaTechSelection : null,
+        recruitSelection: active ? state.recruitSelection : null,
+        wheelRecruitTrainProgress: active ? state.wheelRecruitTrainProgress : null,
+        pincerAdvanceSelection: state.pincerAdvanceSelection?.factionId === viewingFactionId ? state.pincerAdvanceSelection : null,
+        infantryCavalryCombinedSelection: state.infantryCavalryCombinedSelection?.factionId === viewingFactionId ? state.infantryCavalryCombinedSelection : null,
+        raidAndAmbushSelection: state.raidAndAmbushSelection?.factionId === viewingFactionId ? state.raidAndAmbushSelection : null,
+        feignedRetreatSelection: state.feignedRetreatSelection?.factionId === viewingFactionId ? state.feignedRetreatSelection : null,
+        instigateDefectionSelection: state.instigateDefectionSelection?.factionId === viewingFactionId ? state.instigateDefectionSelection : null,
+        wuzhenChaohaSelection: state.wuzhenChaohaSelection?.factionId === viewingFactionId ? state.wuzhenChaohaSelection : null,
+        ...projectArmies(state, viewingFactionId),
+        trainedTroopPieceIdsThisTurn: state.trainedTroopPieceIdsThisTurn.filter(id =>
+            state.pieces.some(piece => piece.id === id && piece.faction === viewingFactionId)),
+        eventOpponentHandChoiceSelection: state.eventOpponentHandChoiceSelection?.ownerFactionId === viewingFactionId
+            ? state.eventOpponentHandChoiceSelection : null,
         factions: {
             ming: { ...state.factions.ming, drawPile: [], discardPile: [] },
             mongol: { ...state.factions.mongol, drawPile: [], discardPile: [] },

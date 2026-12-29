@@ -9,7 +9,6 @@ import {
 } from './regionConfig';
 import {
     isRegionFriendlyToFaction,
-    getBattleRegionSnapshot,
 } from './battleState';
 import {
     getNonSiegedCityActionSourceSnapshot,
@@ -42,8 +41,8 @@ const computeMarriageSubjugationPayCost = (
 ): number => {
     const shanhaiguanAlive = !state.fortifications.find((fortification) => fortification.id === 'shanhaiguan')?.ruined;
     const exemptTroops = isQidahenRuleRegionEquivalent(targetRegion.id, 'liao-xi') && shanhaiguanAlive ? 2 : 0;
-    const targetBattleRegion = getBattleRegionSnapshot(targetRegion, 'city');
-    return Math.max(0, (targetBattleRegion.troops - exemptTroops) * 2);
+    const troops = targetRegion.siegeState?.attackerTroops ?? materializeNonSiegedCityActionSourceRegion(targetRegion).troops;
+    return Math.max(0, (troops - exemptTroops) * 2);
 };
 
 export const getMarriageSubjugationBlockedReason = (
@@ -59,10 +58,10 @@ export const getMarriageSubjugationBlockedReason = (
     const targetDisplayName = targetRuntimeRegion
         ? getPreferredLogicalRegionDisplayName(targetRuntimeRegion, selectedRegion.id)
         : selectedRegion.name;
-    if (targetRuntimeRegion && isRegionUnderSiege(targetRuntimeRegion)) {
-        return `${targetDisplayName} 当前处于围城状态，只允许调度进攻，不能执行联姻诱降。`;
+    if (targetRuntimeRegion?.siegeState?.attackerFactionId === 'jin') {
+        return `${targetDisplayName} 的围城军属于后金，不能对己方部队执行联姻诱降。`;
     }
-    if (targetRuleRegionConfig.capitalOf != null) {
+    if (targetRuleRegionConfig.capitalOf != null && state.playerIds.includes(state.factions[targetRuleRegionConfig.capitalOf].playerId)) {
         return `${targetDisplayName} 属于首都区域，当前联姻诱降不能指定首都。`;
     }
     if (isQidahenKoreaRuntimeRegionId(targetRuntimeRegionId)) {
@@ -70,6 +69,13 @@ export const getMarriageSubjugationBlockedReason = (
     }
     if (targetRuleRegionConfig.tags.includes('south-of-wall')) {
         return `${targetDisplayName} 位于长城以南区域，当前联姻诱降不能指定该区域。`;
+    }
+    if (!targetRuntimeRegion || (!targetRuntimeRegion.siegeState && ['neutral', 'jin'].includes(targetRuntimeRegion.controller))) {
+        return '联姻诱降必须指定其他势力控制的区域。';
+    }
+    if (!state.regions.some(source => !source.isLogicalRegion && source.controller === 'jin'
+        && targetRuntimeRegion.adjacentRegionIds.includes(source.id) && !isRegionUnderSiege(source))) {
+        return '联姻诱降目标必须邻近后金控制的区域。';
     }
     return null;
 };
@@ -156,7 +162,8 @@ export const buildPendingTargetAction = (
 
     const targetRuntimeRegionId = resolveQidahenPrimaryRuntimeRegionId(resolvedSelectedRegion.id);
     const targetRuntimeRegion = state.regions.find((region) => region.id === targetRuntimeRegionId && !region.isLogicalRegion);
-    const isFriendlySiegeTarget = isFriendlySiegedCityTarget(targetRuntimeRegion, attackerFactionId);
+    const isFriendlySiegeTarget = actionId === 'marriage-subjugation'
+        ? Boolean(targetRuntimeRegion?.siegeState) : isFriendlySiegedCityTarget(targetRuntimeRegion, attackerFactionId);
     if (
         !targetRuntimeRegion
         || (!isFriendlySiegeTarget && isRegionFriendlyToFaction(targetRuntimeRegion, attackerFactionId))
@@ -173,13 +180,13 @@ export const buildPendingTargetAction = (
                 || (actionId === 'raid' && state.confirmedActionId === 'raid'
                     && state.regionFocusState.lockedSourceRegionId != null
                     && region.id !== resolveQidahenPrimaryRuntimeRegionId(state.regionFocusState.lockedSourceRegionId))
-                || !isRegionFriendlyToFaction(region, attackerFactionId)
+                || (actionId === 'marriage-subjugation' ? region.controller !== attackerFactionId : !isRegionFriendlyToFaction(region, attackerFactionId))
                 || !isRegionAvailableForNonDispatchAction(region)
             ) {
                 return false;
             }
             const passage = getQidahenDirectedPassageRule(state, region.id, targetRuntimeRegionId, attackerFactionId);
-            return Boolean(passage?.usable);
+            return actionId === 'marriage-subjugation' ? !!passage : Boolean(passage?.usable);
         })
         .map((region) => materializeNonSiegedCityActionSourceRegion(region))
         .sort((left, right) => right.troops - left.troops || left.name.localeCompare(right.name, 'zh-CN'))[0];

@@ -85,6 +85,14 @@ const PRE_PUSH_CORE_TARGET_GROUPS = [
   },
 ];
 const PRE_PUSH_GAME_E2E_FLOW_TARGETS = {
+  'mage-wars': {
+    target: 'e2e/mage-wars/online-runtime.e2e.ts',
+    testNamePattern: '正式联机入口真实移动、攻击并切换回合',
+  },
+  betrayal: {
+    target: 'e2e/betrayal/online-mummy-golden.e2e.ts',
+    testNamePattern: '木乃伊横行正式在线黄金链：三类发现、物品、交易、公开作祟、攻防、返棺和三席终局',
+  },
   'fate-domination': {
     target: 'e2e/fate-domination/online-ai-real-entry.e2e.ts',
     testNamePattern: '在线房两席 AI 独立出牌并交还真人，换轮后继续准备',
@@ -1210,6 +1218,7 @@ function collectCommands(files, baseRef, affectsTypecheck) {
         'scripts/infra/testing-structure-guard.mjs',
         '--base',
         baseRef,
+        ...(isPrePushMode ? ['--target-ref', resolvedTargetHead] : []),
         '--files-from',
         writeListFile(TEST_STRUCTURE_FILES_LIST, files),
       ],

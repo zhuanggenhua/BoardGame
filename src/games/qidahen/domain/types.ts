@@ -203,6 +203,8 @@ export type QidahenBattleCasualtyPriority = QidahenCasualtyPriority | 'artillery
 export type QidahenBattleRollPhase = 'artillery' | 'cavalry' | 'infantry' | 'melee';
 
 export interface QidahenBattleRoll {
+    /** 一枚棋子可能投多颗骰。无实体的临时兵和旧战报没有此字段。 */
+    pieceId?: string;
     troopKind: QidahenTroopKind;
     level: number;
     dieSides: number;
@@ -211,6 +213,9 @@ export interface QidahenBattleRoll {
 }
 
 interface QidahenBattleRollStage {
+    priorityNote?: string | null;
+    /** 当段实际降级的公开棋子，零表示本段溃散。 */
+    losses?: Record<string, number>;
     phase: QidahenBattleRollPhase;
     attackerRolls: QidahenBattleRoll[];
     defenderRolls: QidahenBattleRoll[];
@@ -393,6 +398,7 @@ export interface QidahenWheelMoveChoice {
     label: string;
     steps: number;
     drawText: string;
+    singleStepDraw?: number;
 }
 
 export interface QidahenWheelRecruitTrainProgress {
@@ -803,6 +809,7 @@ export interface QidahenFortificationState {
 }
 
 export interface QidahenSeasonSummary {
+    privateArmyDetailsFor?: QidahenFactionId;
     id: string;
     title: string;
     lines: string[];
@@ -954,6 +961,7 @@ interface QidahenRouteLine {
 }
 
 interface QidahenLogEntry {
+    publicText?: string;
     id: string;
     faction?: QidahenFactionId;
     text: string;
@@ -986,6 +994,8 @@ export interface QidahenRegionFocusState {
 }
 
 export interface QidahenCore {
+    /** 已过滤的接收端视图，不能从剩余的明兵反推暗兵。 */
+    isPlayerView?: true;
     playerIds: PlayerId[];
     specialCardsEnabled: boolean;
     scenarioVote: QidahenScenarioVoteState | null;
@@ -1073,7 +1083,6 @@ export interface QidahenCore {
     koreaDrawPile: QidahenKoreaDeckCard[];
     koreaDiscardPile: QidahenKoreaDeckCard[];
     koreaDiscardCount: number;
-    koreaDiscardPreviewRef: CardPreviewRef;
     drawPileCount: number;
     discardPileCount: number;
     handCards: QidahenHandCard[];

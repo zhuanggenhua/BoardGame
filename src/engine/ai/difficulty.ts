@@ -23,7 +23,7 @@ const AI_DIFFICULTY_PROFILES: Record<AiDifficultyLevel, AiDifficultyProfile> = {
     },
     hard: {
         level: 'hard',
-        searchDepth: 1,
+        searchDepth: 2,
         shortlistSize: 5,
         simulationBudgetMs: 40,
         randomness: 2,
@@ -32,7 +32,7 @@ const AI_DIFFICULTY_PROFILES: Record<AiDifficultyLevel, AiDifficultyProfile> = {
     },
     expert: {
         level: 'expert',
-        searchDepth: 1,
+        searchDepth: 3,
         shortlistSize: 8,
         simulationBudgetMs: 80,
         randomness: 0,

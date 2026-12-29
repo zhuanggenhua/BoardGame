@@ -26,25 +26,7 @@ export const buildQidahenBattleForceOutcomes = (
     casualtyPriority: QidahenBattleCasualtyPriority = 'highest-level',
     morale?: QidahenBattleMoraleResult,
 ): QidahenBattleForceOutcome[] => {
-    const positionedRegion = pendingTargetAction.attackerPositionRegionId
-        ? state.regions.find((region) => (
-            !region.isLogicalRegion
-            && region.id === pendingTargetAction.attackerPositionRegionId
-        )) ?? null
-        : null;
-    const forceCommitments = positionedRegion
-        ? [{
-            id: `force-${positionedRegion.id}`,
-            sourceRegionId: positionedRegion.id,
-            sourceRegionName: positionedRegion.name,
-            sourceAvailableTroops: pendingTargetAction.sourceAvailableTroops,
-            committedTroops: pendingTargetAction.committedTroops,
-            movementProfileId: pendingTargetAction.movementProfileId ?? null,
-            battleWidth: pendingTargetAction.battleWidth,
-            boundaryUnitCap: pendingTargetAction.boundaryUnitCap,
-            attackBoundaryType: pendingTargetAction.attackBoundaryType,
-        }]
-        : getQidahenBattleForceCommitments(pendingTargetAction);
+    const forceCommitments = getQidahenBattleForceCommitments(pendingTargetAction);
     const committedForces = forceCommitments
         .map((commitment, forceIndex) => {
             const sourceRegion = state.regions.find((region) => (

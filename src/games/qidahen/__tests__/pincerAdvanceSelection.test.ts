@@ -152,7 +152,7 @@ const execute = (
     command: QidahenCommand,
 ): QidahenCore => {
     const result = executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+        { domain: QidahenDomain, systems: engineConfig.systems as any },
         stateOf(core),
         command,
         random,
@@ -189,7 +189,7 @@ describe('七大恨分进合击', () => {
 
         const selecting = playPincerAdvance(core);
 
-        expect(selecting.pincerAdvanceSelection?.choices.map((choice) => choice.id)).toEqual([
+        expect(selecting.pincerAdvanceSelection?.choices.map((choice) => choice.id).filter(id => /^(city-region-28-jizhen|city-region-28)-army-/.test(id))).toEqual([
             'city-region-28-jizhen-army-jizhen-elite-1',
             'city-region-28-jizhen-army-jizhen-veteran-2',
             'city-region-28-army-shuntian-cavalry-1',

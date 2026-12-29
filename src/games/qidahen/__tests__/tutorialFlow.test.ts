@@ -19,7 +19,7 @@ function harness() {
     const send = (type: string, payload: object = {}, playerId = '0', authored = false) => {
         const command = { type, payload, playerId, ...(authored ? { skipValidation: true } : {}) } as QidahenCommand;
         if (authored) expect(QidahenDomain.validate(state, command).valid).toBe(true);
-        const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
+        const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
         expect(result.success, JSON.stringify({ type, error: result.error })).toBe(true);
         state = result.state;
     };

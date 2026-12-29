@@ -22,7 +22,7 @@ export function QidahenTurnChoicePanel({ input, dock, inline = false, locale, on
     const showConfirm = input.options.some(option => !input.isDirectChoice(option.id))
         && (!buttonOptions.some(option => input.isDirectChoice(option.id)) || input.selectedIds.length > 0);
     if (input.step === 'dispatch-source' && !input.selectedRegionId) return null;
-    return <section className={`pointer-events-auto z-[85] overflow-y-auto rounded-[8px] border text-[#fff3d6] ${inline ? 'relative p-2.5' : 'absolute p-4'}`}
+    return <section key={input.step} className={`qh-choice pointer-events-auto z-[85] overflow-y-auto rounded-[8px] border text-[#fff3d6] ${inline ? 'relative p-2.5' : 'absolute p-4'}`}
         data-testid="qidahen-turn-choice" data-turn-step={input.step}
         style={{
             ...(inline ? { width: '100%', maxHeight: 660 } : {

@@ -4,7 +4,7 @@ import type { GameEngineConfig } from '../transport/engineConfig';
 import { SPECTATOR_PLAYER_ID } from '../playerView';
 
 export function applyPlayerViewToState(
-    engineConfig: GameEngineConfig,
+    engineConfig: Pick<GameEngineConfig, 'domain' | 'systems'>,
     state: MatchState<unknown>,
     playerId: string | null,
 ): MatchState<unknown> {

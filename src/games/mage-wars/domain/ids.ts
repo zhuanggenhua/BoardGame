@@ -39,6 +39,9 @@ export const MAGE_WARS_MAGE_ABILITY_IDS = {
 
 export const MAGE_WARS_OBJECT_ABILITY_IDS = {
     ASYRAN_TEMPLE_PLACE_MANA: 'mw.object.2203.place-mana',
+    GUARDIAN_CROWN: 'mw.object.3712.guardian-crown',
+    VAMPIRESS_FLIGHT: 'mw.object.2902.flight',
+    RAVEN_EYE: 'mw.object.2908.raven-eye',
     BLUE_GREMLIN_SWIFT_TELEPORT: 'mw.object.2822.swift-teleport',
     ASYRAN_CLERIC_HEALING_LIGHT: 'mw.object.2811.healing-light',
     GREY_ANGEL_REDEMPTION_SACRIFICE: 'mw.object.2907.redemption-sacrifice',

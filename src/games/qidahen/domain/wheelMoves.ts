@@ -1,4 +1,4 @@
-import type { QidahenFactionId, QidahenWheelMoveChoice } from './types';
+import type { QidahenFactionId, QidahenWheelMoveChoice, QidahenScenarioId } from './types';
 
 const QIDAHEN_WHEEL_MOVE_CHOICES: QidahenWheelMoveChoice[] = [
     { id: 'move-1-free', label: '免费走 1', steps: 1, drawText: '对手不抽牌' },
@@ -6,8 +6,9 @@ const QIDAHEN_WHEEL_MOVE_CHOICES: QidahenWheelMoveChoice[] = [
     { id: 'move-3-all-opponents', label: '所有对手抽 2，走 3', steps: 3, drawText: '每名对手各抽 2' },
 ];
 
-export const getQidahenWheelMoveChoices = (): QidahenWheelMoveChoice[] => (
-    QIDAHEN_WHEEL_MOVE_CHOICES.map((choice) => ({ ...choice }))
+export const getQidahenWheelMoveChoices = (scenarioId?: QidahenScenarioId): QidahenWheelMoveChoice[] => (
+    QIDAHEN_WHEEL_MOVE_CHOICES.map(choice => scenarioId === 'dingmao-rebellion-1627' && choice.steps === 1
+        ? { ...choice, singleStepDraw: 1, label: '对手抽 1，走 1', drawText: '对手抽 1' } : { ...choice })
 );
 
 export const getQidahenWheelMoveById = (
@@ -20,8 +21,9 @@ export const buildQidahenWheelMoveSummary = (
     moveId: string,
     opponentFactionId?: QidahenFactionId,
     opponentFactionName?: string,
+    scenarioId?: QidahenScenarioId,
 ): string => {
-    const move = getQidahenWheelMoveById(moveId) ?? QIDAHEN_WHEEL_MOVE_CHOICES[0];
+    const move = getQidahenWheelMoveChoices(scenarioId).find(choice => choice.id === moveId) ?? QIDAHEN_WHEEL_MOVE_CHOICES[0];
     const drawText = move.id === 'move-2-one-opponent' && opponentFactionId
         ? `${opponentFactionName ?? opponentFactionId} 抽 2`
         : move.drawText;

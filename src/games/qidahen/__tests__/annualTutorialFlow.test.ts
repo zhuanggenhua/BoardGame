@@ -24,7 +24,7 @@ const initial = (): MatchState<QidahenCore> => ({
 
 describe('连续年度教程正式管线', () => {
     const recruitRegions = ['city-region-1', 'city-region-15', 'jinzhou', 'city-region-22', 'song-jin', 'city-region-24', 'city-region-25', 'city-region-27', 'city-region-28-jizhen', 'city-region-28', 'city-region-30', 'city-region-31', 'city-region-32', 'city-region-33', 'city-region-15-liaodong', 'city-region-19-liaoxi', 'xuan-fu'];
-    const cases: Array<[string, string, string?]> = recruitRegions.flatMap(region => ['level-2-troops', 'level-4-chuanbing'].map(choice => [region, choice]));
+    const cases: Array<[string, string, string?]> = recruitRegions.flatMap(region => ['level-2-troops', 'level-4-chuanbing'].map((choice): [string, string] => [region, choice]));
     cases.push(['city-region-15', 'level-2-troops', 'remove-farm']);
     cases.push(['city-region-15-liaodong', 'level-2-troops', 'zero-hand']);
     cases.push(['city-region-15', 'level-2-troops', 'early-finish']);
@@ -47,7 +47,7 @@ describe('连续年度教程正式管线', () => {
         const send = (type: string, payload: unknown = {}, playerId = '0', authoredAi = false) => {
             const command = { type, payload, playerId, timestamp: 100, ...(authoredAi ? { skipValidation: true } : {}) } as QidahenCommand;
             if (authoredAi) expect(QidahenDomain.validate(state, command).valid, `${state.sys.tutorial.step?.id} AI legality`).toBe(true);
-            const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
+            const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
             expect(result.success, JSON.stringify({ step: state.sys.tutorial.step?.id, type, payload, error: result.error })).toBe(true);
             state = result.state;
         };
@@ -85,7 +85,7 @@ describe('连续年度教程正式管线', () => {
                     const choice = input.choiceFor(regionId)!;
                     const before = state.core.regions.find(region => region.id === regionId)!.troops;
                     const command = { type: 'RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', payload: { choiceId: choice.id }, playerId: '0', timestamp: 100 } as QidahenCommand;
-                    const branch = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
+                    const branch = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
                     expect(branch.success, `${regionId} legal recruit`).toBe(true);
                     expect(branch.state.core.regions.find(region => region.id === regionId)!.troops, `${regionId} real recruit outcome`).toBe(before + 1);
                     expect(branch.state.sys.tutorial.step?.id, `${regionId} continues the tutorial`).toBe('training-practice');
@@ -170,7 +170,7 @@ describe('连续年度教程正式管线', () => {
                     else if (frame.step === 'diplomacy-targets') {
                         targets = [diplomacyDone ? 'finish-diplomacy' : 'city-region-2'];
                         diplomacyDone = true;
-                    } else if (frame.step === 'hire-payment') targets = [data.options.find(option => !option.disabled)!.id];
+                    } else if (frame.step === 'hire-payment') targets = [data.options.find(option => !('disabled' in option && option.disabled))!.id];
                     else if (frame.step === 'hire-target') { targets = ['city-region-1']; hireDone = true; }
                     else if (frame.step === 'finish-hand') targets = ['skip-hand'];
                     else throw new Error(`Unexpected diplomacy state ${frame.step}`);
@@ -180,7 +180,7 @@ describe('连续年度教程正式管线', () => {
                     const special: Record<string, string> = {
                         'city-region-1': 'ming-post-sarhu-1619-datong-regular-infantry-lv1__compat__1',
                     };
-                    const valid = data.options.filter(option => !option.disabled).map(option => option.id);
+                    const valid = data.options.filter(option => !('disabled' in option && option.disabled)).map(option => option.id);
                     const preferred = special[regionId];
                     const farm = variation === 'remove-farm' && regionId === 'city-region-7'
                         ? state.core.pieces.find(piece => piece.sourceStackId.startsWith('ming-farm-') && piece.regionId === regionId)?.id : undefined;
@@ -190,7 +190,7 @@ describe('连续年度教程正式管线', () => {
                         : farm && valid.includes(farm) ? [farm] : preferred && valid.includes(preferred) ? [preferred]
                         : cards.length && (variation === 'zero-hand' || !pieces.length) ? [cards[0]] : [pieces[0]];
                     expect(targets[0], `合法耗损候选 ${regionId}`).toBeDefined();
-                } else if (step.id === 'season-chronology-payment') targets = [data.options.find(option => !option.disabled)!.id];
+                } else if (step.id === 'season-chronology-payment') targets = [data.options.find(option => !('disabled' in option && option.disabled))!.id];
                 const response = createRespondToPromptCommand(state, {
                     playerId: prompt.playerId,
                     ...(data.multi ? { optionIds: targets } : { optionId: targets[0] }),

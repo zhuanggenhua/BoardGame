@@ -1,3 +1,4 @@
+import { declineGift } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
@@ -612,7 +613,7 @@ describe('mage-wars spell action cards', () => {
                 targetPlayerId: '1',
                 targetZoneId: PLAYER_ONE_START_ZONE,
             },
-        })).toBe('invalidTargetMode');
+        })).toBe('targetOutOfRange');
 
         expect(validateCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
@@ -657,7 +658,7 @@ describe('mage-wars spell action cards', () => {
             sys: planningState.sys,
         }, planCommand([creatureSpellId, rouseSpellId]));
 
-        const summoned = runCommand({
+        const summoned = declineGift(runCommand({
             core: planned.state.core,
             sys: { ...planned.state.sys, phase: 'creatureAction' },
         }, {
@@ -668,7 +669,7 @@ describe('mage-wars spell action cards', () => {
                 manaCost: 5,
                 targetZoneId: PLAYER_ZERO_START_ZONE,
             },
-        });
+        }));
         const objectId = 'mwobj-0-2906-1';
 
         expect(summoned.success).toBe(true);
@@ -1947,7 +1948,7 @@ describe('mage-wars spell action cards', () => {
             },
         })).toBe('invalidNewTarget');
 
-        expect(validateCommand(state, {
+        const retained = runCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
             payload: {
@@ -1956,7 +1957,12 @@ describe('mage-wars spell action cards', () => {
                 targetObjectId: validEnchantment.id,
                 newTargetObjectId: enchantedCreature.id,
             },
-        })).toBe('sameEnchantmentTarget');
+        });
+        expect(retained.success, retained.error).toBe(true);
+        expect(retained.state.core.objects[validEnchantment.id]).toMatchObject({
+            ownerId: '0', cardOwnerId: '1', anchoredToObjectId: enchantedCreature.id,
+        });
+        expect(retained.state.core.players['0'].mana).toBe(10);
 
         expect(validateCommand({
             ...state,

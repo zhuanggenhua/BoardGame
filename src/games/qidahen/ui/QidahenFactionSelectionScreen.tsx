@@ -1,3 +1,4 @@
+import { QidahenArmyBlock } from './QidahenArmyBlock';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CardPreview } from '../../../components/common/media/CardPreview';
@@ -111,6 +112,20 @@ export const QidahenFactionSelectionScreen: React.FC<{
                 : core.factions[draftFactionId].name)
             : t('board.factionSelection.chooseAvailable', { defaultValue: '请选择一个未被占用的阵营' });
 
+    const scenarioButton = (
+        <button
+            type="button"
+            className="qidahen-faction-select__scenario-btn"
+            data-testid="qidahen-scenario-menu-open"
+            onClick={() => {
+                setDraftScenarioId(scenarioVotePending ? defaultDraftScenarioId : core.scenarioId);
+                setScenarioMenuOpen(true);
+            }}
+        >
+            {scenarioVotePending ? t('board.factionSelection.selectScenario') : scenarioChipLabel}
+        </button>
+    );
+
     return (
         <div
             className="qidahen-faction-select pointer-events-auto absolute inset-0 overflow-hidden px-9 py-6"
@@ -119,20 +134,10 @@ export const QidahenFactionSelectionScreen: React.FC<{
             <div className="qidahen-faction-select__sheet">
                 <div className="qidahen-faction-select__top">
                     <h1 data-testid="qidahen-faction-selection-title">
-                        {t('board.factionSelection.title', { defaultValue: '选择你的阵营' })}
+                        {scenarioVotePending ? t('board.scenarioVote.overlayTitle') : t('board.factionSelection.title', { defaultValue: '选择你的阵营' })}
                     </h1>
                     <div className="qidahen-faction-select__top-right">
-                        <button
-                            type="button"
-                            className="qidahen-faction-select__scenario-btn"
-                            data-testid="qidahen-scenario-menu-open"
-                            onClick={() => {
-                                setDraftScenarioId(scenarioVotePending ? defaultDraftScenarioId : core.scenarioId);
-                                setScenarioMenuOpen(true);
-                            }}
-                        >
-                            {scenarioChipLabel}
-                        </button>
+                        {!scenarioVotePending && scenarioButton}
                         <div className="qidahen-faction-select__chip">
                             {t('board.factionSelection.confirmedCount', {
                                 confirmed: confirmedCount,
@@ -194,6 +199,9 @@ export const QidahenFactionSelectionScreen: React.FC<{
                                 }}
                             >
                                 <div className="qidahen-faction-select__who">
+                                    <QidahenArmyBlock faction={factionId} showcase className="qh-display"
+                                      kind={factionId === 'ming' ? 'artillery' : factionId === 'jin' ? 'infantry' : 'cavalry'} />
+                                    <span className="qh-seal">
                                     <OptimizedImage
                                         src={QIDAHEN_FACTION_MARKER_ASSET[factionId]}
                                         locale={locale}
@@ -203,7 +211,7 @@ export const QidahenFactionSelectionScreen: React.FC<{
                                         draggable={false}
                                         placeholder={false}
                                     />
-                                    <h2>{faction.name}</h2>
+                                    <h2>{faction.name}</h2></span>
                                 </div>
                                 <p className="qidahen-faction-select__intro">{copy.intro}</p>
                                 <div className="qidahen-faction-select__facts">
@@ -238,7 +246,7 @@ export const QidahenFactionSelectionScreen: React.FC<{
                     <div className="qidahen-faction-select__status" data-testid="qidahen-faction-selection-status">
                         {statusText}
                     </div>
-                    <button
+                    {scenarioVotePending ? scenarioButton : <button
                         type="button"
                         data-testid="qidahen-faction-selection-confirm"
                         disabled={!canConfirmFaction}
@@ -250,7 +258,7 @@ export const QidahenFactionSelectionScreen: React.FC<{
                         }}
                     >
                         {t('board.factionSelection.confirmFaction', { defaultValue: '确认阵营' })}
-                    </button>
+                    </button>}
                 </div>
             </div>
 

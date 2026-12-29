@@ -151,8 +151,8 @@ const stateOf = (core: QidahenCore): MatchState<QidahenCore> => (
 );
 
 const execute = (core: QidahenCore, command: QidahenCommand): QidahenCore => {
-    const result = executePipeline(
-        { domain: engineConfig.domain, systems: engineConfig.systems as any },
+    const result = executePipeline<QidahenCore>(
+        { domain: QidahenDomain, systems: engineConfig.systems },
         stateOf(core),
         command,
         fixedRandom,
@@ -263,6 +263,7 @@ describe('乌真超哈选择', () => {
                 attackerCavalryPlunder: false,
             },
         );
+        if (!battleRolls) throw new Error('乌真超哈缺少战斗掷骰');
         const artilleryStage = battleRolls.stages.find((stage) => stage.phase === 'artillery');
         const infantryStage = battleRolls.stages.find((stage) => stage.phase === 'infantry');
 
@@ -325,6 +326,7 @@ describe('乌真超哈选择', () => {
                 attackerCavalryPlunder: false,
             },
         );
+        if (!battleRolls) throw new Error('乌真超哈缺少战斗掷骰');
         const artilleryStage = battleRolls.stages.find((stage) => stage.phase === 'artillery');
         const infantryStage = battleRolls.stages.find((stage) => stage.phase === 'infantry');
 
@@ -474,6 +476,7 @@ describe('乌真超哈选择', () => {
                 attackerCavalryPlunder: false,
             },
         );
+        if (!battleRolls) throw new Error('乌真超哈缺少战斗掷骰');
         const artilleryStage = battleRolls.stages.find((stage) => stage.phase === 'artillery');
         const infantryStage = battleRolls.stages.find((stage) => stage.phase === 'infantry');
         const artilleryTech = resolved.factions.mongol.armaments.find((armament) => (

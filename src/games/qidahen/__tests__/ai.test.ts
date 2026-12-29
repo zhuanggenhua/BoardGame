@@ -16,6 +16,8 @@ import type { QidahenCore } from '../domain/types';
 import { QidahenDomain } from '../domain';
 import { engineConfig } from '../game';
 
+// 本地 AI 调度器接收跨游戏的通用配置，测试全程保留原游戏配置及回调。
+const aiEngine = engineConfig as Parameters<typeof resolveNextLocalAiAction>[0]['engineConfig'];
 const testRandom = {
     random: () => 0.5,
     d: () => 4,
@@ -23,7 +25,7 @@ const testRandom = {
     shuffle: <T>(array: T[]) => [...array],
 };
 
-const createAiState = (core: QidahenCore): MatchState<QidahenCore> => QidahenDomain.normalizeRuntimeState({
+const createAiState = (core: QidahenCore): MatchState<QidahenCore> => QidahenDomain.normalizeRuntimeState!({
     core,
     sys: createInitialSystemState(core.playerIds, engineConfig.systems as any),
 });
@@ -31,11 +33,11 @@ const createAiState = (core: QidahenCore): MatchState<QidahenCore> => QidahenDom
 const applyAiResolution = (
     state: MatchState<QidahenCore>,
     resolution: NonNullable<Awaited<ReturnType<typeof resolveNextLocalAiAction>>>,
-): MatchState<QidahenCore> => resolution.action.commands.reduce(
-    (nextState, command) => executePipeline(
+): MatchState<QidahenCore> => resolution.action.commands.reduce<MatchState<QidahenCore>>(
+    (nextState, command) => executePipeline<QidahenCore>(
         {
-            domain: engineConfig.domain,
-            systems: engineConfig.systems as any,
+            domain: QidahenDomain,
+            systems: engineConfig.systems,
         },
         nextState,
         {
@@ -56,12 +58,12 @@ describe('七大恨 AI', () => {
         const twoSpaceAction = buildQidahenAiLegalActions({ playerId: core.currentPlayer, state })
             .find((action) => action.commands.some((command) => (
                 command.type === QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE
-                && command.payload.moveId === 'move-2-one-opponent'
+                && (command.payload as Record<string, unknown>).moveId === 'move-2-one-opponent'
             )));
 
         expect(twoSpaceAction).toBeTruthy();
         const command = twoSpaceAction!.commands[0]!;
-        const opponentFactionId = command.payload.opponentFactionId as keyof typeof core.factions;
+        const opponentFactionId = (command.payload as Record<string, unknown>).opponentFactionId as keyof typeof core.factions;
         expect(opponentFactionId).toBeTruthy();
         expect(core.currentFactionOrder).toContain(opponentFactionId);
         expect(opponentFactionId).not.toBe(core.currentFactionOrder[0]);
@@ -94,13 +96,13 @@ describe('七大恨 AI', () => {
 
         const marriageAction = actions.find((action) => action.commands.some((command) => (
             command.type === QIDAHEN_COMMANDS.EXECUTE_ACTION
-            && command.payload.actionId === 'marriage-subjugation'
+            && (command.payload as Record<string, unknown>).actionId === 'marriage-subjugation'
         )));
         expect(marriageAction?.commands.map((command) => command.type)).toEqual([
             QIDAHEN_COMMANDS.SELECT_REGION,
             QIDAHEN_COMMANDS.EXECUTE_ACTION,
         ]);
-        const selectedRegionId = marriageAction?.commands.find((command) => command.type === QIDAHEN_COMMANDS.SELECT_REGION)?.payload.regionId as string | undefined;
+        const selectedRegionId = (marriageAction?.commands.find((command) => command.type === QIDAHEN_COMMANDS.SELECT_REGION)?.payload as { regionId?: string } | undefined)?.regionId as string | undefined;
         expect(selectedRegionId).toBeTruthy();
         expect(getMarriageSubjugationBlockedReason(
             state.core,
@@ -133,10 +135,10 @@ describe('七大恨 AI', () => {
             expect(legalActions.length, `第 ${index + 1} 步必须有可执行的 AI 动作`).toBeGreaterThan(0);
             const action = legalActions[0]!;
             executedKinds.push(action.kind);
-            state = action.commands.reduce((currentState, command) => executePipeline(
+            state = action.commands.reduce((currentState, command) => executePipeline<QidahenCore>(
                 {
-                    domain: engineConfig.domain,
-                    systems: engineConfig.systems as any,
+                    domain: QidahenDomain,
+                    systems: engineConfig.systems,
                 },
                 currentState,
                 {
@@ -319,7 +321,7 @@ describe('七大恨 AI', () => {
 
         expect(engineConfig.onlineAiRecovery?.resolveManualSetupSelectionTakeoverPlayerId?.({
             sharedState: pendingState,
-            currentPlayerId: '0',
+
             seatControllers: {
                 '0': { type: 'human' },
                 '1': { type: 'local-ai', manualFactionSelection: true },
@@ -367,7 +369,7 @@ describe('七大恨 AI', () => {
         });
 
         const resolution = await resolveNextLocalAiAction({
-            engineConfig,
+            engineConfig: aiEngine,
             state,
             matchId: 'qidahen-manual-faction-selection',
             seatControllers: {
@@ -418,7 +420,7 @@ describe('七大恨 AI', () => {
 
         for (let step = 0; step < 16; step += 1) {
             const resolution = await resolveNextLocalAiAction({
-                engineConfig,
+                engineConfig: aiEngine,
                 state,
                 matchId: `qidahen-ai-pregame-${step}`,
                 seatControllers,

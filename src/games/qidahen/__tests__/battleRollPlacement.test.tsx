@@ -20,7 +20,7 @@ function frame() {
     return rect(parseFloat(style.left), parseFloat(style.top), parseFloat(style.width), parseFloat(style.getPropertyValue('--qidahen-battle-panel-height')));
 }
 const onFrameChange = vi.fn();
-const props = { rolls: { stages: [] } as unknown as QidahenBattleRolls, sourceName: '辽北', targetName: '叶赫部', attacker: { name: '大明' }, defender: { name: '蒙古' }, onFrameChange, onComplete() {} };
+const props = { sourceRegionId: 'city-region-15', targetRegionId: 'city-region-7', rolls: { stages: [] } as unknown as QidahenBattleRolls, sourceName: '辽北', targetName: '叶赫部', attacker: { name: '大明' }, defender: { name: '蒙古' }, onFrameChange, onComplete() {} };
 function mount(ready = true) {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 915 }); Object.defineProperty(window, 'innerHeight', { configurable: true, value: 412 });
     document.body.append(node('qidahen-player-float', rect(0, 0, 915, 40)), node('qidahen-hand-card-shell-first', rect(0, 340, 915, 72)));

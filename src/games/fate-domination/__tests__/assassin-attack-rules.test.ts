@@ -1,9 +1,12 @@
 import { expect, it } from 'vitest';
 import { createReplayAdapter } from '../../../engine/adapter';
-import { FateDominationDomain } from '../domain';
+import { FateDominationDomain, type FateDominationCommand } from '../domain';
 import { FATE_SERVANTS, FATE_SITUATIONS } from '../data';
 import { calculateFatePower } from '../domain/power';
-import { buildFateAiLegalActions } from '../ai';
+import { buildFateAiLegalActions, chooseFateAiAction } from '../ai';
+import { buildAiDecisionContext } from '../../../engine/ai';
+import { applyPlayerViewToState } from '../../../engine/ai/playerView';
+import { engineConfig } from '../game';
 
 const adapter = createReplayAdapter(FateDominationDomain, 'assassin-attack-rules');
 const fixture = (servantId: string) => {
@@ -47,12 +50,48 @@ it('一之太刀以原子命令追加力量基础攻击，关闭交战对手基�
     expect(next.players['0'].activeAttackIds).toContain('power-basic');
     expect(next.players['0'].faceDownAttackIds).toContain('sc_sasaki_1');
     expect(next.players['1'].faceDownAttackIds).toContain('enemy-basic');
+    expect(FateDominationDomain.validate({ ...state, core: next }, {
+        ...command, payload: { skillId: 'sc_sasaki_1', powerCardId: 'power-basic' },
+    }).valid).toBe(false);
     const actions = buildFateAiLegalActions({ playerId: '0', state });
     const action = actions.find(candidate => candidate.commands[0].type === 'PLAY_SKILL'
         && (candidate.commands[0].payload as { skillId?: string; powerCardId?: string; targetCardId?: string }).skillId === 'sc_sasaki_1'
         && (candidate.commands[0].payload as { targetCardId?: string }).targetCardId === 'enemy-basic');
     expect(action).toBeDefined();
-    expect(FateDominationDomain.validate(state, { ...action!.commands[0], playerId: '0' }).valid).toBe(true);
+    expect(action!.commands[0]).toEqual({ type: command.type, payload: command.payload });
+    const seatTargets = () => {
+        const view = applyPlayerViewToState(engineConfig, state, '0');
+        return buildFateAiLegalActions({ playerId: '0', state: view })
+            .flatMap(candidate => candidate.commands).map(item => item.payload);
+    };
+    expect(seatTargets()).toContainEqual(command.payload);
+    opponent.faceDownAttackIds = ['enemy-basic'];
+    expect(seatTargets()).not.toContainEqual(command.payload);
+    expect(FateDominationDomain.validate(state, command).valid).toBe(false);
+});
+
+it('专家在战力落后时实际发动一之太刀，关闭明置高威力牌逆转战斗', () => {
+    const state = fixture('servant-sasaki');
+    const { core } = state;
+    core.phase = 'battle';
+    core.battlefield.miyama.playerIds = ['0', '1'];
+    Object.assign(core.players['0'], {
+        activeSkills: ['sc_sasaki_1'], hand: [{ id: 'power', definitionId: 'cardB4' }],
+    });
+    Object.assign(core.players['1'], {
+        locationId: 'miyama', activeAttackIds: ['target'], hand: [{ id: 'target', definitionId: 'cardB6' }],
+    });
+    const ctx = buildAiDecisionContext({ gameId: engineConfig.gameId, playerId: '0', matchId: 'first-strike',
+        source: 'local', rulesVersion: null, decisionBudgetMs: 0, visibleState: applyPlayerViewToState(engineConfig, state, '0'),
+        seatController: { type: 'local-ai', difficulty: 'expert' } });
+    const selected = chooseFateAiAction(ctx)!;
+    const command = ctx.legalActions.find(candidate => candidate.actionId === selected.actionId)!.commands[0];
+    expect(command).toMatchObject({ type: 'PLAY_SKILL', payload: { targetCardId: 'target', powerCardId: 'power' } });
+    const power = (position: typeof core) => ['0', '1'].map(id =>
+        calculateFatePower(position, id, position.players[id].activeAttackIds));
+    expect(power(core)).toEqual([5, 9]);
+    const next = adapter.execute(state, { ...command, playerId: '0' } as FateDominationCommand).state.core;
+    expect(power(next)).toEqual([3, 0]);
 });
 
 it('妄想心音仅在真名隐藏时可打出；自我改造打出时隐藏真名并获得两战果', () => {

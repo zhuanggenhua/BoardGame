@@ -1,3 +1,4 @@
+import { hasQidahenHorseSymbol } from './populationRules';
 import { getQidahenArtilleryTechnologyCount } from './armamentStateAccessors';
 import type { RandomFn } from '../../../engine/types';
 import { applyQidahenBattleDamage, consumeQidahenBattleRollTotal } from './battleMorale';
@@ -557,6 +558,7 @@ const rollCombatUnit = (
             ? Math.floor(adjustedValue / tacticValueDivisor)
             : adjustedValue;
         rolls.push({
+            ...(unit.pieceIds[0] ? { pieceId: unit.pieceIds[0] } : {}),
             troopKind: unit.troopKind,
             level: effectiveLevel,
             dieSides,
@@ -971,13 +973,14 @@ export const createQidahenStructuredBattleRolls = (
 
     const battleMode = resolvePendingBattleMode(pendingTargetAction, targetRegion, options);
     const targetBattleRegion = getPendingActionDefenderForceSnapshot(targetRegion, pendingTargetAction, battleMode);
-    const hasStructuredTroops = sourceRegion.specialTroops.length > 0 || targetBattleRegion.specialTroops.length > 0;
+    const effectiveDefenderTroops = getEffectivePendingDefenderTroops(targetRegion, pendingTargetAction, battleMode);
+    const neutralGarrison = targetBattleRegion.controller === 'neutral' && targetBattleRegion.troops === 0
+        ? effectiveDefenderTroops : 0;
+    const hasStructuredTroops = neutralGarrison > 0 || sourceRegion.specialTroops.length > 0 || targetBattleRegion.specialTroops.length > 0;
     if (!hasStructuredTroops) {
         return null;
     }
 
-    const effectiveDefenderTroops = getEffectivePendingDefenderTroops(targetRegion, pendingTargetAction, battleMode);
-    const defenderPressure = Math.max(1, Math.min(effectiveDefenderTroops, pendingTargetAction.battleWidth));
     const baseAttackerUnits = pendingTargetAction.forceCommitments?.length
         ? buildCommittedBattleUnitsFromForceCommitments(
             state,
@@ -991,6 +994,12 @@ export const createQidahenStructuredBattleRolls = (
             pendingTargetAction.movementProfileId,
         );
     const baseDefenderUnits = buildCombatUnits(targetBattleRegion);
+    // 侵犯中立时，人口产生的临时守军也要参与阶段投骰、承伤和胜负判定。
+    if (neutralGarrison > 0) baseDefenderUnits.push({
+        level: 2, count: neutralGarrison,
+        troopKind: hasQidahenHorseSymbol(targetRegion.id) ? 'cavalry' : 'infantry',
+        troopClass: 'regular', factionId: null, structured: false, pieceIds: [],
+    });
     const transferredUnits = applyTacticUnitTransfers(
         pendingTargetAction,
         baseAttackerUnits,
@@ -1025,19 +1034,24 @@ export const createQidahenStructuredBattleRolls = (
     const battlePriority = getTacticPriorityPhase(pendingTargetAction, attackerUnits, defenderUnits, cityBattle)
         ?? getArmamentPriorityPhase(state, pendingTargetAction, attackerUnits, defenderUnits, cityBattle)
         ?? getEiduPriorityPhase(state, attackerUnits, defenderUnits, cityBattle);
-    const stages: ReturnType<typeof rollBattleStage>[] = [];
+    const stages: Array<ReturnType<typeof rollBattleStage> & QidahenBattleRolls['stages'][number]> = [];
     for (const phase of phases) {
         const livingAttackers = attackerUnits.filter((unit) => unit.level > 0);
         const livingDefenders = defenderUnits.filter((unit) => unit.level > 0);
         if (!livingAttackers.some((unit) => unit.troopKind !== 'artillery')
             || !livingDefenders.some((unit) => unit.troopKind !== 'artillery')) break;
         const stage = rollBattleStage(random, state, pendingTargetAction, phase, livingAttackers, livingDefenders, cityBattle, battlePriority);
-        if (stage.attackerRolls.length > 0 || stage.defenderRolls.length > 0) stages.push(stage);
+        const previous = [...attackerUnits, ...defenderUnits];
         attackerUnits = applyQidahenBattleDamage(
             attackerUnits, stage.defenderDamage,
             pendingTargetAction.tacticModifiers?.some((modifier) => modifier.side === 'attacker' && modifier.casualtyPriority === 'artillery-first'),
         );
         defenderUnits = applyQidahenBattleDamage(defenderUnits, stage.attackerDamage);
+        if (stage.attackerRolls.length || stage.defenderRolls.length) {
+            const losses = Object.fromEntries([...attackerUnits, ...defenderUnits].flatMap((unit, i) =>
+                unit.pieceIds[0] && unit.level < previous[i].level ? [[unit.pieceIds[0], unit.level]] : []));
+            stages.push({ ...stage, losses });
+        }
     }
     const attackerDamage = stages.reduce((sum, stage) => sum + stage.attackerDamage, 0);
     const defenderDamage = stages.reduce((sum, stage) => sum + stage.defenderDamage, 0);

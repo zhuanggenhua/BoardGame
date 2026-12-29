@@ -1,5 +1,11 @@
+import { MAGE_IDS } from './ids';
 import type { MageWarsConfigSpellCard } from '../data/configPackage';
 import type { MageWarsArenaObjectState, MageWarsCore, MageWarsPhase, MageWarsSpellCasterRef, MageWarsSpellcastingSource } from './core-types';
+
+export function canUseArcaneZap(core: MageWarsCore, playerId: string): boolean {
+    const player = core.players[playerId];
+    return player?.mageId === MAGE_IDS.WIZARD_APPRENTICE && player.zapRound !== core.turnNumber;
+}
 
 export type MageWarsSpellcastingSourceKind = 'familiar' | 'spawn-point';
 export type MageWarsSpellCastMode = 'quickcast' | 'action' | 'deployment';
@@ -80,13 +86,27 @@ export function resolveMageWarsSpellCasterRef(
     };
 }
 
+// 兽王的快速召唤只改变本次施法速度，不改变牌面或再生点的施法方式。
+export function resolveMageWarsCastSpeed(
+    core: MageWarsCore, caster: MageWarsSpellCasterRef, spell: MageWarsConfigSpellCard,
+    phase: MageWarsPhase, requestQuickSummon = false,
+): MageWarsConfigSpellCard {
+    if (caster.kind !== 'mage' || spell.spellType !== '生物' || spell.level !== 1
+        || !spell.typeLine?.includes('动物')) return spell;
+    const mage = core.players[caster.playerId];
+    if (mage?.mageId !== MAGE_IDS.BEASTMASTER_APPRENTICE || mage.quickSummonRound === core.turnNumber
+        || !mage.quickcastReady) return spell;
+    if (phase === 'creatureAction' && mage.actionReady && !core.activeCreatureAction?.objectId && !requestQuickSummon) return spell;
+    return { ...spell, spellActionSpeed: 'quick' };
+}
+
 export function resolveMageWarsMageSpellCastMode(
     phase: MageWarsPhase,
     spell: Pick<MageWarsConfigSpellCard, 'spellActionSpeed'>,
-    options: { stunned?: boolean } = {},
+    options: { stunned: boolean; quickcastReady: boolean },
 ): MageWarsSpellCastMode | undefined {
     if (spell.spellActionSpeed === 'quick') {
-        if (phase === 'creatureAction' && options.stunned) return 'action';
+        if (phase === 'creatureAction' && (options.stunned || !options.quickcastReady)) return 'action';
         return phase === 'initiativeQuickcast' || phase === 'finalQuickcast' || phase === 'creatureAction'
             ? 'quickcast'
             : undefined;
@@ -101,7 +121,7 @@ export function resolveMageWarsSpellCastMode(
     phase: MageWarsPhase,
     caster: MageWarsSpellCasterRef,
     spell: Pick<MageWarsConfigSpellCard, 'spellActionSpeed'>,
-    options: { stunned?: boolean } = {},
+    options: { stunned: boolean; quickcastReady: boolean },
 ): MageWarsSpellCastMode | undefined {
     if (caster.kind === 'mage') return resolveMageWarsMageSpellCastMode(phase, spell, options);
     if (phase === 'deployment') return 'deployment';

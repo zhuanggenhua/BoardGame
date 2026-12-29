@@ -1,3 +1,5 @@
+import { getCurrentPrompt as readCurrentMageWarsPrompt } from './helpers/domainFlowHarness';
+import { declineGift } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
@@ -536,23 +538,20 @@ describe('mage-wars object enchantments', () => {
             }),
             expect.objectContaining({
                 payload: expect.objectContaining({
-                    diceResults: [1, 1, 1, 1],
+                    diceResults: [1, 1, 1],
                     strikeIndex: 1,
                     strikeCount: 3,
-                    deathMarkDiceModifier: 1,
-                    deathMarkSourceObjectIds: [multiStrikeEnchantment!.id],
                 }),
             }),
             expect.objectContaining({
                 payload: expect.objectContaining({
-                    diceResults: [1, 1, 1, 1],
+                    diceResults: [1, 1, 1],
                     strikeIndex: 2,
                     strikeCount: 3,
-                    deathMarkDiceModifier: 1,
-                    deathMarkSourceObjectIds: [multiStrikeEnchantment!.id],
                 }),
             }),
         ]);
+        for (const strike of multiStrikeAttackEvents.slice(1)) expect(strike.payload).not.toHaveProperty('deathMarkDiceModifier');
         expect(multiStrikeAttack.state.core.objects[multiStrikeEnchantment!.id]).toMatchObject({
             deathMarkRoundNumber: multiStrikeAttack.state.core.turnNumber,
             deathMarkAttackerObjectIdsThisRound: [multiStrikeAttacker.id],
@@ -656,14 +655,14 @@ describe('mage-wars object enchantments', () => {
         const cast = castAndRevealObjectEnchantment(state, essenceDrainSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === essenceDrainSpellId);
-        const upkeep = runCommand({
+        const upkeep = declineGift(runCommand({
             core: withArenaObjectDisplayText(cast.state.core, enchantment!.id, '展示文案已移除。'),
             sys: { ...cast.state.sys, phase: 'channel' },
         }, {
             type: FLOW_COMMANDS.ADVANCE_PHASE,
             playerId: '0',
             payload: {},
-        });
+        }));
         const interaction = getSimpleChoicePrompt(upkeep.state, 'mw.upkeep-cost.choice');
         const paid = runCommand(upkeep.state, {
             type: INTERACTION_COMMANDS.RESPOND,
@@ -750,14 +749,14 @@ describe('mage-wars object enchantments', () => {
         const cast = castAndRevealObjectEnchantment(state, essenceDrainSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === essenceDrainSpellId);
-        const upkeep = runCommand({
+        const upkeep = declineGift(runCommand({
             core: cast.state.core,
             sys: { ...cast.state.sys, phase: 'channel' },
         }, {
             type: FLOW_COMMANDS.ADVANCE_PHASE,
             playerId: '0',
             payload: {},
-        });
+        }));
 
         expect(upkeep.success).toBe(true);
         expect(upkeep.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.UPKEEP_COST_AVAILABLE);
@@ -802,14 +801,14 @@ describe('mage-wars object enchantments', () => {
         const cast = castAndRevealObjectEnchantment(state, essenceDrainSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === essenceDrainSpellId);
-        const upkeep = runCommand({
+        const upkeep = declineGift(runCommand({
             core: cast.state.core,
             sys: { ...cast.state.sys, phase: 'channel' },
         }, {
             type: FLOW_COMMANDS.ADVANCE_PHASE,
             playerId: '0',
             payload: {},
-        });
+        }));
         const staleState: MatchState<MageWarsCore> = {
             ...upkeep.state,
             core: {
@@ -1031,8 +1030,12 @@ describe('mage-wars object enchantments', () => {
         );
         const state: MatchState<MageWarsCore> = { core: preparedCore, sys: base.sys };
 
-        expect(validateCommand(state, castObjectSpellCommand(forceGripSpellId, 4, uncontainableTarget.id)))
-            .toBe('invalidTargetObject');
+        const immune = castAndRevealObjectEnchantment(state, forceGripSpellId, uncontainableTarget.id);
+        expect(immune.success, immune.error).toBe(true);
+        expect(immune.state.core.objects[uncontainableTarget.id].restrainedByObjectId).toBeUndefined();
+        expect(Object.values(immune.state.core.objects)).toContainEqual(expect.objectContaining({
+            sourceSpellCardId: forceGripSpellId, anchoredToObjectId: uncontainableTarget.id, revealed: true,
+        }));
         const cast = castAndRevealObjectEnchantment(state, forceGripSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects).find((object) => (
             object.sourceSpellCardId === forceGripSpellId && object.anchoredToObjectId === target.id
@@ -1099,7 +1102,7 @@ describe('mage-wars object enchantments', () => {
                 targetObjectId: target.id,
                 targetZoneId: ARENA_ZONE_IDS.A3,
             },
-        })).toBe('targetUnmovable');
+        })).toBeUndefined();
 
         const dispelCore = withPreparedPlayerMage(coreWithoutDisplayText, '0', MAGE_IDS.WIZARD_APPRENTICE, [dispelSpellId]);
         const dispelled = runCommand({
@@ -1603,7 +1606,12 @@ describe('mage-wars object enchantments', () => {
             expect(entered.events.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED)).toBe(false);
             return;
         }
-        expect(entered.events).toEqual(expect.arrayContaining([
+        const paid = runCommand(entered.state, {
+            type: INTERACTION_COMMANDS.RESPOND, playerId: '0',
+            payload: { interactionId: readCurrentMageWarsPrompt(entered.state)!.id, optionId: 'pay' },
+        });
+        expect(paid.success, paid.error).toBe(true);
+        expect(paid.events).toEqual(expect.arrayContaining([
             expect.objectContaining({ type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED, payload: expect.objectContaining({ objectId: trap?.id }) }),
             expect.objectContaining({
                 type: MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED,
@@ -1630,8 +1638,8 @@ describe('mage-wars object enchantments', () => {
                 }),
             }),
         ]));
-        expect(entered.state.core.objects[trap!.id]).toBeUndefined();
-        expect(entered.state.core.objects[target.id]?.damage).toBe(4);
+        expect(paid.state.core.objects[trap!.id]).toBeUndefined();
+        expect(paid.state.core.objects[target.id]?.damage).toBe(4);
     });
 
     it('consumes configured swift/elusive grants and applies limited life in effect order', () => {

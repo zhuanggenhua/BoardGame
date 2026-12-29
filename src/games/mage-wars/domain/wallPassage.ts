@@ -1,17 +1,19 @@
 import type { PlayerId } from '../../../engine/types';
 import { MAGE_WARS_EVENTS } from './events';
 import type { ArenaZoneId } from './ids';
-import type { MageWarsArenaObjectState, MageWarsCore, MageWarsEvent } from './types';
+import type { MageWarsArenaObjectState, MageWarsCore, MageWarsEvent, MageWarsPlayerState } from './types';
+import { isMageWarsFlyingArenaObject } from './spellRules';
 import { getMageWarsWallBetweenZones } from './utils';
 import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
 
 export function requiresMageWarsStandardWallPassage(
     core: MageWarsCore,
-    object: MageWarsArenaObjectState,
+    object: MageWarsArenaObjectState | MageWarsPlayerState,
     toZoneId: ArenaZoneId,
 ): boolean {
-    const wall = getMageWarsWallBetweenZones(core, object.zoneId, toZoneId);
-    const level = getMageWarsSpellCardFromConfig(object.sourceSpellCardId)?.level;
+    if ('kind' in object && isMageWarsFlyingArenaObject(object, core)) return false;
+    const wall = getMageWarsWallBetweenZones(core, 'kind' in object ? object.zoneId : object.mageZoneId, toZoneId);
+    const level = 'mageZoneId' in object ? 6 : getMageWarsSpellCardFromConfig(object.sourceSpellCardId)?.level;
     return wall?.passageDamage?.kind === 'level-based-attack' && level !== undefined && level >= 2;
 }
 
@@ -23,6 +25,8 @@ export function createMageWarsWallPassageDamageAvailableEvents(
     fromZoneId: ArenaZoneId,
     toZoneId: ArenaZoneId,
 ): MageWarsEvent[] {
+    const mover = target.objectId && core.objects[target.objectId];
+    if (mover && isMageWarsFlyingArenaObject(mover, core)) return [];
     const wall = getMageWarsWallBetweenZones(core, fromZoneId, toZoneId);
     if (!wall?.passageDamage || wall.passageDamage.amount <= 0) return [];
     return [{

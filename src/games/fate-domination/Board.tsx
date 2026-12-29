@@ -24,9 +24,7 @@ import { capFateMana } from './domain/rules';
 import { canPayFateMana } from './domain/mana';
 import { fateKaynethDeployment } from './domain/deployment';
 import { resolveFateAttack } from './domain/attackSelection';
-import { fateBattleOpponents } from './domain/battleAwards';
-import { isFateBasicAttackDefinition } from './domain/ridingChoice';
-import { projectFatePlayedCards } from './domain/playerView';
+import { fateFirstStrikeTargets } from './domain/firstStrike';
 import { FateEndgame } from './ui/FateEndgame';
 import { useEndgame } from '../../hooks/game/useEndgame';
 import { isFateAngraDiscardChoice, isFateAngraStealChoice, isFatePostBattleChoice, isFateZoukenDrainChoice } from './domain/postBattleChoice';
@@ -62,10 +60,9 @@ import type { MatchState } from '../../engine/types';
 import { UndoProvider } from '../../contexts/UndoContext';
 import { FATE_SERVANT_BY_ID } from './data';
 import type { FateDominationCommandMap, FateDominationCommand, FateDominationCore, LocationId } from './domain';
-import { calculateFatePower } from './domain/power';
 import { validate } from './domain/commands';
 import { fateLateClimax } from './domain/environmentRules';
-import {resolveFateAbilityDefinition,resolveFatePlayerAbility} from './domain/abilityRegistry';
+import {resolveFatePlayerAbility} from './domain/abilityRegistry';
 import {projectFateSkillCards} from './domain/playerView';
 import {fateAttackManaCost, fateNormalAttackRange, hasLegalFateNormalPlay, selectedFateAttackCost} from './domain/attackSelection';
 import {useFateMovementInteraction} from './ui/useFateMovementInteraction';
@@ -324,16 +321,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     const powerCardId = strike?.powerCardId;
     const strikeValid = Boolean(strike && strikeIds.length && (!powerCardId || strikeIds.includes(powerCardId)));
     React.useEffect(()=>{if (strikeDraft && !strikeValid) setStrikeDraft(null);},[strikeDraft,strikeValid]);
-    const strikeTargets = strike && actorId && powerCardId && strikeValid ? fateBattleOpponents(core,actorId).flatMap(ownerId=>{
-        const owner = core.players[ownerId];
-        const visible = owner.publicView?.playedCards ?? projectFatePlayedCards(owner,actorId);
-        return visible.flatMap(instance=>{
-            if (instance.definitionId === 'hidden') return [];
-            const card = resolveFateAttack({...owner,hand:visible},instance.id);
-            if (card?.kind !== 'hand' || !isFateBasicAttackDefinition(card.definition)) return [];
-            return [{id:instance.id,name:card.definition.name,asset:card.definition.assetPath,ownerId}];
-        });
-    }) : [];
+    const strikeTargets = strike && actorId && powerCardId && strikeValid ? fateFirstStrikeTargets(core, actorId) : [];
     const finishStrike = (targetCardId?:string) => {
         if (!strike || !strikeValid || !actorId || !powerCardId) return;
         if (targetCardId && !strikeTargets.some(card=>card.id===targetCardId)) return;

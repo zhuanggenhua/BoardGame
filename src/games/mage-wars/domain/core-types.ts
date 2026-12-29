@@ -42,6 +42,7 @@ export const MAGE_WARS_PHASE_ORDER: MageWarsPhase[] = [
 ];
 
 export interface MageWarsPlayerState {
+    defeated?: true;
     id: PlayerId;
     mageId: MageId;
     life: number;
@@ -49,6 +50,16 @@ export interface MageWarsPlayerState {
     mana: number;
     channeling: number;
     baseMeleeDice: number;
+    restrainedByObjectId?: string;
+    quickSummonRound?: number;
+    tauntedBy?: string;
+    divineRewardRound?: number;
+    curseweaveRound?: number;
+    shieldRound?: number;
+    zapRound?: number;
+    temporaryTraits?: MageWarsArenaObjectState['temporaryTraits'];
+    movementActionsUsedThisTurn?: number;
+    movementActionsLimitThisTurn?: number;
     actionReady: boolean;
     quickcastReady: boolean;
     guarding: boolean;
@@ -97,6 +108,7 @@ export interface MageWarsArenaObjectState {
     temporaryTraits?: {
         swift?: boolean;
         teleportMovement?: boolean;
+        flyingThisAction?: boolean;
         elusive?: boolean;
         freeMoveUsedThisAction?: boolean;
         movedThisAction?: boolean;
@@ -110,6 +122,8 @@ export interface MageWarsArenaObjectState {
         vampiricNextMelee?: boolean;
         nextMeleePierceModifier?: number;
         nextMeleeUnavoidable?: boolean;
+        knockedDown?: boolean;
+        battleFuryConsumed?: boolean;
         battleFuryRoundNumber?: number;
         battleFuryExtraAttackAvailable?: boolean;
     };
@@ -124,10 +138,14 @@ export interface MageWarsArenaObjectState {
     attackOrTraitLine?: string;
     rulesText?: string;
     revealed?: boolean;
+    inspectedBy?: PlayerId;
     anchoredToObjectId?: string;
     anchoredToPlayerId?: PlayerId;
     anchoredToZoneId?: ArenaZoneId;
+    equipmentSlot?: import('./equipment').EquipmentSlot;
     boundSpellCardId?: number;
+    /** 当前绑定首次施放后保持公开，换绑时清空。 */
+    boundSpellLastCastRound?: number;
     restrainedByObjectId?: string;
     deathMarkRoundNumber?: number;
     deathMarkAttackerObjectIdsThisRound?: string[];
@@ -137,6 +155,13 @@ export interface MageWarsArenaObjectState {
     meleeAttackManaTaxAttackerObjectIdsThisRound?: string[];
     damageBarrierRoundNumber?: number;
     damageBarrierAttackerIdsThisRound?: string[];
+    armorMarkers?: number;
+    bond?: { kind: 'pet' | 'reaper'; playerId: string; bonusLife: number };
+    reaperStrikeRound?: number;
+    tauntedBy?: string;
+    rageMarkers?: number;
+    wrathMarkers?: number;
+    wrathRoundNumber?: number;
     pentagramRoundNumber?: number;
     pentagramTargetObjectIdsThisRound?: string[];
     fearHelmetRoundNumber?: number;
@@ -158,7 +183,7 @@ export interface MageWarsArenaZone {
 export interface MageWarsWallPassageDamage {
     amount: number;
     damageTypes: string[];
-    kind?: 'level-based-attack';
+    kind?: 'level-based-attack' | 'fire-attack';
 }
 
 export interface MageWarsWallState {
@@ -169,6 +194,10 @@ export interface MageWarsWallState {
     name: string;
     edgeId: MageWarsWallEdgeId;
     zoneIds: [ArenaZoneId, ArenaZoneId];
+    statusTokens?: MageWarsArenaObjectState['statusTokens'];
+    life?: number;
+    armor?: number;
+    damage?: number;
     blocksLineOfSight: boolean;
     passageDamage?: MageWarsWallPassageDamage;
 }
@@ -191,6 +220,9 @@ export interface MageWarsCore {
     phaseReadyPlayerIds?: PlayerId[];
     /** 当前生物行动窗口的实际行动者；不含法师的额外快速施法。 */
     activeCreatureAction?: {
+        strike?: import('./events').StrikeProgress;
+        sweep?: import('./events').SweepContinuation;
+        pendingFury?: import('./events').MageWarsBattleFuryAvailableEvent['payload'];
         playerId: PlayerId;
         objectId?: string;
         deferredStatusTokenCounts: Partial<Record<StatusTokenId, number>>;
@@ -201,5 +233,7 @@ export interface MageWarsCore {
     walls: Record<MageWarsWallEdgeId, MageWarsWallState>;
     arena: MageWarsArenaZone[];
     foundationStatus: MageWarsFoundationStatus;
+    pendingUpkeep?: string[];
+    pendingTraps?: import('./events').TrapOrder[];
     gameResult?: GameOverResult;
 }

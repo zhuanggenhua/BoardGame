@@ -107,36 +107,40 @@ export function doesMageWarsWallBlockLineOfSight(
     const to = getArenaZone(core, toZoneId);
     if (!from || !to) return false;
 
-    if (areAdjacentZones(core, fromZoneId, toZoneId)) {
-        return getMageWarsWallBetweenZones(core, fromZoneId, toZoneId)?.blocksLineOfSight === true;
-    }
+    return blockedRay(core, from, to);
+}
 
-    if (from.row === to.row) {
-        const minCol = Math.min(from.col, to.col);
-        const maxCol = Math.max(from.col, to.col);
-        for (let col = minCol; col < maxCol; col += 1) {
-            const left = getZoneAt(core, from.row, col);
-            const right = getZoneAt(core, from.row, col + 1);
-            if (left && right && getMageWarsWallBetweenZones(core, left, right)?.blocksLineOfSight === true) {
-                return true;
-            }
-        }
-        return false;
-    }
+// FAQ 第 7 页，攻击墙体时用边界中点判断视线，射程另算。
+export function wallCenterBlocked(core: MageWarsCore, fromId: ArenaZoneId, wall: MageWarsWallState): boolean {
+    const from = getArenaZone(core, fromId);
+    const [a, b] = wall.zoneIds.map(id => getArenaZone(core, id));
+    if (!from || !a || !b) return true;
+    return blockedRay(core, from, { row: (a.row + b.row) / 2, col: (a.col + b.col) / 2 });
+}
 
-    if (from.col === to.col) {
-        const minRow = Math.min(from.row, to.row);
-        const maxRow = Math.max(from.row, to.row);
-        for (let row = minRow; row < maxRow; row += 1) {
-            const upper = getZoneAt(core, row, from.col);
-            const lower = getZoneAt(core, row + 1, from.col);
-            if (upper && lower && getMageWarsWallBetweenZones(core, upper, lower)?.blocksLineOfSight === true) {
-                return true;
-            }
-        }
+type GridPoint = { row: number; col: number };
+function blockedRay(core: MageWarsCore, from: GridPoint, to: GridPoint): boolean {
+    const dx = to.col - from.col, dy = to.row - from.row;
+    const sx = Math.sign(dx), sy = Math.sign(dy);
+    const horizontal = Math.abs(dx), vertical = Math.abs(dy);
+    let x = from.col, y = from.row;
+    const blocked = (ax: number, ay: number, bx: number, by: number) => {
+        const a = getZoneAt(core, ay, ax), b = getZoneAt(core, by, bx);
+        return !!a && !!b && getMageWarsWallBetweenZones(core, a, b)?.blocksLineOfSight === true;
+    };
+    // 使用中心至下一条边的距离交叉相乘，恰过角点时两条绕角路径均封闭才阻挡。
+    for (;;) {
+        const nx = Math.abs(x - from.col) + 0.5, ny = Math.abs(y - from.row) + 0.5;
+        if (nx >= horizontal && ny >= vertical) return false;
+        const cross = nx * vertical - ny * horizontal;
+        if (cross === 0) {
+            const viaX = blocked(x, y, x + sx, y) || blocked(x + sx, y, x + sx, y + sy);
+            const viaY = blocked(x, y, x, y + sy) || blocked(x, y + sy, x + sx, y + sy);
+            if (viaX && viaY) return true;
+        } else if (cross < 0 ? blocked(x, y, x + sx, y) : blocked(x, y, x, y + sy)) return true;
+        if (cross <= 0) x += sx;
+        if (cross >= 0) y += sy;
     }
-
-    return false;
 }
 
 export function isSpellPrepared(player: MageWarsPlayerState, spellCardId: number): boolean {
@@ -149,6 +153,7 @@ export function moveArenaOccupant(
     fromZoneId: ArenaZoneId,
     toZoneId: ArenaZoneId,
 ): MageWarsCore {
+    if (fromZoneId === toZoneId) return core;
     return {
         ...core,
         arena: core.arena.map((zone) => {
@@ -345,20 +350,31 @@ export function removeArenaObject(core: MageWarsCore, objectId: string): MageWar
         }
     }
 
+    const remainingRestraint = (id: string) => Object.values(core.objects).find(source =>
+        !objectIdsToRemove.has(source.id)
+        && (source.anchoredToObjectId === id || source.anchoredToPlayerId === id)
+        && (source.sourceSpellCardId === 2224 || (source.sourceSpellCardId === 1908 && source.revealed)))?.id;
     const remainingObjects = Object.fromEntries(
         Object.entries(core.objects).flatMap(([candidateId, candidate]) => {
             if (objectIdsToRemove.has(candidateId)) return [];
+            if (candidate.tauntedBy && objectIdsToRemove.has(candidate.tauntedBy)) candidate = { ...candidate, tauntedBy: undefined };
             if (!candidate.restrainedByObjectId || !objectIdsToRemove.has(candidate.restrainedByObjectId)) {
                 return [[candidateId, candidate]];
             }
             const { restrainedByObjectId: _restrainedByObjectId, ...unrestrained } = candidate;
-            return [[candidateId, unrestrained]];
+            const other = remainingRestraint(candidate.id);
+            return [[candidateId, other ? { ...unrestrained, restrainedByObjectId: other } : unrestrained]];
         }),
     );
 
     return {
         ...core,
         objects: remainingObjects,
+        players: Object.fromEntries(Object.entries(core.players).map(([id, mage]) => {
+            const player = mage.tauntedBy && objectIdsToRemove.has(mage.tauntedBy) ? { ...mage, tauntedBy: undefined } : mage;
+            return [id, player.restrainedByObjectId && objectIdsToRemove.has(player.restrainedByObjectId)
+                ? { ...player, restrainedByObjectId: remainingRestraint(id) } : player];
+        })),
         arena: core.arena.map((zone) => {
             return {
                 ...zone,

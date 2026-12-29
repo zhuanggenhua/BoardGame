@@ -175,14 +175,14 @@ describe('mage-wars spell caster source', () => {
                 sourceAbilityId: 'mw.spell.1804',
             },
         });
-        expect(resolveMageWarsMagebaneCurseDamageSource(curse, caster.id)).toMatchObject({
+        expect(resolveMageWarsMagebaneCurseDamageSource(curse, caster)).toMatchObject({
             sourceObjectId: curse.id,
             sourceSpellCardId: 1804,
             ownerId: '1',
             sourceAbilityId: 'mw.spell.1804',
             amount: 1,
         });
-        expect(resolveMageWarsMagebaneCurseDamageSource({ ...curse, revealed: false }, caster.id)).toBeUndefined();
+        expect(resolveMageWarsMagebaneCurseDamageSource({ ...curse, revealed: false }, caster)).toBeUndefined();
     });
 
     it('does not apply 1804 before the spell reaches successful resolution', () => {

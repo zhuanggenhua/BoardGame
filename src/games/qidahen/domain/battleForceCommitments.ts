@@ -17,7 +17,11 @@ export const getQidahenBattleForceCommitments = (
 ): QidahenBattleForceCommitment[] => {
     const explicitCommitments = pendingTargetAction.forceCommitments
         ?.filter((commitment) => commitment.committedTroops > 0)
-        .map((commitment) => ({ ...commitment }));
+        .map((commitment, index) => ({
+            ...commitment,
+            // 围城续攻的主力早已离开原出发地，掷骰和损失必须读取城外围城军。
+            sourceRegionId: index === 0 ? pendingTargetAction.attackerPositionRegionId ?? commitment.sourceRegionId : commitment.sourceRegionId,
+        }));
     if (explicitCommitments && explicitCommitments.length > 0) {
         return explicitCommitments;
     }
@@ -25,7 +29,7 @@ export const getQidahenBattleForceCommitments = (
         return [];
     }
     return [createQidahenBattleForceCommitment({
-        sourceRegionId: pendingTargetAction.sourceRegionId,
+        sourceRegionId: pendingTargetAction.attackerPositionRegionId ?? pendingTargetAction.sourceRegionId,
         sourceRegionName: pendingTargetAction.sourceRegionName ?? pendingTargetAction.sourceRegionId,
         sourceAvailableTroops: pendingTargetAction.sourceAvailableTroops,
         committedTroops: pendingTargetAction.committedTroops,

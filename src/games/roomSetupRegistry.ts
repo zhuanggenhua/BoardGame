@@ -3,6 +3,7 @@ import {
     buildFantasyRealmsPublicRoomSummary,
 } from './fantasyrealms/roomSetup';
 import { buildBetrayalPublicRoomSummary } from './betrayal/roomSetup';
+import { mageWarsSetupProblem, MAGE_WARS_SEAT_SPELLBOOK_SETUP_FIELDS } from './mage-wars/roomSetup';
 import { buildQidahenPublicRoomSummary } from './qidahen/roomSetup';
 import { buildSmashUpPublicRoomSummary } from './smashup/roomSetup';
 
@@ -18,6 +19,18 @@ const PUBLIC_SETUP_SUMMARY_BUILDERS: Record<string, PublicSetupSummaryBuilder | 
 
 function normalizeGameId(gameId?: string): string {
     return (gameId ?? '').trim().toLowerCase();
+}
+
+const PRIVATE_SETUP_FIELDS = new Map<string, readonly string[]>([
+    ['mage-wars', MAGE_WARS_SEAT_SPELLBOOK_SETUP_FIELDS],
+]);
+
+export function getRoomSetupProblem(gameId: string, setupData: unknown) {
+    return normalizeGameId(gameId) === 'mage-wars' ? mageWarsSetupProblem(setupData) : undefined;
+}
+
+export function getPrivateRoomSetupFields(gameId: string): readonly string[] {
+    return PRIVATE_SETUP_FIELDS.get(normalizeGameId(gameId)) ?? [];
 }
 
 export function buildGamePublicRoomSummary(

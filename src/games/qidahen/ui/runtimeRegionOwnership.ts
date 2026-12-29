@@ -27,6 +27,35 @@ export interface QidahenRuntimeRegionBounds {
     height: number;
 }
 
+// 同一张命中蒙版会被军屯等命令中的每个候选查询。按不可变的蒙版引用只索引一次。
+type DistrictExtent = { left: number; top: number; right: number; bottom: number };
+const boundsCache = new WeakMap<readonly (string | null)[], {
+    width: number;
+    extents: Map<string, DistrictExtent>;
+}>();
+
+function getDistrictExtents(pixels: readonly (string | null)[], width: number) {
+    const cached = boundsCache.get(pixels);
+    if (cached?.width === width) return cached.extents;
+    const extents = new Map<string, DistrictExtent>();
+    for (let index = 0; index < pixels.length; index++) {
+        const id = pixels[index];
+        if (!id) continue;
+        const x = index % width;
+        const y = Math.floor(index / width);
+        const box = extents.get(id);
+        if (box) {
+            box.left = Math.min(box.left, x);
+            box.right = Math.max(box.right, x);
+            box.bottom = y;
+        } else {
+            extents.set(id, { left: x, right: x, top: y, bottom: y });
+        }
+    }
+    boundsCache.set(pixels, { width, extents });
+    return extents;
+}
+
 /** 从正式命中像素派生地区范围，仅供标注定位；边界仍由同一像素归属绘制。 */
 export const getQidahenRuntimeRegionBounds = (
     regionIdByPixel: readonly (string | null)[],
@@ -38,20 +67,18 @@ export const getQidahenRuntimeRegionBounds = (
         const region = QIDAHEN_RUNTIME_REGION_BY_ID.get(regionIds[0]);
         if (region?.mapRole === 'city' && region.markerBounds) return region.markerBounds;
     }
-    const wanted = new Set(regionIds);
+    const extents = getDistrictExtents(regionIdByPixel, width);
     let left = width;
     let top = height;
     let right = -1;
     let bottom = -1;
-    for (let index = 0; index < regionIdByPixel.length; index += 1) {
-        const owner = regionIdByPixel[index];
-        if (!owner || !wanted.has(owner)) continue;
-        const x = index % width;
-        const y = Math.floor(index / width);
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-        top = Math.min(top, y);
-        bottom = Math.max(bottom, y);
+    for (const id of regionIds) {
+        const box = extents.get(id);
+        if (!box) continue;
+        left = Math.min(left, box.left);
+        right = Math.max(right, box.right);
+        top = Math.min(top, box.top);
+        bottom = Math.max(bottom, box.bottom);
     }
     return right < 0 ? null : { left, top, width: right - left + 1, height: bottom - top + 1 };
 };

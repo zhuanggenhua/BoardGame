@@ -1,3 +1,4 @@
+import { declineGift } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { MAGE_WARS_COMMANDS } from '../domain';
@@ -69,7 +70,7 @@ describe('mage-wars creature summoning', () => {
         const attackSpell = getMageWarsSpellCardFromConfig(attackSpellId);
         const planned = runCommand(setupState('planning'), planCommand([creatureSpellId, attackSpellId]));
 
-        const summoned = runCommand({
+        const summoned = declineGift(runCommand({
             core: planned.state.core,
             sys: { ...planned.state.sys, phase: 'creatureAction' },
         }, {
@@ -80,7 +81,7 @@ describe('mage-wars creature summoning', () => {
                 manaCost: 5,
                 targetZoneId: PLAYER_ZERO_START_ZONE,
             },
-        });
+        }));
 
         expect(summoned.success).toBe(true);
         expect(summoned.events.map((event) => event.type)).toEqual(expect.arrayContaining([
@@ -246,7 +247,7 @@ describe('mage-wars creature summoning', () => {
         });
     });
 
-    it('summons Moonlight Fairy with flying, small, and aether nonliving bonus traits', () => {
+    it.each([['非活体；精神免疫', 2], ['虚体', 4]] as const)('月光妖精只对虚体额外掷两骰，目标为 %s', (trait, damage) => {
         const creatureSpellId = 2904;
         const planningState = setupState('planning');
         const planned = runCommand({
@@ -268,9 +269,9 @@ describe('mage-wars creature summoning', () => {
         });
 
         const fairy = summoned.state.core.objects['mwobj-0-2904-1'];
-        const nonlivingTarget = makeArenaObject('moon-fairy-target-1', '1', PLAYER_ZERO_START_ZONE, {
+        const target = makeArenaObject('moon-fairy-target-1', '1', PLAYER_ZERO_START_ZONE, {
             life: 20,
-            attackOrTraitLine: '短剑：快速近战 4 骰；非活体；精神免疫',
+            attackOrTraitLine: `短剑：快速近战 4 骰；${trait}`,
         });
 
         expect(summoned.success).toBe(true);
@@ -282,7 +283,7 @@ describe('mage-wars creature summoning', () => {
             life: 5,
             armor: 0,
             actionReady: false,
-            attackOrTraitLine: '电击：快速近战 2 骰，以太，对抗非活体+2；飞行；小型',
+            attackOrTraitLine: expect.stringContaining('对抗虚体+2'),
         });
         expect(isMageWarsFlyingArenaObject(fairy, summoned.state.core)).toBe(true);
         expect(isMageWarsSmallArenaObject(fairy)).toBe(true);
@@ -296,7 +297,7 @@ describe('mage-wars creature summoning', () => {
                     ...summoned.state.core.objects,
                     [fairy.id]: { ...fairy, actionReady: true },
                 },
-            }, nonlivingTarget),
+            }, target),
             sys: { ...summoned.state.sys, phase: 'creatureAction' },
         };
         const attacked = runCommand(attackState, {
@@ -305,7 +306,7 @@ describe('mage-wars creature summoning', () => {
             payload: {
                 attackerObjectId: fairy.id,
                 attackProfileId: 'attack-0',
-                targetObjectId: nonlivingTarget.id,
+                targetObjectId: target.id,
             },
         });
 
@@ -314,8 +315,8 @@ describe('mage-wars creature summoning', () => {
             expect.objectContaining({
                 type: 'DAMAGE_DEALT',
                 payload: expect.objectContaining({
-                    targetId: nonlivingTarget.id,
-                    actualDamage: 4,
+                    targetId: target.id,
+                    actualDamage: damage,
                 }),
             }),
         ]));

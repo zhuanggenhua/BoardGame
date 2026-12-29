@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@t
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameModeProvider, type GameMode } from '../../../contexts/GameModeContext';
-import { ToastProvider, useToast } from '../../../contexts/ToastContext';
+import { ENGINE_NOTIFICATION_EVENT, type EngineNotificationDetail } from '../../../engine/notifications';
+import { ToastProvider } from '../../../contexts/ToastContext';
 import { TutorialProvider } from '../../../contexts/TutorialContext';
 import { EventStreamRollbackContext, type EventStreamRollbackValue } from '../../../engine/hooks/EventStreamRollbackContext';
 import { resetFxFrameClockForTests, useFxBus, type FxAnchorSnapshot, type FxBus, type FxEvent } from '../../../engine/fx';
@@ -127,7 +128,15 @@ vi.mock('../../../components/common/animations/ConeBlast', () => ({
     ),
 }));
 
+const denialCodes: string[] = [];
+function onNotification(event: Event) {
+    const { gameId, error } = (event as CustomEvent<EngineNotificationDetail>).detail;
+    if (gameId === 'mage-wars') denialCodes.push(error);
+}
+
 beforeEach(() => {
+    denialCodes.length = 0;
+    window.addEventListener(ENGINE_NOTIFICATION_EVENT, onNotification);
     vi.stubGlobal('ResizeObserver', class {
         observe() {}
         unobserve() {}
@@ -136,6 +145,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    window.removeEventListener(ENGINE_NOTIFICATION_EVENT, onNotification);
     cleanup();
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -339,25 +349,11 @@ function renderFxRenderer(
     );
 }
 
-function ToastProbe() {
-    const { toasts } = useToast();
-    return (
-        <output data-testid="mage-wars-toast-probe">
-            {toasts.map((toast) => {
-                if (toast.message.kind === 'text') return toast.message.text;
-                if (toast.message.kind === 'i18n') return toast.message.key;
-                return toast.message.text;
-            }).join('\n')}
-        </output>
-    );
-}
-
 function withBoardProviders(board: ReactElement, mode: GameMode = 'test'): ReactElement {
     return (
         <ToastProvider>
             <GameModeProvider mode={mode}>
                 <TutorialProvider>
-                    <ToastProbe />
                     {board}
                 </TutorialProvider>
             </GameModeProvider>
@@ -954,7 +950,7 @@ describe('MageWarsBoard FX wiring', () => {
         fireEvent.click(container.querySelector<HTMLElement>(`[data-testid="mage-wars-zone-field-card"][data-object-id="${creature.id}"]`)!);
         fireEvent.click(screen.getByTestId('mage-wars-arena-zone-d2'));
         expect(dispatch).not.toHaveBeenCalled();
-        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.zoneNotAdjacent');
+        expect(denialCodes).toContain('zoneNotAdjacent');
     });
 
     it('explains that a restrained creature cannot move', () => {
@@ -973,7 +969,7 @@ describe('MageWarsBoard FX wiring', () => {
         fireEvent.click(container.querySelector<HTMLElement>(`[data-testid="mage-wars-zone-field-card"][data-object-id="${creature.id}"]`)!);
         fireEvent.click(screen.getByTestId('mage-wars-arena-zone-b2'));
         expect(dispatch).not.toHaveBeenCalled();
-        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.objectCrippled');
+        expect(denialCodes).toContain('objectCrippled');
     });
 
     it('does not mark a guarded creature as an attack target and explains the interception', () => {
@@ -996,7 +992,7 @@ describe('MageWarsBoard FX wiring', () => {
         expect(card(target.id).querySelector('[data-testid="mage-wars-field-card-legal-frame"]')).toBeNull();
         fireEvent.click(card(target.id));
         expect(dispatch).not.toHaveBeenCalled();
-        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.guardInterceptionRequired');
+        expect(denialCodes).toContain('guardInterceptionRequired');
     });
 
     it('hides an opponent enchantment in the local board and its host inspection', () => {
@@ -2739,7 +2735,7 @@ describe('MageWarsBoard spell cast choices', () => {
                     actionReady: true,
                     quickcastReady: true,
                     preparedSpellSlots: 1,
-                    preparedSpellCardIds: [2209],
+                    preparedSpellCardIds: [2819],
                 },
             },
             arena: baseCore.arena.map((zone) => ({
@@ -3044,7 +3040,7 @@ describe('MageWarsBoard spell cast choices', () => {
         fireEvent.click(callOfTheWildPreparedCard!);
 
         expect(dispatch).not.toHaveBeenCalled();
-        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.insufficientMana');
+        expect(denialCodes).toContain('insufficientMana');
     });
 
     it('marks creature summon targets as explicit zone targets for whole-zone highlighting', async () => {
@@ -3168,7 +3164,7 @@ describe('MageWarsBoard spell cast choices', () => {
         fireEvent.click(screen.getByTestId('mage-wars-arena-zone-c3'));
 
         expect(dispatch).not.toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, expect.anything());
-        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.invalidSpellTarget');
+        expect(denialCodes).toContain('invalidSpellTarget');
     });
 
     it('casts Jet Stream by selecting an object and legal push destination from ChoiceRequest', async () => {
@@ -3385,7 +3381,7 @@ describe('MageWarsBoard spell cast choices', () => {
         );
 
         const blockedPreparedCard = container.querySelector<HTMLButtonElement>(
-            '[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="2209"]',
+            '[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="2819"]',
         );
         expect(blockedPreparedCard).not.toBeNull();
         expect(blockedPreparedCard?.getAttribute('data-primary-action')).toBe('true');
@@ -3396,7 +3392,7 @@ describe('MageWarsBoard spell cast choices', () => {
         fireEvent.click(blockedPreparedCard!);
 
         expect(dispatch).not.toHaveBeenCalled();
-        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.actionUnavailable');
+        expect(denialCodes).toContain('spellNotQuick');
         expect(blockedPreparedCard?.getAttribute('data-selected')).toBeNull();
         expect(container.querySelector('[data-testid="mage-wars-selected-card-frame"]')).toBeNull();
         const blockedCastMage = container.querySelector('[data-testid="mage-wars-zone-mage-entity"][data-player-id="0"]');
@@ -3405,14 +3401,14 @@ describe('MageWarsBoard spell cast choices', () => {
         expect(screen.getByTestId('mage-wars-card-magnify-overlay').getAttribute('aria-hidden')).toBe('true');
 
         const inspectButton = blockedPreparedCard?.parentElement?.querySelector<HTMLButtonElement>(
-            '[data-testid="mage-wars-card-inspect-button"][data-source-card-id="2209"]',
+            '[data-testid="mage-wars-card-inspect-button"][data-source-card-id="2819"]',
         );
         expect(inspectButton).not.toBeNull();
 
         fireEvent.click(inspectButton!);
 
         expect(screen.getByTestId('mage-wars-card-magnify-overlay').getAttribute('aria-hidden')).toBe('false');
-        expect(screen.getByTestId('mage-wars-card-magnify-content').getAttribute('data-source-card-id')).toBe('2209');
+        expect(screen.getByTestId('mage-wars-card-magnify-content').getAttribute('data-source-card-id')).toBe('2819');
         expect(screen.queryByTestId('mage-wars-card-magnify-rules')).toBeNull();
         expect(screen.getByTestId('mage-wars-card-magnify-overlay-close')).toBeVisible();
     });
@@ -3652,7 +3648,7 @@ describe('MageWarsBoard spell cast choices', () => {
         });
     });
 
-    it('casts Chain Lightning by selecting each object in the ChoiceRequest chain', async () => {
+    it.each(['chain-first-1', 'chain-second-1'])('casts Chain Lightning on %s without preselecting a path', async (objectId) => {
         const dispatch = vi.fn();
         const { container } = renderBoardWithProviders(
             <MageWarsBoard
@@ -3668,7 +3664,7 @@ describe('MageWarsBoard spell cast choices', () => {
         fireEvent.click(chainPreparedCard!);
 
         const firstCard = container.querySelector<HTMLElement>(
-            '[data-testid="mage-wars-zone-field-card"][data-object-id="chain-first-1"]',
+            `[data-testid="mage-wars-zone-field-card"][data-object-id="${objectId}"]`,
         );
         expect(firstCard).not.toBeNull();
         await waitFor(() => {
@@ -3676,85 +3672,9 @@ describe('MageWarsBoard spell cast choices', () => {
         });
         fireEvent.click(firstCard!);
 
-        const secondCard = container.querySelector<HTMLElement>(
-            '[data-testid="mage-wars-zone-field-card"][data-object-id="chain-second-1"]',
-        );
-        expect(secondCard).not.toBeNull();
-        await waitFor(() => {
-            expect(firstCard?.getAttribute('data-field-card-role')).toBe('source');
-            expect(secondCard?.getAttribute('data-field-card-role')).toBe('target');
-        });
-        expect(dispatch).not.toHaveBeenCalled();
-        fireEvent.click(secondCard!);
-
-        const thirdCard = container.querySelector<HTMLElement>(
-            '[data-testid="mage-wars-zone-field-card"][data-object-id="chain-third-1"]',
-        );
-        expect(thirdCard).not.toBeNull();
-        await waitFor(() => {
-            expect(secondCard?.getAttribute('data-field-card-role')).toBe('source');
-            expect(thirdCard?.getAttribute('data-field-card-role')).toBe('target');
-        });
-        expect(dispatch).not.toHaveBeenCalled();
-        fireEvent.click(thirdCard!);
-
+        expect(dispatch).toHaveBeenCalledTimes(1);
         expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, {
-            spellCardId: 1703,
-            manaCost: 12,
-            targetObjectId: 'chain-first-1',
-            chainLightningTargets: [
-                { targetObjectId: 'chain-second-1' },
-                { targetObjectId: 'chain-third-1' },
-            ],
-        });
-    });
-
-    it('allows Chain Lightning to stop at the current chain target without forcing the longest chain', async () => {
-        const dispatch = vi.fn();
-        const { container } = renderBoardWithProviders(
-            <MageWarsBoard
-                {...boardProps(createChainLightningChoiceCore(), '0', { phase: 'creatureAction' })}
-                dispatch={dispatch}
-            />,
-        );
-
-        const chainPreparedCard = container.querySelector<HTMLElement>(
-            '[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="1703"]',
-        );
-        expect(chainPreparedCard).not.toBeNull();
-        fireEvent.click(chainPreparedCard!);
-
-        const firstCard = container.querySelector<HTMLElement>(
-            '[data-testid="mage-wars-zone-field-card"][data-object-id="chain-first-1"]',
-        );
-        const secondCard = container.querySelector<HTMLElement>(
-            '[data-testid="mage-wars-zone-field-card"][data-object-id="chain-second-1"]',
-        );
-        const thirdCard = container.querySelector<HTMLElement>(
-            '[data-testid="mage-wars-zone-field-card"][data-object-id="chain-third-1"]',
-        );
-        expect(firstCard).not.toBeNull();
-        expect(secondCard).not.toBeNull();
-        expect(thirdCard).not.toBeNull();
-
-        fireEvent.click(firstCard!);
-        await waitFor(() => {
-            expect(secondCard?.getAttribute('data-field-card-role')).toBe('target');
-        });
-        fireEvent.click(secondCard!);
-        await waitFor(() => {
-            expect(secondCard?.getAttribute('data-field-card-role')).toBe('source');
-            expect(thirdCard?.getAttribute('data-field-card-role')).toBe('target');
-        });
-        fireEvent.click(secondCard!);
-
-        expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, {
-            spellCardId: 1703,
-            manaCost: 12,
-            targetObjectId: 'chain-first-1',
-            chainLightningTargets: [
-                { targetObjectId: 'chain-second-1' },
-            ],
+            spellCardId: 1703, manaCost: 12, targetObjectId: objectId,
         });
     });
 });
@@ -4078,7 +3998,7 @@ describe('MageWarsBoard object ability choices', () => {
 
         fireEvent.click(screen.getByTestId('mage-wars-arena-zone-a2'));
         expect(dispatch).not.toHaveBeenCalledWith(MAGE_WARS_COMMANDS.USE_ARENA_OBJECT_ABILITY, expect.anything());
-        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.invalidAbilityTarget');
+        expect(denialCodes).toContain('invalidAbilityTarget');
 
         const targetCard = screen.getByText('Healing Target Cat')
             .closest<HTMLElement>('[data-testid="mage-wars-zone-field-card"]');
@@ -4282,6 +4202,7 @@ describe('MageWarsBoard object ability choices', () => {
 
         expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, {
             spellCardId: 3500,
+            boundSourceObjectId: 'mage-staff-bound-0',
             manaCost: 16,
             targetPlayerId: '1',
         });
@@ -4603,7 +4524,7 @@ describe('MageWarsBoard spellbook planning UI', () => {
                 '[data-testid="mage-wars-desktop-prepared-card"][data-planning-draft="true"]',
             )).toHaveLength(0);
         });
-        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.tutorialBlocked');
+        expect(denialCodes).toContain('tutorialBlocked');
         expect(screen.getByTestId('mage-wars-card-magnify-overlay').getAttribute('aria-hidden')).toBe('true');
         const gatedPlanButton = screen.getByTestId('mage-wars-plan-spells');
         expect(gatedPlanButton.textContent).toBe('spellbook.planSelected:{"count":0,"total":2}');
@@ -4959,10 +4880,10 @@ describe('MageWarsBoard token placement', () => {
         expect(mageOverlay?.querySelector('[data-testid="mage-wars-mage-entity-damage-overlay-value"]')).toBeNull();
         const mageLifeReadout = mageEntity?.querySelector<HTMLElement>('[data-testid="mage-wars-mage-entity-life-readout"]');
         expect(mageLifeReadout).not.toBeNull();
-        expect(mageLifeReadout?.getAttribute('data-life-remaining')).toBe('18');
+        expect(mageLifeReadout?.getAttribute('data-life-remaining')).toBe('30');
         expect(mageLifeReadout?.getAttribute('data-life-visible')).toBe('false');
         expect(mageLifeReadout?.getAttribute('data-life-readout-position')).toBe('entity-center');
-        expect(mageLifeReadout?.querySelector('[data-testid="mage-wars-mage-entity-life-readout-text"]')?.textContent).toBe('18/24');
+        expect(mageLifeReadout?.querySelector('[data-testid="mage-wars-mage-entity-life-readout-text"]')?.textContent).toBe('30/36');
         const mageTokenRail = mageEntity?.querySelector<HTMLElement>('[data-testid="mage-wars-entity-status-token-rail"]');
         expect(mageTokenRail?.getAttribute('data-token-rail-layout')).toBe('stack');
         expect(mageTokenRail?.getAttribute('data-token-rail-position')).toBe('entity-left-inside-midline');
@@ -5064,7 +4985,8 @@ describe('MageWarsBoard wall targeting', () => {
             },
         };
 
-        renderBoardWithProviders(<MageWarsBoard {...boardProps(wallCore)} />);
+        const props = boardProps(wallCore);
+        const {container} = renderBoardWithProviders(<MageWarsBoard {...props} />);
 
         const wallEdge = screen.getByTestId('mage-wars-wall-edge-a3-b3');
         expect(wallEdge.getAttribute('data-wall-object')).toBe('true');
@@ -5074,5 +4996,9 @@ describe('MageWarsBoard wall targeting', () => {
         expect(wallCardPreview.getAttribute('data-source-card-id')).toBe('25700');
         expect(wallCardPreview.getAttribute('data-wall-visual')).toBe('spell-card');
         expect(wallCardPreview.textContent).toContain('荆棘之墙');
+        fireEvent.click(container.querySelector<HTMLElement>('[data-testid="mage-wars-zone-mage-entity"][data-player-id="0"]')!);
+        expect(wallEdge.getAttribute('data-legal-target-wall-edge')).toBe('true');
+        fireEvent.click(wallEdge);
+        expect(props.dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.DECLARE_ATTACK, {targetObjectId:'mwwall-0-a3-b3-1'});
     });
 });

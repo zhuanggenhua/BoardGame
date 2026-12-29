@@ -1,3 +1,4 @@
+import { combatObjects } from '../domain/wallTargets';
 import type { ChoiceRequestDirectSelectionTarget } from '../../../engine/systems';
 import type { MatchState, PlayerId } from '../../../engine/types';
 import {
@@ -62,12 +63,12 @@ export function buildEquipmentAttackTargetsBySource(state: MatchState<MageWarsCo
         objects: Map<string, EquipmentAttackPayload>;
         players: Map<PlayerId, EquipmentAttackPayload>;
     }>();
-    if (state.sys.phase !== 'creatureAction' || !state.core.players[playerId]?.actionReady
+    if (state.sys.phase !== 'creatureAction' || !state.core.players[playerId]
         || state.sys.responseWindow?.current || state.sys.interaction?.current) return bySource;
 
     const objects = Object.values(state.core.objects);
-    const enemyTargets = objects.filter((object) => object.ownerId !== playerId
-        && (object.kind === 'creature' || object.kind === 'conjuration'));
+    const targets = combatObjects(state.core, state.core.players[playerId].mageZoneId)
+        .filter(object => object.kind === 'creature' || object.kind === 'conjuration');
     const enemyPlayers = Object.keys(state.core.players).filter((id) => id !== playerId);
     for (const equipment of objects) {
         if (equipment.kind !== 'equipment' || equipment.anchoredToPlayerId !== playerId) continue;
@@ -75,7 +76,7 @@ export function buildEquipmentAttackTargetsBySource(state: MatchState<MageWarsCo
         const playerTargets = new Map<PlayerId, EquipmentAttackPayload>();
         for (const profile of getMageWarsObjectAttackProfiles(equipment)) {
             const base = { equipmentObjectId: equipment.id, attackProfileId: profile.id };
-            for (const target of enemyTargets) {
+            for (const target of targets) {
                 const payload = { ...base, targetObjectId: target.id };
                 if (MageWarsDomain.validate(state, { type: MAGE_WARS_COMMANDS.DECLARE_EQUIPMENT_ATTACK, playerId, payload }).valid) {
                     objectTargets.set(target.id, payload);
@@ -244,24 +245,6 @@ export function readMageWarsCastSpellPayload(
     return command.payload as MageWarsCastSpellCommand['payload'];
 }
 
-export function readMageWarsCastSpellChainObjectIds(
-    targetSelection: ChoiceRequestDirectSelectionTarget<MageWarsSpellCastChoiceValue>,
-): string[] {
-    const payload = readMageWarsCastSpellPayload(targetSelection);
-    if (!payload?.targetObjectId) return [];
-    return [
-        payload.targetObjectId,
-        ...(payload.chainLightningTargets ?? []).map((target) => target.targetObjectId),
-    ];
-}
-
-export function startsWithObjectPath(path: readonly string[], prefix: readonly string[]): boolean {
-    return prefix.length <= path.length && prefix.every((objectId, index) => path[index] === objectId);
-}
-
-export function hasSameObjectPath(left: readonly string[], right: readonly string[]): boolean {
-    return left.length === right.length && startsWithObjectPath(left, right);
-}
 
 export function buildNonEmptySet<T>(values: Iterable<T>): Set<T> | undefined {
     const set = new Set(values);

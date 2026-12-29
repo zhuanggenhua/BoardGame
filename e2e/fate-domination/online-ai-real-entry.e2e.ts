@@ -17,7 +17,7 @@ test('在线房两席 AI 独立出牌并交还真人，换轮后继续准备', a
     await startSourceSession(context, baseURL!);
     const diagnostics = attachPageDiagnostics(page, 'fate-online-ai');
     await page.goto('/?game=fate-domination', { waitUntil: 'domcontentloaded' });
-    const { read } = await createFateLobbyMatch(page);
+    const { read } = await createFateLobbyMatch(page, '专家');
     const primary = page.getByTestId('fate-domination-primary-action');
     const run = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
     const capture = (name: string) => page.screenshot({
@@ -71,6 +71,16 @@ test('在线房两席 AI 独立出牌并交还真人，换轮后继续准备', a
         expect(player.activeAttackIds.length + player.activeSkills.length).toBeGreaterThanOrEqual(2);
     }
 
+    const spotlights = page.getByTestId('fate-opponent-card-spotlight');
+    while (await spotlights.count()) {
+        // Keep this exhibit's identity while AnimatePresence replaces it with the next card.
+        const current = await spotlights.last().elementHandle();
+        expect(current).not.toBeNull();
+        await spotlights.last().getByRole('button', { name: '关闭卡牌特写', exact: true }).click();
+        await current!.waitForElementState('hidden');
+        await current!.dispose();
+    }
+    await expect(spotlights).toHaveCount(0);
     const opponent = page.locator('[data-tutorial-id="fate-player-1"] .fd-runtime-avatar');
     await opponent.hover();
     const row = page.locator('.fd-runtime-opponent-cards');

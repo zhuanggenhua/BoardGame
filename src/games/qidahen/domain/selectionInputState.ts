@@ -191,7 +191,7 @@ export const reduceQidahenSelectionInputEvent = (
             return dependencies.updateTurnLabel({
                 ...state,
                 selectedWheelMoveId: move.id,
-                wheelMoveSummary: buildQidahenWheelMoveSummary(move.id),
+                wheelMoveSummary: buildQidahenWheelMoveSummary(move.id, undefined, undefined, state.scenarioId),
             });
         }
         case 'PAYMENT_CARD_SELECTED': {

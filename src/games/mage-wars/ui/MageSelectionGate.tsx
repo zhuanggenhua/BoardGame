@@ -11,6 +11,7 @@ import type { MageId } from '../domain/ids';
 import {
     buildMageWarsMageSetupData,
     buildMageWarsMageSetupSelections,
+    mageWarsSetupProblem,
     getMageWarsDefaultSpellbookEntries,
     getMageWarsSelectableMageIds,
     resolveMageWarsSelectedMageIdForSeat,
@@ -270,11 +271,14 @@ function MageWarsMageSelectionGateContent({
         }
     };
 
+    const setupData = buildMageWarsMageSetupData(seatMageIds, seatSpellbookEntries);
+    const problem = mageWarsSetupProblem(setupData);
     const handleConfirm = () => {
+        if (problem) return;
         onConfirm({
             numPlayers: 2,
             setupSelections: buildMageWarsMageSetupSelections(seatMageIds),
-            setupData: buildMageWarsMageSetupData(seatMageIds, seatSpellbookEntries),
+            setupData,
         });
     };
 
@@ -672,10 +676,14 @@ function MageWarsMageSelectionGateContent({
                                 type="button"
                                 className="rounded-[0.35rem] border border-emerald-200/60 bg-emerald-500 px-3 py-3 text-sm font-black text-white shadow-[0_10px_22px_rgba(6,95,70,0.34)] transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                                 data-testid="mage-wars-mage-selection-confirm"
+                                disabled={!!problem}
                                 onClick={handleConfirm}
                             >
                                 {t('setup.mageSelection.confirm')}
                             </button>
+                            {problem && <p role="alert" className="text-xs text-red-200">
+                                {t(`setup.mageSelection.${problem.reason}`, { ...problem })}
+                            </p>}
                         </div>
                     </aside>
                 </main>

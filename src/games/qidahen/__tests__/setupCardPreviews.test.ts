@@ -30,7 +30,7 @@ describe('七大恨局内前置真实卡图映射', () => {
 
     it('人物前置使用对应阵营的正式人物牌', () => {
         expect(getQidahenSetupCharacterPreview('ming', 'ming-xiong-tingbi')).toMatchObject({ index: 0 });
-        expect(getQidahenSetupCharacterPreview('ming', 'ming-wang-huazhen')).toMatchObject({ index: 8 });
+        expect(getQidahenSetupCharacterPreview('ming', 'ming-wang-huazhen')).toMatchObject({ index: 11 });
         expect(getQidahenSetupCharacterPreview('jin', 'jin-eidu')).toMatchObject({ index: 4 });
         expect(getQidahenSetupCharacterPreview('jin', 'jin-fan-wencheng')).toMatchObject({ index: 1 });
     });

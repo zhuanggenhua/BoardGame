@@ -72,7 +72,8 @@ describe('qidahen persisted region mask points', () => {
         for (const region of regions) {
             const expectedColor = hexToRgb(region.color);
             const graphNode = graphNodeById.get(region.id);
-            const graphPoint = graphNode?.center ?? graphNode?.seed ?? null;
+            const point = graphNode?.center ?? graphNode?.seed;
+            const graphPoint = point?.x != null && point.y != null ? { x: point.x, y: point.y } : null;
 
             const validatePoint = (point: { x: number; y: number } | null | undefined) => {
                 if (!point) {

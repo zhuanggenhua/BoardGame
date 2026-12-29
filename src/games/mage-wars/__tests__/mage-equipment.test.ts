@@ -1067,10 +1067,10 @@ describe('mage-wars mage equipment', () => {
                     attackProfileId: 'attack-0',
                     attackName: '炽热鞭笞',
                     targetObjectId: flyingTarget.id,
-                    diceResults: [1, 1, 1, 1],
+                    diceResults: [1, 1, 1, 1, 1],
                     rawEffectDieResult: 11,
                     effectDieResult: 11,
-                    baseDamage: 4,
+                    baseDamage: 5,
                 }),
             }),
             expect.objectContaining({
@@ -1084,7 +1084,7 @@ describe('mage-wars mage equipment', () => {
                 }),
             }),
         ]));
-        expect(attacked.state.core.objects[flyingTarget.id].damage).toBe(4);
+        expect(attacked.state.core.objects[flyingTarget.id].damage).toBe(5);
         expect(attacked.state.core.objects[flyingTarget.id].statusTokens[STATUS_TOKEN_IDS.BURN]).toBe(2);
     });
 
@@ -1118,7 +1118,7 @@ describe('mage-wars mage equipment', () => {
                 manaCost: 2,
                 targetPlayerId: '1',
             },
-        })).toBe('cannotTargetOpponent');
+        })).toBe('targetOutOfRange');
         expect(validateCommand(warlockState, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
@@ -1506,7 +1506,7 @@ describe('mage-wars mage equipment', () => {
             attackManaCost: 5,
             expectedDice: [1, 1, 1],
             rawEffectDieResult: 3,
-            effectDieResult: 4,
+            effectDieResult: 3,
             statusTokenId: STATUS_TOKEN_IDS.DAZE,
         },
         {
@@ -1517,7 +1517,7 @@ describe('mage-wars mage equipment', () => {
             attackManaCost: 5,
             expectedDice: [1, 1, 1, 1, 1],
             rawEffectDieResult: 6,
-            effectDieResult: 7,
+            effectDieResult: 6,
             statusTokenId: STATUS_TOKEN_IDS.BURN,
         },
     ])('applies damage-type ring $ringId to the mage attack spell $attackId', ({
@@ -1591,14 +1591,7 @@ describe('mage-wars mage equipment', () => {
                     effectDieResult,
                 }),
             }),
-            expect.objectContaining({
-                type: MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED,
-                payload: expect.objectContaining({
-                    targetObjectId: target.id,
-                    statusTokenId,
-                    amount: 1,
-                }),
-            }),
         ]));
+        expect(attacked.state.core.objects[target.id].statusTokens[statusTokenId] ?? 0).toBe(0);
     });
 });

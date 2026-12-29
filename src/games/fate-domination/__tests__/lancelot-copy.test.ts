@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import type { Command, MatchState } from '../../../engine/types';
-import { FATE_SERVANT_BY_ID } from '../data';
-import { DEMO_SITUATIONS } from '../data/demo-data';
+import { FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../data';
+import { createFateDefeatMarker } from '../domain/mechanics';
 import { FateDominationDomain } from '../domain';
 import { emptyFateBattleResult } from '../domain/battleAwards';
 import type { FateDominationCore } from '../domain';
@@ -23,7 +23,7 @@ function setupLancelotGame(seed = 'lancelot-copy') {
     state.core.round = 5;
     state.core.phase = 'action';
     state.core.currentPlayerId = '0';
-    state.core.situation = { ...DEMO_SITUATIONS[0] };
+    state.core.situation = FATE_SITUATIONS.find(s => s.id === 'sit1')!;
 
     const berserker = FATE_SERVANT_BY_ID['servant-berserker'];
     const lancer = FATE_SERVANT_BY_ID['servant-cu-chulainn'];
@@ -99,6 +99,28 @@ function setupLancelotGame(seed = 'lancelot-copy') {
 }
 
 describe('兰斯洛特技能体系（无穷的武练 / 不为一己之荣光 / 被动）', () => {
+    it('复制一之太刀后只可在战斗阶段关闭一次，行动阶段不会产生可反复提交的 AI 候选', () => {
+        const game = setupLancelotGame('glory-first-strike');
+        const strike = FATE_SERVANT_BY_ID['servant-sasaki'].skillCards!.find(skill => skill.id === 'sc_sasaki_1')!;
+        game.artoria.skills.push({ ...strike, id: 'sc_sasaki_1:9' });
+        game.artoria.revealedSkillIds.push('sc_sasaki_1:9');
+        const skillId = game.glorySkill.id;
+        game.apply({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId, targetCardId: 'sc_sasaki_1:9' } });
+        const command = { type: 'PLAY_SKILL', playerId: '0', payload: { skillId, powerCardId: 'lance-b4' } };
+        const canStrike = () => buildFateAiLegalActions({ playerId: '0', state: game.state })
+            .some(action => (action.commands[0].payload as { powerCardId?: string }).powerCardId === 'lance-b4');
+        expect(canStrike()).toBe(false);
+        expect(game.run(command).success).toBe(false);
+        game.state.core.phase = 'battle';
+        expect(canStrike()).toBe(true);
+        const mana = game.state.core.players['0'].mana;
+        game.apply(command);
+        expect(game.state.core.players['0'].mana).toBe(mana + 2);
+        expect(game.state.core.players['0'].faceDownAttackIds).toContain(skillId);
+        expect(canStrike()).toBe(false);
+        expect(game.run(command).success).toBe(false);
+        expect(game.state.core.players['0'].activeAttackIds).toEqual(['lance-b4']);
+    });
     it('无穷的武练 sc_lance_1 复制同战场自控非残留力量/迅捷攻击额外+3，复制对手仅获印刷威力且不受败北阻断（打幸运后放行）', () => {
         const game = setupLancelotGame('lance-1-martial');
         const p0 = game.state.core.players['0'];
@@ -118,7 +140,7 @@ describe('兰斯洛特技能体系（无穷的武练 / 不为一己之荣光 / �
         expect(ids).not.toContain(game.artoria.skills[0].id); // 非同战场
 
         // 无幸运败北时禁止发动
-        p0.defeatMarkers = [{ sourceId: 'sc_medusa_1:0', playerId: '0', round: 5 }];
+        p0.defeatMarkers = [createFateDefeatMarker({ id: 'defeat:0:5', sourceId: 'sc_medusa_1:0', direct: true })];
         expect(fateCopyCandidates(game.state.core, '0', game.martialSkill.id)).toEqual([]);
 
         // 激活幸运后允许发动
@@ -269,7 +291,7 @@ describe('兰斯洛特技能体系（无穷的武练 / 不为一己之荣光 / �
 
         // 局势禁止宝具时，sc_lance_3（特殊/宝具）不可触发（不让 UI 误亮进入死胡同）
         game.state.core.phase = 'action';
-        game.state.core.situation = DEMO_SITUATIONS.find(s => s.id === 'sit8')!;
+        game.state.core.situation = FATE_SITUATIONS.find(s => s.id === 'sit8')!;
         expect(canTriggerFateCopySkill(game.state.core, '0', game.glorySkill.id)).toBe(false);
     });
 });

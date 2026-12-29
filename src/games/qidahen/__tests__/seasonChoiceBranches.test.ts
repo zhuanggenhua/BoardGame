@@ -20,7 +20,7 @@ const random: RandomFn = { random: () => 0.5, d: () => 1, range: min => min, shu
 const initial = () => createInitialCore(players, 'post-sarhu-1619', true);
 // 窄语义回归使用正式首步创建的frame数据；完整权限/随机/重放另由管线回归覆盖。
 function baseData(): QidahenTurnResolutionData {
-    const result = executePipeline({ domain: QidahenDomain, systems: engineConfig.systems }, {
+    const result = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, {
         core: initial(), sys: createInitialSystemState(players, engineConfig.systems, 'season-choice-boundaries'),
     }, { type: 'EXECUTE_WHEEL_MOVE', playerId: '1', payload: { moveId: 'move-1-free' }, timestamp: 100 }, random, players);
     expect(result.success).toBe(true);

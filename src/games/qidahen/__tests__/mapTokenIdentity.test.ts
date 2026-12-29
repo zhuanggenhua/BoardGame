@@ -4,7 +4,7 @@ import { QidahenDomain } from '../domain';
 import { syncQidahenMapTokensFromRegions } from '../domain/mapTokens';
 import { buildQidahenTutorialSetupData } from '../tutorialSetup';
 
-const opening = () => QidahenDomain.setup(['0', '1', '2'], createSeededRandom(81), buildQidahenTutorialSetupData('basic-opening', true)!.setupData);
+const opening = () => QidahenDomain.setup(['0', '1', '2'], createSeededRandom('81'), buildQidahenTutorialSetupData('basic-opening', true)!.setupData);
 
 describe('地图标记的正式地区身份', () => {
     it('所有控制章都保留所属地区，平壤控制章可参加焦点避让', () => {

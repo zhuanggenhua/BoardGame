@@ -160,6 +160,31 @@ describe('mage-wars spell resolution', () => {
         ]));
     });
 
+    it('spends the mage action for a quick spell when the bonus quickcast is gone', () => {
+        const state = setupState('creatureAction');
+        state.core = withPlayerInZone(state.core, '1', ARENA_ZONE_IDS.A2);
+        const mage = state.core.players['0'];
+        mage.preparedSpellCardIds = [1710];
+        mage.preparedSpellSlots = 1;
+        mage.quickcastReady = false;
+        const command = {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0',
+            payload: { spellCardId: 1710, manaCost: 4, targetPlayerId: '1' },
+        } as const;
+        const otherCreature = makeArenaObject('another-creature', '0', PLAYER_ZERO_START_ZONE);
+        const other = { ...state, core: { ...withArenaObject(state.core, otherCreature), activeCreatureAction: {
+            playerId: '0', objectId: 'another-creature', deferredStatusTokenCounts: {},
+        } } };
+        expect(validateCommand(other, command)).toBe('anotherCreatureActive');
+        const cast = runCommand(state, command);
+        expect(cast.success).toBe(true);
+        expect(cast.state.core.players['0']).toMatchObject({
+            actionReady: false, quickcastReady: false, mana: mage.mana - 4, preparedSpellCardIds: [],
+        });
+        expect(cast.state.core.activeCreatureAction?.playerId).toBe('0');
+        expect(cast.state.core.players['1'].damage).toBeGreaterThan(0);
+    });
+
     it('uses spell speed rather than phase alone for mage casting action tracks', () => {
         const quickSpellId = 1710;
         const standardSpellId = 2819;
@@ -210,7 +235,7 @@ describe('mage-wars spell resolution', () => {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
             payload: { spellCardId: quickSpellId, manaCost: 4, targetPlayerId: '1' },
-        })).toBe('quickcastSpent');
+        })).toBeUndefined();
 
         expect(validateCommand({
             core: {

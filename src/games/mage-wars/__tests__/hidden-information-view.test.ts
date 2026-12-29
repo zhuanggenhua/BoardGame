@@ -3,14 +3,44 @@ import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import { getUndoSnapshotCount } from '../../../engine/systems/UndoSystem';
 import { stripStateForTransport } from '../../../engine/transport/stateProjection';
 import { MAGE_WARS_EVENTS } from '../domain/events';
-import { ARENA_ZONE_IDS } from '../domain/ids';
+import { ARENA_ZONE_IDS, MAGE_IDS } from '../domain/ids';
 import { engineConfig } from '../game';
 import { migrateMageWarsLegacyHiddenIds } from '../domain/legacyHiddenIdMigration';
 import { formatMageWarsActionEntry } from '../actionLog';
 import { MAGE_WARS_COMMANDS } from '../domain/commands';
-import { makeArenaObject, setupState, withArenaObject } from './helpers/domainFlowHarness';
+import { makeArenaObject, planCommand, runCommand, setupState, withArenaObject, withPlayerMage } from './helpers/domainFlowHarness';
 
 describe('hidden information in player and spectator views', () => {
+    it('sends book totals without sending other seats’ spell lists', () => {
+        const state = setupState('planning');
+        for (const viewer of ['0', '1', null]) {
+            const view = stripStateForTransport(applyPlayerViewToState(engineConfig, state, viewer)) as typeof state;
+            for (const id of state.core.playerOrder) {
+                expect(view.core.players[id].spellbookCount).toBe(state.core.players[id].spellbookCount);
+                expect(view.core.players[id].spellbookEntries).toEqual(id === viewer ? state.core.players[id].spellbookEntries : []);
+            }
+        }
+    });
+
+    it('keeps the new binding private in the arena and transported history', () => {
+        const state = setupState('planning');
+        state.core = withPlayerMage(state.core, '0', MAGE_IDS.WIZARD_APPRENTICE);
+        const planned = runCommand(state, planCommand([3716]));
+        expect(planned.success).toBe(true);
+        const cast = runCommand({ ...planned.state, sys: { ...planned.state.sys, phase: 'initiativeQuickcast' } }, {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0',
+            payload: { spellCardId: 3716, manaCost: 5, targetPlayerId: '0', boundSpellCardId: 1704 },
+        });
+        expect(cast.success).toBe(true);
+        for (const viewer of ['0', '1', null]) {
+            const view = stripStateForTransport(applyPlayerViewToState(engineConfig, cast.state, viewer)) as typeof state;
+            const staff = Object.values(view.core.objects).find(object => object.sourceSpellCardId === 3716);
+            expect(staff).toBeDefined();
+            expect(staff?.boundSpellCardId).toBe(viewer === '0' ? 1704 : undefined);
+            if (viewer !== '0') expect(JSON.stringify(view.sys)).not.toContain('"boundSpellCardId":1704');
+        }
+    });
+
     it.each([1914, 1913])('hides the cast event of face-down enchantment %i', (cardId) => {
         const object = makeArenaObject('mwobj-0-hidden-20', '0', ARENA_ZONE_IDS.A2, {
             kind: 'enchantment', sourceSpellCardId: cardId, revealed: false,
@@ -84,7 +114,7 @@ describe('hidden information in player and spectator views', () => {
         state.sys.eventStream.entries = [{ id: 1, event: {
             type: MAGE_WARS_EVENTS.ARENA_OBJECT_SUMMONED, payload: { object: enchantment }, timestamp: 1,
         } }];
-        state.sys.undo.snapshots = [{ core: state.core, sys: { pending: { targetObjectId: oldId } } }] as typeof state.sys.undo.snapshots;
+        state.sys.undo.snapshots = [{ core: state.core, sys: { pending: { targetObjectId: oldId, interactionId: `mw-spell-response-${oldId}-0-42-reveal` } } }] as typeof state.sys.undo.snapshots;
         const migrated = migrateMageWarsLegacyHiddenIds(state);
         const migratedObject = Object.values(migrated.core.objects).find((object) => object.sourceSpellCardId === 1901)!;
         expect(migratedObject.id).not.toContain('1901');
@@ -95,6 +125,7 @@ describe('hidden information in player and spectator views', () => {
         expect(JSON.stringify(migrated.sys.eventStream)).not.toContain(oldId);
         expect(JSON.stringify(migrated.sys.undo.snapshots)).not.toContain(`"${oldId}"`);
         expect(JSON.stringify(migrated.sys.undo.snapshots)).toContain(migratedObject.id);
+        expect(JSON.stringify(migrated.sys.undo.snapshots)).toContain(`mw-spell-response-${migratedObject.id}-0-42-reveal`);
         expect(state.core.objects[oldId]).toBe(enchantment);
         expect(migrated.core.objects['mwobj-0-1901-100']?.id).toBe('mwobj-0-1901-100');
         const opponent = applyPlayerViewToState(engineConfig, state, '1') as typeof state;

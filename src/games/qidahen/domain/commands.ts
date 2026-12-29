@@ -1,3 +1,4 @@
+import { getDefenderCavalryEvasion } from './pendingBattleCombatSupport';
 import { isQidahenBattlePieceSelectionValid } from './battlePieceSelection';
 import { getQidahenTurnResolutionFrame } from './turnResolutionOpportunities';
 import { isQidahenTurnChoiceSelectionValid } from './turnResolutionChoices';
@@ -378,6 +379,8 @@ export function validate(
     const turnFrame = getQidahenTurnResolutionFrame(state);
     if ((command.type === QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE || command.type === QIDAHEN_COMMANDS.SELECT_WHEEL_MOVE) && turnFrame) return { valid: false, error: 'wheelAlreadyMoved' };
     if (command.type === QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION || command.type === QIDAHEN_COMMANDS.EXECUTE_ACTION) {
+        if (hasPendingScenarioChoices(state)) return { valid: false, error: 'pendingScenarioChoices' };
+        if (command.playerId !== state.core.currentPlayer) return { valid: false, error: 'notCurrentPlayer' };
         if (!turnFrame && !state.core.wheelActionUsed) return { valid: false, error: 'moveWheelBeforeHandAction' };
         if (turnFrame && turnFrame.metadata.qidahenTurn.step !== 'await-hand') return { valid: false, error: 'pendingWheelChoice' };
     }
@@ -815,6 +818,13 @@ export function validate(
                 const pendingTargetAction = getQidahenPendingTargetActionForCore(state.core, currentInteraction);
                 if (isQidahenDefeatInDetailOrderSelectionActive(pendingTargetAction)) {
                     return { valid: false, error: 'unknownAction' };
+                }
+                if (pendingTargetAction && command.payload.defenderCavalryEvasion) {
+                    const target = state.core.regions.find(region => region.id === pendingTargetAction.targetRuntimeRegionId);
+                    if ((pendingTargetAction.battleStep && pendingTargetAction.battleStep !== 'defender-declaration')
+                        || !target || !getDefenderCavalryEvasion(state.core, target, pendingTargetAction, command.payload.defenderCavalryEvasionRegionId)) {
+                        return { valid: false, error: 'unknownRegion' };
+                    }
                 }
                 if (pendingTargetAction && command.payload.selectedPieceIds && !pendingTargetAction.resolvedBattleRolls
                     && !isQidahenBattlePieceSelectionValid(state.core, pendingTargetAction, command.payload.selectedPieceIds)) {
