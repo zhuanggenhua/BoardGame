@@ -1,6 +1,27 @@
+import type { BetrayalUseEffectSeed } from './scenarioConfig';
 import type { AudioEvent, AudioRuntimeContext, GameAudioConfig, SoundKey } from '../../lib/audio/types';
 import type { BetrayalCore } from './game';
 import { resolveBetrayalRoomSoundSurface, type BetrayalRoomSoundSurface } from './roomSurfaceConfig';
+
+export const MANOR_SFX = {
+    rotate: 'ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_01_krst',
+    flip: 'card.handling.decks_and_cards_sound_fx_pack.card_take_002',
+    place: 'card.handling.decks_and_cards_sound_fx_pack.card_placing_001',
+    open: 'ambient.khron_studio_sound_of_survival_vol_1_assets.home.doors.wood_door.open_wood_door.doorwood_open_wood_door_01_krst',
+    shut: 'ambient.khron_studio_sound_of_survival_vol_1_assets.home.doors.wood_door.close_wood_door.doorwood_close_wood_door_with_creak_01_krst',
+    monster: 'ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_05_krst',
+    damage: 'combat.general.fight_fury_vol_2.body_hitting_the_ground_with_blood.fghtbf_body_hitting_the_ground_with_blood_01_krst',
+    death: 'ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.tree.tree_hit_when_falling.vegetree_tree_hit_when_falling_01_krst',
+    gain: 'card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_001',
+    loss: 'ambient.khron_studio_sound_of_survival_vol_1_assets.inventory.moving_items.moving_cloth_in_inventory.clothmisc_moving_cloth_in_inventory_01_krst',
+    win: 'card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_002',
+    lose: 'ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.rock.rockcrsh_break_rock_02_krst',
+    stone: 'ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.rock.rockcrsh_break_rock_01_krst',
+    shatter: 'ambient.khron_studio_sound_of_survival_vol_1_assets.construction.demolition_objects.demolition_rock_wood_object.destrcrsh_demolition_rock_wood_object_01_krst',
+    mirror: 'dark_fantasy_studio.broken_glass.broken_glass_1',
+    hint: 'ambient.khron_studio_sound_of_survival_vol_1_assets.inventory.moving_items.moving_paper_in_inventory.paprmisc_moving_paper_in_inventory_01_krst',
+    spell: 'card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_003',
+} as const satisfies Record<string, SoundKey>;
 
 export const BETRAYAL_TURN_BELL_KEY =
     'system.general.casual_mobile_sound_fx_pack_vol.buttons.misc_buttons.cowbell_button_b';
@@ -50,11 +71,10 @@ export const BETRAYAL_JACK_LEARNED_KEY =
 export const BETRAYAL_EXORCISM_STUDIED_KEY =
     'ambient.water_sound_fx_pack_vol.designed.water_ball_spell_small';
 export const BETRAYAL_EXORCISE_SUCCESS_KEY =
-    'ambient.water_sound_fx_pack_vol.designed.water_ball_spell_big';
+    'card.fx.decks_and_cards_sound_fx_pack.fx_dispel_001';
 export const BETRAYAL_EXORCISE_FAILURE_KEY =
-    'ambient.water_sound_fx_pack_vol.designed.impact_b';
-export const BETRAYAL_SCENARIO_COMPLETED_KEY =
-    'retro.retro_gaming_sound_fx_pack_vol.16_bit.ui.jingle_win_001';
+    'ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_08_krst';
+export const BETRAYAL_SCENARIO_COMPLETED_KEY = MANOR_SFX.win;
 
 export const BETRAYAL_FOOTSTEP_CARPET_KEYS = [
     'footsteps.kenney_impact_sounds.footstep_carpet_000',
@@ -178,6 +198,7 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
         BETRAYAL_SCENARIO_COMPLETED_KEY,
     ],
     warmSounds: [
+        ...Object.values(MANOR_SFX).filter(key => key !== MANOR_SFX.win),
         BETRAYAL_USE_HOLY_WATER_POSSESSION_KEY,
     ],
     bgm: [
@@ -214,12 +235,19 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
                 return resolveExploreSound(event);
             case 'EVENT_CHOICE_RESOLVED':
                 return didTriggerHaunt(event) ? BETRAYAL_HAUNT_KEY : BETRAYAL_EVENT_CHOICE_KEY;
-            case 'EVENT_ROLLED':
-                return BETRAYAL_DICE_ROLL_KEYS[0];
+            case 'EVENT_ROLLED': {
+                // The physical tray owns the throw. Only label checks with an explicit rule outcome.
+                const result = event.payload as { deathPrevention?: { prevented: boolean }; eventEffect?: BetrayalUseEffectSeed } | undefined;
+                if (result?.deathPrevention) return result.deathPrevention.prevented ? MANOR_SFX.gain : BETRAYAL_EXORCISE_FAILURE_KEY;
+                const effect = result?.eventEffect;
+                if (effect && (effect.mode === 'fixedDamage' || effect.mode === 'generalDamage'
+                    || effect.mode === 'generalDamageChoice') && effect.amount > 0) return BETRAYAL_EXORCISE_FAILURE_KEY;
+                return null;
+            }
             case 'POSSESSION_USED':
                 return resolvePossessionSound(event);
             case 'RABBIT_FOOT_USED':
-                return BETRAYAL_REROLL_KEY;
+                return null; // The selected die plays this when the reroll actually starts.
             case 'ROOM_EFFECT_USED':
                 return BETRAYAL_ROOM_EFFECT_KEY;
             case 'POSSESSION_TRADED':
@@ -236,8 +264,21 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
             case 'MONSTER_ATTACK_HERO_RESOLVED':
             case 'HELPING_HANDS_TROLL_HAND_ATTACK_RESOLVED':
                 return BETRAYAL_ATTACK_KEY;
-            case 'MONSTER_TURN_START_RESOLVED':
             case 'BLOOD_FROM_STONE_EXTRA_STONE_CHERUBS_PLACED':
+                return MANOR_SFX.stone;
+            case 'BLOOD_FROM_STONE_PEEKABOO_RESOLVED':
+                return (event.payload as SuccessPayload)?.success ? MANOR_SFX.shatter : MANOR_SFX.damage;
+            case 'UPON_REFLECTION_EVENT_HINT_GIVEN':
+                return MANOR_SFX.hint;
+            case 'UPON_REFLECTION_CURSE_BREAK_ATTEMPTED':
+                return (event.payload as { combinationCorrect?: boolean })?.combinationCorrect
+                    ? MANOR_SFX.mirror : BETRAYAL_EXORCISE_FAILURE_KEY;
+            case 'DAMAGE_ALLOCATION_RESOLVED':
+                return MANOR_SFX.damage;
+            case 'SCENARIO_CARD_PROPOSED':
+            case 'CARD_RESOLUTION_ACKNOWLEDGED':
+                return MANOR_SFX.flip;
+            case 'MONSTER_TURN_START_RESOLVED':
             case 'HELPING_HANDS_MONSTER_TURN_STARTED':
                 return BETRAYAL_HAUNT_KEY;
             case 'MONSTER_MOVEMENT_GROUP_ROLLED':
@@ -247,11 +288,13 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
                 return BETRAYAL_END_TURN_KEY;
             case 'HELPING_HANDS_ATTACK_REWARD_RESOLVED':
                 return resolveAttackRewardSound(event);
-            case 'JACK_LEARNED':
             case 'MUMMY_NAME_STUDIED':
+                return (event.payload as SuccessPayload)?.success ? MANOR_SFX.gain : BETRAYAL_EXORCISE_FAILURE_KEY;
+            case 'JACK_LEARNED':
                 return BETRAYAL_JACK_LEARNED_KEY;
-            case 'EXORCISM_STUDIED':
             case 'MUMMY_BANISHMENT_LEARNED':
+                return (event.payload as SuccessPayload)?.success ? MANOR_SFX.spell : BETRAYAL_EXORCISE_FAILURE_KEY;
+            case 'EXORCISM_STUDIED':
                 return BETRAYAL_EXORCISM_STUDIED_KEY;
             case 'JACK_EXORCISED': {
                 const payload = event.payload as SuccessPayload | undefined;
@@ -268,8 +311,7 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
                 return BETRAYAL_TRADE_KEY;
             case 'MUMMY_ATTACK_REWARD_RESOLVED':
                 return resolveAttackRewardSound(event);
-            case 'SCENARIO_COMPLETED':
-                return BETRAYAL_SCENARIO_COMPLETED_KEY;
+            // The final cue belongs to the visible ending after the last dice review.
             default:
                 return null;
         }

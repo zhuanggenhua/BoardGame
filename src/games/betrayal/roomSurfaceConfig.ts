@@ -11,8 +11,20 @@ const VERIFIED_FIXED_ROOM_SURFACES: Readonly<Record<string, { visualId: string; 
     'basement-landing': { visualId: 'basementLanding', surface: 'hard-ground' },
 };
 
+const discoverySurfaces: Readonly<Partial<Record<string, BetrayalRoomSoundSurface>>> = {
+    ...Object.fromEntries(['ballroom','diningRoom','guestQuarters','bloodyRoom','specimenRoom','nursery',
+        'charredRoom','organRoom','soundproofedRoom','gameRoom','gymnasium','crampedPassageway','collapsedRoom',
+        'mysticElevator','chasm','undergroundLake','furnaceRoom','vault'].map(id => [id, 'wood' as const])),
+    ...Object.fromEntries(['chapel','salon','primaryBedroom','armory','statuaryCorridor','study','gallery',
+        'library','winterBedroom','ritualRoom'].map(id => [id, 'carpet' as const])),
+    ...Object.fromEntries(['observatory','conservatory','graveyard','kitchen','laboratory','operatingTheatre','tower',
+        'laundryChute','larder','undergroundCavern','catacombs','secretStaircase','junkRoom','crawlspace']
+        .map(id => [id, 'hard-ground' as const])),
+};
+
 /** Unknown or mismatched visuals stay generic; room names never imply a material. */
 export function resolveBetrayalRoomSoundSurface(roomId: string, visualId: string): BetrayalRoomSoundSurface {
     const fixedRoom = VERIFIED_FIXED_ROOM_SURFACES[roomId];
-    return fixedRoom?.visualId === visualId ? fixedRoom.surface : 'generic';
+    if (fixedRoom) return fixedRoom.visualId === visualId ? fixedRoom.surface : 'generic';
+    return discoverySurfaces[visualId] ?? 'generic';
 }

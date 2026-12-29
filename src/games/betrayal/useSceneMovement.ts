@@ -6,7 +6,7 @@ import type { EventStreamEntry } from '../../engine/types';
 import type { MapSceneSprite, MapSceneSpriteMotionPhase } from '../../engine/mapRenderer';
 import { useReducedMotionPreference } from '../../hooks/ui/useReducedMotionPreference';
 import { AudioManager } from '../../lib/audio/AudioManager';
-import { selectBetrayalFootstepKey } from './audio.config';
+import { MANOR_SFX, selectBetrayalFootstepKey } from './audio.config';
 import type { BetrayalCore, BetrayalExplorerSummary, BetrayalMonsterSummary, BetrayalRoomNode } from './game';
 import type { BetrayalEvent } from './events';
 import { getAllExplorers } from './explorerReadModel';
@@ -15,7 +15,9 @@ import { resolveBetrayalEntitySceneSprites } from './roomSceneModel';
 import { resolveRoomCenterPoint, type RoomCanvasLayout } from './roomMapModel';
 import { resolveSceneMovementFacts, type SceneMovementFact } from './sceneMovementModel';
 
-type MovementJob = { stairs?: ReturnType<typeof stairDirection>; sprite: MapSceneSprite; roomId: string; visualId: string; eventType: SceneMovementFact['eventType'] };
+// The three ground-floor starting spaces share an open aisle.
+const openHall = new Set(['grand-staircase', 'hallway', 'entrance-hall']);
+type MovementJob = { door?: boolean; stairs?: ReturnType<typeof stairDirection>; sprite: MapSceneSprite; roomId: string; visualId: string; eventType: SceneMovementFact['eventType'] };
 type RoomRevealJob = { sprite: MapSceneSprite };
 const ROOM_REVEAL_DROP_HEIGHT = 16;
 // A brief readable landing beat, separate from the 300ms travel hop.
@@ -187,6 +189,9 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
             };
             (additions.get(fact.entityId) ?? (additions.set(fact.entityId, []), additions.get(fact.entityId)!)).push({
                 sprite, stairs,
+                door: !stairs && !!prior && fact.kind === 'hop'
+                    && !(openHall.has(fact.fromRoomId) && openHall.has(fact.toRoomId))
+                    && targetRoom.doorways.some(d => d.connectsToRoomId === fact.fromRoomId),
                 roomId: fact.toRoomId,
                 visualId: targetRoom.visualId,
                 eventType: fact.eventType,
@@ -280,9 +285,15 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
         onRoomRevealActivity?.(true);
         return () => onRoomRevealActivity?.(false);
     }, [onRoomRevealActivity, roomRevealActive]);
+    const approached = React.useRef(new WeakSet<MovementJob>());
     React.useLayoutEffect(() => {
         for (const [entityId, queue] of queues) {
-            if (queue[0]) approachCallback.current?.(queue[0].roomId, entityId);
+            const job = queue[0];
+            if (!job || approached.current.has(job)) continue;
+            approached.current.add(job);
+            approachCallback.current?.(job.roomId, entityId);
+            if (job.stairs) AudioManager.play(selectBetrayalFootstepKey('grand-staircase', 'startTriple'));
+            else if (job.door) AudioManager.play(MANOR_SFX.open);
         }
     }, [queues]);
     const active = queues.size > 0;
@@ -296,6 +307,7 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
         const roomReveal = roomRevealsRef.current.get(entityId);
         if (roomReveal) {
             if (roomReveal.sprite.motion?.id !== motionId) return;
+            AudioManager.play(MANOR_SFX.place);
             setRoomReveals(current => {
                 if (current.get(entityId)?.sprite.motion?.id !== motionId) return current;
                 const next = new Map(current);
@@ -330,9 +342,10 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
         motionPhases.add(phase);
         entityPhases.set(motionId, motionPhases);
         emittedPhases.current.set(entityId, entityPhases);
-        if (phase === 'landing') {
+        if (phase === 'settled' && first.door) AudioManager.play(MANOR_SFX.shut);
+        if (phase === 'landing' || (phase === 'settled' && first.stairs && !motionPhases.has('landing'))) {
             const variantIndex = nextFootstepVariantByEntity.current.get(entityId) ?? 0;
-            AudioManager.play(selectBetrayalFootstepKey(first.roomId, first.visualId, variantIndex));
+            AudioManager.play(entityId.startsWith('monster:') ? MANOR_SFX.monster : selectBetrayalFootstepKey(first.roomId, first.visualId, variantIndex));
             nextFootstepVariantByEntity.current.set(entityId, variantIndex + 1);
         }
     }, []);

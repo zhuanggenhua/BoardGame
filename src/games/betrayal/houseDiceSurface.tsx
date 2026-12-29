@@ -162,7 +162,7 @@ export function BetrayalHouseDice3DGroup({
   const [physicsSettled, setPhysicsSettled] = React.useState(rollDice.length === 0);
   const lastPlayedDiceMotionIdRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (diceMotion.type === "settled" || rollDice.length === 0) {
+    if (!hasPhysicsState || diceMotion.type === "settled" || rollDice.length === 0) {
       return;
     }
     const motionAudioId = `${diceMotion.type}:${diceMotion.id}`;
@@ -177,7 +177,7 @@ export function BetrayalHouseDice3DGroup({
           ? BETRAYAL_DICE_MANY_ROLL_KEY
           : BETRAYAL_DICE_ROLL_KEYS[rollDice.length % BETRAYAL_DICE_ROLL_KEYS.length];
     playSound(key);
-  }, [diceMotion, rollDice.length]);
+  }, [diceMotion, rollDice.length, hasPhysicsState]);
   React.useEffect(() => {
     setHasPhysicsState(false);
     setPhysicsStates([]);

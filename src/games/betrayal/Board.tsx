@@ -14,6 +14,7 @@ import {
   resolveMapObjectInteraction,
   resolveMapObjectMonsterSelectionEligibility,
 } from "./mapObjectInteractionModel";
+import { useManorFeedback } from "./useManorFeedback";
 import { getEventStreamEntries } from "../../engine/systems/EventStreamSystem";
 import { Hourglass } from "lucide-react";
 import { BetrayalTurnIntroSurface, useBetrayalTurnIntro } from "./turnIntroSurface";
@@ -267,6 +268,7 @@ import {
   resolveBetrayalHauntUseVisualPlan,
 } from "./hauntActionContextReadModel";
 import {
+  MANOR_SFX,
   BETRAYAL_AUDIO_CONFIG,
   BETRAYAL_SCENARIO_PAGE_TURN_KEY,
 } from "./audio.config";
@@ -645,23 +647,7 @@ export default function BetrayalBoard({
     [G, isGameOver, isMultiplayer, playerID, runtimeDispatch],
   );
   const reducedCombatMotion = useReducedMotionPreference();
-  useBetrayalAmbience(!isGameOver && (baseCore.phase === 'preHaunt' || baseCore.phase === 'haunt'));
-  useGameAudio({
-    config: BETRAYAL_AUDIO_CONFIG,
-    gameId: BETRAYAL_MANIFEST.id,
-    G: baseCore,
-    ctx: {
-      phase: baseCore.phase,
-      isGameOver,
-      isWinner: baseCore.endgameResult
-        ? baseCore.endgameResult.winners.includes(viewerPlayerId)
-        : undefined,
-    },
-    eventEntries: G?.sys?.eventStream?.entries,
-    meta: {
-      playerID: playerID ?? null,
-    },
-  });
+
   const [selectedExplorerId, setSelectedExplorerId] = React.useState(
     () =>
       baseCore.selectedExplorerByPlayerId[viewerPlayerId] ??
@@ -932,6 +918,10 @@ export default function BetrayalBoard({
       return undefined;
     }
 
+    if (changes.size && !authoritativeHistoryRewound) {
+      const loss = [...changes.values()].some(({ deltas }) => deltas.some(delta => delta.amount < 0));
+      playSound(loss ? MANOR_SFX.loss : MANOR_SFX.gain);
+    }
     setTraitChangeFeedbackByPlayerId((current) => {
       const next = new Map(current);
       for (const [playerId, change] of changes) {
@@ -960,7 +950,7 @@ export default function BetrayalBoard({
       traitChangeTimersRef.current.set(playerId, timer);
     }
     return undefined;
-  }, [allExplorers]);
+  }, [allExplorers, authoritativeHistoryRewound]);
   const viewerExplorer =
     allExplorers.find((explorer) => explorer.playerId === viewerPlayerId) ??
     core.currentExplorer;
@@ -3489,6 +3479,35 @@ export default function BetrayalBoard({
     [],
   );
   const [isRoomViewportReady, setIsRoomViewportReady] = React.useState(false);
+  useBetrayalAmbience(core.phase === 'preHaunt' || core.phase === 'haunt');
+  React.useEffect(() => {
+    // Warm the lazy physics dependency while the board is idle, before the first throw.
+    if (core.phase !== "preHaunt" && core.phase !== "haunt") return;
+    void import("@3d-dice/dice-box-threejs").catch(error =>
+      console.warn("[Betrayal] Dice preload failed", error),
+    );
+  }, [core.phase]);
+  const playManorEffect = useManorFeedback(
+    core, viewerPlayerId, coreRecentRollDisplayKey,
+    isCoreRecentRollReadable || isRecentRollDismissed, rollbackRevision,
+  );
+  useGameAudio({
+    config: BETRAYAL_AUDIO_CONFIG,
+    playEffect: playManorEffect,
+    gameId: BETRAYAL_MANIFEST.id,
+    G: baseCore,
+    ctx: {
+      phase: baseCore.phase,
+      isGameOver,
+      isWinner: baseCore.endgameResult
+        ? baseCore.endgameResult.winners.includes(viewerPlayerId)
+        : undefined,
+    },
+    eventEntries: G?.sys?.eventStream?.entries,
+    meta: {
+      playerID: playerID ?? null,
+    },
+  });
   const isAttackImpactReady =
     isRecentRollDismissed ||
     (core.recentRoll?.kind === "attackRoll" &&
@@ -4797,6 +4816,7 @@ export default function BetrayalBoard({
       const nextOrientation =
         pendingRoomOrientationOptions[nextIndex]?.orientationTurns ??
         pendingRoomPlacementPreview.defaultOrientationTurns;
+      if (nextOrientation !== selectedRoomOrientationTurns) playSound(MANOR_SFX.rotate);
       setPreviewState((previousState) => ({
         ...previousState,
         pendingRoomOrientationTurns: nextOrientation,

@@ -28,6 +28,7 @@ import {
     BETRAYAL_LOOT_CORPSE_KEY,
     BETRAYAL_REROLL_KEY,
     BETRAYAL_ROOM_EFFECT_KEY,
+    MANOR_SFX,
     BETRAYAL_SCENARIO_COMPLETED_KEY,
     BETRAYAL_SCENARIO_PAGE_TURN_KEY,
     BETRAYAL_SELECT_EXPLORER_KEY,
@@ -49,9 +50,11 @@ const registryPath = path.join(process.cwd(), 'public', 'assets', 'common', 'aud
 const registry = JSON.parse(fs.readFileSync(registryPath, 'utf-8')) as {
     entries: Array<{ key: string; src: string }>;
 };
+const runtimeRegistry = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/assets/audio/registry-slim.json'), 'utf-8')) as typeof registry;
 const registryByKey = new Map(registry.entries.map((entry) => [entry.key, entry]));
 
 const configuredKeys = [
+    ...Object.values(MANOR_SFX),
     ...BETRAYAL_FOOTSTEP_KEYS,
     BETRAYAL_EXPLORE_KEY,
     BETRAYAL_EXPLORE_EVENT_KEY,
@@ -91,7 +94,9 @@ describe('山屋惊魂音频配置', () => {
         expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { deckKind: 'omen', hauntTriggered: false } })).toBe(BETRAYAL_EXPLORE_OMEN_KEY);
         expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { hauntTriggered: true } })).toBe(BETRAYAL_HAUNT_KEY);
         expect(resolveKey({ type: 'EVENT_CHOICE_RESOLVED', payload: { hauntTriggered: true } })).toBe(BETRAYAL_HAUNT_KEY);
-        expect(resolveKey({ type: 'EVENT_ROLLED' })).toBe(BETRAYAL_DICE_ROLL_KEYS[0]);
+        expect(resolveKey({ type: 'EVENT_ROLLED' })).toBeNull();
+        expect(resolveKey({ type: 'EVENT_ROLLED', payload: { eventEffect: { mode: 'fixedDamage', amount: 2 } } })).toBe(BETRAYAL_EXORCISE_FAILURE_KEY);
+        expect(resolveKey({ type: 'EVENT_ROLLED', payload: { deathPrevention: { prevented: true } } })).toBe(MANOR_SFX.gain);
         expect(resolveKey({ type: 'HAUNT_ATTACK_RESOLVED' })).toBe(BETRAYAL_ATTACK_KEY);
     });
 
@@ -112,7 +117,7 @@ describe('山屋惊魂音频配置', () => {
         expect(resolveKey({ type: 'SCENARIO_STARTED' })).toBe(BETRAYAL_START_SCENARIO_KEY);
         expect(resolveKey({ type: 'EVENT_CHOICE_RESOLVED', payload: { hauntTriggered: false } })).toBe(BETRAYAL_EVENT_CHOICE_KEY);
         expect(resolveKey({ type: 'POSSESSION_USED' })).toBe(BETRAYAL_USE_POSSESSION_KEY);
-        expect(resolveKey({ type: 'RABBIT_FOOT_USED' })).toBe(BETRAYAL_REROLL_KEY);
+        expect(resolveKey({ type: 'RABBIT_FOOT_USED' })).toBeNull();
         expect(resolveKey({ type: 'ROOM_EFFECT_USED' })).toBe(BETRAYAL_ROOM_EFFECT_KEY);
         expect(resolveKey({ type: 'POSSESSION_TRADED' })).toBe(BETRAYAL_TRADE_KEY);
         expect(resolveKey({ type: 'CORPSE_LOOTED' })).toBe(BETRAYAL_LOOT_CORPSE_KEY);
@@ -121,7 +126,7 @@ describe('山屋惊魂音频配置', () => {
         expect(resolveKey({ type: 'EXORCISM_STUDIED' })).toBe(BETRAYAL_EXORCISM_STUDIED_KEY);
         expect(resolveKey({ type: 'JACK_EXORCISED', payload: { success: true } })).toBe(BETRAYAL_EXORCISE_SUCCESS_KEY);
         expect(resolveKey({ type: 'JACK_EXORCISED', payload: { success: false } })).toBe(BETRAYAL_EXORCISE_FAILURE_KEY);
-        expect(resolveKey({ type: 'SCENARIO_COMPLETED' })).toBe(BETRAYAL_SCENARIO_COMPLETED_KEY);
+        expect(resolveKey({ type: 'SCENARIO_COMPLETED' })).toBeNull();
     });
 
     it('语义明确的主动持有物使用会映射到物品专属音效', () => {
@@ -135,8 +140,8 @@ describe('山屋惊魂音频配置', () => {
     });
 
     it('木乃伊和怪物作祟事件都有反馈音', () => {
-        expect(resolveKey({ type: 'MUMMY_NAME_STUDIED' })).toBe(BETRAYAL_JACK_LEARNED_KEY);
-        expect(resolveKey({ type: 'MUMMY_BANISHMENT_LEARNED' })).toBe(BETRAYAL_EXORCISM_STUDIED_KEY);
+        expect(resolveKey({ type: 'MUMMY_NAME_STUDIED', payload: { success: true } })).toBe(MANOR_SFX.gain);
+        expect(resolveKey({ type: 'MUMMY_BANISHMENT_LEARNED', payload: { success: true } })).toBe(MANOR_SFX.spell);
         expect(resolveKey({ type: 'MUMMY_BANISHED', payload: { success: true } })).toBe(BETRAYAL_EXORCISE_SUCCESS_KEY);
         expect(resolveKey({ type: 'MUMMY_BANISHED', payload: { success: false } })).toBe(BETRAYAL_EXORCISE_FAILURE_KEY);
         expect(resolveKey({ type: 'MUMMY_GIRL_PICKED_UP' })).toBe(BETRAYAL_USE_POSSESSION_KEY);
@@ -153,7 +158,10 @@ describe('山屋惊魂音频配置', () => {
     it('其它作祟怪物结算事件复用通用反馈音', () => {
         expect(resolveKey({ type: 'DYNAMITE_ATTACK_RESOLVED' })).toBe(BETRAYAL_ATTACK_KEY);
         expect(resolveKey({ type: 'MONSTER_DAMAGE_RESOLVED' })).toBe(BETRAYAL_ATTACK_KEY);
-        expect(resolveKey({ type: 'BLOOD_FROM_STONE_EXTRA_STONE_CHERUBS_PLACED' })).toBe(BETRAYAL_HAUNT_KEY);
+        expect(resolveKey({ type: 'BLOOD_FROM_STONE_EXTRA_STONE_CHERUBS_PLACED' })).toBe(MANOR_SFX.stone);
+        expect(resolveKey({ type: 'BLOOD_FROM_STONE_PEEKABOO_RESOLVED', payload: {success: true} })).toBe(MANOR_SFX.shatter);
+        expect(resolveKey({ type: 'UPON_REFLECTION_CURSE_BREAK_ATTEMPTED', payload: {successRoll: true, combinationCorrect: false} })).toBe(BETRAYAL_EXORCISE_FAILURE_KEY);
+        expect(resolveKey({ type: 'UPON_REFLECTION_CURSE_BREAK_ATTEMPTED', payload: {combinationCorrect: true} })).toBe(MANOR_SFX.mirror);
         expect(resolveKey({ type: 'BLOOD_FROM_STONE_MONSTER_TURN_ENDED' })).toBe(BETRAYAL_END_TURN_KEY);
         expect(resolveKey({ type: 'HELPING_HANDS_MONSTER_TURN_STARTED' })).toBe(BETRAYAL_HAUNT_KEY);
         expect(resolveKey({ type: 'HELPING_HANDS_TROLL_HAND_MOVED' })).toBeNull();
@@ -202,6 +210,7 @@ describe('山屋惊魂音频配置', () => {
             const entry = registryByKey.get(key);
             expect(entry, `山屋惊魂音频 key 不在 registry: ${key}`).toBeDefined();
 
+            expect(runtimeRegistry.entries.find(e => e.key === key)?.src, key).toBe(entry!.src);
             const parsed = path.parse(entry!.src);
             const compressedPath = path.join(
                 process.cwd(),
