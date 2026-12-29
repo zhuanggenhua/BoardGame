@@ -28,6 +28,12 @@ export async function commandClick(page: Page, target: Locator, matchId: string)
     { timeout: 30000 }).toBeGreaterThan(before);
 }
 
+export async function chooseOnlineOption(page: Page, option: Locator, matchId: string) {
+  const dialog = option.locator('xpath=ancestor::dialog');
+  await clickVisible(page, option);
+  await commandClick(page, dialog.locator('footer button[data-prefab="btn_Default"]').last(), matchId);
+}
+
 type Nearest = (page: Page, selector: string, enemy: string) => Promise<{ target: Locator } | null>;
 
 export async function startOnlineMatch(matchId: string, pages: Page[]) {
@@ -93,7 +99,7 @@ export async function attackThroughOnlineUi(matchId: string, pages: Page[], near
     } else if (pending.type === 'ConfirmEndTurn') {
       await commandClick(page, page.locator('#primary-hex-btn'), matchId);
     } else if (pending.type === 'ChoicePrompt') {
-      await commandClick(page, page.locator(`#action-controls [data-option-id="${pending.options[0].id}"]`), matchId);
+      await chooseOnlineOption(page, page.locator(`#action-controls [data-option-id="${pending.options[0].id}"]`), matchId);
     } else throw new Error(`Uncovered legal choice: ${pending.type}`);
   }
   throw new Error('No attack reached within 100 legal choices');

@@ -1,4 +1,4 @@
-import { startOnlineMatch, attackThroughOnlineUi, commandClick, clickVisible } from './helpers/online-actions';
+import { startOnlineMatch, attackThroughOnlineUi, chooseOnlineOption, commandClick, clickVisible } from './helpers/online-actions';
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -256,7 +256,7 @@ test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) =>
         ]);
         await commandClick(p1, p1.locator('#board-svg .space-node.selectable').first(), matchId);
         await expect(p1.locator('#action-controls [data-option-id]').first()).toBeVisible({ timeout: 30000 });
-        await commandClick(p1, p1.locator('#action-controls [data-option-id]').first(), matchId);
+        await chooseOnlineOption(p1, p1.locator('#action-controls [data-option-id]').first(), matchId);
         for (let i = 0; i < 3; i++) {
             await expect(p2.locator('#board-svg .space-node.selectable').first()).toBeVisible({ timeout: 30000 });
             await commandClick(p2, p2.locator('#board-svg .space-node.selectable').first(), matchId);
