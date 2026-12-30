@@ -1,3 +1,6 @@
+import { shelterInPass } from './passDefense';
+import { reinforcePass } from './passDefense';
+import { resolveMarriageChoice } from './marriageDecision';
 import type { RandomFn } from '../../../engine/types';
 import {
     createQidahenStructuredBattleRolls,
@@ -99,6 +102,7 @@ interface QidahenPendingBattleFlowDependencies extends QidahenPendingBattleFlowS
         pendingTargetAction: QidahenPendingTargetAction,
         random: RandomFn,
         options: {
+            casualtyPieceId?: string;
             defenderSortieBattle: boolean;
             defenderHoldCity: boolean;
             defenderCavalryEvasion: boolean;
@@ -150,17 +154,28 @@ export const resolveQidahenPendingActionFromPayload = (
     if (!currentPendingTargetAction) {
         return state;
     }
-    const pendingTargetAction = currentPendingTargetAction.resolvedBattleRolls ? currentPendingTargetAction : dependencies.applyRequestedCommittedTroops(
+    const marriage = currentPendingTargetAction.actionId === 'marriage-subjugation';
+    if (marriage && !resolveMarriageChoice(state, currentPendingTargetAction, payload)) return state;
+    const pendingTargetAction = marriage ? { ...currentPendingTargetAction, marriageChoice: {
+        marriageCardIds: payload.marriageCardIds, marriagePieceId: payload.marriagePieceId,
+    } } : currentPendingTargetAction.resolvedBattleRolls ? currentPendingTargetAction : dependencies.applyRequestedCommittedTroops(
         state,
         currentPendingTargetAction,
         payload.committedTroops,
     );
     if (pendingTargetAction.battleStep === 'defender-declaration') {
+        if (payload.passShelter) return shelterInPass(state, pendingTargetAction, payload.passShelter) ?? state;
         let declaredState = state;
         const target = state.regions.find((region) => region.id === pendingTargetAction.targetRuntimeRegionId && !region.isLogicalRegion);
         let battleMode = pendingTargetAction.battleMode;
         let holdCity = payload.defenderHoldCity;
         let declarationLog = '';
+        if (payload.passDefenseIndex != null) {
+            const reinforced = reinforcePass(state, pendingTargetAction, payload.passDefenseIndex);
+            if (!reinforced || payload.defenderHoldCity || payload.defenderSortieBattle || payload.defenderCavalryEvasion) return state;
+            declaredState = reinforced;
+            battleMode = 'city';
+        }
         if (target && payload.defenderCavalryEvasion) {
             const evasion = getDefenderCavalryEvasion(state, target, pendingTargetAction, payload.defenderCavalryEvasionRegionId);
             if (evasion) {
@@ -208,6 +223,9 @@ export const resolveQidahenPendingActionFromPayload = (
         };
     }
     payload = { ...payload, ...pendingTargetAction.defenderDeclaration };
+    if (payload.battleRolls?.damageChoice) {
+        return { ...state, pendingTargetAction: { ...pendingTargetAction, damageChoice: payload.battleRolls.damageChoice } };
+    }
     if (pendingTargetAction.battleStep === 'tactics' && !pendingTargetAction.resolvedBattleRolls && payload.battleRolls) {
         const attackerWins = payload.battleRolls.attackerMorale.survivingCombatTroops > payload.battleRolls.defenderMorale.survivingCombatTroops;
         const loserSurvivors = attackerWins
@@ -217,7 +235,7 @@ export const resolveQidahenPendingActionFromPayload = (
             return {
                 ...state,
                 pendingTargetAction: {
-                    ...pendingTargetAction, battleStep: 'retreat',
+                    ...pendingTargetAction, damageChoice: undefined, battleStep: 'retreat',
                     resolvedBattleRolls: payload.battleRolls, retreatFactionId: loserFaction,
                 },
             };
@@ -317,6 +335,7 @@ export const resolveQidahenPendingTargetInteractionChoice = (
         { playerId: state.currentPlayer, attackerCavalryPlunder: payload.attackerCavalryPlunder });
     const battleRolls = pendingTargetAction?.resolvedBattleRolls ?? (pendingTargetAction && pendingTargetAction.actionId !== 'marriage-subjugation' && pendingTargetAction.battleStep !== 'defender-declaration' && !awaitingFeignedResponse
         ? dependencies.createStructuredBattleRolls(state, pendingTargetAction, random, {
+            casualtyPieceId: payload.casualtyPieceId,
             defenderSortieBattle: payload.defenderSortieBattle === true,
             defenderHoldCity: payload.defenderHoldCity === true,
             defenderCavalryEvasion: payload.defenderCavalryEvasion === true,
@@ -326,6 +345,10 @@ export const resolveQidahenPendingTargetInteractionChoice = (
     const result = resolveQidahenPendingActionFromPayload(state, {
         playerId: state.currentPlayer,
         pendingTargetAction,
+        passShelter: payload.passShelter,
+        passDefenseIndex: payload.passDefenseIndex,
+        marriageCardIds: payload.marriageCardIds,
+        marriagePieceId: payload.marriagePieceId,
         committedTroops: pendingTargetAction?.resolvedBattleRolls ? undefined : payload.committedTroops,
         retreatLossMode: payload.retreatLossMode,
         defenderSortieBattle: payload.defenderSortieBattle,
@@ -338,7 +361,7 @@ export const resolveQidahenPendingTargetInteractionChoice = (
         defenderCasualtyPriority: payload.defenderCasualtyPriority,
         battleRolls,
     }, timestamp, dependencies);
-    if (pendingTargetAction && battleRolls && !pendingTargetAction.resolvedBattleRolls && !result.feignedRetreatSelection) {
+    if (pendingTargetAction && battleRolls && !battleRolls.damageChoice && !pendingTargetAction.resolvedBattleRolls && !result.feignedRetreatSelection) {
         onBattleRolled?.(pendingTargetAction, battleRolls);
     }
     return result;

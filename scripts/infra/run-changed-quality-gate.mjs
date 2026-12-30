@@ -85,6 +85,10 @@ const PRE_PUSH_CORE_TARGET_GROUPS = [
   },
 ];
 const PRE_PUSH_GAME_E2E_FLOW_TARGETS = {
+  qidahen: {
+    target: 'e2e/qidahen/online-full-round-second-round.e2e.ts',
+    testNamePattern: '真实联机 match 从房主局内选择剧本走到第二回合开始',
+  },
   'mage-wars': {
     target: 'e2e/mage-wars/online-runtime.e2e.ts',
     testNamePattern: '正式联机入口真实移动、攻击并切换回合',

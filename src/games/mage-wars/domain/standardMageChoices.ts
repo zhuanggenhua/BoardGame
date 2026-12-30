@@ -3,11 +3,13 @@ import { createSimpleChoice, queueInteraction } from '../../../engine/systems/In
 import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
 import { MAGE_WARS_EVENTS as E } from './events';
 import { MAGE_IDS } from './ids';
-import { isMageWarsLimitedLifeArenaObject } from './spellRules';
+import { isMageWarsLimitedLifeArenaObject, isMageWarsSpellBindingStaffSpell, isMageWarsSpellBindingBindableSpell } from './spellRules';
+import { getMageWarsPlayerSpellbookEntries, getMageWarsAvailableSpellbookCopyCount } from './spellbook';
 import type { MageWarsCore, MageWarsEvent, MageWarsArenaObjectState } from './types';
 
 export type MageGift =
     | { kind: 'pet' | 'reaper'; playerId: string; objectId: string; cost: number }
+    | { kind: 'bind'; playerId: string; objectId: string }
     | { kind: 'curse'; playerId: string; cards: number[] }
     | { kind: 'heal'; playerId: string; objectId: string }
     | { kind: 'shield'; playerId: string; remaining: string[] };
@@ -31,6 +33,15 @@ export function collectMageGifts(core: MageWarsCore, event: MageWarsEvent, befor
     if (event.type === E.ARENA_OBJECT_SUMMONED) {
         const bond = summonBond(core, event.payload.object);
         if (bond) offers.push(bond);
+        // FAQ 第 11 页。别人施放的魔杖由接收者从自己的法术书选择绑定。
+        const object = event.payload.object;
+        if (object.kind === 'equipment' && object.cardOwnerId && object.cardOwnerId !== object.ownerId
+            && object.boundSpellCardId === undefined) {
+            const spell = getMageWarsSpellCardFromConfig(object.sourceSpellCardId);
+            if (spell && isMageWarsSpellBindingStaffSpell(spell)) {
+                offers.push({kind:'bind',playerId:object.ownerId,objectId:object.id});
+            }
+        }
     }
     if (event.type === E.ARENA_OBJECT_DEFEATED && before.objects[event.payload.objectId]?.kind === 'creature') {
         for (const mage of Object.values(core.players)) {
@@ -54,7 +65,17 @@ function choices(core: MageWarsCore, gift: MageGift) {
         const label = 'interaction.mageGift.' + (id === 'skip' ? 'skip' : gift.kind);
         options.push({ id, label, labelKey:label, labelParams: { amount, name }, value: { gift, amount } });
     }
-    if (gift.kind === 'curse') {
+    if (gift.kind === 'bind') {
+        const wand = core.objects[gift.objectId];
+        if (!wand || wand.anchoredToPlayerId !== mage.id || wand.boundSpellCardId !== undefined) return options;
+        for (const {spellCardId} of getMageWarsPlayerSpellbookEntries(mage)) {
+            const spell = getMageWarsSpellCardFromConfig(spellCardId);
+            if (spell && isMageWarsSpellBindingBindableSpell(wand.sourceSpellCardId,spell)
+                && getMageWarsAvailableSpellbookCopyCount(core,mage.id,spellCardId)>0) {
+                add('bind:'+spellCardId,spellCardId,spell.name);
+            }
+        }
+    } else if (gift.kind === 'curse') {
         if (mage.curseweaveRound !== core.turnNumber) {
             for (const card of gift.cards) if (mage.discardSpellCardIds.includes(card)) {
                 add('curse:' + card, card, getMageWarsSpellCardFromConfig(card)?.name);
@@ -91,7 +112,9 @@ export function applyMageGift(core: MageWarsCore, value: MageGiftChoice): MageWa
     if (!amount || !choices(core,gift).some(o => o.value.amount === amount)) return core;
     const mage = {...core.players[gift.playerId]};
     const next = {...core, players:{...core.players, [mage.id]:mage}};
-    if (gift.kind === 'curse') {
+    if (gift.kind === 'bind') {
+        next.objects = {...core.objects, [gift.objectId]:{...core.objects[gift.objectId], boundSpellCardId:amount}};
+    } else if (gift.kind === 'curse') {
         mage.discardSpellCardIds = [...mage.discardSpellCardIds];
         mage.discardSpellCardIds.splice(mage.discardSpellCardIds.indexOf(amount),1);
         mage.curseweaveRound = core.turnNumber;

@@ -1,3 +1,4 @@
+import { createQidahenStructuredBattleRolls } from '../domain/battleRollMath';
 import { battlefield, dispatch, dispatchStart, fight, source, target } from './helpers/dispatchPipeline';
 import { move, start, choose, ids, frame, respond } from './helpers/turnPipeline';
 import { buildRegularTroopStack, buildArtilleryTroopStack } from '../domain/troopStacks';
@@ -12,6 +13,51 @@ import { QIDAHEN_COMMANDS } from '../domain/commands';
 import { random, stateOf, apply, getWheelDispatchSelection, factionHandCards, clearRuntimeBattleFixture, setRegionCavalry } from './helpers/paymentSelectionHarness';
 
 describe('七大恨调度进攻与战后入口', () => {
+it('分路调度先预留各自的兵牌，进攻方可先结算第二处战场', () => {
+    const core = battlefield();
+    const land = core.regions.find(r=>r.id===target)!;
+    land.controller = 'jin';
+    let state = choose(dispatchStart(core),source,'split-dispatch');
+    const soldiers = getQidahenDispatchSourcePieces(state.core,'ming',source);
+    const other = getQidahenDispatchDraftTargets(state.core,'ming',source,[soldiers[1].id])
+        .find(t=>!t.friendly && t.regionId!==target)!;
+    state = choose(state,target,[soldiers[0].id]);
+    expect(state.core.pendingTargetAction).toBeNull();
+    expect(ids(state)).toContain('add-route');
+    state = choose(state,'add-route',source,other.regionId);
+    expect(respond(state,[soldiers[0].id]).success).toBe(false);
+    state = choose(state,[soldiers[1].id]);
+    expect(ids(state)).toEqual(expect.arrayContaining(['resolve:'+target,'resolve:'+other.regionId]));
+    state = choose(state,'resolve:'+other.regionId);
+    expect(state.core.pendingTargetAction?.targetRuntimeRegionId).toBe(other.regionId);
+    expect(state.core.pendingTargetAction?.forceCommitments?.[0].selectedSpecialPieceIds).toEqual([soldiers[1].id]);
+});
+it('混编同级承伤由受损方决定，续算复用已经公开的骰子', () => {
+    const core = battlefield(2);
+    const land = core.regions.find(r=>r.id===target)!;
+    land.specialTroops = [
+        {...buildRegularTroopStack('jin','guard',1,3),troopKind:'infantry'},
+        {...buildRegularTroopStack('jin','horse',1,3),troopKind:'cavalry'},
+    ];
+    const waiting = choose(dispatch(core,source,target,1),'defender-fight','fight');
+    const pending = waiting.core.pendingTargetAction!;
+    const damage = pending.damageChoice!;
+    expect(damage).toMatchObject({factionId:'jin',phase:'cavalry',remaining:4});
+    expect(ids(waiting)).toEqual(['absorb-0','absorb-1']);
+    expect(respond(waiting,'absorb-1','0').success).toBe(false);
+    const horse = damage.candidates.find(c=>c.troopKind==='cavalry')!;
+    const fresh: number[] = [];
+    const rolls = createQidahenStructuredBattleRolls(waiting.core,pending,{...random,d:sides=>{
+        fresh.push(sides); return 1;
+    }},{casualtyPieceId:horse.pieceId,defenderCavalryEvasion:false,attackerCavalryPlunder:false,
+        defenderHoldCity:false,defenderSortieBattle:false})!;
+    const stage = rolls.stages.find(s=>s.phase==='cavalry')!;
+    expect(stage.attackerRolls[0].raw).toBe(4);
+    expect(stage.losses?.[horse.pieceId]).toBe(2);
+    expect(fresh.length).toBe(rolls.stages.flatMap(s=>[...s.attackerRolls,...s.defenderRolls]).length-damage.dice.length);
+    const answered = choose(waiting, 'absorb-' + damage.candidates.indexOf(horse));
+    expect(answered.core.pendingTargetAction?.damageChoice).toBeUndefined();
+});
 it('突袭待结算会阻塞轮转，直到完成当前结算后才能继续本回合', () => {
         const core = setRegionCavalry(
             clearRuntimeBattleFixture(mingTurn(random)),
@@ -349,7 +395,17 @@ it.each(['liao-xi','liao-dong','ji-zhen','city-region-24','jinzhou','city-region
         Object.assign(core.regions.find(r=>r.id===target)!,{controller:'jin',population:2});
         const won=fight(dispatch(core));
         const choice=won.core.postBattleSelection!.choices.find(c=>c.mode==='occupy'&&c.plunderSource===deck&&c.plunderPopulation===1)!;
-        const after=choose(won,choice.id).core;
+        const drawn = choose(won, choice.id);
+        let after = drawn.core;
+        if (deck === 'attacker') {
+            const pair = won.core.factions.ming.drawPile.slice(0, 2).map(c => c.id);
+            expect(ids(drawn)).toEqual(pair);
+            expect(respond(drawn, [won.core.handCards.find(c => c.faction === 'ming')!.id]).success).toBe(false);
+            after = choose(drawn, [pair[1]]).core;
+            expect(after.handCards.some(c => c.id === pair[1])).toBe(true);
+            expect(after.factions.ming.discardPile.at(-1)?.id).toBe(pair[0]);
+            expect(after.handLimitDiscardSelection).toBeNull();
+        }
         const from=deck==='attacker'?'ming':'jin';
         expect(after.factions[from].drawPile.length).toBe(won.core.factions[from].drawPile.length-(deck==='attacker'?2:1));
         expect(after.factions.ming.handCount).toBe(won.core.factions.ming.handCount+1);

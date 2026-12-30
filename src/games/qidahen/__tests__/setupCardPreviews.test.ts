@@ -1,3 +1,4 @@
+import { getQidahenScenarioPreset } from '../domain/scenarioPresets';
 import { describe, expect, it } from 'vitest';
 import type { QidahenArmamentId } from '../domain/types';
 import {
@@ -62,4 +63,17 @@ describe('七大恨局内前置真实卡图映射', () => {
         expect(getQidahenArmamentInspectView('artillery-tech')?.rulesSummary).toContain('炮兵');
         expect(getQidahenArmamentInspectView('cavalry-firearm')?.previewRef).toMatchObject({ index: 39 });
     });
+});
+
+it('所有剧本的可选人物与军备均提供原卡', () => {
+    for (const scenario of ['post-sarhu-1619','shanhaiguan-1622','dingmao-rebellion-1627'] as const) {
+        for (const seat of Object.values(getQidahenScenarioPreset(scenario).factions)) {
+            for (const group of seat.characterChoiceGroups) {
+                for (const id of group.characterIds) expect(getQidahenSetupCharacterPreview(seat.factionId,id), id).not.toBeNull();
+            }
+            for (const group of seat.armamentChoiceGroups) {
+                for (const id of group.armamentIds) expect(getQidahenSetupArmamentPreview(id), id).not.toBeNull();
+            }
+        }
+    }
 });

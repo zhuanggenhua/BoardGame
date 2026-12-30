@@ -27,6 +27,11 @@ export function resolveAnnualHandActionTutorialStep(state: MatchState<QidahenCor
     const actor = state.core.factions.ming.playerId;
     if (!current || current.playerId === actor) {
         const recruit = getQidahenRecruitSelectionForCore(state.core, current);
+        if (recruit?.replacement) {
+            return { ...base, hideOverlay: false, content: '兵牌数量有限。选择要撤下的同类部队，选够后在目标地区重新建立。',
+                recommendedTargets: undefined, highlightFrame: 'none', highlightTarget: 'qidahen-recruit-selection',
+                tooltipAnchorTarget: 'qidahen-recruit-selection' };
+        }
         if (recruit) {
             const selected = Boolean(state.core.explicitRegionId && state.core.explicitRegionId === recruit.targetRegionId);
             const preferred = state.core.regions.find(region => region.id === 'city-region-15'
@@ -63,7 +68,7 @@ export function resolveAnnualHandActionTutorialStep(state: MatchState<QidahenCor
         multi?: { min: number; max: number } } | undefined;
     const candidates = data?.options?.filter(option => !option.disabled) ?? [];
     if (!candidates.length) throw new Error(`对手交互没有可用候选: ${current.id}`);
-    const preferred = ['defender-fight', 'rear-guard', 'rout', 'fight', 'accept']
+    const preferred = ['defender-fight', 'tactic-pass', 'tactic-reveal', 'rear-guard', 'rout', 'fight', 'accept']
         .find(id => candidates.some(candidate => candidate.id === id));
     const ordered = preferred ? [candidates.find(candidate => candidate.id === preferred)!, ...candidates.filter(item => item.id !== preferred)] : candidates;
     const count = data?.multi ? Math.min(Math.max(data.multi.min, 1), data.multi.max, ordered.length) : 1;

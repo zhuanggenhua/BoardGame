@@ -1,3 +1,7 @@
+import { chooseReplacements } from './helpers/recruitSupply';
+import { placementSupply } from '../domain/troopSupply';
+import { syncQidahenCorePieceCollections } from '../domain/coreDerivedState';
+import { buildRegularTroopStack } from '../domain/troopStacks';
 import { getQidahenGrantPardonSelectionForCore } from '../domain/selectionBuilders';
 import { syncQidahenRuntimeInteractionState } from '../domain/runtimeInteractions';
 import { getQidahenPopulationCap } from '../domain/populationRules';
@@ -40,6 +44,9 @@ function run(state: MatchState<QidahenCore>, type: QidahenCommand['type'], paylo
     return result;
 }
 function choose(state: MatchState<QidahenCore>, id: string | string[]): MatchState<QidahenCore> {
+    if (id === 'fight') {
+        for (let side = 0; side < 2 && options(state).some(o => o.id === 'tactic-pass'); side++) state = choose(state, 'tactic-pass');
+    }
     const prompt = getCurrentInteractionSummary(state);
     const data = getCurrentInteractionData<SimpleChoiceData>(state);
     if (!prompt.playerId || !data) throw new Error('Expected an active choice prompt');
@@ -126,6 +133,26 @@ describe('真实管线的轮盘落点与季节事务', () => {
         const moved = run(state, 'EXECUTE_WHEEL_MOVE', { moveId: 'move-1-free' }).state;
         expect(options(moved).map(option => option.id)).not.toContain('reclaim');
         expect(finishWithoutHandAction(moved).core.currentPlayer).not.toBe(state.core.currentPlayer);
+    });
+    it('蒙古13枚正规骑兵用尽，军屯先让本人选回指定棋子再抽两张', () => {
+        let state = initial();
+        const before = placementSupply(state.core,'mongol',false,1);
+        const region = state.core.regions.find(r=>!r.isLogicalRegion && r.controller==='mongol' && r.troops>0)!;
+        const extra = 13 - before.candidates.length;
+        region.specialTroops.push(buildRegularTroopStack('mongol','supply-test',extra,3));
+        region.troops += extra;
+        state.core = syncQidahenCorePieceCollections(state.core);
+        state = choose(run(state,'EXECUTE_WHEEL_MOVE',{moveId:'move-1-free'}).state,'military-farm');
+        const hand = state.core.factions.mongol.handCount;
+        const destination = options(state).find(c=>c.id!==region.id)!.id;
+        state = choose(state,destination);
+        expect(state.core.factions.mongol.handCount).toBe(hand);
+        expect(options(state)).toHaveLength(13);
+        const returned = options(state).at(-1)!.id;
+        state = choose(state, returned);
+        expect(state.core.pieces.some(p=>p.id===returned)).toBe(false);
+        expect(placementSupply(state.core,'mongol',false,1).candidates).toHaveLength(13);
+        expect(state.core.factions.mongol.handCount).toBe(hand+2);
     });
     it('普通开垦/军屯可各做一次；军屯真实抽2张并在明确目标建立1支等级2部队', () => {
         let state = run(initial(), 'EXECUTE_WHEEL_MOVE', { moveId: 'move-1-free' }).state;
@@ -234,6 +261,7 @@ describe('真实管线的轮盘落点与季节事务', () => {
         send('EXECUTE_SELECTED_ACTION', {});
         send('SELECT_REGION', { regionId: 'city-region-15' });
         state = choose(state, 'level-2-troops');
+        chooseReplacements(() => state.core, id => { state = choose(state,id); });
         state = choose(state, 'finish-slot');
         for (let turn = 0; turn < 2; turn += 1) {
             send('EXECUTE_WHEEL_MOVE', { moveId: 'move-1-free' });
@@ -280,6 +308,8 @@ describe('真实管线的轮盘落点与季节事务', () => {
         expect(state.core.pendingTargetAction?.committedTroops).toBe(3);
         if (state.core.pendingTargetAction?.battleStep === 'defender-declaration') state = choose(state, 'defender-fight');
         send('PLAY_TACTIC_CARD', { cardId: tactic.id });
+        if (options(state).some(o => o.id === 'tactic-pass')) state = choose(state, 'tactic-pass');
+        state = choose(state, 'tactic-reveal');
         state = choose(state, 'fight');
         const rolls = state.core.pendingTargetAction?.resolvedBattleRolls ?? state.core.postBattleSelection?.battleRolls;
         expect(rolls?.stages.some(stage => stage.attackerRolls.some(roll => roll.troopKind === 'artillery'))).toBe(true);
@@ -403,6 +433,11 @@ describe('真实管线的轮盘落点与季节事务', () => {
         const priorPieces = new Set(state.core.pieces.map(piece => piece.id));
         send('RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', { choiceId: 'action:recruit' });
         send('RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', { choiceId: 'recruit:city-region-15-liaodong' });
+        send('RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE',{choiceId:'kind:infantry'});
+        if (state.core.wheelRecruitTrainProgress?.phase === 'replace-recruit') {
+            const returned = state.core.pieces.find(p=>p.faction==='ming' && p.troopClass==='regular' && p.troopKind==='infantry' && p.regionId!==rearBefore.id)!;
+            send('RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', { choiceId: 'replace:'+returned.id });
+        }
         expect(state.core.regions.find(region => region.id === rearBefore.id)).toMatchObject({ troops: 4, population: 4 });
         expect(state.core.pieces.filter(piece => !priorPieces.has(piece.id))).toMatchObject([{ regionId: rearBefore.id, level: 2 }]);
         expect(state.core.chronology.yearStats.ming.builtTroops).toBe(1);

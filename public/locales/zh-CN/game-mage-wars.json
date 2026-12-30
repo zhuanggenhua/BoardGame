@@ -379,6 +379,7 @@
       }
     },
     "revealWindow": {
+      "afterRoll": "普通 {{normal}} · 致命 {{critical}} · 效果骰 {{effect}}，支付 {{cost}} 法力展示{{name}}",
       "title": "揭示结界",
       "reveal": "支付 {{cost}} 法力揭示 {{name}}",
       "pass": "保持暗置",
@@ -396,6 +397,7 @@
       "transfer": "死亡链接 · {{name}}"
     },
     "mageGift": {
+      "bind": "绑定 {{name}}",
       "title": "选择法师能力",
       "pet": "指定 {{name}} 为宠物，支付 {{amount}} 法力",
       "reaper": "指定 {{name}} 为血腥收割者，失去 {{amount}} 生命",
@@ -431,6 +433,9 @@
       }
     },
     "spellCastChoice": {
+      "normal": "普通行动",
+      "quick": "快速施法",
+      "quickSummon": "快速召唤",
       "fallbackTitle": "施放法术"
     },
     "objectAbilityChoice": {
@@ -513,6 +518,7 @@
     "equipmentNotAttachedToMage": "该装备未附着在你的法师上，不能使用它攻击。",
     "cannotAttackSelf": "不能攻击自己，请选择其他目标。",
     "cannotTargetSelf": "这个效果不能以自身为目标。",
+    "damageBarrierOccupied": "该生物已有反伤屏障，每个生物只能有一道。",
     "invalidEquipmentSlot": "当前装备不能放在该部位。",
     "duplicateEquipment": "不能穿戴两件同名装备。",
     "equipmentSlotOccupied": "不能替换敌方法师已穿戴的装备。",

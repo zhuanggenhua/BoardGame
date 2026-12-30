@@ -1,3 +1,6 @@
+import { useClearDecision } from './useClearDecision';
+import { diplomacyMarkerImageByFaction } from '../domain/mapTokens';
+import { applyQidahenWheelDiplomacy } from '../domain/wheelSlotActions';
 import { useState } from 'react';
 import type { MatchState } from '../../../engine/types';
 import type { PromptOption, SimpleChoiceData } from '../../../engine/systems/InteractionSystem';
@@ -27,9 +30,9 @@ export function useQidahenTurnInput(state: MatchState<QidahenCore>, playerId: st
         && (!tutorialStep.allowedCommands?.length || tutorialStep.allowedCommands.includes('SYS_INTERACTION_RESPOND'));
     const canAct = active && !disabled && tutorialAllowsInput && (playerId == null || playerId === current?.playerId);
     const regionIds = new Set(state.core.regions.filter(region => !region.isLogicalRegion).map(region => region.id));
-    const mapCandidateIds = active ? options.filter(option => regionIds.has(option.id)).map(option => option.id) : [];
+    const mapCandidateIds = active ? options.filter(option => !option.disabled && regionIds.has(option.id)).map(option => option.id) : [];
     const cardIds = active ? options.filter(option => state.core.handCards.some(card => card.id === option.id)).map(option => option.id) : [];
-    const pieceIds = step === 'dispatch-troops' || step === 'upkeep' ? options.filter(option => state.core.pieces.some(piece => piece.id === option.id)).map(option => option.id) : [];
+    const pieceIds = step === 'dispatch-troops' || step === 'upkeep' || step === 'replace-troops' ? options.filter(option => state.core.pieces.some(piece => piece.id === option.id)).map(option => option.id) : [];
     const dispatchEligiblePieceIds = step === 'dispatch-troops' && canAct ? options.filter(option => !option.disabled && pieceIds.includes(option.id)).map(option => option.id) : [];
     const restoredDispatchIds = frame?.metadata.qidahenTurn.selectedPieceIds?.filter(id => dispatchEligiblePieceIds.includes(id)).slice(0, max) ?? [];
     const selectedIds = draft.interactionId === current?.id ? draft.ids : restoredDispatchIds;
@@ -54,7 +57,7 @@ export function useQidahenTurnInput(state: MatchState<QidahenCore>, playerId: st
     const selectRegion = (regionId: string, tokenId?: string): boolean => {
         if (!active) return false;
         if (step === 'dispatch-source' && mapCandidateIds.includes(regionId)) { submit([regionId]); return true; }
-        if (step === 'dispatch-troops' || step === 'upkeep') {
+        if (step === 'dispatch-troops' || step === 'upkeep' || step === 'replace-troops') {
             const pieceId = state.core.mapTokens.find(token => token.id === tokenId)?.pieceId;
             if (pieceId) toggle(pieceId);
             return true;
@@ -89,8 +92,30 @@ export function useQidahenTurnInput(state: MatchState<QidahenCore>, playerId: st
         const option = handOptions.find(option => option.value.sourceHandCardId === cardId);
         if (option) choose(option.id);
     };
+    const selectedRegionIds = selectedIds.filter(id => regionIds.has(id));
+    const clear = () => setDraft({ interactionId: current?.id, ids: [] });
+    useClearDecision(canAct && selectedIds.length > 0 && step !== 'dispatch-troops', clear);
+    const diplomacy = (() => {
+        if (!active || turn?.step !== 'diplomacy-targets') return;
+        const core = state.core;
+        const region = core.regions.find(r => r.id === selectedIds[0]);
+        const after = region && applyQidahenWheelDiplomacy(core, turn.factionId, region.id).regions.find(r => r.id === region.id);
+        const relation = (r: QidahenCore['regions'][number]) => r.diplomacyMarkerFaction
+            ? core.factions[r.diplomacyMarkerFaction].name + (r.diplomacyMarkerSide === 'vassal' ? '附庸' : '友好')
+            : r.controller === 'neutral' ? '中立' : core.factions[r.controller].name + '控制';
+        return {
+            actor: turn.factionId,
+            history: core.regions.filter(r => turn.diplomacyRegionIds.includes(r.id)).map(r => r.name + ' · ' + relation(r)),
+            preview: region && after ? {
+                name: region.name, before: relation(region), after: relation(after),
+                beforeImage: region.diplomacyMarkerFaction && region.diplomacyMarkerSide && diplomacyMarkerImageByFaction[region.diplomacyMarkerFaction][region.diplomacyMarkerSide],
+                afterImage: after.diplomacyMarkerFaction && after.diplomacyMarkerSide && diplomacyMarkerImageByFaction[after.diplomacyMarkerFaction][after.diplomacyMarkerSide],
+                losses: region.troops + (region.cityState?.troops ?? 0) - after.troops - (after.cityState?.troops ?? 0),
+            } : null,
+        };
+    })();
     const actorName = active ? Object.values(state.core.factions).find(faction => faction.playerId === current?.playerId)?.name : undefined;
-    return { active, canAct, step, maintenanceFortificationId, actorName, title: active ? data.title : '', options, handOptions, handActionCardIds, chooseHandCard, selectedIds, mapCandidateIds, cardIds, pieceIds,
+    return { active, canAct, step, clear, diplomacy, selectedRegionIds, min, max, maintenanceFortificationId, actorName, title: active ? data.title : '', options, handOptions, handActionCardIds, chooseHandCard, selectedIds, mapCandidateIds, cardIds, pieceIds,
         dispatchEligiblePieceIds, dispatchLimit: Math.min(max, dispatchEligiblePieceIds.length), dispatchConstraint, setDispatchQuantity, troopsCanReach,
         committedPieceIds: step === 'dispatch-target' ? frame?.metadata.qidahenTurn.selectedPieceIds ?? [] : [],
         dispatchSourceRegionId: step === 'dispatch-troops' || step === 'dispatch-target' ? frame?.metadata.qidahenTurn.sourceRegionId ?? null : null,
@@ -100,7 +125,7 @@ export function useQidahenTurnInput(state: MatchState<QidahenCore>, playerId: st
         yearOpening: active && frame?.metadata.qidahenTurn.season === 'new-year'
             && frame.metadata.qidahenTurn.yearCharacterIndex >= 0
             && ['year-characters', 'character-conflict', 'wei-extra-character', 'reveal-next-year'].includes(step ?? ''),
-        selectedPieceIds: selectedIds.filter(id => pieceIds.includes(id)), selectedCardIds: selectedIds.filter(id => cardIds.includes(id)), selectedRegionId: selectedIds.find(id => regionIds.has(id)),
+        selectedPieceIds: selectedIds.filter(id => pieceIds.includes(id)), selectedCardIds: selectedIds.filter(id => cardIds.includes(id)), selectedRegionId: selectedRegionIds[0],
         canConfirm: canAct && troopsCanReach && selectedIds.length >= min && selectedIds.length <= max, toggle, selectRegion, confirm,
     };
 }

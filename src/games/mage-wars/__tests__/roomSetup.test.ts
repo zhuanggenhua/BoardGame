@@ -72,7 +72,9 @@ describe('mage-wars room setup', () => {
             labelKey: 'setup.seat1Mage.label',
             default: getFormalStartingMageIdFromConfig(1),
         });
-        expect(setupOptions[MAGE_WARS_SEAT_0_MAGE_SETUP_FIELD].options?.map((option) => option.value))
+        const seat = setupOptions[MAGE_WARS_SEAT_0_MAGE_SETUP_FIELD];
+        if (seat.type !== 'select') throw new Error('法师选择必须提供选项');
+        expect(seat.options?.map((option) => option.value))
             .toEqual(expectedMageIds);
     });
 

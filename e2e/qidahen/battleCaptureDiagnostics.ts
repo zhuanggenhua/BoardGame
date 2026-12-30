@@ -9,7 +9,8 @@ type Timing = { index: number; compositorAt: number; receivedAtMs: number; ackSe
 type CaptureReport = { frames: CaptureFrame[]; timings: Timing[]; maxPendingBytes: number; mode: CaptureMode; timebase: string };
 
 export class BattleCaptureDiagnosticsError extends Error {
-    constructor(message: string, public readonly report: CaptureReport) { super(message); }
+    readonly report: CaptureReport;
+    constructor(message: string, report: CaptureReport) { super(message); this.report = report; }
 }
 
 /** 诊断专用：保留每帧原始合成时间，不插帧；队列失败必须显式失败。 */

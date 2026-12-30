@@ -279,7 +279,8 @@ import {
   BETRAYAL_CONFIRM_BUTTON_CLASS,
 } from "./confirmButtonSurface";
 import { BetrayalDebugPanel } from "./debugPanelSurface";
-import { SettlementReader } from "./settlementReader";
+import { useAiPlayback } from "./useAiPlayback";
+import { useOptionalGameClient } from "../../engine/transport/reactContext";
 import { EndgameScreen } from "./endgameScreen";
 import { CharacterSelectScreen } from "./characterSelectSurface";
 import {
@@ -471,12 +472,14 @@ export default function BetrayalBoard({
       );
   const {
     isActive: isTutorialActive,
+    setAiPlaybackPaused,
     currentStep: tutorialStep,
     isPendingAnimation: isTutorialPendingAnimation,
     nextStep,
     animationComplete,
   } = useTutorial();
   const isTutorialMode = gameMode?.mode === "tutorial";
+  const localClient = useOptionalGameClient();
   const runtimeDispatch = dispatch as unknown as (
     type: string,
     payload?: unknown,
@@ -508,7 +511,12 @@ export default function BetrayalBoard({
   );
   const viewerSeatController =
     seatControllers?.[viewerPlayerId] ?? baseCore.seatControllers?.[viewerPlayerId];
+  const actorController = seatControllers?.[baseCore.currentPlayer] ?? baseCore.seatControllers?.[baseCore.currentPlayer];
+  const watchingAi = baseCore.currentPlayer !== viewerPlayerId && !gameMode?.isSpectator &&
+    (!isMultiplayer || playerID != null) && (actorController?.type === "local-ai" ||
+      actorController?.type === "remote-ai" || (isTutorialMode && isTutorialActive && !!tutorialStep?.aiActions?.length));
   const { turnIntroKey, dismissTurnIntro } = useBetrayalTurnIntro({
+    announceOpponent: watchingAi,
     phase: baseCore.phase,
     currentPlayer: baseCore.currentPlayer,
     viewerPlayerId,
@@ -1652,7 +1660,7 @@ export default function BetrayalBoard({
     [core, viewerPlayerId],
   );
   const shouldFollowCurrentExplorerFloor =
-    playerID != null && core.currentPlayer === viewerPlayerId;
+    playerID != null && (core.currentPlayer === viewerPlayerId || (watchingAi && !roomMapManualCameraOwned));
   const previousFloorFollowTargetRef = React.useRef({
     currentPlayer: core.currentPlayer,
     currentExplorerFloor,
@@ -1711,8 +1719,8 @@ export default function BetrayalBoard({
     const previousTarget = previousFloorFollowTargetRef.current;
     if (
       shouldFollowCurrentExplorerFloor &&
-      previousTarget.currentPlayer === core.currentPlayer &&
-      previousTarget.currentExplorerFloor !== currentExplorerFloor
+      (previousTarget.currentPlayer === core.currentPlayer || watchingAi) &&
+      (previousTarget.currentExplorerFloor !== currentExplorerFloor || previousTarget.currentPlayer !== core.currentPlayer)
     ) {
       setSelectedRoomMapFloor(currentExplorerFloor);
     }
@@ -1723,7 +1731,7 @@ export default function BetrayalBoard({
   }, [
     core.currentPlayer,
     currentExplorerFloor,
-    shouldFollowCurrentExplorerFloor,
+    shouldFollowCurrentExplorerFloor, watchingAi,
   ]);
   const visibleMapRooms = React.useMemo(
     () => core.rooms.filter((room) => room.floor === selectedRoomMapFloor),
@@ -6621,6 +6629,21 @@ export default function BetrayalBoard({
       : handleEndTurnAction,
     cancelTarget: handleCancelHauntTargeting,
   };
+  const pauseOpponent = isEndgameSpectator || isMultiplayer || core.currentPlayer === viewerPlayerId
+    ? undefined
+    : isTutorialMode && isTutorialActive
+      ? setAiPlaybackPaused
+      : actorController?.type === "local-ai" && viewerSeatController?.type !== "local-ai"
+        ? localClient?.setLocalAutomationPaused : undefined;
+  // A viewer can release playback, never submit the actor's acknowledgement.
+  const watchedResult = shouldShowLatestDiscoverySurface && latestDiscovery && !renderedEventChoice &&
+    !pendingLatestDiscoveryEventRollStart && !rollModifierActionSlot && !pendingDamageAllocation &&
+    !canCurrentViewerAcknowledgeCardResolution && !eventRollConfirmation.canViewerAcknowledge &&
+    (core.pendingEventRollResolution?.playerId ?? latestDiscoveryPendingCardResolution?.playerId) === core.currentPlayer
+      ? core.pendingEventRollResolution?.rollId ?? latestDiscoverySurfacePresentationId : null;
+  const showTurnIntro = !!turnIntroKey && !shouldShowScenarioStartOpening && (watchingAi || !isVisualBusy);
+  const advancePlayback = useAiPlayback(getEventStreamEntries(G), pauseOpponent, watchedResult, watchingAi && showTurnIntro);
+
   if (baseCore.phase === "characterSelect") {
     return (
       <UndoProvider value={undoProviderValue}>
@@ -6863,13 +6886,14 @@ export default function BetrayalBoard({
             previewState.hauntTargetingActionKind?.startsWith("attack-") || isAttackWeaponSelectionActive ? "attack" :
             monsterMovementRollActionSlot?.groupId || monsterTurnStartActionSlot?.monsterId || isExclusiveMonsterTurnForCurrentPlayer ? "monster" : null
           } />}
-        {turnIntroKey && !shouldShowScenarioStartOpening && !isVisualBusy ? (
+        {showTurnIntro ? (
           <BetrayalTurnIntroSurface
             key={turnIntroKey}
-            title={t("board.turnIntro.title")}
+            opponent={watchingAi}
+            title={watchingAi ? t("board.turnIntro.opponent", { name: core.currentExplorer.displayName }) : t("board.turnIntro.title")}
             skipLabel={t("board.turnIntro.skip")}
             portraitAsset={core.currentExplorer.tokenAsset}
-            actorLabel={core.currentExplorer.displayName}
+            actorLabel={watchingAi ? core.rooms.find(room => room.id === core.currentExplorer.roomId)?.name : core.currentExplorer.displayName}
             subtitle={t("board.status.movesRemaining", { count: core.movesRemaining })}
             locale={effectiveLocale}
             onComplete={dismissTurnIntro}
@@ -6941,10 +6965,10 @@ export default function BetrayalBoard({
                 >
                 <div className="text-right">
                   <div className="text-[11px] uppercase tracking-[0.24em] text-[#b99b5f]">
-                    {t("board.hud.turnLabel")}
+                    {watchingAi ? resolvePlayerName(core.currentPlayer, core.currentExplorer.displayName, matchData) : t("board.hud.turnLabel")}
                   </div>
                   <div className="mt-0.5 text-[16px] font-semibold uppercase tracking-[0.12em] text-[#f0d29a]">
-                    {resolvePlayerName(
+                    {watchingAi ? core.currentExplorer.displayName : resolvePlayerName(
                       core.currentPlayer,
                       core.currentExplorer.displayName,
                       matchData,
@@ -7318,7 +7342,11 @@ export default function BetrayalBoard({
                     pendingDamageAllocation &&
                       shouldShowEventDamageAllocationToViewer,
                   )}
-                  continueButton={latestDiscoveryContinueButton}
+                  continueButton={advancePlayback ? {
+                    ...latestDiscoveryContinueButton,
+                    label: t("study.nextResult"),
+                    disabled: latestDiscoveryContinueButton.eventRollReadable === false || isVisualBusy,
+                  } : latestDiscoveryContinueButton}
                   effectiveLocale={effectiveLocale}
                   canDismissByBackdrop={canDismissLatestDiscoveryByBackdrop}
                   isPossessionGainTransitionActive={
@@ -7331,7 +7359,7 @@ export default function BetrayalBoard({
                       : handleDismissLatestDiscovery
                   }
                   onRollLatestDiscoveryEvent={handleRollLatestDiscoveryEvent}
-                  onContinue={handleContinueLatestDiscovery}
+                  onContinue={advancePlayback ?? handleContinueLatestDiscovery}
                   onPanelMountedChange={setLatestDiscoveryPanelMountedId}
                   onDiceSettledChange={handleRecentRollDiceSettledChange}
                 />
@@ -7544,6 +7572,7 @@ export default function BetrayalBoard({
                   matchData={matchData}
                   roomGridRef={roomGridRef}
                   selectedFloor={selectedRoomMapFloor}
+                  watchedPlayer={watchingAi && !isExclusiveMonsterTurnForCurrentPlayer ? core.currentPlayer : undefined}
                   manualCameraOwned={roomMapManualCameraOwned}
                   onManualCameraInteraction={claimRoomMapManualCameraOwnership}
                   upperFloor={upperRoomMapFloor ?? null}
@@ -8182,15 +8211,6 @@ export default function BetrayalBoard({
             onComplete={finishBetrayalVisualTransition}
           />
         ) : null}
-        {!isTutorialMode && !isEndgameSpectator && (
-          <SettlementReader
-            key={viewerPlayerId + ":" + rollbackRevision}
-            viewer={viewerPlayerId}
-            entries={getEventStreamEntries(G)}
-            names={new Map(allExplorers.map(person => [person.playerId, person.displayName]))}
-            quiet={core.currentPlayer === viewerPlayerId || !!pendingDamageAllocation || !!pendingRoomPlacementPreview}
-          />
-        )}
         {core.phase === "endgame" ? (
           <EndgameScreen
             core={core}

@@ -1360,7 +1360,8 @@ html[data-game-id="betrayal"][data-betrayal-cinematic-stage="true"] [data-testid
     [contenteditable=""],
     [contenteditable="true"],
     [contenteditable="plaintext-only"] {
-        font-size: 16px !important;
+        /* 使用整体缩放的游戏面板可传入折算前的字号，保留移动输入的可读尺寸。 */
+        font-size: var(--mobile-input-font-size, 16px) !important;
         line-height: 1.4;
         scroll-margin-block: max(6rem, calc(var(--keyboard-inset-height) + 1rem));
         -webkit-text-size-adjust: 100%;

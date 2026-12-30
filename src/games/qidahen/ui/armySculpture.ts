@@ -63,7 +63,7 @@ export function sculptArmy(kind: Miniature, faction: Faction, level?: number): T
     const tint = new T.Color(kind === 'standard' ? backs[faction] : 0xffffff);
     for (let i = 0; i < position.count; i++) {
         const face = normal.getZ(i) > 0.95;
-        const light = face ? 1 : normal.getZ(i) > 0.15 ? 0.85 : 0.48;
+        const light = face ? 1.22 : normal.getZ(i) > 0.15 ? 1.58 : 0.43;
         colors.setXYZ(i, tint.r * light, tint.g * light, tint.b * light);
         const u = position.getX(i) / (person ? 1.12 : 2) + 0.5,
             v = position.getY(i) / 2 + 0.5;
@@ -76,6 +76,24 @@ export function sculptArmy(kind: Miniature, faction: Faction, level?: number): T
     return g;
 }
 
+// 暗面共用同一块木纹与清漆，不使用兵种、等级或编号作为纹理参数。
+function lacquer() {
+    const pixels=new Uint8Array(128*128*4);
+    for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+        const band=y+3*Math.sin(x*.035+y*.06)+1.6*Math.sin(x*.06-y*.07);
+        const edge=Math.min(x,127-x,y,127-y);
+        const grain=7*Math.cos(band*2.1)+5*Math.cos(band*.61)+4*Math.sin(x*23+y*32);
+        const value=Math.min(255,Math.round(231+grain+(edge===7 ? 15 : edge===8 ? -38 : 0)));
+        pixels.set([value,value,value,255],(y*128+x)*4);
+    }
+    const map=new T.DataTexture(pixels,128,128);
+    map.magFilter=T.LinearFilter;
+    map.minFilter=T.LinearMipmapLinearFilter;
+    map.generateMipmaps=true;
+    map.needsUpdate=true;
+    return map;
+}
+
 export function blockMaterials(refresh: () => void) {
     const cache = new Map<string, T.MeshStandardMaterial>();
     const loader = new T.TextureLoader();
@@ -84,7 +102,8 @@ export function blockMaterials(refresh: () => void) {
         const url = tileFace(kind, faction, src);
         let mat = cache.get(url);
         if (mat) return mat;
-        mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.77 });
+        mat = new T.MeshStandardMaterial({ vertexColors:true, roughness:url ? .58 : .46,
+            map:url ? null : lacquer() });
         cache.set(url, mat);
         if (url) {
             mat.color.setHex(backs[faction]);

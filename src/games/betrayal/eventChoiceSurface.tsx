@@ -123,6 +123,14 @@ export function BetrayalEventChoiceSurface({
   const traitLeadsToMap = needsRoom && traitChoices.length > 0 && !choice.declineLabel;
   const revealAccept = showAcceptButton && !needsRoom;
   const targetInstructionKey = resolveEventTargetInstructionKey(targetInstructionEffect);
+  const targetInstructions = {
+    "board.discovery.targetAdjacentRoom": t("board.discovery.targetAdjacentRoom"),
+    "board.discovery.targetSecretPassageRoom": t("board.discovery.targetSecretPassageRoom"),
+    "board.discovery.targetRequiredOrFloors": t("board.discovery.targetRequiredOrFloors"),
+    "board.discovery.targetDifferentFloor": t("board.discovery.targetDifferentFloor"),
+    "board.discovery.targetSameFloor": t("board.discovery.targetSameFloor"),
+    "board.discovery.targetDiscoveredRoom": t("board.discovery.targetDiscoveredRoom"),
+  } satisfies Record<NonNullable<ReturnType<typeof resolveEventTargetInstructionKey>>, string>;
   const isTraitCheckSelection = choice.effect.mode === "allTraitChecks";
   const visibleTraitChoices = isTraitCheckSelection
     ? (["might", "speed", "knowledge", "sanity"] as BetrayalTraitKey[]).filter(
@@ -166,7 +174,7 @@ export function BetrayalEventChoiceSurface({
               {choice.sourceTitle} · {t("study.inspect")}
             </button>
             {selectedTrait && <strong>{TRAIT_LABEL_LOCAL[selectedTrait]}</strong>}
-            {targetInstructionKey && <span data-testid="betrayal-event-target-instruction">{t(targetInstructionKey)}</span>}
+            {targetInstructionKey && <span data-testid="betrayal-event-target-instruction">{targetInstructions[targetInstructionKey]}</span>}
           </div>
         )}
         <div

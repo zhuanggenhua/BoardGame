@@ -45,8 +45,11 @@ export function resolveAnnualDiplomacyTutorialStep(state: MatchState<QidahenCore
     }
 
     if (data.step === 'menu') {
-        const preferred = ['diplomacy', 'hire', 'finish-slot'].find(id => candidates.some(candidate => candidate.id === id));
-        return { ...base, content: `${TEXT}diplomacy-menu-dynamic`, position: 'right',
+        const order = data.hireExecutions ? ['diplomacy', 'finish-slot', 'hire'] : ['diplomacy', 'hire', 'finish-slot'];
+        const preferred = order.find(id => candidates.some(candidate => candidate.id === id));
+        const prompt = preferred === 'diplomacy' ? 'diplomacy-menu-dynamic'
+            : preferred === 'hire' ? 'hire-menu' : 'diplomacy-done';
+        return { ...base, content: TEXT + prompt, position: 'right', highlightFrame:'ring',
             highlightTarget: preferred ? `qidahen-turn-option-${preferred}` : 'qidahen-action-wheel',
             tooltipAnchorTarget: preferred ? `qidahen-turn-option-${preferred}` : undefined,
             recommendedTargets: preferred ? [preferred] : undefined };
@@ -58,12 +61,18 @@ export function resolveAnnualDiplomacyTutorialStep(state: MatchState<QidahenCore
             highlightTarget: 'qidahen-hand-zone', tooltipAnchorTarget: card ? `qidahen-hand-guide-${card.id}` : undefined };
     }
 
+    if (data.step === 'diplomacy-targets' && data.diplomacyRegionIds.length && candidates.some(c => c.id === 'finish-diplomacy')) {
+        return { ...base, content: TEXT + 'diplomacy-continue', position:'left',
+            highlightTarget:'qidahen-turn-option-finish-diplomacy', tooltipAnchorTarget:'qidahen-turn-choice',
+            highlightFrame:'ring', recommendedTargets:['finish-diplomacy'] };
+    }
     const preferredRegion = data.step === 'diplomacy-targets' ? 'city-region-2' : 'city-region-1';
     const region = candidates.find(candidate => candidate.id === preferredRegion)
         ?? candidates.find(candidate => state.core.regions.some(item => !item.isLogicalRegion && item.id === candidate.id));
     const content = data.step === 'diplomacy-targets' ? 'diplomacy-target-dynamic'
         : data.hireExecutions === 0 ? 'hire-target-first-dynamic' : 'hire-target-extra-dynamic';
-    return { ...base, content: `${TEXT}${content}`, position: 'right',
+    return { ...base, content: `${TEXT}${content}`, position: 'left',
+        avoidOverlapSelectors: [...(base.avoidOverlapSelectors ?? []), '.qh-envoys', '.qh-bar'],
         highlightTarget: region ? `qidahen-map-region-focus-${region.id}` : 'qidahen-turn-choice',
         tooltipAnchorTarget: region ? 'qidahen-map-region-focus-name' : undefined,
         tooltipMaxWidth: 248,

@@ -867,7 +867,13 @@ export async function runE2ECommand({ mode, extraArgs = [], envOverrides = {}, e
         }
         let exitCode = 1;
         try {
-            exitCode = await run(runtimeNode, [playwrightCli, ...playwrightArgs], modeEnv);
+            // Keep the shared server outside the per-test process tree.
+            const controller = 'D:/codex-home/tools/artifact-care.py';
+            const supervise = process.platform === 'win32' && !modeEnv.CODEX_ARTIFACT_SUPERVISOR && fs.existsSync(controller);
+            exitCode = supervise
+                ? await run('python', ['-I', '-B', '-X', 'utf8', controller, 'entry', process.cwd(), '--',
+                    runtimeNode, playwrightCli, ...playwrightArgs], modeEnv)
+                : await run(runtimeNode, [playwrightCli, ...playwrightArgs], modeEnv);
         } finally {
             finishRetention?.(exitCode);
             task?.finish(exitCode);

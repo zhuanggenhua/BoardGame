@@ -808,7 +808,8 @@ export function createBetrayalThreeScene(
                 original.material.transparent = original.transparent || opacity < 1;
                 original.material.depthWrite = original.depthWrite && opacity === 1;
             }
-            const state = combatHitTargetFlash ? 'hostile' : highlights.get(sprite.id);
+            const watched = sprite.id === presentation.manor.watchedFigure;
+            const state = combatHitTargetFlash ? 'hostile' : highlights.get(sprite.id) ?? (watched ? 'selected' : undefined);
             const interaction = interactionBlocked ? undefined : sprite.id === hovered && state !== 'hostile'
                 ? state === 'candidate' || state === 'selected' ? 'selected' : 'candidate'
                 : state;
@@ -816,7 +817,7 @@ export function createBetrayalThreeScene(
                 const discovered = discoveredRoomIds.has(sprite.id);
                 const focused = sprite.id === hauntFocusRoomId;
                 paintRoomInteraction(node.rim, discovered ? (focused ? 'selected' : interaction) : undefined);
-                node.sign?.show(!interactionBlocked && (focused || sprite.id === hovered),
+                node.sign?.show(!interactionBlocked && (focused || sprite.id === hovered || (presentation.manor.watchedFigure != null && sprite.id === presentation.manor.originId)),
                     !discovered && thresholds.has(sprite.id) ? undefined : interaction, camera.zoom);
             }
             if (node.figure && interaction && opacity > .5) {

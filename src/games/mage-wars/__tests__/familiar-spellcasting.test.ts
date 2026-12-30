@@ -252,7 +252,7 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
             const base = withMage(MageWarsDomain.setup(playerIds, fixedRandom), mageId, 20);
             const player = base.players['0'];
             return stateFor({ ...base, players: { ...base.players, '0': { ...player,
-                spellbookEntries: [...player.spellbookEntries, { spellCardId: 2905, count: 1 }],
+                spellbookEntries: [...(player.spellbookEntries ?? []), { spellCardId: 2905, count: 1 }],
                 preparedSpellCardIds: [2905], preparedSpellSlots: 1,
             } } }, 'creatureAction');
         };

@@ -15,7 +15,7 @@ const controlMarkerByFaction: Record<QidahenFactionId, string> = {
     jin: 'qidahen/markers/jin-control-diplomacy-marker-a',
 };
 
-const diplomacyMarkerImageByFaction: Record<QidahenFactionId, Record<'friendly' | 'vassal', string>> = {
+export const diplomacyMarkerImageByFaction: Record<QidahenFactionId, Record<'friendly' | 'vassal', string>> = {
     ming: {
         friendly: 'qidahen/markers/ming-control-diplomacy-marker-b',
         vassal: 'qidahen/markers/ming-control-diplomacy-marker-a',

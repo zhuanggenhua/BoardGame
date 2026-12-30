@@ -36,9 +36,10 @@ export function advanceQidahenTurnResolutionData(core: QidahenCore, data: Qidahe
         case 'cancel-selection': return fromStep === 'dispatch-troops'
             ? { ...data, step: 'dispatch-target', targetRegionId: undefined, selectedPieceIds: [] }
             : fromStep === 'dispatch-target'
-                ? { ...data, step: 'dispatch-source', sourceRegionId: undefined, targetRegionId: undefined, selectedPieceIds: [] }
+                ? { ...data, step: data.dispatchPlan?.routes.length ? 'dispatch-order' : 'dispatch-source', sourceRegionId: undefined, targetRegionId: undefined, selectedPieceIds: [] }
                 : { ...data, step: 'menu' };
         case 'finish-slot': return { ...data, step: data.season === 'midyear' ? 'midyear-income' : data.season === 'new-year' ? 'tribute' : 'complete' };
+        case 'placement-target': return { ...data, targetRegionId: fact.regionId, step: 'replace-troops' };
         case 'reclaim':
         case 'military-farm': return completeSubaction(data);
         case 'diplomacy': {
@@ -49,10 +50,20 @@ export function advanceQidahenTurnResolutionData(core: QidahenCore, data: Qidahe
         case 'finish-diplomacy': return completeSubaction(data);
         case 'pay-hire': return { ...data, step: 'hire-target' };
         case 'hire': return completeSubaction({ ...data, hireExecutions: data.hireExecutions + 1 });
+        case 'split-dispatch': return { ...data, dispatchPlan: {locked:false, routes:[]}, step:'dispatch-target' };
+        case 'cancel-plan': return { ...data, dispatchPlan:undefined, step:'dispatch-source',sourceRegionId:undefined,targetRegionId:undefined };
+        case 'add-route': return { ...data, step:'dispatch-source',sourceRegionId:undefined,targetRegionId:undefined };
+        case 'plan-route': return { ...data, step:'dispatch-order',sourceRegionId:undefined,targetRegionId:undefined,
+            dispatchPlan:{locked:false,routes:[...(data.dispatchPlan?.routes ?? []),fact]} };
         case 'pay-dispatch': return { ...data, step: 'dispatch-source' };
         case 'select-dispatch-source': return { ...data, sourceRegionId: fact.regionId, targetRegionId: undefined, selectedPieceIds: [], step: 'dispatch-target' };
         case 'select-dispatch-target': return { ...data, targetRegionId: fact.regionId, selectedPieceIds: [], step: 'dispatch-troops' };
-        case 'dispatch': return core.pendingTargetAction ? { ...data, step: 'await-child' } : completeSubaction(data);
+        case 'dispatch': {
+            const routes = data.dispatchPlan?.routes.filter(r => r.regionId !== fact.regionId);
+            const next = { ...data, dispatchPlan: routes?.length ? { locked:true, routes } : undefined };
+            if (core.pendingTargetAction) return { ...next, step:'await-child' };
+            return next.dispatchPlan ? { ...next, step:'dispatch-order' } : completeSubaction(next);
+        }
         case 'midyear-income': return { ...data, step: 'income-bonus', incomeBonusIndex: 0, incomeBonusTasks: incomeBonusTasks(core) };
         case 'income-bonus': return { ...data, step: 'income-bonus', incomeBonusIndex: data.incomeBonusIndex + 1 };
         case 'tribute': return { ...data, step: 'maintenance', maintenanceIndex: 0 };
@@ -78,7 +89,9 @@ export function advanceQidahenTurnResolutionData(core: QidahenCore, data: Qidahe
             return weiSelected ? { ...next, characterReplacementFactionId: fact.factionId, characterReturnStep: fromStep === 'slot-character' ? 'slot-character' : 'year-characters', step: 'wei-extra-character' } : next;
         }
         case 'replace-character': return { ...data, step: fromStep === 'character-conflict' && fact.characterId === 'ming-wei-zhongxian' ? 'wei-extra-character' : data.characterReturnStep === 'character-judgement' ? 'character-judgement' : data.characterReturnStep === 'slot-character' ? 'menu' : 'year-characters' };
-        case 'judgement': return { ...data, judgementIndex: data.judgementIndex + 1, step: fact.outcome === 'party-conflict' ? 'character-conflict' : 'character-judgement', characterReplacementFactionId: fact.task.factionId, characterReturnStep: 'character-judgement' };
+        case 'judgement':
+            if(fact.outcome==='unresolved') return {...data,step:'character-judgement',pendingRuling:{rawRoll:fact.rawRoll,roll:fact.roll??fact.rawRoll}};
+            return { ...data, pendingRuling:undefined, judgementIndex: data.judgementIndex + 1, step: fact.outcome === 'party-conflict' ? 'character-conflict' : 'character-judgement', characterReplacementFactionId: fact.task.factionId, characterReturnStep: 'character-judgement' };
         case 'finish-wheel': return { ...data, step: 'complete' };
         default: return data;
     }
@@ -86,6 +99,8 @@ export function advanceQidahenTurnResolutionData(core: QidahenCore, data: Qidahe
 
 /** 无选择的推进只更新共享frame游标；任何对局变化仍须另发正式事实。 */
 export function normalizeQidahenTurnResolutionData(core: QidahenCore, data: QidahenTurnResolutionData): QidahenTurnResolutionData {
+    if (data.step === 'await-child' && data.dispatchPlan?.routes.length && core.turnPhase === 'action-window'
+        && !core.pendingTargetAction && !core.postBattleSelection) return { ...data, step:'dispatch-order' };
     if ((data.step === 'await-child' || data.step === 'await-hand') && core.turnPhase === 'action-window' && !core.pendingTargetAction && !core.postBattleSelection && !core.wheelRecruitTrainProgress
         && (data.step !== 'await-hand' || !hasRemainingFactionAction(core))) return data.step === 'await-hand' ? { ...data, step: data.handReturnStep ?? 'menu' } : completeSubaction(data);
     if (data.step === 'complete' && hasRemainingFactionAction(core)) return { ...data, step: 'finish-hand' };

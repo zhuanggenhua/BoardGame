@@ -1,3 +1,5 @@
+import { resolveFieldOrder } from '../domain/fieldOrders';
+import { marriagePieces } from '../domain/marriageDecision';
 import { start, move, choose } from './helpers/turnPipeline';
 import { handWindow, mingTurn } from './helpers/paymentSelectionHarness';
 import { resolveBattle } from './helpers/paymentSelectionHarness';
@@ -255,6 +257,7 @@ it('剧本二开局会把关键本土与控制区兵力切到山海关之议起�
             population: 5,
             specialTroops: expect.arrayContaining([
                 expect.objectContaining({ faction: 'ming', troopKind: 'infantry', count: 3, level: 3 }),
+
                 expect.objectContaining({ faction: 'ming', troopKind: 'artillery', count: 1, level: 2 }),
             ]),
         });
@@ -736,8 +739,8 @@ it('皇太极在场时后金第一次手牌行动后仍可再执行一次不同�
         });
         const afterFirstResolution = resolveBattle(firstAction, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '2',
-            payload: {},
+            playerId: '0',
+            payload: { marriagePieceId: marriagePieces(firstAction, firstAction.pendingTargetAction!)[0]?.id },
         });
 
         expect(afterFirstResolution.currentPlayer).toBe('2');
@@ -808,14 +811,15 @@ it('皇太极的额外手牌行动完成后，轮盘未用时仍留在本家；�
             return region;
         });
 
-        const afterFirstAction = apply(apply(core, {
+        const proposed = apply(core, {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '2',
             payload: { actionId: 'marriage-subjugation' },
-        }), {
+        });
+        const afterFirstAction = apply(proposed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
-            playerId: '2',
-            payload: {},
+            playerId: '0',
+            payload: { marriagePieceId: marriagePieces(proposed, proposed.pendingTargetAction!)[0]?.id },
         });
         const afterSecondAction = apply(afterFirstAction, {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
@@ -848,12 +852,13 @@ it('皇太极与其他后金贝勒同场时会在新的后金行动窗口前被�
             inPlay: character.id === 'jin-huangtaiji' || character.id === 'jin-daisan',
         }));
 
-        const next = apply(core, {
+        const ask = apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '2',
             payload: { regionId: 'city-region-19' },
         });
-
+        expect(ask.fieldOrder?.kind).toBe('beile');
+        const next = resolveFieldOrder(ask,'jin-daisan',1,random);
         const huangtaiji = next.factions.jin.characters.find((character) => character.id === 'jin-huangtaiji');
         const daisan = next.factions.jin.characters.find((character) => character.id === 'jin-daisan');
 
@@ -878,12 +883,13 @@ it('代善与其他后金贝勒同场时会在新的后金行动窗口前被拣�
             inPlay: character.id === 'jin-daisan' || character.id === 'jin-amin',
         }));
 
-        const next = apply(core, {
+        const ask = apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '2',
             payload: { regionId: 'city-region-19' },
         });
-
+        expect(ask.fieldOrder?.kind).toBe('beile');
+        const next = resolveFieldOrder(ask,'jin-amin',1,random);
         expect(next.turnPhase).toBe('action-window');
         expect(next.selectedRegionId).toBe('city-region-19');
         expect(next.factions.jin.characters.find((character) => character.id === 'jin-daisan')).toMatchObject({

@@ -377,12 +377,12 @@ describe('Qidahen compatibility source guards', () => {
         expect(indexSource).not.toContain('const trainSpecialTroopsOneStepForFaction = (');
         expect(indexSource).not.toContain('const trainTroopsOneStepForFactionWithLimit = (');
         expect(characterActionWindowSource).toContain("} from './troopTraining';");
-        expect(characterActionWindowSource).toContain('trainSpecialTroopsOneStepForFaction,');
+        expect(characterActionWindowSource).toContain('getQidahenTrainableTroopPieces');
         expect(characterActionWindowSource).toContain('trainTroopsOneStepForFactionWithLimit,');
         expect(wheelImmediateEffectSource).not.toContain("from './troopTraining';");
         expect(wheelRecruitTrainSource).toContain('export const beginQidahenWheelRecruitTrain = (');
         expect(trainingSource).toContain('export const trainArtilleryStacksToLevel = (');
-        expect(trainingSource).toContain('export const trainSpecialTroopsOneStepForFaction = (');
+        expect(trainingSource).not.toContain('export const trainSpecialTroopsOneStepForFaction = (');
         expect(trainingSource).toContain('export const trainTroopsOneStepForFactionWithLimit = (');
         expect(trainingSource).not.toContain('export interface QidahenArtilleryTrainingResult {');
         expect(trainingSource).toContain('interface QidahenArtilleryTrainingResult {');
@@ -818,12 +818,12 @@ describe('Qidahen compatibility source guards', () => {
         expect(indexSource).not.toContain('const trainSpecialTroopsOneStepForFaction = (');
         expect(indexSource).not.toContain('const trainTroopsOneStepForFactionWithLimit = (');
         expect(characterActionWindowSource).toContain("} from './troopTraining';");
-        expect(characterActionWindowSource).toContain('trainSpecialTroopsOneStepForFaction,');
+        expect(characterActionWindowSource).toContain('getQidahenTrainableTroopPieces');
         expect(characterActionWindowSource).toContain('trainTroopsOneStepForFactionWithLimit,');
         expect(wheelImmediateEffectSource).not.toContain("from './troopTraining';");
         expect(wheelRecruitTrainSource).toContain('export const beginQidahenWheelRecruitTrain = (');
         expect(troopTrainingSource).toContain('export const trainArtilleryStacksToLevel = (');
-        expect(troopTrainingSource).toContain('export const trainSpecialTroopsOneStepForFaction = (');
+        expect(troopTrainingSource).not.toContain('export const trainSpecialTroopsOneStepForFaction = (');
         expect(troopTrainingSource).toContain('export const trainTroopsOneStepForFactionWithLimit = (');
         expect(troopTrainingSource).not.toContain('export interface QidahenArtilleryTrainingResult {');
         expect(troopTrainingSource).toContain('interface QidahenArtilleryTrainingResult {');
@@ -1653,7 +1653,8 @@ describe('Qidahen compatibility source guards', () => {
         expect(selectedActionExecutionSource).toContain('const executionResolution = resolveQidahenSelectedActionExecutionResolution(');
         expect(selectedActionExecutionSource).toContain('const followUp = resolveQidahenSelectedActionFollowUp(');
         expect(selectedActionExecutionSource).toContain('commitSelectedActionState: (');
-        expect(selectedActionExecutionSource).toContain('return dependencies.commitSelectedActionState(state, {');
+        expect(selectedActionExecutionSource).toContain('const committed = dependencies.commitSelectedActionState(');
+        expect(selectedActionExecutionSource).toContain('stageEventSupply(state, committed)');
         expect(selectedActionExecutionSource).not.toContain('const followUpDependencies = dependencies as ');
         expect(selectedActionExecutionSource).not.toContain('const buildPendingTargetAction = (');
         expect(selectedActionExecutionSource).not.toContain('const upgradeLowFidelityArmament = (');
@@ -2572,7 +2573,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(pendingBattleStateTransitionSource).toContain('const buildPostBattleDecisionSummary = (');
         expect(pendingBattleStateTransitionSource).toContain('export const applyPendingActionResolutionToBattleFlowState = (');
         expect(pendingBattleStateTransitionSource).toContain('export const applyPostBattleDecisionResolutionToBattleFlowState = (');
-        expect(pendingBattleStateTransitionSource).toContain("turnPhase: resolution.pendingTargetAction");
+        expect(pendingBattleStateTransitionSource).toContain("turnPhase: resolution.handLimitDiscardSelection ? 'hand-limit-discard' : resolution.pendingTargetAction");
         expect(pendingBattleStateTransitionSource).toContain('actionLog: [');
     });
 
@@ -2877,7 +2878,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(runtimeRegionRulesSource).not.toContain("QIDAHEN_LOGICAL_RULE_REGION_IDS,");
         expect(runtimeRegionRulesSource).toContain("STATEFUL_REGION_NAME_OVERRIDES[regionId] ?? resolveQidahenRuleRegionConfig(regionId).name");
         expect(runtimeRegionRulesSource).toContain("runtimeRegions = setBidirectionalBoundary(runtimeRegions, 'city-region-25', 'city-region-28-jizhen', 'plain');");
-        expect(runtimeRegionRulesSource).toContain('return appendLogicalRuleRegions(runtimeRegions);');
+        expect(runtimeRegionRulesSource).toContain('return appendLogicalRuleRegions(runtimeRegions)');
     });
 
     it('movement profile 下的兵种过滤与 committed stack 截取应由独立 owner 承接，selection/battle/support 不再各自复制 helper，index 也不再保留本地副本', () => {
@@ -3179,20 +3180,15 @@ describe('Qidahen compatibility source guards', () => {
         expect(characterActionWindowSource).toContain("} from './characterConflictState';");
         expect(characterActionWindowSource).toContain('resolveMingCharacterConflict,');
         expect(characterActionWindowSource).toContain('resolveNurhaciRemovedByYuanChonghuan,');
-        expect(characterActionWindowSource).toContain('resolveJinHuangtaijiConflict,');
-        expect(characterActionWindowSource).toContain('resolveJinDaisanConflict,');
 
         expect(characterActionWindowSource).toContain("from './characterConflictState';");
         expect(characterActionWindowSource).toContain('resolveMingCharacterConflict: typeof resolveMingCharacterConflict;');
         expect(characterActionWindowSource).toContain('resolveNurhaciRemovedByYuanChonghuan: typeof resolveNurhaciRemovedByYuanChonghuan;');
-        expect(characterActionWindowSource).toContain('resolveJinHuangtaijiConflict: typeof resolveJinHuangtaijiConflict;');
-        expect(characterActionWindowSource).toContain('resolveJinDaisanConflict: typeof resolveJinDaisanConflict;');
 
+        expect(conflictSource).toContain("export function resolveBeile(");
         expect(conflictSource).toContain("const JIN_BEILE_CHARACTER_IDS = new Set([");
         expect(conflictSource).toContain('export const resolveMingCharacterConflict = (');
         expect(conflictSource).toContain('export const resolveNurhaciRemovedByYuanChonghuan = (');
-        expect(conflictSource).toContain('export const resolveJinHuangtaijiConflict = (');
-        expect(conflictSource).toContain('export const resolveJinDaisanConflict = (');
     });
 
     it('纪年人物选择与冲突处理应由 chronologyResolution owner 承接，turn-resolution 只消费选择结果', () => {
@@ -3214,7 +3210,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(chronologySource).toContain('export function getQidahenChronologyCharacterCandidates(');
         expect(chronologySource).toContain('export function applyQidahenChronologyCharacter(');
         expect(chronologySource).toContain('factions = resolve(factions).factions;');
-        expect(chronologySource).toContain('resolveJinDaisanConflict, resolveJinHuangtaijiConflict, resolveMingCharacterConflict, resolveNurhaciRemovedByYuanChonghuan');
+        expect(chronologySource).toContain('resolveMingCharacterConflict, resolveNurhaciRemovedByYuanChonghuan');
 
         expect(conflictSource).toContain('export const resolveMingCharacterConflict = (');
         expect(conflictSource).toContain('export const resolveNurhaciRemovedByYuanChonghuan = (');
@@ -3850,8 +3846,8 @@ describe('Qidahen compatibility source guards', () => {
         expect(pendingTargetResolutionSource).not.toContain('export const resolvePendingMarriageSubjugationTargetAction = (');
         expect(pendingTargetResolutionSource).toContain('const resolvePendingMarriageSubjugationTargetAction = (');
         expect(pendingTargetResolutionSource).toContain("pending.actionId !== 'marriage-subjugation'");
-        expect(pendingTargetResolutionSource).toContain('discardQidahenHandCards(state, pays ? cards.map(card => card.id) : [])');
-        expect(pendingTargetResolutionSource).toContain('siege?.attackerSpecialTroops ?? region.specialTroops');
+        expect(pendingTargetResolutionSource).toContain('discardQidahenHandCards(state, decision.ids)');
+        expect(pendingTargetResolutionSource).toContain('resolveMarriageChoice(state, pending, pending.marriageChoice ?? {})');
         expect(pendingTargetResolutionSource).toContain('controlLabel: dependencies.getRegionControlLabel(converted)');
     });
 
@@ -4707,7 +4703,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(choiceAvailabilitySource).not.toContain("import { getQidahenRuleRegionTags } from './regionConfig';");
         expect(choiceAvailabilitySource).not.toContain("getQidahenRuleRegionTags(pending.targetRuntimeRegionId).includes('city')");
         expect(choiceAvailabilitySource).not.toContain("targetTags.includes('city') || targetTags.includes('korea')");
-        expect(choiceAvailabilitySource).toContain("if (isQidahenCityRuntimeRegion(pending.targetRuntimeRegionId)) {");
+        expect(choiceAvailabilitySource).toContain("if (hasCityDefense(core, pending.targetRuntimeRegionId)) {");
         expect(choiceAvailabilitySource).toContain("|| isQidahenKoreaRuntimeRegionId(pending.targetRuntimeRegionId)");
 
         expect(battleBuilderSource).not.toContain('isQidahenCityRuntimeRegion,');

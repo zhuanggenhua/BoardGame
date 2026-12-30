@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState } from '../../../engine/pipeline';
 import { createTimingOpportunitySystem } from '../../../engine';
-import type { Command, MatchState, RandomFn } from '../../../engine/types';
+import type { MatchState, RandomFn } from '../../../engine/types';
 import {
     MAGE_WARS_EVENTS,
     type MageWarsSpellCastResolvedEvent,
@@ -123,7 +123,7 @@ function runMageWarsTimingAfterEvents(
         createMageWarsTimingOpportunitySystemConfig(),
     ).afterEvents?.({
         state,
-        command: { type: 'mw:test_cast_spell', playerId: '0', payload: {} } as Command,
+        command: { type: 'mw:test_cast_spell', playerId: '0', payload: {} },
         events: [event],
         random: fixedRandom,
         playerIds: ['0', '1'],
@@ -237,7 +237,7 @@ describe('mage-wars spell caster source', () => {
 
         const result = createMageWarsInteractionSystem().afterEvents?.({
             state,
-            command: { type: 'mw:test_cast_spell', playerId: '0', payload: {} } as Command,
+            command: { type: 'mw:test_cast_spell', playerId: '0', payload: {} },
             events: [event],
             random: fixedRandom,
             playerIds: ['0', '1'],
@@ -266,7 +266,7 @@ describe('mage-wars spell caster source', () => {
             sourceCommandType: 'mw:test_cast_spell',
         };
         const frame = createMageWarsResponseFrame(context);
-        expect(readMageWarsResponseContext(frame)?.caster).toEqual(context.caster);
+        expect(readMageWarsResponseContext(frame)).toMatchObject({caster: context.caster});
 
         const state: MatchState<MageWarsCore> = {
             core,
@@ -277,7 +277,7 @@ describe('mage-wars spell caster source', () => {
         };
         const result = createMageWarsInteractionSystem().afterEvents?.({
             state,
-            command: { type: 'mw:test_cast_spell', playerId: '0', payload: {} } as Command,
+            command: { type: 'mw:test_cast_spell', playerId: '0', payload: {} },
             events: [
                 {
                     type: MAGE_WARS_EVENTS.SPELL_CAST_STARTED,

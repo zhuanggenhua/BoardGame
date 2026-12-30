@@ -3,37 +3,27 @@ import { useTranslation } from 'react-i18next';
 import type { useQidahenTurnInput } from './useQidahenTurnInput';
 import { getActionChoiceById } from '../domain/factionActionWindow';
 import { ActionButton } from './QidahenFactionActionButton';
-import { QIDAHEN_OPTION_B_GEOMETRY } from './hudOptionBLayout';
-import { UI_SURFACE } from './qidahenTheme';
-
-/** 势力行动本来就是抽象命令；统一锚定于右下角弃牌堆上方，只保留干净清晰的行动按钮组。 */
-export function QidahenHandActionControls({ input, recommendedOptionIds = [], footer }: {
+/** 手牌实体仍在手中选择，通用军令与轮盘共用左侧操作带。 */
+export function QidahenHandActionControls({ input, recommendedOptionIds = [], footer, army }: {
+    army?:{name:string;cancel:()=>void};
     input: ReturnType<typeof useQidahenTurnInput>;
     recommendedOptionIds?: readonly string[];
     footer?: React.ReactNode;
 }) {
+    const { t } = useTranslation('game-qidahen');
     if (!input.active || input.step !== 'menu' && input.step !== 'finish-hand') return null;
     const directOptions = input.handOptions.filter(option => !option.value.sourceHandCardId);
     if (directOptions.length === 0 && !footer) return null;
-    const { right, bottom, buttonRailWidth } = QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock;
-    return <div
-        className="pointer-events-auto absolute z-[85] flex flex-col items-stretch gap-2 rounded-[8px] border p-2.5 backdrop-blur-md"
-        data-testid="qidahen-faction-actions"
-        data-ui-anchor="right-bottom"
-        style={{
-            right: `calc(${right}px - var(--qidahen-mobile-edge-pull, 0px))`,
-            bottom: `calc(${bottom}px + var(--qidahen-mobile-bottom-inset, 0px))`,
-            width: buttonRailWidth,
-            borderColor: 'rgba(197,160,96,0.4)',
-            background: UI_SURFACE.lacquerPanel,
-            boxShadow: '0 8px 30px rgba(0,0,0,0.72), inset 0 1px 1px rgba(197,160,96,0.28)',
-        }}>
-        {footer}
+    return <div className="qh-commands" data-testid="qidahen-faction-actions" data-ui-anchor="left-top">
+        {army ? <button type="button" className="qh-army-choice" data-testid="qidahen-army-choice" onClick={army.cancel}>
+            {t('board.turnChoice.raidTarget', { army: army.name })}{'\u3000'}×
+        </button> : directOptions.length>0 && <h3>{t('board.turnChoice.factionActions')}</h3>}
         {directOptions.map(option => {
             const action = getActionChoiceById(option.value.actionId);
-            return action ? <ActionButton key={option.id} action={action} focused={false} disabled={!input.canAct || option.disabled}
+            return action ? <ActionButton key={option.id} action={action} focused={!!army && action.id==='raid'} disabled={!input.canAct || option.disabled}
                 recommended={recommendedOptionIds.includes(option.id)}
                 onClick={() => input.choose(option.id)} /> : null;
         })}
+        {footer}
     </div>;
 }

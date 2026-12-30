@@ -41,7 +41,7 @@ import {
     resolveMageWarsSpellRawCostTotal,
     resolveMageWarsManaFailureCosts,
 } from './domain/spellRules';
-import { buildMageWarsSpellCastOpportunity } from './domain/spellCastRuntime';
+import { buildMageWarsSpellCastActions } from './domain/spellCastRuntime';
 import { resolveMageWarsHealingTargets } from './domain/spellAbilityExecutors';
 import {
     areAdjacentZones,
@@ -417,14 +417,14 @@ function appendCastActions(
         ...(casterObject ? { casterObjectId: casterObject.id } : {}),
     };
 
-    const opportunity = buildMageWarsSpellCastOpportunity({
+    const modes = buildMageWarsSpellCastActions({
         state,
         playerId,
         spellCardId,
         boundSourceObjectId,
         casterObjectId: casterObject?.id,
     });
-    for (const candidate of opportunity?.choice?.candidates ?? []) {
+    for (const {mode, opportunity} of modes) for (const candidate of opportunity.choice?.candidates ?? []) {
         if (candidate.disabled || candidate.stale || candidate.commands?.length !== 1) continue;
         const command = candidate.commands[0];
         if (!command || typeof command.payload !== 'object' || command.payload === null) continue;
@@ -443,9 +443,10 @@ function appendCastActions(
             label: `${casterObject?.name ?? ""}施放 ${spell.name}${candidate.label ? `：${candidate.label}` : ''}`,
             commandType: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload,
-            keyParts: casterObject ? [casterObject.id, spellCardId, candidate.id] : boundSourceObjectId ? [boundSourceObjectId, spellCardId, candidate.id] : [spellCardId, candidate.id],
+            keyParts: mode !== 'default' ? [boundSourceObjectId ?? 'mage',spellCardId,mode,candidate.id] : casterObject ? [casterObject.id, spellCardId, candidate.id] : boundSourceObjectId ? [boundSourceObjectId, spellCardId, candidate.id] : [spellCardId, candidate.id],
             metadata: {
                 ...spellMetadata,
+                castAction: mode,
                 ...(typeof payload.manaCost === 'number' ? { spellManaCost: payload.manaCost } : {}),
                 ...(candidate.metadata ?? {}),
                 ...healingMetadata(payload),

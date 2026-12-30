@@ -107,7 +107,6 @@ export const drawFromFactionPile = (
     factions: QidahenCore['factions'],
     sourceFactionId: QidahenFactionId,
     requestedCards: number,
-    discardGain = 0,
 ): { factions: QidahenCore['factions']; drawnCards: number; cards: QidahenHandCard[] } => {
     const source = factions[sourceFactionId];
     let drawPile = [...source.drawPile];
@@ -122,11 +121,8 @@ export const drawFromFactionPile = (
         if (!card) break;
         cards.push(card);
     }
-    // 劫掠抽出的末尾牌直接入弃牌，不作为手牌再造一次。
-    const discarded = cards.splice(Math.max(0, cards.length - discardGain), discardGain);
-    discardPile.push(...discarded);
     return {
-        drawnCards: cards.length + discarded.length,
+        drawnCards: cards.length,
         cards,
         factions: {
             ...factions,

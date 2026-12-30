@@ -1,6 +1,4 @@
 import {
-    resolveJinDaisanConflict,
-    resolveJinHuangtaijiConflict,
     resolveMingCharacterConflict,
     resolveNurhaciRemovedByYuanChonghuan,
 } from './characterConflictState';
@@ -111,18 +109,6 @@ export const applyChronologyCharactersForYear = (
     nextFactions = nurhaciRemoval.factions;
     if (nurhaciRemoval.removedNurhaci) {
         summaryLines.push('人物克制：袁崇焕在场，努尔哈赤被移出游戏。');
-    }
-
-    const jinConflictResolution = resolveJinHuangtaijiConflict(nextFactions);
-    nextFactions = jinConflictResolution.factions;
-    if (jinConflictResolution.removedHuangtaiji) {
-        summaryLines.push('后金人物冲突：皇太极与其他贝勒同场，被拣弃并直接自游戏中移除。');
-    }
-
-    const daisanConflictResolution = resolveJinDaisanConflict(nextFactions);
-    nextFactions = daisanConflictResolution.factions;
-    if (daisanConflictResolution.removedDaisan) {
-        summaryLines.push('后金人物冲突：代善与其他贝勒同场，被拣弃并回到后金人物牌堆。');
     }
 
     return {

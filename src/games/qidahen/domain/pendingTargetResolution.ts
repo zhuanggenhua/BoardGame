@@ -1,3 +1,6 @@
+import { hasCityDefense } from './passDefense';
+import { plunderSelection } from './handLimitDiscard';
+import { resolveMarriageChoice } from './marriageDecision';
 import { getPlunderOpponentDeck } from './plunderDeck';
 import { discardQidahenHandCards } from './handCardState';
 import { mergeSpecialTroopStackGroupsAsPieces } from './troopCompat';
@@ -99,7 +102,7 @@ type QidahenRuntimeRegion = QidahenCore['regions'][number];
 type QidahenPendingActionResolution = Pick<
     QidahenCore,
     'regions' | 'factions' | 'drawPileCount' | 'discardPileCount' | 'handCards'
-> & Partial<Pick<QidahenCore, 'koreaDiscardPile' | 'koreaDiscardCount'>> & {
+> & Partial<Pick<QidahenCore, 'koreaDiscardPile' | 'koreaDiscardCount' | 'handLimitDiscardSelection'>> & {
     logText: string;
     selectedRegionId: string;
     postBattleSelection: QidahenPostBattleSelection | null;
@@ -147,7 +150,7 @@ const buildPostBattleSelection = (
         attackerBattleCasualtyPriority,
         battleRolls?.attackerMorale,
     );
-    const isCityRegion = isQidahenCityRuntimeRegion(targetRegion.id);
+    const isCityRegion = hasCityDefense(state, targetRegion.id);
     const battleMode = pendingTargetAction.battleMode ?? (isCityRegion ? 'city' : 'field');
     const defenderDeck = getPlunderOpponentDeck(state, targetRegion.id, targetRegion.controller, pendingTargetAction.attackerFactionId);
     const canBesiege = isCityRegion
@@ -741,14 +744,16 @@ const resolvePendingMarriageSubjugationTargetAction = (
     const target = runtimeRegions.find(region => region.id === pending.targetRuntimeRegionId);
     if (!target) return null;
     const cost = pending.defenderPayCost ?? 0;
-    const cards = state.handCards.filter(card => card.faction === defender).slice(0, cost);
-    const pays = cards.length === cost;
-    const payment = discardQidahenHandCards(state, pays ? cards.map(card => card.id) : []);
+    const decision = resolveMarriageChoice(state, pending, pending.marriageChoice ?? {});
+    if (!decision) return null;
+    const { pays } = decision;
+    const payment = discardQidahenHandCards(state, decision.ids);
     const attacker = pending.attackerFactionId;
     const siege = target.siegeState;
     const region = dependencies.materializeNonSiegedCityActionSourceRegion(target);
-    const troops = siege?.attackerSpecialTroops ?? region.specialTroops;
-    const convert = troops.slice(0, 1).map(piece => ({ ...piece, count: 1, faction: attacker, originalFaction: piece.originalFaction ?? defender }));
+    const convert = collapseCompatPiecesToSpecialTroopStacks(decision.convert.map(piece => ({
+        ...piece, faction: attacker, originalFaction: piece.originalFaction ?? defender,
+    })));
     const logText = pays
         ? `${state.factions[defender].name} 支付 ${cost} 张手牌，抵御 ${target.name} 的联姻诱降。`
         : `${target.name} 联姻诱降成功，${siege ? '只处理围城军，城内与控制权不变' : '区域改由后金控制'}，转降 ${convert.length} 个部队。`;
@@ -797,6 +802,7 @@ const resolvePendingCavalryPlunderAction = (
     drawPileCount: number;
     discardPileCount: number;
     handCards: QidahenCore['handCards'];
+    handLimitDiscardSelection: QidahenCore['handLimitDiscardSelection'];
     logText: string;
     sourceTroopLoss: number;
 } | null => {
@@ -853,12 +859,11 @@ const resolvePendingCavalryPlunderAction = (
         factions,
         plunderSourceFactionId,
         drawCards,
-        discardGain,
     );
     const nextFactions = dependencies.addFactionHandCards(
         drawResult.factions,
         pendingTargetAction.attackerFactionId,
-        handGain,
+        drawResult.drawnCards,
     );
     const { drawPileCount, discardPileCount } = nextFactions.ming;
     const handCards = appendDrawnHandCards(state.handCards, drawResult.cards, pendingTargetAction.attackerFactionId);
@@ -879,6 +884,8 @@ const resolvePendingCavalryPlunderAction = (
         drawPileCount,
         discardPileCount,
         handCards,
+        handLimitDiscardSelection: plunderSelection(nextFactions[pendingTargetAction.attackerFactionId],
+            pendingTargetAction.attackerFactionId, drawResult.cards, discardGain),
         logText: `${state.factions[pendingTargetAction.attackerFactionId].name} 自 ${pendingTargetAction.sourceRegionName ?? '前线'} 以 ${committedCavalryTroops} 个骑兵劫掠 ${battleRegion.name}，${counterDamageText}，幸存 ${survivingCavalry} 个骑兵劫掠 ${plunderPopulation} 人口，${plunderDeckText} 后撤回。`,
         sourceTroopLoss: cavalryLoss,
     };
@@ -1122,7 +1129,7 @@ const resolvePendingBattleTargetAction = (
         : pendingTargetAction.actionId === 'drive-tiger'
             ? '驱虎吞狼调度进攻'
             : '调度进攻';
-    const isCityRegion = dependencies.isQidahenCityRuntimeRegion(targetRegion.id);
+    const isCityRegion = hasCityDefense(state, targetRegion.id);
     const cityHoldDefense = defenderHoldCity && isCityRegion
         ? (() => {
             if (targetRegion.cityState) {
@@ -1259,6 +1266,7 @@ const resolvePendingBattleTargetAction = (
     let nextDrawPileCount = state.drawPileCount;
     let nextDiscardPileCount = state.discardPileCount;
     let nextHandCards = state.handCards;
+    let handLimitDiscardSelection: QidahenCore['handLimitDiscardSelection'] = null;
     let continuedPendingTargetAction: QidahenPendingTargetAction | null = null;
     let postBattleSelection: QidahenPostBattleSelection | null = null;
     let logText = `${state.factions[pendingTargetAction.attackerFactionId].name} 完成 ${pendingTargetAction.title}。`;
@@ -1345,6 +1353,7 @@ const resolvePendingBattleTargetAction = (
             nextDrawPileCount = cavalryPlunderResolution.drawPileCount;
             nextDiscardPileCount = cavalryPlunderResolution.discardPileCount;
             nextHandCards = cavalryPlunderResolution.handCards;
+            handLimitDiscardSelection = cavalryPlunderResolution.handLimitDiscardSelection;
             aftermath.sourceTroopLoss = cavalryPlunderResolution.sourceTroopLoss;
             logText = cavalryPlunderResolution.logText;
             resolvedTargetRegion = cavalryPlunderResolution.region;
@@ -1453,6 +1462,7 @@ const resolvePendingBattleTargetAction = (
         drawPileCount: nextDrawPileCount,
         discardPileCount: nextDiscardPileCount,
         handCards: nextHandCards,
+        handLimitDiscardSelection,
         logText,
         selectedRegionId,
         postBattleSelection,

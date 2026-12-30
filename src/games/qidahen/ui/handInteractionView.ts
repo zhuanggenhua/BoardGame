@@ -24,7 +24,7 @@ export type QidahenHandInteractionView =
     })
     | {
         kind: 'hand-limit';
-        selection: Pick<QidahenHandLimitDiscardSelection, 'factionName' | 'handCount' | 'handLimit' | 'requiredDiscardCount'>;
+        selection: Pick<QidahenHandLimitDiscardSelection, 'factionName' | 'handCount' | 'handLimit' | 'requiredDiscardCount'> & { pairsLeft?: number };
         selectedCount: number;
         canConfirm: boolean;
     }
@@ -92,6 +92,7 @@ export const resolveQidahenHandInteraction = (
         return {
             kind: 'hand-limit',
             selection: {
+                ...(handLimitDiscardSelection.remainingPlunderPairs ? { pairsLeft: handLimitDiscardSelection.remainingPlunderPairs.length + 1 } : {}),
                 factionName: handLimitDiscardSelection.factionName,
                 handCount: handLimitDiscardSelection.handCount,
                 handLimit: handLimitDiscardSelection.handLimit,

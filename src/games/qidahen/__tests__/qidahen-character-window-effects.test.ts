@@ -1,3 +1,14 @@
+import { fieldOptions, resolveFieldOrder } from '../domain/fieldOrders';
+import type { QidahenCore } from '../domain/types';
+
+function acceptTraining(state: QidahenCore, regionId?: string) {
+    expect(state.fieldOrder?.kind).toBe('training');
+    for(let i=0;i<4 && state.fieldOrder?.kind==='training';i++){
+        const id=fieldOptions(state,state.fieldOrder).options.find(o=>o.id!=='stop' && (!regionId || o.id.includes(regionId)))!.id;
+        state=resolveFieldOrder(state,id,i);
+    }
+    return state;
+}
 import { resolveBattle } from './helpers/paymentSelectionHarness';
 import { describe, expect, it } from 'vitest';
 import { QidahenDomain } from '../domain';
@@ -720,7 +731,7 @@ it('毛文龙在场时会在新的大明行动窗口前免费训练东江部队�
             ...core.factions,
             ming: {
                 ...core.factions.ming,
-                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2 }],
+                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2, sourceCardDefIds:['qidahen-atlas05-1626-artillery-tech','qidahen-korea-1702'] }],
                 characters: core.factions.ming.characters.map((character) => ({
                     ...character,
                     inPlay: character.id === 'ming-mao-wenlong',
@@ -744,18 +755,18 @@ it('毛文龙在场时会在新的大明行动窗口前免费训练东江部队�
             };
         });
 
-        const firstWindow = apply(core, {
+        const firstWindow = acceptTraining(apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'city-region-22' },
-        });
+        }));
         expect(firstWindow.turnPhase).toBe('action-window');
         expect(firstWindow.selectedRegionId).toBe('city-region-22');
         const dongjiang = firstWindow.regions.find((region) => region.id === 'city-region-22');
         expect(dongjiang).toMatchObject({
             specialTroops: expect.arrayContaining([
                 expect.objectContaining({ id: 'ming-dongjiang-infantry-lv3', troopKind: 'infantry', count: 1, level: 3, pieceIds: ['ming-dongjiang-piece-1'] }),
-                expect.objectContaining({ id: 'ming-dongjiang-cavalry-lv4', troopKind: 'cavalry', count: 1, level: 4, pieceIds: ['ming-dongjiang-piece-2'] }),
+                expect.objectContaining({ id: 'ming-dongjiang-cavalry-lv3', troopKind: 'cavalry', count: 1, level: 3, pieceIds: ['ming-dongjiang-piece-2'] }),
                 expect.objectContaining({ id: 'ming-dongjiang-artillery-lv2', troopKind: 'artillery', count: 1, level: 2, pieceIds: ['ming-dongjiang-piece-3'] }),
             ]),
         });
@@ -764,7 +775,8 @@ it('毛文龙在场时会在新的大明行动窗口前免费训练东江部队�
                 .filter((piece) => piece.regionId === 'city-region-22' && piece.location === 'field')
                 .map((piece) => piece.id),
         ).toEqual(['ming-dongjiang-piece-1', 'ming-dongjiang-piece-2', 'ming-dongjiang-piece-3']);
-        expect(firstWindow.actionLog[0]?.text).toContain('毛文龙在东江免费训练 3 个部队');
+        expect(firstWindow.actionLog[0]?.text).toContain('毛文龙在东江免费训练 2 个部队');
+        expect(firstWindow.trainedTroopPieceIdsThisTurn).toEqual(['ming-dongjiang-piece-1','ming-dongjiang-piece-3']);
 
         const sameWindow = apply(firstWindow, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
@@ -786,7 +798,7 @@ it('熊廷弼免费训练对结构化同栈只升级前 4 个棋子并保留 pie
             ...core.factions,
             ming: {
                 ...core.factions.ming,
-                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2 }],
+                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2, sourceCardDefIds:['qidahen-atlas05-1626-artillery-tech','qidahen-korea-1702'] }],
                 characters: core.factions.ming.characters.map((character) => ({
                     ...character,
                     inPlay: character.id === 'ming-xiong-tingbi',
@@ -840,11 +852,19 @@ it('熊廷弼免费训练对结构化同栈只升级前 4 个棋子并保留 pie
             return region;
         });
 
-        const firstWindow = apply(core, {
+        const before = apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'song-jin' },
         });
+        const skipped=resolveFieldOrder(before,'stop',1);
+        expect(skipped.fieldOrder).toBeUndefined();
+        expect(skipped.trainedTroopPieceIdsThisTurn).toEqual([]);
+        const partial=resolveFieldOrder(resolveFieldOrder(before,'ming-songjin-piece-5',1),'stop',2);
+        expect(partial.trainedTroopPieceIdsThisTurn).toEqual(['ming-songjin-piece-5']);
+        expect(partial.pieces.find(p=>p.id==='ming-songjin-piece-5')?.level).toBe(3);
+        expect(partial.pieces.find(p=>p.id==='ming-songjin-piece-1')?.level).toBe(2);
+        const firstWindow=acceptTraining(before);
 
         const songjin = firstWindow.regions.find((region) => region.id === 'song-jin');
         expect(firstWindow.selectedRegionId).toBe('song-jin');
@@ -897,7 +917,7 @@ it('毛文龙免费训练会先并回东江的非围城 cityState 特殊部队�
             ...core.factions,
             ming: {
                 ...core.factions.ming,
-                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2 }],
+                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2, sourceCardDefIds:['qidahen-atlas05-1626-artillery-tech','qidahen-korea-1702'] }],
                 characters: core.factions.ming.characters.map((character) => ({
                     ...character,
                     inPlay: character.id === 'ming-mao-wenlong',
@@ -926,11 +946,11 @@ it('毛文龙免费训练会先并回东江的非围城 cityState 特殊部队�
             };
         });
 
-        const firstWindow = apply(core, {
+        const firstWindow = acceptTraining(apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'city-region-22' },
-        });
+        }));
 
         expect(firstWindow.regions.find((region) => region.id === 'city-region-22')).toMatchObject({
             troops: 2,
@@ -952,7 +972,7 @@ it('毛文龙在新行动窗口触发免费训练时，会把 selectedRegionId �
             ...core.factions,
             ming: {
                 ...core.factions.ming,
-                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2 }],
+                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2, sourceCardDefIds:['qidahen-atlas05-1626-artillery-tech','qidahen-korea-1702'] }],
                 characters: core.factions.ming.characters.map((character) => ({
                     ...character,
                     inPlay: character.id === 'ming-mao-wenlong',
@@ -989,14 +1009,14 @@ it('毛文龙在新行动窗口触发免费训练时，会把 selectedRegionId �
             return region;
         });
 
-        const firstWindow = apply(core, {
+        const firstWindow = acceptTraining(apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'song-jin' },
-        });
+        }));
 
         expect(firstWindow.selectedRegionId).toBe('city-region-22');
-        expect(firstWindow.actionLog[0]?.text).toContain('毛文龙在东江免费训练 3 个部队');
+        expect(firstWindow.actionLog[0]?.text).toContain('毛文龙在东江免费训练 2 个部队');
     });
 
 it('孙元化与袁崇焕同时在场时会先进入弃 2 牌打科技选择', () => {
@@ -2408,7 +2428,7 @@ it('熊廷弼在场时会在新的大明行动窗口前免费训练最多4个部
             ...core.factions,
             ming: {
                 ...core.factions.ming,
-                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2 }],
+                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2, sourceCardDefIds:['qidahen-atlas05-1626-artillery-tech','qidahen-korea-1702'] }],
                 characters: core.factions.ming.characters.map((character) => ({
                     ...character,
                     inPlay: character.id === 'ming-xiong-tingbi',
@@ -2443,11 +2463,11 @@ it('熊廷弼在场时会在新的大明行动窗口前免费训练最多4个部
             return region;
         });
 
-        const firstWindow = apply(core, {
+        const firstWindow = acceptTraining(apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'song-jin' },
-        });
+        }));
 
         expect(firstWindow.turnPhase).toBe('action-window');
         expect(firstWindow.selectedRegionId).toBe('song-jin');
@@ -2507,7 +2527,7 @@ it('熊廷弼当前选中逻辑区宁远时，会优先训练对应的真实运�
             ...core.factions,
             ming: {
                 ...core.factions.ming,
-                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2 }],
+                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2, sourceCardDefIds:['qidahen-atlas05-1626-artillery-tech','qidahen-korea-1702'] }],
                 characters: core.factions.ming.characters.map((character) => ({
                     ...character,
                     inPlay: character.id === 'ming-xiong-tingbi',
@@ -2541,11 +2561,11 @@ it('熊廷弼当前选中逻辑区宁远时，会优先训练对应的真实运�
             return region;
         });
 
-        const firstWindow = apply(core, {
+        const firstWindow = acceptTraining(apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'song-jin' },
-        });
+        }), 'city-region-24');
 
         expect(firstWindow.regions.find((region) => region.id === 'city-region-24')?.specialTroops).toEqual(expect.arrayContaining([
             expect.objectContaining({
@@ -2573,7 +2593,7 @@ it('熊廷弼免费训练会先并回非围城 cityState 守军，再按总兵�
             ...core.factions,
             ming: {
                 ...core.factions.ming,
-                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2 }],
+                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2, sourceCardDefIds:['qidahen-atlas05-1626-artillery-tech','qidahen-korea-1702'] }],
                 characters: core.factions.ming.characters.map((character) => ({
                     ...character,
                     inPlay: character.id === 'ming-xiong-tingbi',
@@ -2627,11 +2647,11 @@ it('熊廷弼免费训练会先并回非围城 cityState 守军，再按总兵�
             return region;
         });
 
-        const firstWindow = apply(core, {
+        const firstWindow = acceptTraining(apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'jinzhou' },
-        });
+        }));
 
         expect(firstWindow.regions.find((region) => region.id === 'city-region-25')).toMatchObject({
             troops: 3,
@@ -2675,7 +2695,7 @@ it('熊廷弼免费训练会识别只在 cityState 中保留的大明结构化�
             ...core.factions,
             ming: {
                 ...core.factions.ming,
-                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2 }],
+                armaments: [{ id: 'artillery-tech', name: '火炮技术', level: 2, sourceCardDefIds:['qidahen-atlas05-1626-artillery-tech','qidahen-korea-1702'] }],
                 characters: core.factions.ming.characters.map((character) => ({
                     ...character,
                     inPlay: character.id === 'ming-xiong-tingbi',
@@ -2735,11 +2755,11 @@ it('熊廷弼免费训练会识别只在 cityState 中保留的大明结构化�
             return region;
         });
 
-        const firstWindow = apply(core, {
+        const firstWindow = acceptTraining(apply(core, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
             playerId: '0',
             payload: { regionId: 'jinzhou' },
-        });
+        }));
 
         expect(firstWindow.regions.find((region) => region.id === 'song-jin')).toMatchObject({
             controller: 'neutral',

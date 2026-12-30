@@ -6,6 +6,19 @@ import { useBetrayalTurnIntro } from '../turnIntroSurface';
 describe('Betrayal turn intro ownership', () => {
     const ended = (id: number): EventStreamEntry[] => [{ id, event: { type: 'TURN_ENDED', payload: {}, timestamp: id } }];
     const props = { phase: 'characterSelect' as const, currentPlayer: '0', viewerPlayerId: '0', entries: ended(1), rollbackRevision: 0 };
+    it('announces consecutive watched turns once without changing the viewing seat', () => {
+        const initialProps = { ...props, phase: 'preHaunt', announceOpponent: true };
+        const { result, rerender } = renderHook(useBetrayalTurnIntro, { initialProps });
+        expect(result.current.turnIntroKey).toBeNull();
+        for (const seat of ['1', '2']) {
+            const turn = { ...initialProps, currentPlayer: seat, entries: ended(Number(seat) + 1) };
+            rerender(turn);
+            expect(result.current.turnIntroKey).toBe(seat + ':' + (Number(seat) + 1));
+            act(() => result.current.dismissTurnIntro());
+            rerender(turn);
+            expect(result.current.turnIntroKey).toBeNull();
+        }
+    });
     it('announces a newly acquired turn once, then stays dismissed during that turn', () => {
         const { result, rerender } = renderHook(useBetrayalTurnIntro, { initialProps: { ...props, phase: 'characterSelect' as string } });
         expect(result.current.turnIntroKey).toBeNull();

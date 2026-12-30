@@ -44,7 +44,7 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                 </h2>
                 <p aria-live="polite">
                     {targeting ? t('board.turnChoice.dispatchChooseDestination') : constraint
-                        ? `${constraint.friendly ? '友方调度' : `${constraint.boundaryLabel} · 宽度 ${constraint.battleWidth}（炮兵不占宽度）`} · ${selectedCount}/${totalLimit}`
+                        ? `${constraint.friendly ? t('board.turnChoice.friendlyDispatch') : t('board.turnChoice.dispatchWidth', { boundary: constraint.boundaryLabel, width: constraint.battleWidth })} · ${selectedCount}/${totalLimit}`
                         : t('board.turnChoice.dispatchSelectionCount', { units: selectedCount, limit: totalLimit })}
                 </p>
             </header>
@@ -151,6 +151,9 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                 <p role="status">{t('board.turnChoice.dispatchUnreachable')}</p>
             )}
             <footer>
+                {targeting && input.options.some(c=>c.id==='split-dispatch') && (
+                    <button type="button" data-testid="qidahen-turn-option-split-dispatch" onClick={()=>input.choose('split-dispatch')}>{t('board.turnChoice.splitDispatch')}</button>
+                )}
                 {back && (
                     <button type="button" data-testid="qidahen-turn-option-back" data-tutorial-id="qidahen-turn-option-back"
                         disabled={back.disabled} onClick={() => input.choose(back.id)}>

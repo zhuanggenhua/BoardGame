@@ -1,3 +1,4 @@
+import { returnTroopsToSupply } from './troopSupply';
 import { buildSeasonSummary } from './seasonSummaryBuilder';
 import { addFactionHandCards, appendDrawnHandCards, discardQidahenHandCards, drawFromFactionPile } from './handCardState';
 import { buildRegularTroopStack, buildMercenaryTroopStack } from './troopStacks';
@@ -33,6 +34,9 @@ const draw = (core: QidahenCore, factionId: QidahenFactionId, count: number): Qi
 /** 规则事实在正式管线归约；恢复游标由对应共享frame持有。 */
 export function reduceQidahenTurnResolutionFact(core: QidahenCore, event: QidahenTurnResolutionAppliedEvent): QidahenCore {
     const { factionId, fact } = event.payload;
+    if ((fact.kind === 'military-farm' || fact.kind === 'hire') && fact.returned?.length) {
+        core = returnTroopsToSupply(core, fact.returned);
+    }
     let next = core;
     switch (fact.kind) {
         case 'choose-hand': next = applyQidahenPreviewAction(core, fact.actionId, fact.sourceHandCardId, event.timestamp); break;

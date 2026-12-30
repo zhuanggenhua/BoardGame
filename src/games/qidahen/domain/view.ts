@@ -56,6 +56,11 @@ export function playerView(state: QidahenCore, viewingPlayerId: PlayerId): Parti
     const active = viewingFactionId != null && state.currentPlayer === viewingPlayerId;
     return {
         isPlayerView: true,
+        factionSelection: state.factionSelection ? { ...state.factionSelection, deployments: undefined } : null,
+        fieldOrder: state.fieldOrder?.actor === viewingFactionId ? state.fieldOrder : undefined,
+        supplyQueue: viewingFactionId && state.supplyQueue?.[0]?.stack.faction === viewingFactionId ? state.supplyQueue : undefined,
+        battleOrders: viewingFactionId && state.battleOrders?.[viewingFactionId]
+            ? { [viewingFactionId]: state.battleOrders[viewingFactionId] } : undefined,
         grantPardonSelection: projectGrantPardon(state.grantPardonSelection, viewingFactionId),
         actionLog: state.actionLog.map(entry => entry.publicText && entry.faction !== viewingFactionId
             ? { ...entry, text: entry.publicText } : entry),
@@ -72,7 +77,7 @@ export function playerView(state: QidahenCore, viewingPlayerId: PlayerId): Parti
         infantryCavalryCombinedSelection: state.infantryCavalryCombinedSelection?.factionId === viewingFactionId ? state.infantryCavalryCombinedSelection : null,
         raidAndAmbushSelection: state.raidAndAmbushSelection?.factionId === viewingFactionId ? state.raidAndAmbushSelection : null,
         feignedRetreatSelection: state.feignedRetreatSelection?.factionId === viewingFactionId ? state.feignedRetreatSelection : null,
-        instigateDefectionSelection: state.instigateDefectionSelection?.factionId === viewingFactionId ? state.instigateDefectionSelection : null,
+        instigateDefectionSelection: state.instigateDefectionSelection?.factionId === viewingFactionId ? {...state.instigateDefectionSelection,following:undefined} : null,
         wuzhenChaohaSelection: state.wuzhenChaohaSelection?.factionId === viewingFactionId ? state.wuzhenChaohaSelection : null,
         ...projectArmies(state, viewingFactionId),
         trainedTroopPieceIdsThisTurn: state.trainedTroopPieceIdsThisTurn.filter(id =>

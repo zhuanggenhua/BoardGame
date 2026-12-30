@@ -1,3 +1,4 @@
+import { districtController } from './passBoundary';
 import { syncQidahenCorePieceCollections } from './coreDerivedState';
 import {
     getQidahenInitialController,
@@ -17,6 +18,7 @@ export const getQidahenRuleRegionController = (
     ruleRegionId: string,
 ): QidahenFactionId | 'neutral' => (
     (() => {
+        if (ruleRegionId === 'ji-zhen') return districtController(state.regions, !!state.fortifications.find(f => f.id === 'shanhaiguan')?.ruined);
         const runtimeRegionIds = resolveQidahenRuntimeRegionIds(ruleRegionId);
         const primaryRuntimeRegionId = resolveQidahenPrimaryRuntimeRegionId(ruleRegionId);
         const primaryRuntimeRegion = state.regions.find((region) => !region.isLogicalRegion && region.id === primaryRuntimeRegionId);

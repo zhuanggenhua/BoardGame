@@ -1,0 +1,191 @@
+import {test, expect} from '@playwright/test';
+import {join} from 'node:path';
+import {campaignTutorialActions,playToTacticReveal} from './campaignTutorialActions';
+import {expectArmyOutline} from './campaignSelectionPixels';
+import {setChineseLocale, disableAudio, attachPageDiagnostics, assertNoFatalFrontendErrors} from '../helpers/common';
+
+if (process.platform === 'win32' && process.env.PW_QIDAHEN_GPU === 'true') {
+    test.use({ launchOptions: { args: ['--enable-gpu', '--use-angle=d3d11'] } });
+}
+
+for (const [label, width, height] of [['手机横屏',915,412],['小屏',740,360],['桌面',1600,900]] as const) {
+test.describe(label, () => {
+    const mobile = label !== '桌面';
+    const viewport = {width,height};
+    test.use({viewport,hasTouch:mobile,isMobile:mobile});
+
+if (mobile) test('触屏出兵 · 数量可读、增减可撤回', async ({page}, info) => {
+    test.setTimeout(300_000);
+    await setChineseLocale(page);
+    await disableAudio(page);
+    const diagnostics = attachPageDiagnostics(page);
+    const {ui} = campaignTutorialActions(page, true);
+    await playToTacticReveal(page, true, async name => {
+        if (name !== '03-出兵') return;
+        const infantry = page.locator('.qh-muster-unit').filter({hasText:'步兵'});
+        const quantity = infantry.locator('input[type=number]');
+        const effectiveSize = (element: HTMLElement) =>
+            parseFloat(getComputedStyle(element).fontSize) * element.getBoundingClientRect().width / element.offsetWidth;
+        expect(await quantity.evaluate(effectiveSize)).toBeGreaterThanOrEqual(15);
+        expect(await infantry.locator('.qh-muster-piece').evaluate(effectiveSize)).toBeGreaterThanOrEqual(11.5);
+        expect(await ui('turn-confirm').evaluate(effectiveSize)).toBeGreaterThanOrEqual(10.5);
+        await infantry.getByText('+',{exact:true}).tap();
+        await expect(quantity).toHaveValue('1');
+        await expect(ui('turn-confirm')).toBeEnabled();
+        const scratch = process.env.CODEX_ARTIFACT_DIR;
+        const path = scratch ? join(scratch,'qidahen-campaign',label,'03a-增减.png') : info.outputPath('03a-增减.png');
+        await page.screenshot({path});
+        await infantry.getByText('−',{exact:true}).tap();
+        await expect(quantity).toHaveValue('0');
+        await expect(ui('turn-confirm')).toBeDisabled();
+    });
+    assertNoFatalFrontendErrors([{label:'触屏出兵增减', diagnostics}]);
+});
+
+// 一次导航、一个席位，所有选择经玩家可见控件提交。保留辽北七支兵的拥挤局面到次年。
+test('七大恨 · 从大明开局打到次年训练并接管原局', async ({page}, info) => {
+    test.setTimeout(600_000);
+    page.setDefaultTimeout(30_000);
+    await setChineseLocale(page);
+    await disableAudio(page);
+    const {press,ui,click,next,step,option,confirm,pay,move,region} = campaignTutorialActions(page, mobile);
+    const capture = async (name:string) => {
+        await page.evaluate(async () => {
+            await Promise.allSettled(document.getAnimations()
+                .filter(a => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity))
+                .map(a => a.finished));
+        });
+        // 默认只保留失败用例的 outputPath，验收成功的媒体交给本轮临时目录管理。
+        const scratch = process.env.CODEX_ARTIFACT_DIR;
+        const path = scratch ? join(scratch,'qidahen-campaign', label, name+'.png') : info.outputPath(name+'.png');
+        await page.screenshot({path});
+        const wheel = ui('action-wheel-asset');
+        const labels = wheel.locator('[data-testid^="qidahen-wheel-sector-label-"]');
+        await expect(labels).toHaveCount(10);
+        expect(await labels.evaluateAll(items => items.filter(label => {
+            const bounds = label.parentElement!.getBoundingClientRect();
+            const box = label.getBoundingClientRect();
+            return !box.width || !box.height || box.left < bounds.left || box.right > bounds.right ||
+                box.bottom > bounds.bottom || box.top < bounds.top;
+        }).map(label=>label.textContent))).toEqual([]);
+        if (mobile && name === '01-开局') {
+            const stage = await ui('scene-stage').boundingBox();
+            expect(stage!.x).toBeLessThanOrEqual(1);
+            expect(stage!.x + stage!.width).toBeGreaterThanOrEqual(width - 1);
+        }
+        if (mobile && name === '03-出兵') {
+            const add = await page.locator('.qh-muster-unit .qh-quantity button').last().boundingBox();
+            expect(Math.min(add!.width, add!.height)).toBeGreaterThanOrEqual(24);
+        }
+        if (name === '03-出兵' || name === '05-战后处置') {
+            const hint = page.getByTestId('tutorial-overlay-card');
+            await expect(hint).toBeVisible();
+            const panel = page.locator('.qh-dispatch, .qh-orders[data-aftermath]');
+            expect(await panel.evaluate(aside => {
+                const a = aside.getBoundingClientRect();
+                return [...document.querySelectorAll('[data-testid="fab-menu"],[data-testid="debug-toggle"]')]
+                    .filter(element => {
+                        const b = element.getBoundingClientRect();
+                        return b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+                    }).map(element => element.getAttribute('data-testid'));
+            })).toEqual([]);
+        }
+        if (['01a-军屯已选', '02a-选地区', '06-外交'].includes(name)
+            || mobile && (name === '03-出兵' || name === '05-战后处置')) {
+            const hint = page.getByTestId('tutorial-overlay-card');
+            await expect(hint).toBeVisible();
+            expect(await hint.evaluate(card => {
+                const a = card.getBoundingClientRect();
+                return [...document.querySelectorAll('.qh-bar,.qh-pile,.qh-wheel,.qh-map-order,.qh-dispatch,.qh-envoys,.qh-orders[data-aftermath],[data-testid="qidahen-hand-row"],[data-qh-guide]')]
+                    .filter(element => {
+                        const b = element.getBoundingClientRect();
+                        return b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+                    }).map(element => element.className);
+            })).toEqual([]);
+        }
+        if (name === '05-战后处置') {
+            const region = ui('map-region-focus-name');
+            const id = await region.getAttribute('data-region-id');
+            if (await page.locator(`[data-qh-label="${id}"]`).isVisible()) {
+                await expect(region).toHaveCSS('opacity','0');
+            }
+        }
+    };
+    const diagnostics = attachPageDiagnostics(page);
+    await playToTacticReveal(page,mobile,capture);
+    await click('resolve-pending-action-tactic-reveal'); await click('resolve-pending-action');
+    await step('occupy'); await capture('05-战后处置'); await click('post-battle-mode-occupy');
+    await click('post-battle-choice-occupy');
+    await expect(ui('post-battle-choice-occupy')).toHaveAttribute('aria-pressed','true');
+    await click('post-battle-confirm'); await option('finish-slot');
+    await step('diplomacy-move'); await move(); await option('diplomacy'); await capture('06-外交'); await click('diplomacy-target-city-region-2'); await confirm();
+    await option('finish-diplomacy'); await option('hire'); await pay('deck-ming-12');
+    await region('1'); await confirm(); await option('finish-slot'); await option('skip-hand');
+    await step('new-year'); await expect(page.getByTestId('tutorial-next-button')).toBeEnabled({timeout:30_000}); await capture('07-新年'); await next(); await option('maintain');
+    await pay('deck-ming-13'); await pay('deck-ming-14');
+    for (const id of ['jinzhou','ningyuan','inner-wall','outer-wall']) {
+        await step('abandon-'+id); await option('abandon');
+    }
+    for(let i=15;i<=22;i++) {
+        await expect(ui('army-region-magnify')).toBeHidden();
+        await pay('deck-ming-'+i);
+    }
+    for(let i=1;i<=3;i++) await pay('korea-'+i);
+    await step('claim-year');
+    const handSize = await ui('hand-row').locator('.qidahen-hand-card').count();
+    const cost = Math.ceil(handSize / 2);
+    await expect(ui('turn-option-claim')).toContainText('弃'+cost+'张手牌');
+    await option('claim');
+    for(let index = 0; index < cost; index++) {
+        await press(ui('hand-row').locator('.qidahen-hand-card').nth(index).locator('button').first());
+        await confirm();
+    }
+    await step('new-order');
+    await expect(page.getByTestId('tutorial-next-button')).toBeEnabled({timeout:30_000});
+    await capture('07a-新顺位');
+    await next(); await step('year-character');
+    await capture('07b-选将');
+    await option('ming-yang-gao');
+    await step('training-move'); await expect(ui('imperial-year-badge')).toContainText('1620');
+    await move(); await option('recruit-train');
+    await press(ui('hand-row').locator('.qidahen-hand-card').first().locator('button').first());
+    await click('wheel-recruit-train-payment-confirm');
+    const recommended = '[data-qidahen-tutorial-recommended=true][data-qidahen-map-piece-id]';
+    for (let i = 0; i < 3; i++) {
+        await click('wheel-recruit-train-choice-action%3Atrain');
+        await expect(page.locator(recommended)).toBeVisible();
+        await expect(page.locator('.qh-wheel').getByTestId('qidahen-wheel-recruit-train-progress')).toBeVisible();
+        await expect(ui('wheel-recruit-train-header')).toHaveCount(0);
+        await expect.poll(async () => page.locator(recommended).evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            const blockers = [...document.querySelectorAll('[data-testid="tutorial-overlay-card"], [data-testid="qidahen-wheel-recruit-train-selection"], .qh-decision')];
+            return blockers.filter(blocker => {
+                const b = blocker.getBoundingClientRect();
+                return b.left < rect.right && b.right > rect.left && b.top < rect.bottom && b.bottom > rect.top;
+            }).map(item => item.getAttribute('data-testid') ?? item.className);
+        })).toEqual([]);
+        if (!i) {
+            await capture('08-训练');
+            await expectArmyOutline(page.locator(recommended), 'recommended');
+        }
+        await press(page.locator(recommended));
+    }
+    await click('wheel-recruit-train-choice-action%3Arecruit');
+    await region('15-liaodong');
+    await click('wheel-recruit-train-choice-kind%3Ainfantry');
+    await press(page.locator(recommended));
+    const expanded = ui('army-region-magnify');
+    await expect(expanded.or(ui('wheel-recruit-train-choice-finish'))).toBeVisible();
+    if (await expanded.isVisible()) await press(expanded.locator(recommended));
+    await click('wheel-recruit-train-choice-finish');
+    await option('finish-slot'); await option('skip-hand');
+    await step('finish'); await next();
+    await expect(page.locator('[data-tutorial-step]')).toHaveCount(0);
+    await expect(ui('imperial-year-badge')).toContainText('1620');
+    await move();
+    await expect(ui('turn-option-finish-slot')).toBeEnabled();
+    await capture('09-继续游戏');
+    assertNoFatalFrontendErrors([{label:'七大恨连续教程',diagnostics}]);
+});
+});
+}

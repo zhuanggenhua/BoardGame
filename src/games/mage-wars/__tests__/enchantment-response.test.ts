@@ -1,3 +1,4 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { getCurrentPrompt as readCurrentMageWarsPrompt, getPromptSourceId } from './helpers/domainFlowHarness';
 import { describe, expect, it } from 'vitest';
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
@@ -29,7 +30,7 @@ const fixedRandom: RandomFn = {
 };
 
 function createWarlockSpellbookEntriesWith(spellCardId: number): Array<{ spellCardId: number; count: number }> {
-    const entries = [...getPresetSpellbookEntriesFromConfig(MAGE_IDS.WARLOCK_APPRENTICE)];
+    const entries = getPresetSpellbookEntriesFromConfig(MAGE_IDS.WARLOCK_APPRENTICE).map(({spellCardId,count})=>({spellCardId,count}));
     if (!entries.some((entry) => entry.spellCardId === spellCardId)) {
         entries.push({ spellCardId, count: 1 });
     }
@@ -582,11 +583,11 @@ describe('mage-wars enchantment response windows', () => {
             }),
         ]));
         const consumeAvailableIndex = resolved.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE)
             && event.payload.sourceObjectId === response.id
         ));
         const sourceDefeatedIndex = resolved.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === response.id
         ));
         expect(consumeAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -1187,11 +1188,11 @@ describe('mage-wars enchantment response windows', () => {
             }),
         ]));
         const consumeAvailableIndex = resolved.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE)
             && event.payload.sourceObjectId === response.id
         ));
         const sourceDefeatedIndex = resolved.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === response.id
         ));
         expect(consumeAvailableIndex).toBeGreaterThanOrEqual(0);

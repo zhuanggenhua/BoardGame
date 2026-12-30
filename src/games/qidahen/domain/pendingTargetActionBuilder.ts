@@ -1,7 +1,7 @@
+import { hasCityDefense } from './passDefense';
 import { getCurrentFactionId } from './factionTurnAccessors';
 import { getQidahenBoundaryTypeMeta } from '../ui/mapGraph';
 import {
-    isQidahenCityRuntimeRegion,
     isQidahenKoreaRuntimeRegionId,
     isQidahenRuleRegionEquivalent,
     resolveQidahenPrimaryRuntimeRegionId,
@@ -226,7 +226,7 @@ export const buildPendingTargetAction = (
     const targetKind = isFriendlySiegeTarget ? 'siege-attacker' as const : 'region' as const;
     const battleMode = targetKind === 'siege-attacker'
         ? 'field' as const
-        : isQidahenCityRuntimeRegion(targetRuntimeRegionId) ? 'city' as const : 'field' as const;
+        : hasCityDefense(state, targetRuntimeRegionId) ? 'city' as const : 'field' as const;
     const defenderFactionId = targetKind === 'siege-attacker'
         ? targetRuntimeRegion.siegeState!.attackerFactionId
         : targetRuntimeRegion.controller;
@@ -244,7 +244,7 @@ export const buildPendingTargetAction = (
         battleMode,
         targetKind,
         ...(actionId === 'raid' ? {
-            battleStep: defenderFactionId !== 'neutral' && targetRuntimeRegion.troops > 0
+            battleStep: defenderFactionId !== 'neutral' && (targetRuntimeRegion.troops > 0 || (targetRuntimeRegionId === 'city-region-25' && battleMode === 'city'))
                 ? 'defender-declaration' as const : 'tactics' as const,
         } : {}),
         title: actionId === 'raid' ? '突袭待结算' : '联姻待结算',

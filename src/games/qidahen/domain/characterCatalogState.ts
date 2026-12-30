@@ -40,6 +40,8 @@ const initialCharacterSeedsByFaction: Record<QidahenFactionId, InitialCharacterS
     ],
 };
 
+export const isMongolCharacter = (id:string) => initialCharacterSeedsByFaction.mongol.some(c=>c.id === id);
+
 export const createInitialCharacterStates = (factionId: QidahenFactionId): QidahenCharacterState[] => (
     initialCharacterSeedsByFaction[factionId].map(({ initialInPlay, ...character }) => ({
         ...character,

@@ -1,3 +1,4 @@
+import { restorationAmount } from './mageAbilityRuntime';
 import { attackDamage } from './damageRules';
 import { reduceEvent } from './reducer';
 import { attackTarget } from './wallTargets';
@@ -11,7 +12,7 @@ import {
 import { createCounterstrikeAvailableEvent, createGuardRemoval, mageMeleeProfile } from './melee';
 import { MAGE_WARS_COMMANDS } from './commands';
 import { MAGE_WARS_EVENTS } from './events';
-import { evasionOrder, createMageWarsRevealWindowEvent } from './enchantmentRevealWindow';
+import { evasionOrder, discardOtherMandatory, createMageWarsRevealWindowEvent } from './enchantmentRevealWindow';
 import { rollMageWarsAttackDice, summarizeMageWarsAttackDice } from './attackDice';
 import type { MageWarsArenaObjectState, MageWarsCommand, MageWarsCore, MageWarsEvent, MageWarsPhase, MageWarsPlayerState } from './types';
 import {
@@ -34,6 +35,7 @@ import {
     hasMageWarsDazeStatus,
     hasMageWarsStunStatus,
     isMageWarsDefenseDisabledByStatus,
+    isMageWarsAreaTargetSpell,
     isMageWarsDazeAttackMiss,
     isMageWarsFlyingArenaObject,
     hasMageWarsKnownEnchantment,
@@ -98,10 +100,9 @@ import {
     resolveMageWarsBoundSpellSource,
 } from './spellRules';
 import { MAGE_WARS_OBJECT_ABILITY_IDS, STATUS_TOKEN_IDS } from './ids';
-import { getArenaObject, getOpponentId } from './utils';
+import { getArenaObject, getArenaZone, getOpponentId } from './utils';
 import { createMageWarsWallPassageDamageAvailableEvents, requiresMageWarsStandardWallPassage } from './wallPassage';
 import { resolveMageWarsCastSpeed, resolveMageWarsObjectManaContribution, resolveMageWarsSpellCasterRef, resolveMageWarsSpellCastMode } from './spellCasting';
-import { getStatusTokenAmount } from './statusTokens';
 import {
     hasTemporaryNextMeleeUnavoidable,
     hasTemporaryTeleportMovement,
@@ -194,14 +195,6 @@ export function createMageWarsDirectDamageResolutionEvents(
 
 
 
-function attackerProfileOrOverride(
-    attacker: MageWarsArenaObjectState | undefined,
-    attackProfileId: string,
-    override: MageWarsObjectAttackProfile | undefined,
-): MageWarsObjectAttackProfile | undefined {
-    return override ?? (attacker ? getMageWarsObjectAttackProfile(attacker, attackProfileId) : undefined);
-}
-
 function resolveMageAbilityActionTrack(phase: MageWarsPhase): 'quickcast' | 'action' {
     if (phase === 'initiativeQuickcast' || phase === 'finalQuickcast') return 'quickcast';
     return 'action';
@@ -247,13 +240,11 @@ function createMageWarsDamageBarrierEvents(
     const attackerPlayer = attackerId ? state.core.players[attackerId] : undefined;
     if ((attackerObjectId && !attackerObject) || (attackerId && !attackerPlayer)) return [];
 
-    const aegisDiceModifier = attackerObject
-        ? resolveMageWarsObjectAegisAttackDiceModifier(state.core, attackerObject)
-        : 0;
-    const diceCount = resolveMageWarsModifiedAttackDiceCount(
-        source.diceCount,
-        { attackDiceModifier: aegisDiceModifier },
-    );
+    const target = resolveObjectAttackTarget(state.core, { targetPlayerId: attackerId, targetObjectId: attackerObjectId });
+    if (!target || resolveMageWarsDamageTypeImmunity(source.damageTypes, target).immune) return [];
+    const adjustment = resolveMageWarsDamageTypeAdjustment(source.damageTypes, target);
+    const aegis = resolveMageWarsObjectAegisAttackDiceModifier(state.core, (attackerObject ?? attackerPlayer)!);
+    const diceCount = resolveMageWarsModifiedAttackDiceCount(source.diceCount + aegis, adjustment);
     const roll = summarizeMageWarsAttackDice(rollMageWarsAttackDice(random, diceCount));
     const diceResults = roll.values;
     const baseDamage = roll.total;
@@ -273,6 +264,7 @@ function createMageWarsDamageBarrierEvents(
             damageTypes: [...source.damageTypes],
             unavoidable: source.unavoidable,
             lethal: source.lethal,
+            ...(source.sourceSpellCardId === 1810 ? { effectDieResult: random.d(12) + adjustment.effectDieModifier } : {}),
         },
         sourceCommandType,
         timestamp,
@@ -540,7 +532,6 @@ export interface MageWarsObjectAttackResolutionParams {
     random: RandomFn;
     attackerObjectId?: string;
     attackerPlayerId?: PlayerId;
-    effectSourceObjectId?: string;
     attackProfileId: string;
     targetPlayerId?: PlayerId;
     targetObjectId?: string;
@@ -554,11 +545,11 @@ export interface MageWarsObjectAttackResolutionParams {
     skipPreDefenseEffects?: boolean;
     /** 攻击前费用 Opportunity 结算后继续攻击时，只跳过费用，不跳过隐藏响应和防御窗口。 */
     skipPreAttackManaCosts?: boolean;
+    rolled?: import('./enchantmentRevealWindow').MageWarsPendingRoll;
+    afterDefense?: boolean;
     skipEnchantmentRevealWindow?: boolean;
-    /** 反转攻击继续结算时，保留原攻击已声明的 profile。 */
-    attackProfileOverride?: MageWarsObjectAttackProfile;
     /** 攻击逆转允许原攻击来源成为目标，即使它不是原攻击 profile 的合法目标。 */
-    ignoreTargetLegality?: boolean;
+    redirectedFrom?: MageWarsArenaObjectState['zoneId'];
     redirectedStrike?: boolean;
     /** 战斗怒火追加攻击本身不能再次触发战斗怒火。 */
     skipBattleFury?: boolean;
@@ -591,7 +582,6 @@ export function resolveMageWarsObjectAttackEvents(
         random,
         attackerObjectId,
         attackerPlayerId,
-        effectSourceObjectId,
         attackProfileId,
         targetPlayerId,
         targetObjectId,
@@ -603,18 +593,15 @@ export function resolveMageWarsObjectAttackEvents(
         isCounterstrike = false,
         skipPreDefenseEffects = false,
         skipPreAttackManaCosts = false,
-        attackProfileOverride,
-        ignoreTargetLegality = false,
         skipBattleFury: extraStrike = false,
     } = params;
     const attacker = attackerObjectId ? getArenaObject(state.core, attackerObjectId) : undefined;
     const attackerPlayer = attackerPlayerId ? state.core.players[attackerPlayerId] : undefined;
-    const effectSource = (effectSourceObjectId ? getArenaObject(state.core, effectSourceObjectId) : undefined) ?? attacker;
-    const attackerZoneId = attackerPlayer ? attackerPlayer.mageZoneId : attacker?.zoneId;
+    const attackerZoneId = params.redirectedFrom ?? attackerPlayer?.mageZoneId ?? attacker?.zoneId;
     const attackerOwnerId = attackerPlayer ? attackerPlayer.id : attacker?.ownerId;
-    const attackerSourceSpellCardId = effectSource?.sourceSpellCardId;
-    const attackProfile = attackerProfileOrOverride(effectSource, attackProfileId, attackProfileOverride
-        ?? (attackerPlayer && attackProfileId === 'mage-basic-melee' ? mageMeleeProfile(attackerPlayer) : undefined));
+    const attackerSourceSpellCardId = attacker?.sourceSpellCardId;
+    const attackProfile = attacker ? getMageWarsObjectAttackProfile(attacker, attackProfileId)
+        : attackerPlayer && attackProfileId === 'mage-basic-melee' ? mageMeleeProfile(attackerPlayer) : undefined;
     const target = resolveObjectAttackTarget(state.core, { targetPlayerId, targetObjectId }, attackerZoneId, attackProfile?.range?.min);
     // 规则书第 17 页：俯冲近战的攻击者直到反击结束都在地面。
     if (target?.flying && isCounterstrike && attacker && !isMageWarsFlyingArenaObject(attacker, state.core)) {
@@ -629,11 +616,11 @@ export function resolveMageWarsObjectAttackEvents(
         && (combatant ? hasTemporaryNextMeleeUnavoidable(combatant) : false);
     const attackUnavoidable = isMageWarsObjectAttackUnavoidable(attackProfile) || hasTemporaryUnavoidable;
     const targetObject = target.targetObjectId ? attackTarget(state.core, target.targetObjectId, attackerZoneId, attackProfile.range?.min) : undefined;
-    if (targetObject && attacker && !ignoreTargetLegality && !isMageWarsObjectAttackTargetAllowed(attacker, attackProfile, targetObject, state.core, target.flying)) return [];
+    if (targetObject && attacker && !params.redirectedStrike && !isMageWarsObjectAttackTargetAllowed(attacker, attackProfile, targetObject, state.core, target.flying)) return [];
     if (!isMageWarsObjectAttackTargetInRange(state.core, attackerZoneId, target.zoneId, attackProfile, target.flying)) {
         return [];
     }
-    if (!params.skipEnchantmentRevealWindow && !skipPreDefenseEffects && !skipPreAttackManaCosts) {
+    if (!params.skipEnchantmentRevealWindow && (!skipPreDefenseEffects && !skipPreAttackManaCosts || params.afterDefense)) {
         const { state: _state, random: _random, ...continuation } = params;
         const window = createMageWarsRevealWindowEvent(state, {
             continuation: { kind: 'object-attack', params: continuation },
@@ -748,8 +735,8 @@ export function resolveMageWarsObjectAttackEvents(
         }
         : {};
 
-    const sourceAbilityId = effectSource
-        ? `mw.object.${effectSource.sourceSpellCardId}.${attackProfile.id}`
+    const sourceAbilityId = attacker
+        ? `mw.object.${attacker.sourceSpellCardId}.${attackProfile.id}`
         : `mw.mage.${attackProfile.id}`;
     const weakAttackDiceModifier = actingMage
         ? resolveMageWarsWeakAttackDiceModifier(actingMage)
@@ -915,6 +902,12 @@ export function resolveMageWarsObjectAttackEvents(
         }
     }
 
+    if (evasion.disabled.length && !skipPreDefenseEffects) {
+        const discarded = discardOtherMandatory(state.core, evasion.disabled, sourceCommandType, timestamp);
+        const next = { ...state, core: discarded.reduce(reduceEvent, state.core) };
+        return [...discarded, ...resolveMageWarsObjectAttackEvents({ ...params, state: next,
+            skipPreAttackManaCosts: true, skipEnchantmentRevealWindow: true, dazeChecked: true })];
+    }
     if (evasion.order && !skipPreDefenseEffects) {
         const { state: _state, random: _random, ...rest } = params;
         return [{ type: MAGE_WARS_EVENTS.COUNTER_ORDER, sourceCommandType, timestamp,
@@ -1124,14 +1117,25 @@ export function resolveMageWarsObjectAttackEvents(
             damageTypeAdjustment,
         );
         const onesOnly = target.incorporeal === true && !attackProfile.line.includes('以太')
-            && !effectSource?.attackOrTraitLine?.includes('以太');
-        const roll = summarizeMageWarsAttackDice(rollMageWarsAttackDice(random, diceCount), onesOnly);
+            && !attacker?.attackOrTraitLine?.includes('以太');
+        const roll = params.rolled?.roll ?? summarizeMageWarsAttackDice(rollMageWarsAttackDice(random, diceCount), onesOnly);
         const diceResults = roll.values;
         if (attackProfile.rangeKind === 'melee' && diceResults.length > 0) {
             hasRolledMeleeAttackDice = true;
         }
-        const hasEffectDie = effectSource ? hasMageWarsObjectAttackEffectDie(effectSource, attackProfile.id) : false;
-        const rawEffectDieResult = hasEffectDie ? random.d(12) : undefined;
+        const hasEffectDie = attacker ? hasMageWarsObjectAttackEffectDie(attacker, attackProfile.id) : false;
+        const rawEffectDieResult = params.rolled ? params.rolled.rawEffectDieResult : hasEffectDie ? random.d(12) : undefined;
+        if (!params.rolled) {
+            const { state: _state, random: _random, ...attack } = params;
+            const window = createMageWarsRevealWindowEvent(state, {
+                continuation: { kind: 'object-attack', params: {
+                    ...attack, allowDefenseOpportunity: false, skipPreDefenseEffects: true,
+                } },
+                rolled: { roll, rawEffectDieResult }, passedObjectIds: [],
+                playerIds: targetPlayerId ? [targetPlayerId] : [], objectIds: targetObjectId ? [targetObjectId] : [], zoneIds: [],
+            });
+            if (window) return [window];
+        }
         const effectDieResult = rawEffectDieResult === undefined
             ? undefined
             : rawEffectDieResult
@@ -1208,8 +1212,8 @@ export function resolveMageWarsObjectAttackEvents(
         appendCreatureAttackTriggers(events, state.core, combatant!.id, target.targetId,
             damageAmount, target.damage + accumulatedDamage + damageAmount >= target.life, sourceCommandType, timestamp);
 
-        const manaDrain = effectSource && strikeIndex === 0 && damageAmount > 0
-            ? resolveMageWarsObjectAttackManaDrain(effectSource, attackProfile.id)
+        const manaDrain = attacker && strikeIndex === 0 && damageAmount > 0
+            ? resolveMageWarsObjectAttackManaDrain(attacker, attackProfile.id)
             : 0;
         const targetController = state.core.players[target.ownerId];
         if (targetController && manaDrain > 0 && targetController.id !== attackerOwnerId
@@ -1233,14 +1237,14 @@ export function resolveMageWarsObjectAttackEvents(
         const resolvedTargetObject = target.targetObjectId
             ? attackTarget(state.core, target.targetObjectId, attackerZoneId, attackProfile.range?.min)
             : undefined;
-        if (!onesOnly && effectDieResult !== undefined && effectSource) {
+        if (!onesOnly && effectDieResult !== undefined && attacker) {
             if (attackProfile.tauntMinEffectDie && effectDieResult >= attackProfile.tauntMinEffectDie
                 && (target.targetPlayerId || (resolvedTargetObject?.kind === 'creature' && !isMageWarsMentalImmuneArenaObject(resolvedTargetObject)))) {
                 events.push({ type: MAGE_WARS_EVENTS.TAUNTED,
-                    payload: { sourceId: effectSource.id, targetId: target.targetId }, sourceCommandType, timestamp });
+                    payload: { sourceId: attacker.id, targetId: target.targetId }, sourceCommandType, timestamp });
             }
             const statusEffects = resolveMageWarsObjectAttackStatusTokenEffects(
-                effectSource,
+                attacker,
                 attackProfile.id,
                 effectDieResult,
             )
@@ -1302,8 +1306,8 @@ export function resolveMageWarsObjectAttackEvents(
             timestamp,
             random,
             barrierTargetPlayerId,
-            attackerPlayer?.id,
-            attacker?.id,
+            actingMage?.id,
+            actingMage ? undefined : attacker?.id,
             target.targetObjectId,
         ));
     }
@@ -1518,11 +1522,12 @@ export interface MageWarsBasicAttackResolutionParams {
     defenderId: PlayerId;
     skipFearHelmet?: boolean;
     skipPreAttackManaCosts?: boolean;
+    rolled?: import('./enchantmentRevealWindow').MageWarsPendingRoll;
+    afterDefense?: boolean;
     skipEnchantmentRevealWindow?: boolean;
     skipPreDefenseEffects?: boolean;
     allowDefenseOpportunity?: boolean;
     actionCost?: 'normal' | 'none';
-    attackDiceCountOverride?: number;
     /** 攻击逆转只重定向打击，响应步骤仍由原防御者执行。 */
     redirectedStrike?: boolean;
 }
@@ -1594,7 +1599,7 @@ export function resolveMageWarsBasicAttackEvents(
     const attacker = state.core.players[attackerId];
     const defender = state.core.players[defenderId];
     if (!attacker || !defender) return [];
-    if (!params.skipEnchantmentRevealWindow && !skipFearHelmet) {
+    if (!params.skipEnchantmentRevealWindow && (!skipFearHelmet || params.afterDefense)) {
         const { state: _state, random: _random, ...continuation } = params;
         const window = createMageWarsRevealWindowEvent(state, {
             continuation: { kind: 'basic-attack', params: continuation },
@@ -1654,6 +1659,12 @@ export function resolveMageWarsBasicAttackEvents(
     }
 
     const evasion = evasionOrder(state.core, defenderId, params.selectedDefense);
+    if (evasion.disabled.length && !params.skipPreDefenseEffects) {
+        const discarded = discardOtherMandatory(state.core, evasion.disabled, sourceCommandType, timestamp);
+        const next = { ...state, core: discarded.reduce(reduceEvent, state.core) };
+        return [...discarded, ...resolveMageWarsBasicAttackEvents({ ...params, state: next, skipFearHelmet: true,
+            skipPreAttackManaCosts: true, skipEnchantmentRevealWindow: true, dazeChecked: true })];
+    }
     if (evasion.order && !params.skipPreDefenseEffects) {
         const { state: _state, random: _random, ...rest } = params;
         return [{ type: MAGE_WARS_EVENTS.COUNTER_ORDER, sourceCommandType, timestamp,
@@ -1736,8 +1747,18 @@ export function resolveMageWarsBasicAttackEvents(
     }
 
     const mark = resolveMageWarsObjectDeathMarkAttackDiceModifier(state.core, attacker, defender);
-    const diceCount = params.attackDiceCountOverride ?? resolveMageWarsBasicMeleeDice(state.core, attacker, defender);
-    const roll = summarizeMageWarsAttackDice(rollMageWarsAttackDice(random, diceCount));
+    const diceCount = resolveMageWarsBasicMeleeDice(state.core, attacker, defender);
+    const roll = params.rolled?.roll ?? summarizeMageWarsAttackDice(rollMageWarsAttackDice(random, diceCount));
+    if (!params.rolled) {
+        const { state: _state, random: _random, ...attack } = params;
+        const window = createMageWarsRevealWindowEvent(state, {
+            continuation: { kind: 'basic-attack', params: {
+                ...attack, skipFearHelmet: true, allowDefenseOpportunity: false, skipPreDefenseEffects: true,
+            } },
+            rolled: { roll }, passedObjectIds: [], playerIds: [defenderId], objectIds: [], zoneIds: [],
+        });
+        if (window) return [window];
+    }
     const diceResults = roll.values;
     const baseDamage = roll.total;
     const damageEvents = attackDamage(state.core, [], {
@@ -1943,6 +1964,7 @@ export function executeCommand(
             const payment = paid ?? {
                 playerId: command.playerId, caster, spellCardId: command.payload.spellCardId,
                 manaCost: actualCastManaCost, castMode, playerManaCost,
+                ...(spellAtCast !== costResolution.spell ? { usedQuickSummon: true } : {}),
                 ...(objectManaCost === undefined ? {} : { objectManaCost }), ...boundSource,
             };
             const startEvents: MageWarsEvent[] = paid ? [] : [{
@@ -1959,10 +1981,12 @@ export function executeCommand(
                 const targetPlayer = targetId ? state.core.players[targetId] : undefined;
                 const casterObject = command.payload.casterObjectId ? state.core.objects[command.payload.casterObjectId] : undefined;
                 const afterPayment = { ...state, core: startEvents.reduce(reduceEvent, state.core) };
+                const area = command.payload.targetZoneId && isMageWarsAreaTargetSpell(costResolution.spell)
+                    ? getArenaZone(afterPayment.core, command.payload.targetZoneId) : undefined;
                 const window = createMageWarsRevealWindowEvent(afterPayment, {
                     continuation: { kind: 'cast', command, timestamp, payment },
-                    objectIds: [casterObject?.id, targetObject?.id].filter((id): id is string => Boolean(id)),
-                    playerIds: [casterObject ? undefined : player.id, targetPlayer?.id].filter((id): id is string => Boolean(id)),
+                    objectIds: [casterObject?.id, targetObject?.id, ...(area?.objectIds ?? [])].filter((id): id is string => Boolean(id)),
+                    playerIds: [casterObject ? undefined : player.id, targetPlayer?.id, ...(area?.occupantIds ?? [])].filter((id): id is string => Boolean(id)),
                     zoneIds: [casterObject?.zoneId ?? player.mageZoneId, targetObject?.zoneId, targetPlayer?.mageZoneId, command.payload.targetZoneId].filter((id): id is NonNullable<typeof id> => Boolean(id)),
                     passedObjectIds: [],
                 });
@@ -2096,6 +2120,7 @@ export function executeCommand(
                     ...(objectManaCost === undefined ? {} : { objectManaCost }),
                     playerManaCost,
                     ...boundSource,
+                    ...(payment.usedQuickSummon ? { usedQuickSummon: true } : {}),
                     ...(paid ? { paymentAlreadyApplied: true } : {}),
                     targetPlayerId: command.payload.targetPlayerId,
                     targetObjectId: command.payload.targetObjectId,
@@ -2155,7 +2180,7 @@ export function executeCommand(
             };
             const statusRemovalEvents = command.payload.statusTokenIds
                 .map((statusTokenId): MageWarsEvent | undefined => {
-                    const amount = getStatusTokenAmount(targetObject, statusTokenId);
+                    const amount = restorationAmount(ability, targetObject, command.payload, statusTokenId);
                     if (amount <= 0) return undefined;
                     return {
                         type: MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVAL_AVAILABLE,

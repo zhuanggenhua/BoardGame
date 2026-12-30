@@ -30,6 +30,8 @@ interface QidahenTroopTrainingResult {
 }
 
 interface QidahenLimitedTroopTrainingOptions {
+    selected?: ReadonlySet<string>;
+    genericLimit?: number;
     upgradedRegularTroopSourceId?: string;
 }
 
@@ -56,40 +58,6 @@ export const trainArtilleryStacksToLevel = (
     return { specialTroops, trainedCount, targetLevel };
 };
 
-export const trainSpecialTroopsOneStepForFaction = (
-    region: QidahenTroopTrainingRegionSource,
-    factionId: QidahenFactionId,
-    artilleryMaxLevel: number,
-): QidahenTroopTrainingResult => {
-    let trainedCount = 0;
-    const trainedDetailEntries = new Map<string, QidahenTroopTrainingDetailEntry>();
-    const specialTroops = collapseCompatPiecesToSpecialTroopStacks(
-        expandSpecialTroopStacksToCompatPieces(region.specialTroops).map((piece) => {
-            if (piece.faction !== factionId) {
-                return piece;
-            }
-
-            const maxLevel = piece.troopKind === 'artillery'
-                ? clampTroopLevel(Math.max(1, artilleryMaxLevel))
-                : 4;
-            const nextLevel = Math.min(maxLevel, clampTroopLevel(piece.level + 1));
-            if (nextLevel <= piece.level) {
-                return piece;
-            }
-
-            trainedCount += 1;
-            recordCompatPieceTrainingDetail(trainedDetailEntries, piece, nextLevel);
-            return upgradeCompatPieceToLevel(piece, nextLevel);
-        }),
-    );
-
-    return {
-        specialTroops,
-        trainedCount,
-        trainedDetails: trainedCount > 0 ? buildCompatPieceTrainingDetails(trainedDetailEntries) : [],
-    };
-};
-
 export const trainTroopsOneStepForFactionWithLimit = (
     region: QidahenTroopTrainingRegionSource,
     factionId: QidahenFactionId,
@@ -114,7 +82,7 @@ export const trainTroopsOneStepForFactionWithLimit = (
             ? clampTroopLevel(Math.max(1, artilleryMaxLevel))
             : 4;
         const nextLevel = Math.min(maxLevel, clampTroopLevel(piece.level + 1));
-        if (remainingTroops <= 0 || nextLevel <= piece.level) {
+        if ((options.selected && !options.selected.has(piece.id)) || remainingTroops <= 0 || nextLevel <= piece.level) {
             return piece;
         }
 
@@ -128,8 +96,8 @@ export const trainTroopsOneStepForFactionWithLimit = (
     const genericTroops = region.controller === factionId
         ? Math.max(0, region.troops - originalSpecialTroopCount)
         : 0;
-    if (remainingTroops > 0 && genericTroops > 0) {
-        const upgradedTroops = Math.min(genericTroops, remainingTroops);
+    if (remainingTroops > 0 && genericTroops > 0 && options.genericLimit !== 0) {
+        const upgradedTroops = Math.min(genericTroops, remainingTroops, options.genericLimit ?? genericTroops);
         const upgradedLevel = 3;
         const upgradedStack = buildRegularTroopStack(
             factionId,

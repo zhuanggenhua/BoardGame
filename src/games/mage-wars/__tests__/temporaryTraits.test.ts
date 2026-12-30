@@ -27,7 +27,7 @@ function arenaObject(patch: Partial<MageWarsArenaObjectState> = {}): MageWarsAre
         sourceSpellCardId: 2822,
         sourceObjectId: 'creature-1',
         name: 'Blue Gremlin',
-        zoneId: 'zone-a',
+        zoneId: 'a1',
         life: 5,
         damage: 0,
         armor: 0,

@@ -41,7 +41,7 @@ const ACTION_DOCK_BAR_CLASS = 'pointer-events-auto flex h-12 min-h-12 w-[min(32r
 export type MageWarsAbilityModeChoice = {
     id: string;
     label: string;
-    mode?: string;
+    mode?: string; selected?: boolean;
     tutorialId?: string;
     onSelect: () => void;
 };
@@ -105,7 +105,8 @@ export function MageWarsSelectedAbilityActionDock({
                     <button
                         key={choice.id}
                         type="button"
-                        className={ACTION_BUTTON_CLASS}
+                        className={`${ACTION_BUTTON_CLASS} aria-pressed:ring-4 aria-pressed:ring-amber-700`}
+                        aria-pressed={choice.selected}
                         data-testid="mage-wars-object-ability-choice-option"
                         data-mode={choice.mode}
                         data-choice-id={choice.id}

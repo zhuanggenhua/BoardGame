@@ -86,7 +86,7 @@ describe('Qidahen region mask overlay', () => {
         expect(pixel(918, 510)[3]).toBe(0);
         expect(hit(point.x, point.y)).toBe(regionId);
         expect(REGION_MASK_OVERLAY_TONES.tutorialPrimary).toMatchObject({ stroke: [255, 255, 236, 255], innerStrokeRadius: 2 });
-        expect(REGION_MASK_OVERLAY_TONES.selected.stroke).toEqual([255, 221, 112, 255]);
+        expect(REGION_MASK_OVERLAY_TONES.selected.stroke).toEqual([245, 255, 255, 255]);
     });
     it('印刷说明不显示选中光晕或候选描边，紧邻的土地仍用普通填色', async () => {
         const { data, info } = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer({ resolveWithObject: true });

@@ -59,7 +59,7 @@ export function getMageWarsAvailableSpellbookCopyCount(
     for (const object of Object.values(core.objects)) {
         const cardOwnerId = object.cardOwnerId ?? object.ownerId;
         if (cardOwnerId === playerId && object.sourceSpellCardId === spellCardId) available--;
-        if (cardOwnerId === playerId && object.boundSpellCardId === spellCardId) available--;
+        if (object.ownerId === playerId && object.boundSpellCardId === spellCardId) available--;
         if (object.ownerId === playerId && object.preparedSpellCardId === spellCardId) available--;
     }
     for (const wall of Object.values(core.walls)) {

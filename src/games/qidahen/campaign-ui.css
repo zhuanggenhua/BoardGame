@@ -1,7 +1,6 @@
 /* 漆木军案。场景移动，操控层与对局窗口保留各自的坐标系。 */
 .qh-campaign,
-.qh-post,
-.qh-archive {
+.qh-post {
     --rim: #cba76a;
     --gilt: inset 0 0 0 3px #0d201f, inset 0 0 0 4px #d7b26b66, 0 9px 21px #060c0d75;
     --ink: linear-gradient(152deg, #253f3e, #0d1c1f 83%);
@@ -50,6 +49,7 @@
     position: absolute;
     left: calc(20px + var(--qidahen-mobile-edge-pull, 0px));
     color: #fee2a7;
+    width:128px;white-space:normal;word-break:keep-all;text-align:center;font-size:21px;line-height:1.1;
 }
 .qh-realms,
 .qh-realm,
@@ -252,12 +252,24 @@
 .qh-korea > button:enabled {
     pointer-events: auto;
 }
-.qh-wheel {
-    border-radius: 50%;
-    box-shadow: 0 3px 10px #070d0e80;
-}
-.qh-wheel svg [data-wheel-candidate] path {
-    transition: fill 0.14s, stroke 0.14s;
+.qh-wheel { color:#ffeac1; pointer-events:none }
+.qh-wheel svg {pointer-events:auto; filter:drop-shadow(0 4px 4px #0b11128c)}
+.qh-wheel-actions {pointer-events:auto;width:242px;margin:5px 0 0 -5px; font-weight:bold;
+    background:linear-gradient(90deg,#0f2022f5 0%,#142526eb 79%,#14252600);padding:3px 18px 3px 5px}
+.qh-wheel-actions:empty {display:none}
+.qh-wheel-actions button {width:100%;min-height:42px; display:flex;justify-content:center;align-items:center;gap:9px;
+    color:#ffedc8;font-size:16px;border-bottom:1px solid #c89d5759; text-shadow:0 1px 2px #000;}
+.qh-wheel-actions button b {font:700 23px Georgia;color:#f4c97e;width:26px}
+.qh-wheel-actions small {margin-left:auto;font-size:14px;color:#e5d4ae}
+.qh-wheel-actions button[data-wheel-primary=true] {box-shadow:inset 3px 0 #fbc963}
+.qh-wheel-actions button:enabled:is(:hover,:focus-visible) {background:linear-gradient(90deg,#986532cc,#96653100)}
+.qh-wheel-actions button:disabled {opacity:.55}
+.qh-wheel-actions button:active {translate:0 2px}
+.qh-wheel-actions > div {display:flex}
+@media (prefers-reduced-motion:no-preference){
+    .qh-wheel path {transition:fill .14s}
+    .qh-wheel-actions button {transition:color .12s, box-shadow .12s}
+    .qh-wheel-actions button:enabled:hover {color:#fff5d6;box-shadow:inset 3px 0 #ffd278}
 }
 .qh-pile {
     display: grid;
@@ -323,8 +335,7 @@
 .qh-orders > section,
 .qh-choice,
 .qh-message,
-.qh-post,
-.qh-archive {
+.qh-post {
     border-color: var(--rim) !important;
     box-shadow: var(--gilt) !important;
     border-radius: 2px !important;
@@ -354,38 +365,50 @@
 .qh-post button:enabled:hover {
     outline: 1px solid #ffdd91;
 }
-.qh-campaign [data-ui-family='qidahen-book-setup'] {
-    border: 7px solid #162b2a;
-    outline: 2px solid #c7a46e;
-}
-[data-ui-family='qidahen-book-setup'] > div:nth-child(2) {
-    background: var(--ink);
-    margin: -20px -20px 16px;
-    padding: 16px 28px;
-    color: #f9e8bf;
-}
-[data-ui-family='qidahen-book-setup'] > div:nth-child(2) > div:first-child > div {
-    color: #ead5a8 !important;
-}
-[data-ui-family='qidahen-book-setup'] > div:nth-child(2) > div:last-child {
-    color: #582819;
-}
-.qh-archive {
-    outline: 3px solid #0b1c1e;
-}
+
 .qh-orders .qh-ranks .qh-piece,
 .qh-orders .qh-ranks [data-piece-ids] {
     width: 60px;
     height: auto;
     aspect-ratio: 1;
 }
-.qh-preparation > div:first-child {
-    padding: 6px 0 2px;
-    letter-spacing: .06em;
+.qh-map-order {
+    position:absolute;top:84px;left:50%; z-index:85; transform:translateX(-50%); pointer-events:none;
+    display:flex;align-items:center;gap:18px;max-width:500px;color:#fff0c8;
+    background:linear-gradient(90deg,transparent,#132322f5 9%,#132322f5 91%,transparent);
+    padding:6px 38px;font-size:18px; text-shadow:0 2px 2px #000;
 }
-.qh-order-slot > div:has(>.qh-preparation) {
-    border-radius: 0;
-    box-shadow: var(--gilt) !important;
+.qh-map-order button {
+    pointer-events:auto;border-block:1px solid #daab72;min-height:42px;
+    padding:0 18px;background:linear-gradient(#ad4127,#762116);font-weight:700;
+}
+.qh-map-order button:disabled {opacity:.6;pointer-events:none}
+.qh-map-order button:enabled:hover {filter:brightness(1.2)}
+.qh-map-order button:enabled:active {translate:0 2px}
+.qh-orders[data-ui-anchor=battle] {pointer-events:none}
+.qh-orders[data-ui-anchor=battle] .qh-order-slot {pointer-events:auto;width:100%;padding:0;scrollbar-width:thin}
+.qh-engagement,.qh-orders .qh-aftermath {
+    background:linear-gradient(90deg,#0e191beb,#162728fa 38%,#132022f7);
+    border-block:1px solid #debb78;color:#ffeac2;font:bold 16px/1.45 'SimSun',serif;
+    padding:12px 16px;
+}
+.qh-engagement[data-tactic=true]:has(.qh-orders-list button:only-child) {
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.qh-engagement[data-tactic=true] .qh-orders-list {flex-shrink:0;margin:0}
+.qh-engagement[data-tactic=true] .qh-orders-list button {min-width:110px!important}
+.qh-engagement[data-declare=true] {display:flex;align-items:center;justify-content:space-between;padding:6px 9px 6px 18px}
+.qh-battle-heading {display:flex;align-items:center;gap:9px;font-size:21px;font-weight:900}
+.qh-battle-heading small {font-size:16px;color:#ebc986;margin-left:8px}
+.qh-orders-list {display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.qh-orders-list:empty {display:none}
+.qh-engagement[data-declare=true] .qh-orders-list {margin:0}
+.qh-engagement .qh-orders-list button {flex:auto; min-width:100px!important;width:auto;font-size:16px}
+.qh-engagement .qh-orders-list button:only-child {min-height:42px}
+.qh-orders .qh-aftermath {position:relative;inset:auto;transform:none;width:100%;max-height:none;mask:none;overflow:visible}
+@media (prefers-reduced-motion:no-preference) {
+    .qh-engagement,.qh-orders .qh-aftermath {animation:qh-deploy .17s ease-out}
+    @keyframes qh-deploy {from {opacity:.2;translate:0 5px}}
 }
 .qh-post header {
     background: linear-gradient(100deg, #72231e77, #122224, #27517c77);
@@ -486,7 +509,7 @@
     line-height: 1.12;
     border-radius: 2px;
 }
-[data-qidahen-army-face][role='button']:hover {
+[data-qidahen-army-face]:not([data-army-model])[role='button']:hover {
     outline: 1.6px solid #fff5a7;
     background: #ffcf7626;
 }
@@ -528,7 +551,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
     .qh-campaign
-        :is(.qh-orders, .qh-choice, .qh-lens, .qidahen-faction-select__dock, [data-ui-family='qidahen-book-setup'])
+        :is(.qh-orders, .qh-choice, .qh-lens, .qidahen-faction-select__dock, .qh-prep-heading)
         button,
     .qh-post button,
     .qh-realm,
@@ -545,7 +568,7 @@
         translate: 0 -1px;
     }
     .qh-campaign
-        :is(.qh-orders, .qh-choice, .qh-lens, .qidahen-faction-select, [data-ui-family='qidahen-book-setup'])
+        :is(.qh-orders, .qh-choice, .qh-lens, .qidahen-faction-select, .qh-prep-heading)
         button:enabled:active,
     .qh-post button:enabled:active,
     .qh-realm:active,
@@ -564,9 +587,9 @@
     .qh-message,
     .qh-payment,
     .qh-post,
-    .qh-archive,
+    .qh-register,
     .qidahen-faction-select__faction,
-    [data-ui-family='qidahen-book-setup'] {
+    .qh-prep-heading {
         animation: qh-present 0.27s cubic-bezier(0.17, 0.88, 0.37, 1.18) backwards;
     }
     .qidahen-faction-select__faction:nth-child(2) {
@@ -646,3 +669,388 @@
         transition: none;
     }
 }
+
+/* 收拢时用牌脊显示被遮挡的牌名与类型，展开时完整露出印刷面。 */
+.qidahen-hand-card { --qh-binding: #554233; }
+.qidahen-hand-card[data-kind="event"] { --qh-binding: #842e20; }
+.qidahen-hand-card[data-kind="armament"] { --qh-binding: #254f5c; }
+.qidahen-hand-card[data-kind="tactic"] { --qh-binding: #415335; }
+.qidahen-hand-card[data-kind="silver"] { --qh-binding: #654813; }
+.qh-suit {
+    writing-mode:vertical-rl; position:absolute; left:6px; top:24%; z-index:30;
+    background:var(--qh-binding); color:#ffedc2; padding:5px 3px 10px;
+    font:700 14px/1.15 'SimSun',serif; letter-spacing:.12em; pointer-events:none;
+    clip-path:polygon(0 0,100% 0,100% 100%,50% 89%,0 100%);
+}
+.qh-hand .qidahen-hand-card {
+    rotate:var(--hand-angle); translate:0 var(--hand-arc);
+    transition:rotate .16s ease,translate .16s ease,transform .16s ease !important;
+}
+.qh-hand .qidahen-hand-card:is(:hover,:focus-within,[data-qidahen-hand-card-selected]) {
+    rotate:0deg;translate:0 -4px;
+}
+.qidahen-hand-card:is(:hover,:focus-within) .qh-suit {opacity:0}
+
+
+.qh-tactic-order { color:#fbe4ad; font-size:15px; }
+.qh-tactic-order span { color:#fff1dc; margin-left:14px; }
+.qh-tactic-order div { font-size:13px; color:#decca7; font-weight:500; }
+@media (prefers-reduced-motion:no-preference) {
+    .qh-tactic-order span:not(:empty) { display:inline-block; animation:qh-seal 180ms ease-out; }
+    @keyframes qh-seal { from { transform:translateY(8px) rotateX(72deg); opacity:.25; } }
+}
+
+.qh-watch,.qh-handoff {
+    position:absolute;top:58px;left:50%;translate:-50% 0;z-index:93;
+    text-shadow:0 2px 3px #0a0a0a;color:#fff0ce;pointer-events:auto;
+    text-align:center;font:700 21px/1.45 'SimSun',serif;
+    background:linear-gradient(90deg,transparent,#121814eb 12%,#142121fc 38%,#121a1aeb 90%,transparent);
+}
+.qh-watch {padding:7px 82px 10px 138px;max-width:880px;min-width:640px;display:flex;flex-direction:column}
+.qh-watch ol {order:-1;display:flex;justify-content:center;align-items:center;gap:12px;color:#c1b8a3;font-size:16px}
+.qh-watch li+li::before {content:"›";color:#bd9a5e;margin-right:12px}
+.qh-watch [aria-current=true]::after {content:' ◆';font-size:.7em}
+.qh-watch i {position:absolute;bottom:0;left:12%;width:76%;height:3px;transform-origin:left;background:linear-gradient(90deg,#b48135,#fcdf98);box-shadow:0 0 10px #d7a05390}
+.qh-commander {position:absolute;left:38px;top:0;width:108px;height:132px;mask-image:linear-gradient(black 76%,transparent);transform:scaleX(-1)}
+.qh-watch .qh-portrait {width:100%;height:100%}
+.qh-handoff {display:flex;align-items:center;gap:22px;height:96px;padding:0 106px 0 63px;pointer-events:none;font-size:26px;letter-spacing:.12em}
+.qh-handoff .qh-portrait {width:94px;height:100%;transform:scaleX(-1);mask-image:linear-gradient(#000 78%,transparent)}
+.qh-handoff strong {color:#ffda89;font-size:32px}
+.qh-watch li[aria-current=true] {color:#ffdd8c;font-size:20px;letter-spacing:.12em}
+.qh-campaign:has(.qh-watch) .qh-hand {translate:0 116px;opacity:.62}
+@media(prefers-reduced-motion:no-preference) {
+    .qh-hand {transition:translate .24s ease-out,opacity .22s}
+}
+.qh-watch nav {display:flex;justify-content:center;align-items:center;gap:4px;margin-top:2px}
+.qh-watch button {min-width:42px;min-height:36px;padding:0 9px;color:#d7cbae;font:600 15px/1.25 'Microsoft YaHei',sans-serif}
+.qh-watch button[aria-pressed=true] {color:#ffdb86;box-shadow:inset 0 -2px #d6ad60}
+.qh-watch button:is(:hover,:focus-visible) {color:white;background:#ffffff20}
+.qh-watch button:last-child {color:#ffe2a9}
+.qh-watch-map i {
+    position:absolute;translate:-50% -50%;border-radius:50%;width:108px;height:68px;
+    border:2px solid #ffdb88;box-shadow:0 0 10px #5f280caa,inset 0 0 12px #f9b03566;
+}
+@media(prefers-reduced-motion:no-preference){
+    .qh-watch-map i{animation:qh-rally 1.2s ease-out infinite;animation-play-state:var(--qh-play)}
+    .qh-watch-map svg path:nth-child(2){animation:qh-column .65s linear infinite;animation-play-state:var(--qh-play)}
+    @keyframes qh-rally {from{scale:.77;opacity:1}to{scale:1.3;opacity:.36}}
+    @keyframes qh-column {to{stroke-dashoffset:-30}}
+}
+
+/* 轮盘、军令和手牌共用一条选择层级。 */
+.qh-wheel:has(.qh-commands) .qh-wheel-actions {
+    display:grid;grid-template-columns:repeat(2,1fr);margin:6px 0 0;
+    width:232px;background:linear-gradient(90deg,#102524f7 77%,#102524d0);
+    border-block:1px solid #d0ad6c99;
+}
+.qh-wheel:has(.qh-commands) .qh-wheel-actions button:last-child {
+    grid-column:1/-1;min-height:34px;font-size:15px;color:#ddd1b2;
+}
+.qh-commands,.qh-command-rail {
+    pointer-events:auto;width:232px;display:grid;gap:1px;padding:8px 12px 12px;
+    color:#f6e8c7;background:linear-gradient(90deg,#102524f7 76%,#102524ce);
+    border-bottom:2px solid #d9ac64;
+}
+.qh-commands:empty {display:none}
+.qh-commands h3 {font:700 15px/2 'SimSun',serif;color:#e9c482;letter-spacing:.18em}
+.qh-command {
+    display:flex;align-items:center;gap:12px;min-height:44px;padding:0 9px;
+    border-top:1px solid #cbab7550;font:700 18px 'SimSun',serif;
+    transition:background-color .12s, color .12s;
+}
+.qh-command small {display:flex;gap:5px;align-items:center;margin-left:auto;font:700 17px Georgia;color:#ffdfa1}
+.qh-command svg {color:#efc582;pointer-events:none}
+.qh-command:enabled:is(:hover,:focus-visible,[aria-pressed=true],[data-qidahen-tutorial-recommended]) {
+    color:#fff7ca;background-color:#875123;box-shadow:inset 4px 0 #ffde81;
+}
+.qh-command:enabled:active {background:#a33d21}
+.qh-command:disabled {opacity:.48}
+.qh-place[data-order] {
+    background:linear-gradient(90deg,transparent,#14332dec 17%,#16352dee 83%,transparent);
+    box-shadow:none;
+    color:#e5ffed;padding:.1em .28em;z-index:16;
+}
+[data-campaign-view] .qh-place[data-order=candidate] {
+    color:#f3fff2;-webkit-text-stroke:.06em #142a1a;text-shadow:0 1px 3px #061e13;
+}
+.qh-place[data-order=candidate]::after {
+    content:'';position:absolute;inset:auto 6% 0;height:2px;
+    background:linear-gradient(90deg,transparent,#abffe3,transparent)
+}
+.qh-place[data-order=enemy] {background:#692214e6;box-shadow:0 0 0 2px #ff9e74}
+.qh-place[data-order=source] {background:#123c52;box-shadow:0 0 0 3px #89ecff}
+.qh-place[data-order=selected] {
+    background:none;color:white;-webkit-text-stroke:.09em #13282b;
+    text-shadow:0 2px 3px #10262a,0 0 8px #10262a;z-index:18
+}
+.qh-place-order {
+    position:absolute;left:50%;top:-1.6em;translate:-50% 0;font-size:.85em;
+    background:#112d36;color:#a7faff;padding:.08em .45em;
+}
+.qh-place[data-order][data-order-hover]:not([data-order=selected]) {color:white;text-shadow:0 1px 4px #071b21}
+.qh-hand .qidahen-hand-card[data-qidahen-hand-card-selected=true] {
+    outline:4px solid #ffdd75;outline-offset:2px;box-shadow:0 0 24px #ffbb37ae;
+}
+.qh-payment [data-testid=qidahen-action-payment-hint] {font-size:17px;color:#ffe4ac!important;padding-left:0}
+.qh-payment [data-testid=qidahen-action-payment-confirm]:enabled {background:#ae3f1b!important}
+.qh-orders[data-aftermath] .qh-order-slot {overflow:visible;flex:none;}
+.qh-orders[data-aftermath] .qh-aftermath {
+    max-height:660px;display:flex;flex-direction:column;overflow:visible;
+    background:linear-gradient(105deg,#132a2bf2,#061a1cf7);padding:20px 22px;
+    border-block:2px solid #c4a167;gap:12px;
+}
+.qh-orders[data-aftermath] .qh-aftermath h2 {font-size:30px;margin-block:4px;color:#ffd68d}
+.qh-orders[data-aftermath] .qh-aftermath .qh-outcome {font-size:16px}
+.qh-orders[data-aftermath] .qh-resolutions {display:flex;flex-direction:column;gap:8px;min-height:0;flex:1 1 auto}
+.qh-orders[data-aftermath] .qh-resolution-list {max-height:254px;gap:3px;overflow:auto;margin:0}
+.qh-orders[data-aftermath] .qh-resolution-list button {
+    min-height:44px;padding:8px 11px;color:#f3e1bc;background:#f2c16a0d;
+    border:1px solid transparent;text-align:left;
+}
+.qh-orders[data-aftermath] .qh-resolution-list button:hover,.qh-aftermath .qh-battle-orders button:hover {background:#c4914630}
+.qh-orders[data-aftermath] .qh-resolution-list button[aria-pressed=true] {
+    border-color:#ffdf89;background:#81401b;box-shadow:inset 5px 0 #ffdc7a;color:#fff7ca
+}
+.qh-consequence {font-size:16px;line-height:1.55;min-height:3.1em;color:#ead5af}
+.qh-orders[data-aftermath] footer {display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.qh-orders[data-aftermath] footer button {font-size:18px;padding:9px 20px}
+.qh-orders[data-aftermath] .qh-commit:enabled {background:#a83b20;color:#fff2d2}
+.qh-orders[data-aftermath] .qh-commit:disabled {opacity:.45}
+.qh-orders[data-aftermath] .qh-aftermath:has([aria-expanded=true]) {overflow:auto}
+
+
+.qh-army-choice {font-weight:700;color:#a6f5ff;padding:7px 0;font-size:16px}
+.qh-army-choice:hover {color:#fff}
+[data-qidahen-army-face]:not([data-army-model]):is([data-qidahen-dispatch-source=true],[aria-pressed=true],[data-pending-committed-selected=true])::after {
+    position:absolute;inset:-15%;content:'';border:2px solid #ffe880;border-radius:28%;
+    box-shadow:0 0 0 1px #542709,0 0 9px #f6cb47;pointer-events:none;
+}
+[data-qidahen-army-face]:not([data-army-model])[data-qidahen-dispatch-source=true]::after {border-color:#adf5ff;box-shadow:0 0 0 1px #133b47,0 0 9px #8ef5ff}
+.qh-muster .qh-muster-unit:not([data-qidahen-dispatch-selected='0']) {background:#693318;box-shadow:inset 5px 0 #ffdc77;color:#fff1bc}
+.qh-choice button[aria-pressed=true] {outline:3px solid #ffdc79;outline-offset:1px}
+
+/* 交涉和事件共用一列决策，地图保持可操作。仅长名录滚动，底部始终可提交。 */
+.qh-decision {
+    --edge:#c7a266;
+    display:flex; flex-direction:column; gap:13px; overflow:hidden; pointer-events:auto; z-index:86;
+    padding:20px 23px; color:#fff1d1; font-size:18px; line-height:1.48;
+    background:radial-gradient(ellipse 100% 180px at 25% 0,#345453b8,transparent),linear-gradient(118deg,#0b2021fa,#101b1dfc);
+    border-block:2px solid var(--edge);box-shadow:0 12px 33px #070b0db3,inset 0 0 0 1px #c6a76745;
+}
+.qh-decision:is(.qh-envoys,.qh-event) {position:absolute;right:88px;top:46%;transform:translateY(-50%);width:438px;max-height:665px}
+.qh-orders:has(.qh-decision) {width:408px!important; max-height:650px!important;right:88px!important}
+.qh-orders:has(.qh-decision) .qh-order-slot {overflow:visible; width:100%; padding:0}
+.qh-orders .qh-decision {max-height:606px; width:100%}
+.qh-decision header {display:flex;align-items:center;gap:15px;border-bottom:1px solid #cea35b73;padding-bottom:13px}
+.qh-decision .qh-envoy {clip-path:circle(47%);width:62px;height:62px;filter:drop-shadow(1px 4px 4px #000a);object-fit:contain;flex:none}
+.qh-decision header small {display:block; color:#ead2a3;font-size:16px;letter-spacing:.075em}
+.qh-decision h2,.qh-decision>h2 {font-weight:900;font-size:26px;letter-spacing:.08em;color:#ffdf9c;line-height:1.3;text-shadow:1px 2px 3px #000}
+.qh-decision p {font-size:17px;color:#eadfc7}
+.qh-decision p[role=status] {color:#a6e7c7}
+.qh-alternatives,.qh-targets,.qh-choice>div:not(header) {overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a2804b #0000;padding:3px}
+.qh-alternatives {display:flex;flex-direction:column;gap:5px}
+.qh-targets {display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.qh-decision button {position:relative;color:#fff2d0;transition:background-color .12s,box-shadow .12s,transform .12s}
+.qh-decision :is(.qh-alternative,.qh-targets button),.qh-orders .qh-decision button.qh-alternative {
+    min-height:46px; flex-shrink:0; font-size:18px; font-weight:700; padding:9px 28px 9px 14px; text-align:left;
+    background:linear-gradient(105deg,#c0cbb711,#e5e8c804),#223331; border-left:3px solid #998056;box-shadow:inset 0 -1px #ecd29d25;
+}
+.qh-decision .qh-alternative span {display:block; font-size:16px;line-height:1.45; font-weight:500;color:#e6d7b4;margin-top:3px}
+.qh-decision .qh-alternative::after,.qh-decision .qh-targets button::after {content:'›';position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#e9c98c;font-size:23px}
+.qh-campaign .qh-decision button:enabled:is(:hover,:focus-visible) {outline:2px solid #ffdf8a;outline-offset:-1px;background-color:#5b5031;box-shadow:inset 4px 0 #ffe5a7}
+.qh-decision button:disabled {opacity:.48;cursor:not-allowed}
+.qh-decision button[data-qidahen-tutorial-recommended=true] {outline:2px solid #fff3b6}
+.qh-campaign .qh-decision button[aria-pressed=true] {background:#6e361f;box-shadow:inset 5px 0 #ffe395,inset 0 0 0 2px #ffd477;outline:none;color:#fff7d3}
+.qh-decision button[aria-pressed=true]::after {content:'✓';color:#ffed9f}
+.qh-decision footer {display:flex;align-items:center;gap:10px;justify-content:flex-end;flex:none;border-top:1px solid #deb36f77;padding-top:14px}
+.qh-decision footer span {margin-right:auto;font-size:16px}
+.qh-decision footer button {padding:9px 13px;font-size:17px;color:#eddfbb}
+.qh-decision footer button:last-child,.qh-campaign .qh-decision .qh-alternative[data-finish] {background-color:#9d3823;color:#fff2c6;padding-inline:22px;box-shadow:inset 0 1px #e8aa63,inset 0 -3px #5c2319;font-weight:900}
+.qh-relations {text-align:center;min-height:94px;display:grid;align-content:center;gap:4px;background:linear-gradient(90deg,transparent,#30464390,transparent)}
+.qh-relations h3 {font-size:23px;color:#ffe6ab;letter-spacing:.12em;font-weight:800}
+.qh-relations i {padding-inline:16px;color:#dac387}
+.qh-relations b {color:#a6edce}
+.qh-relations em {color:#ffb898;font-style:normal}
+.qh-campaign :is(button,[role=button]):focus-visible {outline:3px solid #ffe7a4;outline-offset:2px}
+.qh-campaign :is(button:enabled,[role=button]:not([aria-disabled=true])):active {filter:brightness(1.32); translate:0 2px}
+.qh-campaign :is(.qh-order-slot,.qh-ranks,.qh-engagement) button[aria-pressed=true] {outline:2px solid #ffdd81;outline-offset:-2px}
+@media(prefers-reduced-motion:no-preference) {
+    .qh-decision {animation:qh-receive .19s ease-out}
+    .qh-decision button[aria-pressed=true]::after {animation:qh-receive .14s ease-out}
+    @keyframes qh-receive {from {opacity:.35;translate:12px 0}to {opacity:1;translate:0 0}}
+}
+
+
+/* 大事件的主从关系由原牌、角色与议事厅共同构成，空间选择仍贴地图边缘。 */
+.qh-portrait {
+    display:block;flex:none;pointer-events:none;
+    background:url('../../assets/qidahen/envoys.webp') 0 0/300% auto no-repeat;
+}
+.qh-portrait[data-realm=mongol] {background-position-x:50%}
+.qh-portrait[data-realm=jin] {background-position-x:100%}
+.qh-bar {background:linear-gradient(#101615fa,#0e1a1be6 80%,#121a19ce),url('../../assets/qidahen/hall.webp') center 55%/cover}
+.qh-realm .qh-portrait {
+    width:55px;height:100%;margin-right:-12px;transform:scaleX(-1);
+    mask-image:linear-gradient(black 75%,transparent);filter:saturate(.66) brightness(.85);
+}
+.qh-realm[data-current] .qh-portrait {filter:brightness(1.1)}
+.qh-realms .qh-realm .qh-crest {width:24px;height:24px;flex-basis:24px;align-self:end;margin:0 0 4px -14px}
+.qh-decision:is(.qh-envoys,.qh-event) {
+    border:none;box-shadow:0 16px 44px #080706a1,inset 0 1px #e2c382,inset 0 -1px #bc8f52;
+    background:linear-gradient(105deg,#101e1df5,#1b201cea),url('../../assets/qidahen/hall.webp') 35% center/cover;
+}
+.qh-decision.qh-envoys {
+    width:474px;max-height:756px;top:46%;padding:0 24px 22px;gap:10px;
+}
+.qh-audience {position:relative;height:215px;flex:none;margin-inline:-24px;pointer-events:none;
+    background:linear-gradient(0deg,#151e1c,transparent 35%),url('../../assets/qidahen/hall.webp') 74% 47%/cover}
+.qh-audience .qh-portrait,.qh-emissary {
+    position:absolute;bottom:0;height:100%;width:180px;mask-image:linear-gradient(black 70%,transparent);
+}
+.qh-audience .qh-portrait {left:33px;transform:scaleX(-1)}
+.qh-emissary {right:26px;transform:scaleX(-1);background:url('../../assets/qidahen/emissary.webp') center top/100% auto no-repeat}
+.qh-parties {position:absolute;bottom:1px;inset-inline:0;display:grid;grid-template-columns:1fr 1fr;
+    color:#ffe8b3;text-align:center;text-shadow:0 1px 3px #000,0 0 7px #000;font-size:21px;letter-spacing:.1em}
+.qh-envoys header {flex:none;justify-content:space-between;padding-bottom:9px}
+.qh-envoys h2 {font-size:26px;letter-spacing:.12em}
+.qh-envoys .qh-relations {background:radial-gradient(ellipse,#bc99502a,transparent 69%);min-height:52px;font-size:20px}
+.qh-envoys .qh-targets {column-gap:16px}
+.qh-envoys .qh-targets button {font-size:19px;padding-block:7px}
+.qh-decision.qh-event[data-manuscript] {
+    right:50%;width:1100px;min-height:578px;max-height:755px;top:49%;gap:17px;
+    padding:36px 492px 34px 50px;transform:translate(50%,-50%);justify-content:center;
+    background:linear-gradient(90deg,#091313e3,#0b1718ed 40%,#111914a3 55%,transparent 75%),
+               url('../../assets/qidahen/hall.webp') 75% center/cover;
+    box-shadow:0 18px 64px #000c,0 0 0 140vmax #04101363,inset 0 2px #e1c58a,inset 0 -2px #946f3e;
+}
+.qh-event[data-manuscript] aside {position:absolute;right:0;inset-block:2px;width:462px;overflow:hidden}
+.qh-event aside .qh-portrait {width:83%;height:100%;position:absolute;right:0;bottom:0;mask-image:linear-gradient(black 76%,#0009)}
+.qh-event aside .qh-original {position:absolute;right:22px;bottom:18px;width:102px;transform:rotate(4deg);box-shadow:0 6px 19px #060907b3}
+.qh-event .qh-original span {display:block;background:#251d14;color:#edd3a0;font-size:16px;padding:4px}
+.qh-event aside .qh-original[aria-expanded=true] {width:355px;right:54px;bottom:50%;transform:translateY(50%);box-shadow:0 0 0 100vw #130e089e}
+.qh-event[data-manuscript] h2 {font-size:38px;letter-spacing:.12em}
+.qh-event[data-manuscript] .qh-alternative {font-size:21px;padding:12px 33px 12px 18px;background:linear-gradient(100deg,#363a31eb,#19201c9c);border-color:#ab8549}
+.qh-event[data-manuscript] .qh-alternative span {font-size:18px}
+.qh-event[data-manuscript] .qh-alternative[aria-pressed=true] {background:linear-gradient(100deg,#853a22e8,#492b1ade)}
+.qh-decision footer button:last-child {background:linear-gradient(#a74329,#752117);letter-spacing:.08em;font-size:19px}
+@media(prefers-reduced-motion:no-preference) {
+    .qh-commander,.qh-relations,.qh-handoff,.qh-event aside .qh-portrait,.qh-audience .qh-portrait,.qh-emissary {animation:qh-salute .33s ease-out}
+    @keyframes qh-salute {from {opacity:.2;translate:0 9px}}
+}
+.qh-campaign [data-qidahen-choice-selected=true] {outline:4px solid #ffe27b;outline-offset:3px;box-shadow:0 0 18px #ffd07c85}
+.qh-campaign [data-qidahen-choice-selected=true]::after {content:"✓";position:absolute;inset:auto auto 6px 6px;background:#89301e;border:2px solid #ffd78d;color:#fff4cc;font-size:25px;line-height:32px;width:36px}
+
+.qh-map-order[data-multiple] {width:max-content;max-width:980px;gap:14px}
+.qh-map-order button {flex:none}
+.qh-map-order button:not([data-tutorial-id]) {background:#1c302d}
+.qh-map-order [role=status] {color:#ffe39d}
+.qh-event .qh-alternative[aria-pressed=false]::after {content:"◇"}
+.qh-event .qh-alternative[aria-pressed=true]::after {content:"✓"}
+.qh-decision button:is(:focus-visible,:hover)[aria-pressed=true] {outline:2px solid #fff0b2;outline-offset:1px}
+.qh-treaty {display:flex;justify-content:center;align-items:center;gap:7px}
+.qh-treaty img {width:38px;aspect-ratio:1;clip-path:circle(47%)}
+.qh-envoys .qh-targets button {background:transparent;border-left:0;border-bottom:1px solid #cebc8a4d;min-height:42px}
+.qh-envoys .qh-targets button[aria-pressed=false]::after {content:''}
+
+.qh-register {
+    position:absolute; inset:58px auto 0 0; width:556px; z-index:125; pointer-events:auto;
+    color:#ddccac; font:18px/1.45 "Microsoft YaHei",sans-serif;
+    background:linear-gradient(110deg,#172a29f7,#111e1efc),url('../../assets/qidahen/hall.webp') center/cover;
+    border-right:2px solid #b39864;box-shadow:8px 0 32px #0c111175;
+}
+.qh-register > div {height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.qh-register header {
+    position:relative;height:264px;overflow:hidden;
+    background:linear-gradient(0deg,#172726,transparent 42%),linear-gradient(90deg,transparent 35%,#171d1ca8),url('../../assets/qidahen/hall.webp') center/cover;
+}
+.qh-register .qh-portrait {position:absolute;left:4px;width:270px;height:100%;transform:scaleX(-1);mask-image:linear-gradient(black 77%,transparent)}
+.qh-register h2 {position:absolute;left:54%;bottom:46px;font:bold 54px SimSun,serif;letter-spacing:.16em;color:#ffdf9c;text-shadow:0 3px 7px black}
+.qh-register header button {position:absolute;top:12px;right:12px;padding:12px;background:#0e1819cc}
+.qh-register :enabled:is(:hover,:focus-visible,[aria-expanded=true]) {background-color:#956c344f;outline:2px solid #ffda88;outline-offset:-2px;color:#fff1cd}
+.qh-tally,.qh-register section {margin:16px 26px}
+.qh-tally {color:#bcb096;font-size:16px}
+.qh-tally > div:first-child,.qh-register section {display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.qh-tally > div:first-child {grid-template-columns:repeat(3,1fr)}
+.qh-tally > div:first-child > div {display:flex;justify-content:space-between;align-items:center}
+.qh-tally > div:first-child > div > div:first-child {font-size:16px!important;letter-spacing:0}
+.qh-register h3 {grid-column:1/-1;font:bold 23px SimSun,serif;letter-spacing:.2em;padding:10px 0;border-bottom:1px solid #be975a85;color:#e6bf77}
+.qh-register section button {display:flex;align-items:center;gap:14px;padding:8px;text-align:left;background:linear-gradient(90deg,#ffffff10,transparent)}
+.qh-register small {display:block;color:#dfb76e;font-weight:bold;margin-top:4px}
+.qh-register figure {position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:390px;filter:drop-shadow(0 8px 18px #0009)}
+.qh-register figcaption {background:#13211f;padding:18px;color:#ffecc6}
+@media (prefers-reduced-motion:no-preference) {
+    .qh-register {animation:qh-register-in .18s ease-out}
+    @keyframes qh-register-in {from {opacity:0;translate:-38px 0}}
+}
+@media (hover:hover) {
+    .qh-campaign:has(.qh-payment) .qh-hand {--qh-read-scale:1.16}
+    .qh-hand .qidahen-hand-card:not([data-qidahen-hand-card-selected]):is(:hover,:has(:focus-visible)) {
+        --qidahen-card-scale:var(--qh-read-scale,1.26)!important;
+    }
+}
+
+
+.qh-compare-forces {display:flex;align-items:center;justify-content:space-between;flex:1;gap:5px;margin-right:9px}
+.qh-compare-forces > div {display:flex;align-items:center;gap:6px;font-size:19px;line-height:1.25}
+.qh-compare-forces small {display:block;white-space:nowrap;color:#d5c5a3;font-size:15px}
+.qh-compare-forces b {color:#ffdd91;font:bold 23px Georgia,serif}
+.qh-compare-forces > span {white-space:nowrap;color:#dfbc76;text-align:center;line-height:1.15}
+
+/* 教程浮层由框架挂到 body，跟随七大恨棋盘的生命周期。 */
+body:has(.qh-campaign) [data-tutorial-step] {
+    --guide-gold:#f3cc80;
+    --guide-ink:#102021;
+}
+body:has(.qh-campaign) [data-testid=tutorial-overlay-card] {
+    background:linear-gradient(114deg,#203837fa,#102020fc 78%),url('../../assets/qidahen/hall.webp') center/cover;
+    color:#f4e2bd;border:0;border-inline-start:3px solid var(--guide-gold);border-radius:0;
+    padding:14px 18px;box-shadow:0 6px 18px #06151565;
+}
+body:has(.qh-campaign) [data-testid=tutorial-overlay-content] {
+    color:#f4e5c9;background:none;font:normal 16px/1.6 "Microsoft YaHei",sans-serif;
+    border:0;box-shadow:none;margin-bottom:8px;padding:0;text-wrap:pretty;
+}
+body:has(.qh-campaign) [data-testid=tutorial-overlay-content]::first-line {
+    font-weight:bold;color:#ffdc96;
+}
+body:has(.qh-campaign) [data-tutorial-overlay-arrow] {fill:var(--guide-ink);stroke:var(--guide-gold)}
+body:has(.qh-campaign) [data-testid=tutorial-overlay-card] button {
+    color:#ead8b5;background:transparent;border:0;border-radius:0;box-shadow:none;
+}
+body:has(.qh-campaign) [data-testid=tutorial-overlay-card] [data-testid=tutorial-next-button] {
+    background:linear-gradient(#a5412b,#762b1e);color:#fff1d5;border-block:1px solid #d1995c;
+}
+body:has(.qh-campaign) [data-testid=tutorial-overlay-card] button:enabled:is(:hover,:focus-visible) {
+    outline:1px solid #ffd486;filter:brightness(1.18)
+}
+body:has(.qh-campaign) [data-testid=tutorial-highlight-ring] {
+    border:2px solid #ffdb73!important;box-shadow:0 0 0 2px #372011,0 0 16px #ffb133aa!important;border-radius:4px!important;
+}
+@media (max-height:540px) {
+    body:has(.qh-campaign) [data-testid=tutorial-overlay-card] {padding:6px 9px}
+    body:has(.qh-campaign) [data-testid=tutorial-overlay-content] {font-size:14px;line-height:1.45;margin-bottom:3px}
+}
+
+
+/* 只要本地选择已满足条件，就把下一步反馈落在实际确认键上。 */
+.qh-campaign:has(.qh-guiding) :is([data-testid=qidahen-turn-confirm],[data-testid=qidahen-confirm-tactic-card],
+[data-testid=qidahen-action-payment-confirm],[data-testid=qidahen-resolve-hand-limit-discard],
+[data-testid=qidahen-wheel-recruit-train-payment-confirm],[data-testid=qidahen-post-battle-confirm]):enabled {
+    outline:2px solid #fff0a0;outline-offset:2px;box-shadow:0 0 18px #ffc46588;
+}
+
+.qh-training-progress {
+    margin-top: 6px;
+    width: max-content;
+    min-width: 100%;
+    max-width: 225px;
+    padding: 5px 10px;
+    color: #ffe9b9;
+    font-size: 16px;
+    text-align: center;
+    background: linear-gradient(90deg, transparent,#101c1be8 14% 86%, transparent);
+    text-shadow: 0 1px 3px #12110f;
+    pointer-events: none;
+}
+.qh-training-progress strong { color: #fff3d5 }
+.qh-orders:has(> .qh-order-slot:empty) { pointer-events:none }

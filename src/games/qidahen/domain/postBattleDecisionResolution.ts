@@ -1,3 +1,4 @@
+import { plunderSelection } from './handLimitDiscard';
 import { getPlunderOpponentDeck } from './plunderDeck';
 import { drawQidahenKoreaCards } from './koreaCardState';
 import {
@@ -103,6 +104,7 @@ export type QidahenPostBattleDecisionResolution = Pick<
     QidahenCore,
     'regions' | 'factions' | 'koreaDeckCount' | 'koreaDrawPile' | 'koreaDiscardPile' | 'koreaDiscardCount' | 'drawPileCount' | 'discardPileCount' | 'handCards'
 > & {
+    handLimitDiscardSelection?: QidahenCore['handLimitDiscardSelection'];
     logText: string;
     selectedRegionId: string;
 };
@@ -423,12 +425,11 @@ export const resolvePostBattleDecision = (
         state.factions,
         plunderSourceFactionId,
         plunderDrawCards,
-        plunderDiscardGain,
     );
     const nextFactions = dependencies.addFactionHandCards(
         plunderDrawResult.factions,
         selection.attackerFactionId,
-        plunderHandGain,
+        plunderDrawResult.drawnCards,
     );
     const koreaOccupationCards = choice.mode === 'occupy'
         ? dependencies.getEffectiveKoreaTributeCardsForFaction(state, selection.attackerFactionId, selection.targetRuntimeRegionId)
@@ -454,6 +455,8 @@ export const resolvePostBattleDecision = (
         drawPileCount: koreaDrawResult.factions.ming.drawPileCount,
         discardPileCount: koreaDrawResult.factions.ming.discardPileCount,
         handCards: koreaDrawResult.handCards,
+        handLimitDiscardSelection: plunderSelection(koreaDrawResult.factions[selection.attackerFactionId],
+            selection.attackerFactionId, plunderDrawResult.cards, plunderDiscardGain),
         selectedRegionId,
         logText: choice.mode === 'occupy'
             ? `${state.factions[selection.attackerFactionId].name} 战后占领 ${selection.targetRegionName}${plunderText ? `，${plunderText}` : ''}${koreaText}。`

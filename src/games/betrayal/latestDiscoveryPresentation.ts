@@ -13,6 +13,7 @@ import {
 } from "./recentRollPresentation";
 import {
   isPendingCardResolutionFullyAcknowledged,
+  isRecentRollFullyAcknowledged,
 } from "./acknowledgementReadModel";
 import {
   BETRAYAL_TRAIT_LABEL,
@@ -880,10 +881,12 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
   const hasEventDamageResultContext = Boolean(
     hasEventResultContext && core.recentRoll?.kind === "eventRolledDamage",
   );
+  // The card can leave the discovery queue before the separate damage roll is acknowledged.
   const shouldDisplayEventRolledDamageAsIndependentRoll = Boolean(
-    hasEventDamageResultContext &&
-      recentRoll?.kind === "eventRolledDamage" &&
-      selection.coreRecentRollDisplayKey === selection.recentRollDisplayKey,
+    core.recentRoll?.kind === "eventRolledDamage" &&
+      !isRecentRollFullyAcknowledged(core, core.recentRoll) &&
+      (!entry || (hasEventDamageResultContext &&
+        selection.coreRecentRollDisplayKey === selection.recentRollDisplayKey)),
   );
   const hasActionableRollModifier = Boolean(
     discovery &&
@@ -963,10 +966,11 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
       !shouldPauseHauntBoardActions &&
       !scenarioReaderOpen &&
       !shouldShowScenarioStartOpening &&
-      ((core.recentRoll.kind !== "hauntRoll" &&
+      (core.recentRoll.kind === "eventRolledDamage"
+        ? shouldDisplayEventRolledDamageAsIndependentRoll
+        : (core.recentRoll.kind !== "hauntRoll" &&
         core.recentRoll.kind !== "eventTraitCheck" &&
-        core.recentRoll.kind !== "eventDiceRoll" &&
-        core.recentRoll.kind !== "eventRolledDamage") ||
+        core.recentRoll.kind !== "eventDiceRoll") ||
         Boolean(selection.recentRollDisplayKey)) &&
       !isEventRollOwnedByDiscoveryPanel &&
       !shouldShow,

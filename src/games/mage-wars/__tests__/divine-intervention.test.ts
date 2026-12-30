@@ -1,3 +1,4 @@
+import { cast, place, prepared, respond } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import { MAGE_WARS_COMMANDS } from '../domain/commands';
@@ -44,7 +45,7 @@ describe('Divine Intervention reveal', () => {
         expect(resolved.state.core.objects[target.id].zoneId).toBe(optionId === 'skip' ? ARENA_ZONE_IDS.A2 : ARENA_ZONE_IDS.D3);
     });
 
-    it('lets the owner keep it hidden when its creature is attacked', () => {
+    it.each(['pass','reveal'])('lets the owner decide again after the roll (%s)', choice => {
         const base = setupState('creatureAction');
         const attacker = makeArenaObject('pass-attacker', '0', ARENA_ZONE_IDS.A2);
         const target = makeArenaObject('pass-target', '1', ARENA_ZONE_IDS.A2);
@@ -56,7 +57,21 @@ describe('Divine Intervention reveal', () => {
         const result = runCommand(attack.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '1', payload: { interactionId: prompt.id, optionId: 'pass' } } as never);
         expect(result.success, result.error).toBe(true);
         expect(result.state.core.objects[enchantment.id].revealed).toBe(false);
-        expect(result.state.core.objects[target.id].damage).toBeGreaterThan(0);
+        expect(result.state.core.objects[target.id].damage).toBe(0);
+        const afterRoll = getCurrentPrompt(result.state)!;
+        expect(afterRoll.id).toContain('-rolled');
+        const decision = respond(result.state, choice);
+        expect(decision.success, decision.error).toBe(true);
+        if (choice === 'pass') {
+            expect(decision.state.core.objects[enchantment.id].revealed).toBe(false);
+            expect(decision.state.core.objects[target.id].damage).toBeGreaterThan(0);
+        } else {
+            const end = respond(decision.state, 'teleport:a2');
+            expect(end.success, end.error).toBe(true);
+            expect(end.state.core.objects[enchantment.id]).toBeUndefined();
+            expect(end.state.core.objects[target.id].damage).toBe(0);
+            expect(end.state.core.objects[attacker.id].actionReady).toBe(false);
+        }
     });
 
     it('waits for teleport before resuming an attack and checks the new distance', () => {
@@ -79,4 +94,38 @@ describe('Divine Intervention reveal', () => {
         expect(teleport.state.core.objects[target.id].zoneId).toBe(ARENA_ZONE_IDS.D3);
         expect(teleport.state.core.objects[target.id].damage).toBe(0);
     });
+});
+
+it('三连击第一击放弃防御后原地传送，余下两击也取消',()=>{
+    const s=prepared(1700);
+    s.core.players['1'].mana=20;
+    place(s,'hydra',2901,'0',{combatProfilesSource:'config'});
+    place(s,'ferret',2821,'1',{combatProfilesSource:'config', life:10});
+    place(s,'divine',1812,'1',{anchoredToObjectId:'ferret',revealed:false});
+    const start=runCommand(s,{type:MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK,playerId:'0',
+        payload:{attackerObjectId:'hydra',attackProfileId:'attack-1',targetObjectId:'ferret'}});
+    const first=respond(start.state,'pass');
+    const declined=respond(first.state,'pass');
+    const reveal=respond(declined.state,'reveal');
+    const end=respond(reveal.state,'teleport:a3');
+    expect(end.success,end.error).toBe(true);
+    expect(getCurrentPrompt(end.state)).toBeFalsy();
+    expect(end.state.core.activeCreatureAction?.strike).toBeUndefined();
+    expect(end.state.core.objects.ferret.damage).toBe(0);
+    expect(end.state.core.objects.hydra.actionReady).toBe(false);
+});
+
+it('区域攻击投骰后原地传送只让该目标失效，后面的目标仍被攻击',()=>{
+    const s=prepared(1707);
+    s.core.players['1'].mana=20;
+    for (const id of ['a','b']) place(s,id,2819,'1',{life:10,armor:0});
+    place(s,'divine',1812,'1',{anchoredToObjectId:'a',revealed:false});
+    const first=cast(s,{targetZoneId:'a3'});
+    const rolled=respond(first.state,'pass');
+    const reveal=respond(rolled.state,'reveal');
+    const end=respond(reveal.state,'teleport:a3');
+    expect(end.success,end.error).toBe(true);
+    expect(end.state.core.players['1'].damage).toBe(5);
+    expect(end.state.core.objects.a.damage).toBe(0);
+    expect(end.state.core.objects.b.damage).toBe(5);
 });

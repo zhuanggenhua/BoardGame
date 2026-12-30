@@ -24,7 +24,8 @@ export const QIDAHEN_OPTION_B_GEOMETRY = {
         handDockWidth: 1310,
         handHiddenBottomPx: 86,
         handSelectedLift: 38,
-        handInteractionTrayBottom: 262,
+        // 手牌完全抬起并放大后，支付说明仍需留在牌顶上方。
+        handInteractionTrayBottom: 322,
     },
     lowerRightDock: {
         right: 72,

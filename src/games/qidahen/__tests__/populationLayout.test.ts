@@ -1,7 +1,5 @@
-import { resolve } from 'node:path';
-import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildQidahenRuntimeRegionIdByPixel } from '../ui/runtimeRegionOwnership';
+import { provinceOwnership } from '../ui/printedProvinces';
 import { buildQidahenPopulationSites, layoutQidahenPopulation, QIDAHEN_POPULATION_SIZE } from '../ui/populationLayout';
 import { QIDAHEN_RUNTIME_REGION_DEFINITIONS } from '../ui/mapGraph';
 import { createInitialCore } from '../domain/initialCoreSetup';
@@ -15,8 +13,7 @@ const regions = QIDAHEN_RUNTIME_REGION_DEFINITIONS.filter(region => region.mapRo
 }));
 let sites: ReturnType<typeof buildQidahenPopulationSites>;
 beforeAll(async () => {
-    const data = await sharp(resolve('src/games/qidahen/data/region-mask.png')).ensureAlpha().raw().toBuffer();
-    owners = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), width, height);
+    owners = provinceOwnership();
     sites = buildQidahenPopulationSites(owners, width, height, regions);
 });
 

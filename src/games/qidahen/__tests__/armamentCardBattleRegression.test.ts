@@ -35,6 +35,10 @@ const rollsFor = (core: QidahenCore) => createQidahenStructuredBattleRolls(core,
 
 it('长管火铳让明军步兵每骰点数 +1，不多掷骰，并先于对手结算', () => {
     const core = battle('infantry', 'ming', 'long-barreled-musket', 'qidahen-atlas05-1646-linked-muskets');
+    const simultaneous=rollsFor(core).stages.find(item=>item.phase==='infantry')!;
+    expect(core.factions.jin.characters.some(c=>c.inPlay&&c.id==='jin-eidu')).toBe(true);
+    expect(simultaneous.priorityNote).toBeNull();
+    core.factions.jin.characters=core.factions.jin.characters.map(c=>c.id==='jin-eidu'?{...c,inPlay:false}:c);
     const stage = rollsFor(core).stages.find(item => item.phase === 'infantry')!;
     expect(stage.attackerRolls).toHaveLength(1);
     expect(stage.attackerRolls[0]).toMatchObject({ raw: 4, value: 5 });

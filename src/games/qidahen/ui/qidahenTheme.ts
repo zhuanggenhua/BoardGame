@@ -76,8 +76,6 @@ export const UI_SURFACE = {
     mapPanelShadow: '0 2px 0 rgba(7,5,3,0.7), 0 10px 18px rgba(22,14,8,0.32)',
     mapPanelInset: 'inset 0 0 0 1px rgba(232,200,133,0.2), inset 0 -2px 0 rgba(0,0,0,0.2)',
     mapOpenPanelShadow: '0 3px 8px rgba(56,35,15,0.1), inset 0 0 0 1px rgba(255,250,232,0.62), inset 0 -1px 0 rgba(95,71,45,0.1)',
-    bookPaper: 'linear-gradient(105deg,#e7ce98,#ffefd0 42%,#ebdcb7 60%,#ccaf77)',
-    bookPage: 'linear-gradient(95deg,#d7bf8d88,transparent 5%,transparent 95%,#c6ac7980),linear-gradient(#fff6db,#eedab6)',
     cutCorner: 'polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)',
     smallCutCorner: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)',
 } as const;

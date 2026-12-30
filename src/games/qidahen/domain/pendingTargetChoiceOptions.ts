@@ -1,3 +1,5 @@
+import { hasCityDefense, getPassChoices, shelterChoices } from './passDefense';
+import { marriagePieces } from './marriageDecision';
 import { getPlunderOpponentDeck } from './plunderDeck';
 import type { QidahenPendingTargetChoiceValue } from './interactionContracts';
 import {
@@ -42,7 +44,7 @@ const getDefenderCavalryEvasionRetreatChoices = (
     if (!isPendingTargetCavalryChoiceAction(pending) || pending.defenderFactionId === 'neutral') {
         return [];
     }
-    if (isQidahenCityRuntimeRegion(pending.targetRuntimeRegionId)) {
+    if (hasCityDefense(core, pending.targetRuntimeRegionId)) {
         return [];
     }
     const targetRegion = core.regions.find((region) => !region.isLogicalRegion && region.id === pending.targetRuntimeRegionId);
@@ -57,11 +59,11 @@ export const canUseAttackerCavalryPlunder = (
     core: QidahenCore,
     pending: QidahenCore['pendingTargetAction'],
 ): boolean => {
-    if (!isPendingTargetCavalryChoiceAction(pending) || !pending.sourceRegionId) {
+    if (!isPendingTargetCavalryChoiceAction(pending) || pending.waterRaid || !pending.sourceRegionId) {
         return false;
     }
     if (
-        isQidahenCityRuntimeRegion(pending.targetRuntimeRegionId)
+        hasCityDefense(core, pending.targetRuntimeRegionId)
         || isQidahenKoreaRuntimeRegionId(pending.targetRuntimeRegionId)
     ) {
         return false;
@@ -108,7 +110,9 @@ const canUseCityDefenderChoice = (
     isPendingTargetCavalryChoiceAction(pending)
     && pending.defenderFactionId !== 'neutral'
     && isQidahenCityRuntimeRegion(pending.targetRuntimeRegionId)
-    && (pending.battleMode ?? 'field') !== 'city'
+    // 突袭在宣告前就按城防预填了 city。能否守城取决于宣告阶段及守方所在位置。
+    && pending.battleStep === 'defender-declaration'
+    && pending.targetKind !== 'siege-attacker'
 );
 
 export const buildPendingTargetChoiceOptions = (
@@ -117,6 +121,40 @@ export const buildPendingTargetChoiceOptions = (
 ): QidahenPendingTargetChoiceOption[] => {
     if (!pending) {
         return [];
+    }
+
+    if (pending.tacticWindow?.phase === 'commit') {
+        return [{ id: 'tactic-pass', label: '不出战术牌', labelKey: 'battle.pendingTargetChoice.tacticPass', value: { choiceId: 'tactic-pass' } }];
+    }
+    if (pending.tacticWindow?.phase === 'reveal') {
+        return [
+            { id: 'tactic-reveal', label: '翻开生效', labelKey: 'battle.pendingTargetChoice.tacticReveal', value: { choiceId: 'tactic-reveal' } },
+            { id: 'tactic-conceal', label: '不翻 · 战后弃置', labelKey: 'battle.pendingTargetChoice.tacticConceal', value: { choiceId: 'tactic-conceal' } },
+        ];
+    }
+    if (pending.damageChoice) {
+        const kinds = { infantry:'步兵', cavalry:'骑兵', artillery:'炮兵' };
+        return pending.damageChoice.candidates.map((unit, i) => ({
+            id: 'absorb-' + i, label: kinds[unit.troopKind] + ' ' + unit.level + '级 · 防御' + unit.defense,
+            labelKey: `battle.pendingTargetChoice.absorb.${unit.troopKind}`,
+            labelParams: { level: unit.level, defense: unit.defense },
+            value: { choiceId: 'absorb-' + i, casualtyPieceId: unit.pieceId },
+        }));
+    }
+    if (pending.actionId === 'marriage-subjugation' && pending.defenderFactionId !== 'neutral') {
+        const cost = pending.defenderPayCost ?? 0;
+        if (core.factions[pending.defenderFactionId].handCount >= cost) {
+            return [{ id: 'marriage-pay', label: cost ? '支付手牌' : '免付', labelKey: cost ? 'battle.pendingTargetChoice.marriagePay' : 'battle.pendingTargetChoice.marriageFree', value: { choiceId: 'marriage-pay' } }];
+        }
+        const pieces = marriagePieces(core, pending);
+        if (!pieces.length) return [{ id: 'marriage-yield', label: '转移控制权', labelKey: 'battle.pendingTargetChoice.marriageYield', value: { choiceId: 'marriage-yield' } }];
+        return pieces.map((piece, index) => ({
+            id: 'marriage-convert-' + index,
+            label: '转降 ' + piece.label + ' · ' + piece.level + '级',
+            labelKey: 'battle.pendingTargetChoice.marriageConvert',
+            labelParams: { unit: piece.label, level: piece.level },
+            value: { choiceId: 'marriage-convert-' + index, marriagePieceId: piece.id },
+        }));
     }
 
     const retreatOptions: QidahenPendingTargetChoiceOption[] = [
@@ -143,7 +181,18 @@ export const buildPendingTargetChoiceOptions = (
         value: { choiceId: defenderDeclaration ? 'defender-fight' : 'fight' },
     }];
 
-    if (defenderDeclaration && canUseCityDefenderChoice(pending)) {
+    if (defenderDeclaration) {
+        shelterChoices(core, pending).forEach(({key, label}, index) => {
+            const id = 'pass-shelter-' + index;
+            options.push({ id, label: '避入山海关 · ' + label, value: { choiceId: id, passShelter: key } });
+        });
+        getPassChoices(core, pending).forEach((pieces, passDefenseIndex) => {
+            const id = 'pass-defense-' + passDefenseIndex;
+            options.push({ id, label: '入关 · ' + pieces.map(p => p.label + p.level + '级').join('、'),
+                value: { choiceId: id, passDefenseIndex } });
+        });
+    }
+    if (defenderDeclaration && hasCityDefense(core, pending.targetRuntimeRegionId) && canUseCityDefenderChoice(pending)) {
         options.unshift(
             {
                 id: 'defender-sortie',

@@ -165,7 +165,7 @@ it('当前样板开局会把关键前线普通部队初始化为结构化兵种'
         expect(core.pieces.filter(p=>p.regionId==='city-region-25')).toHaveLength(0);
         expect(xianXingPieceId).toBeTruthy();
         expect(getArmyTokens('xian-xing')).toEqual(expect.arrayContaining([
-            expect.objectContaining({ id: `xian-xing-army-${xianXingPieceId}`, faction: 'ming', imageSrc: 'qidahen/units/ming-mercenary-infantry-unit', rotationDeg: 0 }),
+            expect.objectContaining({ id: `xian-xing-army-${xianXingPieceId}`, faction: 'ming', imageSrc: 'qidahen/units/ming-mercenary-cavalry-unit', rotationDeg: 0 }),
         ]));
         expect(jizhenPieceId).toBeTruthy();
         expect(getArmyTokens('city-region-28-jizhen')).toEqual(expect.arrayContaining([
@@ -174,7 +174,7 @@ it('当前样板开局会把关键前线普通部队初始化为结构化兵种'
         expect(core.mapTokens.some((token) => token.id === 'xianxing-army-1')).toBe(false);
         expect(core.mapTokens.some((token) => token.id === 'xianxing-army-2')).toBe(false);
         expect(core.regions.find((region) => region.id === 'xian-xing')?.specialTroops).toEqual(expect.arrayContaining([
-            expect.objectContaining({ label: '雇佣军', faction: 'ming', troopClass: 'auxiliary', count: 1, level: 2 }),
+            expect.objectContaining({ label: '雇佣骑兵', faction: 'ming', troopClass: 'auxiliary', count: 1, level: 2 }),
         ]));
     });
 

@@ -611,21 +611,27 @@ describe('latest discovery presentation', () => {
     expect(panel.shouldHideTableChromeForBlockingOverlay).toBe(false);
   });
 
-  it('keeps the table chrome open while event damage is shown as an independent roll', () => {
+  it.each([
+    { closed: false, acknowledged: false },
+    { closed: true, acknowledged: false },
+    { closed: true, acknowledged: true },
+  ])('摇曳灯光的伤害骰独立确认，事件卡已关闭=$closed，伤害骰已确认=$acknowledged', ({ closed, acknowledged }) => {
     const currentDiscovery = discovery('event', '摇曳灯光');
     const recentRoll = {
       id: 'event-damage-roll',
       kind: 'eventRolledDamage',
+      requiredPlayerIds: ['0'],
+      acknowledgedPlayerIds: acknowledged ? ['0'] : [],
       playerId: '0',
       sourceTitle: '摇曳灯光',
       rollLabel: '事件伤害骰',
       dice: [2],
       passiveBonus: 0,
-      latestLabel: '造成 2 点精神伤害',
+      latestLabel: '造成 2 点物理伤害',
       consumedRabbitFootCardIds: [],
       eventRolledDamageResults: [
         {
-          damageKind: 'mental',
+          damageKind: 'physical',
           rolls: [2],
           total: 2,
           appliedAmount: 2,
@@ -641,15 +647,15 @@ describe('latest discovery presentation', () => {
       pendingCardResolutionQueue: [],
       pendingEventChoice: null,
       pendingEventRollResolution: null,
-      turnEndedByDiscovery: false,
+      turnEndedByDiscovery: true,
     } as unknown as BetrayalCore;
     const currentEntry = buildLatestDiscoveryDisplayEntry(core);
     const selection = resolveBetrayalLatestDiscoverySelectionPresentation({
       core,
       currentEntry,
       queue: [],
-      dismissedLatestDiscoveryKey: null,
-      dismissedLatestDiscoveryKeys: new Set(),
+      dismissedLatestDiscoveryKey: closed ? currentEntry!.key : null,
+      dismissedLatestDiscoveryKeys: closed ? new Set([currentEntry!.sourceKey]) : new Set(),
     });
 
     const panel = resolveBetrayalLatestDiscoveryPanelPresentation({
@@ -679,7 +685,8 @@ describe('latest discovery presentation', () => {
       t: (key) => key,
     });
 
-    expect(panel.shouldDisplayEventRolledDamageAsIndependentRoll).toBe(true);
+    expect(panel.shouldShowRecentRollReview).toBe(!acknowledged);
+    expect(panel.shouldDisplayEventRolledDamageAsIndependentRoll).toBe(!acknowledged);
     expect(panel.shouldShow).toBe(false);
     expect(panel.shouldKeepTableChromeOpenForEventResult).toBe(true);
     expect(panel.shouldHideTableChromeForBlockingOverlay).toBe(false);

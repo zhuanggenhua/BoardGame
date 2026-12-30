@@ -113,6 +113,7 @@ export interface BetrayalRoomMapSurfaceProps {
   matchData?: MatchPlayerInfo[];
   roomGridRef: React.Ref<HTMLDivElement>;
   selectedFloor: BetrayalRoomNode["floor"];
+  watchedPlayer?: string;
   manualCameraOwned: boolean;
   onManualCameraInteraction: () => void;
   upperFloor: BetrayalRoomNode["floor"] | null;
@@ -283,7 +284,7 @@ export function BetrayalRoomMapSurface({
   matchData,
   roomGridRef,
   selectedFloor,
-  manualCameraOwned,
+  watchedPlayer, manualCameraOwned,
   onManualCameraInteraction,
   upperFloor,
   lowerFloor,
@@ -444,7 +445,7 @@ export function BetrayalRoomMapSurface({
       ...resolveBetrayalEntitySceneSprites(visibleRooms, roomOccupants, roomMonsters, roomCanvasLayout, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId)],
     [visibleRooms, sceneRooms, roomCanvasLayout, locale, roomOccupants, roomMonsters, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId],
   );
-  const sceneMovement = useSceneMovement({ core, entries: eventEntries, rollbackRevision,
+  const sceneMovement = useSceneMovement({ core, watchedPlayer, entries: eventEntries, rollbackRevision,
     rooms: visibleRooms, layout: roomCanvasLayout, locale, sprites: sceneSprites,
     onStart: onSceneMovementStart, onEnd: onSceneMovementEnd, onPresented: onSceneMovementPresented, onApproach: onSceneMovementPresented, onRoomRevealActivity });
   const lightingRooms = React.useMemo(() => {
@@ -468,11 +469,11 @@ export function BetrayalRoomMapSurface({
     }
     const target = core.scenarioRuntime.mummy?.mummyMonsterId;
     const banishment = banishedRoll && target ? { id: banishedRoll, target: 'monster:' + target } : undefined;
-    return { banishment, preparing, originId: core.currentExplorer.roomId,
+    return { banishment, preparing, watchedFigure: watchedPlayer ? "player:" + watchedPlayer : undefined, originId: core.currentExplorer.roomId,
       placement: pendingRoomPlacementPreview ? { id: pendingRoomPlacementPreview.slotId, entrance: resolveOppositeRoomEdge(pendingRoomPlacementPreview.entryEdge) } : undefined,
       rooms, floor: selectedFloor, layout: roomCanvasLayout, passengers, neighbours, trip: sceneMovement.trip,
       drops: sceneMovement.drops, stairs: sceneMovement.stairs, reduced: reducedSceneMotion };
-  }, [banishedRoll, core.scenarioRuntime.mummy?.mummyMonsterId, preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
+  }, [watchedPlayer, banishedRoll, core.scenarioRuntime.mummy?.mummyMonsterId, preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
   const sceneFigures = React.useMemo(() => {
     const figures = new Map<string, SceneFigureAsset>(
       getAllExplorers(core).map(explorer => [`player:${explorer.playerId}`, { id: explorer.explorerId }]),

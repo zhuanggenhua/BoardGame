@@ -106,7 +106,7 @@ export function advanceQidahenTurnIfReady(
     const driveTigerConsentSelection = getQidahenDriveTigerConsentSelectionForCore(nextState);
     const eventOpponentHandChoiceSelection = getQidahenEventOpponentHandChoiceSelectionForCore(nextState);
     if (
-        nextState.pendingTargetAction
+        nextState.fieldOrder || nextState.supplyQueue?.length || nextState.pendingTargetAction
         || nextState.postBattleSelection
         || nextState.wheelRecruitTrainProgress
         || recruitSelection

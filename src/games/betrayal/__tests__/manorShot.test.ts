@@ -14,6 +14,16 @@ const duel: ManorShot = {
 };
 const loot: ManorShot = { key: 'loot', kind: 'discovery', subject: { x: 300, y: 500 } };
 
+it('tracks the acting pawn without rotating the room between turns', () => {
+    for (const [width, height] of [[1440, 810], [844, 390]]) {
+        const pose = frameShot({ ...loot, kind: 'follow' }, home, width, height);
+        expect(pose.bearing).toBe(home.bearing);
+        expect(pose.x).toBe(loot.subject.x);
+        expect(pose.zoom).toBeGreaterThan(home.zoom);
+        expect(pose.zoom * 220).toBeLessThan(height);
+    }
+});
+
 function setup() {
     let pose = home;
     const track = createShotTrack(() => pose, value => { pose = value; });

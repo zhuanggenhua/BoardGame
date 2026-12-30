@@ -9,38 +9,40 @@ import { useVisualEventStream } from '../../components/game/framework/hooks/useV
 import type { EventStreamEntry } from '../../engine/types';
 
 /** A transient turn announcement: skip the mounted baseline, announce newly acquired turns only. */
-export function useBetrayalTurnIntro({ phase, currentPlayer, viewerPlayerId, entries, rollbackRevision, canAnnounceTurn = true }: {
+export function useBetrayalTurnIntro({ phase, currentPlayer, viewerPlayerId, entries, rollbackRevision, announceOpponent = false, canAnnounceTurn = true }: {
     phase: string;
     currentPlayer: string;
     viewerPlayerId: string;
     entries: EventStreamEntry[];
     rollbackRevision: number;
     canAnnounceTurn?: boolean;
+    announceOpponent?: boolean;
 }) {
-    const isOwnTurn = canAnnounceTurn && (phase === 'preHaunt' || phase === 'haunt') && currentPlayer === viewerPlayerId;
-    const previousRef = React.useRef({ isOwnTurn, rollbackRevision });
+    const announce = canAnnounceTurn && (phase === 'preHaunt' || phase === 'haunt') && (currentPlayer === viewerPlayerId || announceOpponent);
+    const previousRef = React.useRef({ announce, rollbackRevision, currentPlayer });
     const [pendingKey, setPendingKey] = React.useState<string | null>(null);
     const { consumeNew } = useVisualEventStream({ entries, strategy: 'transientNotification', consumeInitialEntries: false, consumeOnReconcile: true });
     React.useEffect(() => {
         const previous = previousRef.current;
-        previousRef.current = { isOwnTurn, rollbackRevision };
+        previousRef.current = { announce, rollbackRevision, currentPlayer };
         const delta = consumeNew();
-        if (previous.rollbackRevision !== rollbackRevision || delta.didReset || delta.didOptimisticRollback || !isOwnTurn) {
+        if (previous.rollbackRevision !== rollbackRevision || delta.didReset || delta.didOptimisticRollback || !announce) {
             setPendingKey(null);
             return;
         }
         const newTurn = delta.entries.filter(entry => entry.event.type === 'TURN_ENDED').at(-1);
-        if (!previous.isOwnTurn || newTurn) setPendingKey(`${currentPlayer}:${newTurn?.id ?? 'start'}`);
-    }, [consumeNew, currentPlayer, isOwnTurn, rollbackRevision]);
+        if (!previous.announce || previous.currentPlayer !== currentPlayer || newTurn) setPendingKey(`${currentPlayer}:${newTurn?.id ?? 'start'}`);
+    }, [consumeNew, currentPlayer, announce, rollbackRevision]);
     const dismissTurnIntro = React.useCallback(() => setPendingKey(null), []);
-    return { turnIntroKey: isOwnTurn ? pendingKey : null, dismissTurnIntro };
+    return { turnIntroKey: announce && pendingKey?.startsWith(currentPlayer + ":") ? pendingKey : null, dismissTurnIntro };
 }
 
-export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portraitAsset, actorLabel, subtitle, locale = 'zh-CN' }: {
+export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portraitAsset, actorLabel, subtitle, opponent, locale = 'zh-CN' }: {
     title: string;
     skipLabel: string;
     portraitAsset?: string;
     actorLabel?: string;
+    opponent?: boolean;
     subtitle?: string;
     locale?: string;
     onComplete: () => void;
@@ -54,7 +56,7 @@ export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portrai
         onComplete();
     }, [onComplete]);
     React.useEffect(() => {
-        if (skipping) return;
+        if (skipping || opponent) return;
         let cancelled = false;
         const playIfReady = () => {
             if (!cancelled && AudioManager.getSfxLoadState(BETRAYAL_TURN_BELL_KEY) === 'loaded') AudioManager.play(BETRAYAL_TURN_BELL_KEY);
@@ -72,9 +74,9 @@ export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portrai
             cancelled = true;
             AudioManager.stopSfx(BETRAYAL_TURN_BELL_KEY);
         };
-    }, [reduceMotion, skipping]);
+    }, [reduceMotion, skipping, opponent]);
     const skip = () => {
-        AudioManager.stopSfx(BETRAYAL_TURN_BELL_KEY);
+        if (!opponent) AudioManager.stopSfx(BETRAYAL_TURN_BELL_KEY);
         setSkipping(true);
     };
     const stage = skipping ? 'skip' : 'play';
@@ -85,6 +87,7 @@ export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portrai
             type="button"
             data-testid="betrayal-turn-intro-skip"
             data-presentation-stage={stage}
+            data-opponent={opponent || undefined}
             aria-label={skipLabel}
             className="house-turn fixed isolate flex cursor-pointer items-center justify-center overflow-hidden border-0 bg-transparent p-0"
             style={{ zIndex: UI_Z_INDEX.modalFullscreenGate }}

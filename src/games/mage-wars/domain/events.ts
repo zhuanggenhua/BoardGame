@@ -86,6 +86,7 @@ export const MAGE_WARS_EVENTS = {
     STATUS_TOKEN_PLACED: 'MW_STATUS_TOKEN_PLACED',
     STATUS_TOKEN_REMOVED: 'MW_STATUS_TOKEN_REMOVED',
     ARENA_OBJECT_DEFEATED: 'MW_ARENA_OBJECT_DEFEATED',
+    MOVE_COMPLETED: 'MW_MOVE_COMPLETED',
     MAGE_MOVED: 'MW_MAGE_MOVED',
     CREATURE_ACTION_STARTED: 'MW_CREATURE_ACTION_STARTED',
     CREATURE_ACTION_ENDED: 'MW_CREATURE_ACTION_ENDED',
@@ -469,6 +470,7 @@ export interface MageWarsSpellCastResolvedEvent extends GameEvent<typeof MAGE_WA
         objectManaCost?: number;
         playerManaCost?: number;
         paymentAlreadyApplied?: boolean;
+        usedQuickSummon?: boolean;
         boundSourceObjectId?: string;
         targetPlayerId?: PlayerId;
         targetObjectId?: string;
@@ -496,6 +498,7 @@ export interface MageWarsSpellCastStartedEvent extends GameEvent<typeof MAGE_WAR
         spellCardId: number;
         manaCost: number;
         castMode: 'quickcast' | 'action' | 'deployment';
+        usedQuickSummon?: boolean;
         objectManaCost?: number;
         playerManaCost?: number;
         boundSourceObjectId?: string;
@@ -841,6 +844,7 @@ export interface MageWarsStatusTokenRemovalAvailableEvent extends GameEvent<type
         amount: number;
         sourceAbilityId: string;
         effectDieResult?: number;
+        attempt?: number;
     };
 }
 
@@ -1026,6 +1030,7 @@ export interface MageWarsDamageBarrierPayload {
     diceResults: number[];
     diceCritical?: boolean[];
     baseDamage: number;
+    effectDieResult?: number;
     damageTypes: string[];
     unavoidable: boolean;
     lethal: boolean;
@@ -1268,7 +1273,7 @@ export interface MageWarsActionReadinessResetEvent extends GameEvent<typeof MAGE
 
 export type CounterOrder = { ownerId: PlayerId; sources: string[] } & (
     | { command: import('./commands').MageWarsCastSpellCommand; payment: MageWarsSpellCastStartedEvent['payload'] }
-    | { continuation: Exclude<import('./enchantmentRevealWindow').MageWarsRevealContinuation, {kind:'cast'}> }
+    | { continuation: Exclude<import('./enchantmentRevealWindow').MageWarsRevealContinuation, {kind:'cast'|'phase-end'|'activation'|'after-move'}> }
 );
 
 export interface TrapOrder {
@@ -1289,6 +1294,7 @@ export interface UpkeepRemainder {
 }
 
 export type MageWarsEvent =
+    | (GameEvent<typeof MAGE_WARS_EVENTS.MOVE_COMPLETED> & {payload: {playerId: string; objectId?: string}})
     | (GameEvent<typeof MAGE_WARS_EVENTS.COUNTER_ORDER> & { payload: CounterOrder })
     | (GameEvent<typeof MAGE_WARS_EVENTS.TRAP_ORDER> & { payload: TrapOrder })
     | (GameEvent<typeof MAGE_WARS_EVENTS.TRAP_SELECTED> & { payload: TrapOrder & { selected: string } })

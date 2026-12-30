@@ -1,4 +1,5 @@
-import type { Command, MatchState, RandomFn } from '../../../engine/types';
+import { describe, expect, it } from 'vitest';
+import type { MatchState, RandomFn } from '../../../engine/types';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import { MAGE_WARS_COMMANDS } from '../domain';
 import { MAGE_WARS_EVENTS } from '../domain/events';
@@ -127,7 +128,7 @@ describe('mage-wars Fear Helmet', () => {
                 interactionId: interaction!.id,
                 optionId: retarget!.id,
             },
-        } as Command, fearHelmetRandom);
+        }, fearHelmetRandom);
 
         expect(continued.success).toBe(true);
         expect(continued.events).toEqual(expect.arrayContaining([
@@ -263,7 +264,7 @@ describe('mage-wars Fear Helmet', () => {
             type: INTERACTION_COMMANDS.RESPOND,
             playerId: '0',
             payload: { interactionId: interaction!.id, optionId: guardOption!.id },
-        } as Command, fearHelmetRandom);
+        }, fearHelmetRandom);
 
         expect(guarded.success).toBe(true);
         expect(guarded.events).toEqual(expect.arrayContaining([
@@ -333,7 +334,7 @@ describe('mage-wars Fear Helmet', () => {
             type: INTERACTION_COMMANDS.RESPOND,
             playerId: '0',
             payload: { interactionId: interaction!.id, optionId: guardOption!.id },
-        } as Command, fearHelmetRandom);
+        }, fearHelmetRandom);
         expect(guarded.state.core.objects['fear-attacker-0'].guarding).toBe(true);
 
         const advancedCore = reduceEvent(guarded.state.core, {

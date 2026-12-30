@@ -1,3 +1,8 @@
+import { openingRoster } from './setupTroopChoices';
+import { shelterChoices } from './passDefense';
+import { canOrder } from './sealedTactics';
+import { reinforcePass, hasCityDefense } from './passDefense';
+import { resolveMarriageChoice } from './marriageDecision';
 import { getDefenderCavalryEvasion } from './pendingBattleCombatSupport';
 import { isQidahenBattlePieceSelectionValid } from './battlePieceSelection';
 import { getQidahenTurnResolutionFrame } from './turnResolutionOpportunities';
@@ -27,7 +32,6 @@ import { getCurrentFactionId } from './factionTurnAccessors';
 import { getExplicitRaidTargetAction } from './pendingTargetActionBuilder';
 import { getQidahenDirectActionIdForHandCard } from './handCardIdentity';
 import {
-    isQidahenCityRuntimeRegion,
     isQidahenKoreaRuntimeRegionId,
 } from './regionConfig';
 import {
@@ -47,7 +51,7 @@ import {
 } from './infantryCavalryCombinedSelection';
 import {
     buildQidahenInstigateDefectionSelection,
-    QIDAHEN_INSTIGATE_DEFECTION_ALT_CARD_DEF_ID,
+    isDefectionCard,
 } from './instigateDefectionSelection';
 import {
     buildQidahenWuzhenChaohaSelection,
@@ -64,13 +68,7 @@ import {
 } from './feignedRetreatSelection';
 import {
     pendingAttackHasCommittedTroopKind,
-    pendingBattleHasDefenderArtillery,
 } from './pendingBattleCombatSupport';
-
-const INSTIGATE_DEFECT_ARTILLERY_CARD_DEF_IDS = new Set([
-    'qidahen-atlas05-1604-instigate-defection-insider',
-    'qidahen-atlas05-1611-instigate-defection',
-]);
 
 export const QIDAHEN_COMMANDS = {
     CAST_SCENARIO_VOTE: 'CAST_SCENARIO_VOTE',
@@ -229,7 +227,7 @@ const isQidahenPendingActionEligibleForCavalryPlunder = (
     }
     if (
         !pendingTargetAction.sourceRegionId
-        || isQidahenCityRuntimeRegion(pendingTargetAction.targetRuntimeRegionId)
+        || hasCityDefense(core, pendingTargetAction.targetRuntimeRegionId)
         || isQidahenKoreaRuntimeRegionId(pendingTargetAction.targetRuntimeRegionId)
     ) {
         return false;
@@ -273,7 +271,9 @@ export const isQidahenTacticCardPlayableForPendingBattle = (
     side: 'attacker' | 'defender',
 ): boolean => {
     const rulesSummary = card.rulesSummary ?? '';
-    if (pendingTargetAction.battleStep === 'defender-declaration' || pendingTargetAction.battleStep === 'retreat') return false;
+    if (pendingTargetAction.damageChoice || pendingTargetAction.actionId === 'marriage-subjugation' || pendingTargetAction.battleStep === 'defender-declaration' || pendingTargetAction.battleStep === 'retreat') return false;
+    if (isDefectionCard(card.cardDefId)) return buildQidahenInstigateDefectionSelection(core,card.id) != null;
+    if (card.cardDefId === 'qidahen-atlas05-1636-cheval-de-frise') return pendingTargetAction.battleMode === 'field';
     if (side === 'defender') {
         return (
             pendingTargetAction.battleMode === 'city'
@@ -287,7 +287,7 @@ export const isQidahenTacticCardPlayableForPendingBattle = (
             )
             || (
                 pendingTargetAction.battleMode === 'field'
-                && card.cardDefId === 'qidahen-atlas05-1636-cheval-de-frise'
+                && (card.cardDefId === 'qidahen-atlas05-1615-arrows-like-rain' || card.cardDefId === 'qidahen-atlas05-1618-cavalry-charge')
             );
     }
     if (card.cardDefId === QIDAHEN_PINCER_ADVANCE_CARD_DEF_ID) {
@@ -297,15 +297,6 @@ export const isQidahenTacticCardPlayableForPendingBattle = (
     if (card.cardDefId === QIDAHEN_INFANTRY_CAVALRY_COMBINED_CARD_DEF_ID) {
         return buildQidahenInfantryCavalryCombinedSelection(core, card.id) != null;
     }
-    if (card.cardDefId === QIDAHEN_INSTIGATE_DEFECTION_ALT_CARD_DEF_ID) {
-        return buildQidahenInstigateDefectionSelection(core, card.id) != null;
-    }
-    if (
-        card.cardDefId != null
-        && INSTIGATE_DEFECT_ARTILLERY_CARD_DEF_IDS.has(card.cardDefId)
-    ) {
-        return pendingBattleHasDefenderArtillery(core, pendingTargetAction);
-    }
     if (card.cardDefId === QIDAHEN_WUZHEN_CHAOHA_CARD_DEF_ID) {
         return buildQidahenWuzhenChaohaSelection(core, card.id) != null;
     }
@@ -314,7 +305,7 @@ export const isQidahenTacticCardPlayableForPendingBattle = (
     }
     if (card.cardDefId === 'qidahen-atlas05-1615-arrows-like-rain') {
         return pendingTargetAction.battleMode === 'field'
-            && pendingAttackHasCommittedTroopKind(core, pendingTargetAction, 'infantry');
+            && pendingAttackHasCommittedTroopKind(core, pendingTargetAction, 'cavalry');
     }
     if (card.cardDefId === MOUNTED_INFANTRY_CARD_DEF_ID) {
         return pendingAttackIncludesCommittedAuxiliaryTroop(core, pendingTargetAction);
@@ -384,6 +375,7 @@ export function validate(
         if (!turnFrame && !state.core.wheelActionUsed) return { valid: false, error: 'moveWheelBeforeHandAction' };
         if (turnFrame && turnFrame.metadata.qidahenTurn.step !== 'await-hand') return { valid: false, error: 'pendingWheelChoice' };
     }
+    if (state.core.fieldOrder || state.core.supplyQueue?.length) return {valid:false,error:'paymentIncomplete'};
     if (state.core.factionSelection && command.type !== QIDAHEN_COMMANDS.SELECT_FACTION) {
         return { valid: false, error: 'pendingScenarioChoices' };
     }
@@ -411,6 +403,11 @@ export function validate(
             }
             if (!selectionState.availableFactionIds.includes(command.payload.factionId)) {
                 return { valid: false, error: 'unknownAction' };
+            }
+            const draft = command.payload.deployment;
+            if (draft !== undefined && (!draft || Array.isArray(draft) || typeof draft !== 'object'
+                || openingRoster(state.core, command.payload.factionId, draft).error)) {
+                return {valid:false,error:'unknownAction'};
             }
             const takenByAnotherPlayer = Object.entries(selectionState.selections).some(
                 ([playerId, factionId]) => playerId !== command.playerId && factionId === command.payload.factionId,
@@ -444,6 +441,12 @@ export function validate(
                     return selectableSourceRegionIds.includes(command.payload.regionId)
                         ? { valid: true }
                         : { valid: false, error: 'unknownRegion' };
+                }
+            }
+            if (state.core.turnPhase === 'ma-shi-trade-choice') {
+                if (command.playerId !== state.core.factions.ming.playerId) return { valid: false, error: 'notCurrentPlayer' };
+                if (getQidahenMaShiTradeSelectionForCore(state.core, currentInteraction)?.replacement) {
+                    return { valid: false, error: 'unknownRegion' };
                 }
             }
             const grantPardonSelection = getQidahenGrantPardonSelectionForCore(
@@ -795,6 +798,9 @@ export function validate(
                 : { valid: false, error: 'paymentIncomplete' };
         }
         case QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION:
+            if (state.core.pendingTargetAction?.tacticWindow && state.core.pendingTargetAction.tacticWindow.phase !== 'done') {
+                return { valid: false, error: 'unknownAction' };
+            }
             if (!isQidahenBattleCasualtyOrderValid(command.payload)) {
                 return { valid: false, error: 'invalidCasualtyPriority' };
             }
@@ -819,6 +825,25 @@ export function validate(
                 if (isQidahenDefeatInDetailOrderSelectionActive(pendingTargetAction)) {
                     return { valid: false, error: 'unknownAction' };
                 }
+                if (pendingTargetAction?.damageChoice) {
+                    return pendingTargetAction.damageChoice.candidates.some(c => c.pieceId === command.payload.casualtyPieceId)
+                        && Object.keys(command.payload).every(key => key === 'casualtyPieceId')
+                        ? { valid: true } : { valid: false, error: 'unknownAction' };
+                }
+                if (command.payload.passShelter != null) {
+                    return pendingTargetAction && Object.keys(command.payload).length === 1
+                        && shelterChoices(state.core, pendingTargetAction).some(o => o.key === command.payload.passShelter)
+                        ? { valid: true } : { valid: false, error: 'unknownAction' };
+                }
+                if (command.payload.passDefenseIndex != null && (!pendingTargetAction
+                    || command.payload.defenderHoldCity || command.payload.defenderSortieBattle || command.payload.defenderCavalryEvasion
+                    || !reinforcePass(state.core, pendingTargetAction, command.payload.passDefenseIndex))) {
+                    return { valid: false, error: 'unknownAction' };
+                }
+                if (pendingTargetAction?.actionId === 'marriage-subjugation') {
+                    return resolveMarriageChoice(state.core, pendingTargetAction, command.payload)
+                        ? { valid: true } : { valid: false, error: 'paymentIncomplete' };
+                }
                 if (pendingTargetAction && command.payload.defenderCavalryEvasion) {
                     const target = state.core.regions.find(region => region.id === pendingTargetAction.targetRuntimeRegionId);
                     if ((pendingTargetAction.battleStep && pendingTargetAction.battleStep !== 'defender-declaration')
@@ -835,6 +860,12 @@ export function validate(
                     : { valid: false, error: 'noPendingAction' };
             }
         case QIDAHEN_COMMANDS.PLAY_TACTIC_CARD: {
+            const window = state.core.pendingTargetAction?.tacticWindow;
+            if (window && !state.core.feignedRetreatSelection && !state.core.raidAndAmbushSelection) {
+                const seat = (['ming','jin','mongol'] as const).find(f => state.core.factions[f].playerId === command.playerId);
+                if (!seat || !canOrder(state.core, seat, command.payload.decision)) return { valid:false, error:'unknownAction' };
+                if (command.payload.decision) return command.payload.cardId === '' ? { valid:true } : { valid:false, error:'unknownAction' };
+            } else if (command.payload.decision) return { valid:false, error:'unknownAction' };
             if (hasPendingScenarioVote(state)) {
                 return { valid: false, error: 'pendingScenarioChoices' };
             }
@@ -994,6 +1025,7 @@ export function validate(
                 : { valid: false, error: 'unknownAction' };
         }
         case QIDAHEN_COMMANDS.CANCEL_INSTIGATE_DEFECTION: {
+            if (state.core.pendingTargetAction?.tacticWindow?.phase==='done') return {valid:false,error:'unknownAction'};
             const selection = state.core.instigateDefectionSelection;
             return selection && state.core.factions[selection.factionId]?.playerId === command.playerId
                 ? { valid: true }
@@ -1055,7 +1087,7 @@ export function validate(
                 return { valid: false, error: 'notCurrentPlayer' };
             }
             return getQidahenMaShiTradeSelectionForCore(state.core, currentInteraction)
-                ?.choices.some((choice) => choice.troopCount === command.payload.troopCount)
+                ?.choices.some((choice) => !choice.returnPieceId && choice.troopCount === command.payload.troopCount)
                 ? { valid: true }
                 : { valid: false, error: 'unknownAction' };
         case QIDAHEN_COMMANDS.RESOLVE_DRIVE_TIGER_CONSENT:

@@ -156,7 +156,7 @@ export function buildMageWarsMageSetupData(
         readonly MageWarsSpellbookSetupEntry[],
         readonly MageWarsSpellbookSetupEntry[],
     ],
-): Record<string, unknown> {
+) {
     const setupSelections = buildMageWarsMageSetupSelections(seatMageIds);
     const spellbookEntries = seatSpellbookEntries ?? [
         getMageWarsDefaultSpellbookEntries(seatMageIds[0]),

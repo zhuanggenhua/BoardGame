@@ -95,6 +95,7 @@ export interface MageWarsSpellAbilityContext extends AbilityContext {
     spell: MageWarsConfigSpellCard;
     manaCost: number;
     chainPath?: import('./events').ChainPath;
+    rolled?: import('./enchantmentRevealWindow').MageWarsPendingRoll;
     skipDefense?: boolean;
     dazeChecked?: boolean;
     selectedDefense?: string;
@@ -111,6 +112,7 @@ export interface MageWarsSpellAbilityInput {
     spell: MageWarsConfigSpellCard;
     manaCost: number;
     chainPath?: import('./events').ChainPath;
+    rolled?: import('./enchantmentRevealWindow').MageWarsPendingRoll;
     skipDefense?: boolean;
     dazeChecked?: boolean;
     selectedDefense?: string;
@@ -1433,14 +1435,15 @@ function executeAttackSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<Mag
     if (!attackProfile) return { events: [] };
 
     const events: MageWarsEvent[] = [];
-    const targets = resolveAttackTargets(ctx);
+    const remaining = ctx.rolled?.remainingTargets;
+    const targets = resolveAttackTargets(ctx).filter(target => !remaining || remaining.includes(target.targetId));
     const chain = isMageWarsChainLightningSpell(ctx.spell);
     const chainIndex = ctx.chainPath?.visited.length ?? 0;
-    if (!ctx.skipEnchantmentRevealWindow && !ctx.skipDefense) {
+    if (!ctx.skipEnchantmentRevealWindow) {
         const casterObject = ctx.command.payload.casterObjectId ? ctx.state.core.objects[ctx.command.payload.casterObjectId] : undefined;
         const caster = ctx.state.core.players[ctx.ownerId];
         const window = createMageWarsRevealWindowEvent(ctx.state, {
-            continuation: { kind: 'spell-ability', chainPath: ctx.chainPath, command: ctx.command, ownerId: ctx.ownerId, cardOwnerId: ctx.cardOwnerId, manaCost: ctx.manaCost, timestamp: ctx.timestamp },
+            continuation: { kind: 'spell-ability', skipDefense: ctx.skipDefense, chainPath: ctx.chainPath, command: ctx.command, ownerId: ctx.ownerId, cardOwnerId: ctx.cardOwnerId, manaCost: ctx.manaCost, timestamp: ctx.timestamp },
             objectIds: [casterObject?.id, ...targets.map((target) => target.targetObjectId)].filter((id): id is string => Boolean(id)),
             playerIds: [casterObject ? undefined : ctx.ownerId, ...targets.map((target) => target.targetPlayerId)].filter((id): id is string => Boolean(id)),
             zoneIds: [casterObject?.zoneId ?? caster?.mageZoneId, ...targets.map((target) => target.zoneId)].filter((id): id is NonNullable<typeof id> => Boolean(id)),
@@ -1464,8 +1467,67 @@ function executeAttackSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<Mag
         }
     }
 
-    for (const target of targets) {
+    for (const [index, target] of targets.entries()) {
+        const saved = ctx.rolled?.rolledTargetId === target.targetId ? ctx.rolled : undefined;
         const sourceAbilityId = ctx.sourceId;
+        const immunity = resolveMageWarsDamageTypeImmunity(attackProfile.damageTypes, target);
+        if (immunity.immune) {
+            events.push(createSpellAttackMissedByImmunityEvent(ctx, target, immunity.matchedTypes));
+            continue;
+        }
+        if (!ctx.skipDefense && !saved) {
+            const evasion = evasionOrder(ctx.state.core, target.targetId, ctx.selectedDefense);
+            const unavoidable = evasion.disabled.length > 0 || isMageWarsAreaTargetSpell(ctx.spell) || !!ctx.spell.attackOrTraitLine?.includes('无法回避');
+            if (!unavoidable && evasion.order) {
+                return { events: [...events, {type: MAGE_WARS_EVENTS.COUNTER_ORDER, sourceCommandType: ctx.command.type,
+                    timestamp: ctx.timestamp, payload: { ...evasion.order, continuation: {
+                        kind: 'spell-ability', dazeChecked: true, command: ctx.command, ownerId: ctx.ownerId,
+                        cardOwnerId: ctx.cardOwnerId, chainPath: ctx.chainPath, manaCost: ctx.manaCost, timestamp: ctx.timestamp,
+                    } } }] };
+            }
+            const hidden = evasion.first ? [evasion.first, ...evasion.otherMandatory.map(id => ctx.state.core.objects[id])] : [];
+            for (const [position, enchantment] of hidden.entries()) {
+                // 前面的强制防御可能因法力不足已移除。只清理尚未处理的牌，保留当前格挡。
+                const otherMandatory = hidden.slice(position + 1).map(o => o.id);
+                const cost = resolveMageWarsEnchantmentRevealManaCost(ctx.state.core, enchantment);
+                if (unavoidable || cost === undefined || ctx.state.core.players[enchantment.ownerId].mana < cost) {
+                    events.push({ type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED, payload: {
+                        objectId: enchantment.id, ownerId: enchantment.ownerId, sourceAbilityId,
+                        spellCardId: enchantment.sourceSpellCardId,
+                    }, sourceCommandType: ctx.command.type, timestamp: ctx.timestamp });
+                    continue;
+                }
+                if (enchantment.sourceSpellCardId === 1904) {
+                    const origin = ctx.chainPath?.visited.at(-1) ?? ctx.command.payload.casterObjectId ?? ctx.ownerId;
+                    const responseId = `mw-spell-reversal-${enchantment.id}-${ctx.timestamp}`;
+                    return { events: [...events, {
+                        type: MAGE_WARS_EVENTS.ENCHANTMENT_RESPONSE_REQUIRED,
+                        payload: {
+                            context: { kind: 'attack-reversal', responseId, responseCardId: 1904,
+                                responseObjectId: enchantment.id, responseOwnerId: enchantment.ownerId, otherMandatory,
+                                ...(ctx.state.core.players[origin] ? { attackerPlayerId: origin } : { attackerObjectId: origin }),
+                                defenderObjectId: target.targetObjectId, defenderPlayerId: target.targetPlayerId,
+                                attackProfileId: 'spell-' + ctx.spell.spellCardId, unavoidable: false,
+                                allowCounterstrikeOpportunity: false, removeGuardAfterMelee: false, isCounterstrike: false,
+                                sourceCommandType: ctx.command.type, spellAttack: { command: ctx.command, chainPath: ctx.chainPath },
+                            },
+                            interactionId: responseId + '-reveal', windowType: 'attack-evasion',
+                        }, sourceCommandType: ctx.command.type, timestamp: ctx.timestamp,
+                    }] };
+                }
+                return { events: [...events, {
+                    type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEAL_WINDOW,
+                    payload: { objectId: enchantment.id, ownerId: enchantment.ownerId, context: {
+                        continuation: { kind: 'spell-ability', dazeChecked: true, command: ctx.command, ownerId: ctx.ownerId,
+                            cardOwnerId: ctx.cardOwnerId, chainPath: ctx.chainPath, manaCost: ctx.manaCost, timestamp: ctx.timestamp },
+                        objectIds: [], playerIds: [], zoneIds: [], passedObjectIds: [enchantment.id], mandatoryPayment: true, otherMandatory,
+                    } }, sourceCommandType: ctx.command.type, timestamp: ctx.timestamp,
+                }] };
+            }
+        }
+        const defenseAvailable = saved || isMageWarsAreaTargetSpell(ctx.spell) ? undefined : createSpellMageDefenseAvailableEvent(ctx, target);
+        if (defenseAvailable) return { events: [...events, defenseAvailable] };
+        // 1710 到投骰步骤才用移除燃烧替代攻击，回避步骤仍须展示强制结界。
         const burnAmount = getStatusTokenAmount(target, STATUS_TOKEN_IDS.BURN);
         if (isMageWarsIntermittentJetSpell(ctx.spell) && burnAmount > 0) {
             events.push({
@@ -1482,61 +1544,6 @@ function executeAttackSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<Mag
             });
             continue;
         }
-        const immunity = resolveMageWarsDamageTypeImmunity(attackProfile.damageTypes, target);
-        if (immunity.immune) {
-            events.push(createSpellAttackMissedByImmunityEvent(ctx, target, immunity.matchedTypes));
-            continue;
-        }
-        if (!ctx.skipDefense) {
-            const evasion = evasionOrder(ctx.state.core, target.targetId, ctx.selectedDefense);
-            const unavoidable = isMageWarsAreaTargetSpell(ctx.spell) || !!ctx.spell.attackOrTraitLine?.includes('无法回避');
-            if (!unavoidable && evasion.order) {
-                return { events: [...events, {type: MAGE_WARS_EVENTS.COUNTER_ORDER, sourceCommandType: ctx.command.type,
-                    timestamp: ctx.timestamp, payload: { ...evasion.order, continuation: {
-                        kind: 'spell-ability', dazeChecked: true, command: ctx.command, ownerId: ctx.ownerId,
-                        cardOwnerId: ctx.cardOwnerId, chainPath: ctx.chainPath, manaCost: ctx.manaCost, timestamp: ctx.timestamp,
-                    } } }] };
-            }
-            const hidden = evasion.first ? [evasion.first, ...evasion.otherMandatory.map(id => ctx.state.core.objects[id])] : [];
-            for (const enchantment of hidden) {
-                const cost = resolveMageWarsEnchantmentRevealManaCost(ctx.state.core, enchantment);
-                if (unavoidable || cost === undefined || ctx.state.core.players[enchantment.ownerId].mana < cost) {
-                    events.push({ type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED, payload: {
-                        objectId: enchantment.id, ownerId: enchantment.ownerId, sourceAbilityId,
-                        spellCardId: enchantment.sourceSpellCardId,
-                    }, sourceCommandType: ctx.command.type, timestamp: ctx.timestamp });
-                    continue;
-                }
-                if (enchantment.sourceSpellCardId === 1904) {
-                    const origin = ctx.chainPath?.visited.at(-1) ?? ctx.command.payload.casterObjectId ?? ctx.ownerId;
-                    const responseId = `mw-spell-reversal-${enchantment.id}-${ctx.timestamp}`;
-                    return { events: [...events, {
-                        type: MAGE_WARS_EVENTS.ENCHANTMENT_RESPONSE_REQUIRED,
-                        payload: {
-                            context: { kind: 'attack-reversal', responseId, responseCardId: 1904,
-                                responseObjectId: enchantment.id, responseOwnerId: enchantment.ownerId, otherMandatory: evasion.otherMandatory,
-                                ...(ctx.state.core.players[origin] ? { attackerPlayerId: origin } : { attackerObjectId: origin }),
-                                defenderObjectId: target.targetObjectId, defenderPlayerId: target.targetPlayerId,
-                                attackProfileId: 'spell-' + ctx.spell.spellCardId, unavoidable: false,
-                                allowCounterstrikeOpportunity: false, removeGuardAfterMelee: false, isCounterstrike: false,
-                                sourceCommandType: ctx.command.type, spellAttack: { command: ctx.command, chainPath: ctx.chainPath },
-                            },
-                            interactionId: responseId + '-reveal', windowType: 'attack-evasion',
-                        }, sourceCommandType: ctx.command.type, timestamp: ctx.timestamp,
-                    }] };
-                }
-                return { events: [...events, {
-                    type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEAL_WINDOW,
-                    payload: { objectId: enchantment.id, ownerId: enchantment.ownerId, context: {
-                        continuation: { kind: 'spell-ability', dazeChecked: true, command: ctx.command, ownerId: ctx.ownerId,
-                            cardOwnerId: ctx.cardOwnerId, chainPath: ctx.chainPath, manaCost: ctx.manaCost, timestamp: ctx.timestamp },
-                        objectIds: [], playerIds: [], zoneIds: [], passedObjectIds: [enchantment.id], mandatoryPayment: true, otherMandatory: evasion.otherMandatory,
-                    } }, sourceCommandType: ctx.command.type, timestamp: ctx.timestamp,
-                }] };
-            }
-        }
-        const defenseAvailable = isMageWarsAreaTargetSpell(ctx.spell) ? undefined : createSpellMageDefenseAvailableEvent(ctx, target);
-        if (defenseAvailable) return { events: [...events, defenseAvailable] };
         const damageTypeAdjustment = resolveMageWarsDamageTypeAdjustment(attackProfile.damageTypes, target);
         const targetTraitBonus = resolveMageWarsTargetTraitAttackBonus(ctx.spell, target);
         // FAQ 第 9、13 页。远程加值不改变效果骰，也不用于区域攻击或继承的连锁攻击。
@@ -1567,9 +1574,20 @@ function executeAttackSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<Mag
         );
         const onesOnly = target.incorporeal === true && !ctx.spell.attackOrTraitLine?.includes('以太')
             && !(targetObject?.sourceSpellCardId === 2500 && attackProfile.damageTypes.includes('水流'));
-        const roll = summarizeMageWarsAttackDice(rollMageWarsAttackDice(ctx.random, diceCount), onesOnly);
+        const roll = saved?.roll ?? summarizeMageWarsAttackDice(rollMageWarsAttackDice(ctx.random, diceCount), onesOnly);
         const diceResults = roll.values;
-        const rawEffectDieResult = ctx.random.d(12);
+        const rawEffectDieResult = saved?.rawEffectDieResult ?? ctx.random.d(12);
+        if (!saved) {
+            const window = createMageWarsRevealWindowEvent(ctx.state, {
+                continuation: { kind: 'spell-ability', skipDefense: ctx.skipDefense, dazeChecked: true,
+                    chainPath: ctx.chainPath, command: ctx.command, ownerId: ctx.ownerId,
+                    cardOwnerId: ctx.cardOwnerId, manaCost: ctx.manaCost, timestamp: ctx.timestamp },
+                rolled: { roll, rawEffectDieResult, rolledTargetId: target.targetId, remainingTargets: targets.slice(index).map(t => t.targetId) },
+                passedObjectIds: [], playerIds: target.targetPlayerId ? [target.targetPlayerId] : [],
+                objectIds: target.targetObjectId ? [target.targetObjectId] : [], zoneIds: [],
+            });
+            if (window) return { events: [...events, window] };
+        }
         const effectDieResult = resolveMageWarsChainLightningEffectDieResult(rawEffectDieResult, chainIndex)
             + damageTypeAdjustment.effectDieModifier
             + targetTraitBonus;
@@ -1715,7 +1733,7 @@ export function resolveMageWarsTrapAttack(
         random: params.random,
         spell,
         manaCost: spell.manaCost ?? 0,
-        skipDefense: true,
+        skipDefense: true, skipEnchantmentRevealWindow: true,
     }).events;
 }
 
@@ -1755,7 +1773,7 @@ export function resolveMageWarsSpellAttackAfterDefense(
         random: params.random,
         spell,
         manaCost: spell.manaCost ?? 0,
-        skipEnchantmentRevealWindow: true,
+        // 第 21 页。回避步骤已完成，掷攻击骰前仍能展示结界。
         chainPath: params.chainPath,
         skipDefense: true,
     });

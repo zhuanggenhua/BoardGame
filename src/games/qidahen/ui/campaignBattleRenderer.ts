@@ -199,12 +199,12 @@ export function mountCampaignBattle(
             const hop = approaching * Math.abs(Math.sin(time * (horse ? 23 : 15))) * (horse ? 0.24 : 0.08);
             model.visible = shadow.visible = live;
             model.scale.setScalar(s);
-            model.position.set(x, -y, z + (hop + recoil * 0.13 + 0.55) * s);
+            model.position.set(x, -y, z + (hop + recoil * 0.13 + 1 - fall * 0.76) * s);
             // 兵牌保持正面朝向玩家，前冲和受击时整块倾转。
             model.rotation.set(
-                lens.tilt - 0.41 + kick * 0.18 - fall * 1.18,
+                Math.PI / 2 + kick * 0.18 - fall * Math.PI / 2,
                 sign * (thrust * 0.28 - recoil * 0.43 + hop * 0.28),
-                lens.yaw + sign * (step * (actor.turns[field.index] ?? 0) * 0.22 + fall * 0.32),
+                lens.yaw + sign * (0.22 + step * (actor.turns[field.index] ?? 0) * 0.22 + fall * 0.32),
                 'ZXY',
             );
             shadow.position.set(x + s * 0.12, -y - s * 0.14, z - 0.15);

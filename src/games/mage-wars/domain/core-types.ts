@@ -220,6 +220,7 @@ export interface MageWarsCore {
     phaseReadyPlayerIds?: PlayerId[];
     /** 当前生物行动窗口的实际行动者；不含法师的额外快速施法。 */
     activeCreatureAction?: {
+        moving?: true;
         strike?: import('./events').StrikeProgress;
         sweep?: import('./events').SweepContinuation;
         pendingFury?: import('./events').MageWarsBattleFuryAvailableEvent['payload'];

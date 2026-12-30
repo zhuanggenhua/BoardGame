@@ -129,7 +129,7 @@ const getQidahenMaShiTradeSelectionFromCurrentAction = (
     state: QidahenCore,
 ): QidahenMaShiTradeSelection | null => (
     state.turnPhase === 'ma-shi-trade-choice'
-        ? buildMaShiTradeSelectionFromRegionSemantics(
+        ? state.maShiTradeSelection ?? buildMaShiTradeSelectionFromRegionSemantics(
             state,
             getQidahenExplicitRegionSelectionSemantics(state, state.selectedRegionId),
         )
@@ -191,7 +191,7 @@ const getQidahenRecruitSelectionFromCurrentAction = (
 ): QidahenRecruitSelection | null => {
     const currentFactionId = getCurrentFactionId(state);
     return state.turnPhase === 'recruit-choice' && state.confirmedActionId === 'recruit'
-        ? buildRecruitSelectionFromRegionSemantics(
+        ? state.recruitSelection ?? buildRecruitSelectionFromRegionSemantics(
             state,
             getQidahenExplicitRegionSelectionSemantics(state, state.selectedRegionId),
             currentFactionId,

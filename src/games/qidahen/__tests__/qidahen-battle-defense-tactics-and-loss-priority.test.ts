@@ -143,7 +143,7 @@ it.each([
         ]);
     });
 
-it('机里耐步兵打出后会让进攻明军的攻方步兵每部队额外掷 1 颗骰', () => {
+it('机里耐步兵打出后会让进攻明军的攻方步兵每部队掷骰点数 +1', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         setFactionCharactersInPlay(core, 'ming', []);
         setFactionCharactersInPlay(core, 'jin', []);
@@ -247,12 +247,12 @@ it('机里耐步兵打出后会让进攻明军的攻方步兵每部队额外掷 
                 side: 'attacker',
                 troopKind: 'infantry',
                 levelBonus: 0,
-                diceCountBonus: 1,
+                rollValueBonus: 1,
             }),
         ]);
-        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('机里耐步兵：本次野战中进攻明军的攻方每个步兵部队额外掷 1 颗骰');
+        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('机里耐步兵：本次野战中进攻明军的攻方每个步兵部队掷骰点数 +1');
         expect(resolved.actionLog[0]?.text).toContain('步兵 攻');
-        expect(infantryStage?.attackerRolls).toHaveLength(4);
+        expect(infantryStage?.attackerRolls).toHaveLength(2);
         expect(infantryStage?.attackerRolls).toEqual(expect.arrayContaining([
             expect.objectContaining({ troopKind: 'infantry', level: 2, dieSides: 8 }),
         ]));
@@ -687,14 +687,14 @@ it('巴雅喇由防守方正式打出后会让防守方步兵防御等级 +1', (
                 label: '巴雅喇',
                 side: 'defender',
                 troopKind: 'infantry',
-                levelBonus: 1,
+                levelBonus: 0, defenseBonus: 1,
             }),
         ]);
         expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('巴雅喇：本次防守中己方步兵防御等级 +1');
         expect(tacticPlayed.pendingTargetAction?.restriction).toContain('巴雅喇：防守方步兵防御等级 +1');
         expect(tacticPlayed.pendingTargetAction?.resolutionHint).toContain('巴雅喇防守步兵+1');
         expect(infantryStage?.defenderRolls).toEqual(expect.arrayContaining([
-            expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
+            expect.objectContaining({ troopKind: 'infantry', level: 2, dieSides: 8 }),
         ]));
         expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守4=4');
         expect(resolved.actionLog[0]?.text).toContain('守方造成 1 损伤');
@@ -757,9 +757,9 @@ it.each([
             payload: { cardId: `test-bayara-attacker-${factionId}` },
         });
         expect(attackResult.pendingTargetAction?.tacticModifiers).toEqual(expect.arrayContaining([
-            expect.objectContaining({ side: 'defender', troopKind: 'infantry', levelBonus: -1 }),
-            expect.objectContaining({ side: 'defender', troopKind: 'cavalry', levelBonus: -1 }),
-            expect.objectContaining({ side: 'defender', troopKind: 'artillery', levelBonus: -1 }),
+            expect.objectContaining({ side: 'defender', troopKind: 'infantry', levelBonus: 0, defenseBonus: -1 }),
+            expect.objectContaining({ side: 'defender', troopKind: 'cavalry', levelBonus: 0, defenseBonus: -1 }),
+            expect.objectContaining({ side: 'defender', troopKind: 'artillery', levelBonus: 0, defenseBonus: -1 }),
         ]));
 
         const defenseResult = apply(buildCore('defender'), {
@@ -768,7 +768,7 @@ it.each([
             payload: { cardId: `test-bayara-defender-${factionId}` },
         });
         expect(defenseResult.pendingTargetAction?.tacticModifiers).toEqual([
-            expect.objectContaining({ side: 'defender', troopKind: 'infantry', levelBonus: 1 }),
+            expect.objectContaining({ side: 'defender', troopKind: 'infantry', levelBonus: 0, defenseBonus: 1 }),
         ]);
     });
 
@@ -955,7 +955,6 @@ it('链炮阵打出后会让攻方炮兵先于步兵承受战斗损失', () => {
                 side: 'attacker',
                 troopKind: 'artillery',
                 levelBonus: 0,
-                levelOverride: 4,
                 casualtyPriority: 'artillery-first',
             }),
         ]);
@@ -963,13 +962,13 @@ it('链炮阵打出后会让攻方炮兵先于步兵承受战斗损失', () => {
         expect(artilleryStage?.attackerRolls).toEqual(expect.arrayContaining([
             expect.objectContaining({
                 troopKind: 'artillery',
-                level: 4,
-                dieSides: 12,
+                level: 3,
+                dieSides: 10,
             }),
         ]));
         expect(artilleryStage?.attackerRolls.every((roll) => (
             roll.troopKind !== 'artillery'
-            || (roll.level === 4 && roll.dieSides === 12)
+            || (roll.level === 3 && roll.dieSides === 10)
         ))).toBe(true);
         expect(resolved.postBattleSelection).toMatchObject({
             attackerLosses: 1,
@@ -1051,7 +1050,7 @@ it.each([
             expect.objectContaining({
                 side: 'attacker',
                 troopKind: 'artillery',
-                levelOverride: 4,
+                levelBonus: 0,
                 casualtyPriority: 'artillery-first',
             }),
         ]);

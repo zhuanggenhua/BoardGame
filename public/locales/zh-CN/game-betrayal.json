@@ -1267,6 +1267,7 @@
       }
     },
     "turnIntro": {
+      "opponent": "轮到{{name}}",
       "title": "你的回合",
       "skip": "跳过回合片头"
     }

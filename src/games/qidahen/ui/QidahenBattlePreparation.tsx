@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { QidahenCore, QidahenPendingTargetAction } from '../domain/types';
-import { getPendingActionDefenderForceSnapshot, resolvePendingBattleMode } from '../domain/battleState';
+import { getEffectivePendingDefenderTroops, getPendingActionDefenderForceSnapshot, resolvePendingBattleMode } from '../domain/battleState';
 import { expandSpecialTroopStacksToCompatPieces } from '../domain/troopCompat';
 import { QIDAHEN_REGION_BOUNDARY_TYPES } from './mapGraph';
 import { QidahenBattleRoster } from './QidahenBattleRoster';
@@ -11,14 +11,37 @@ interface Props {
     pending: QidahenPendingTargetAction;
     selectedTroops: number | undefined;
     showSelectionHint: boolean;
+    declaration?: Pick<QidahenCore, 'regions' | 'factions'>;
     battlefield?: Pick<QidahenCore, 'factions' | 'mapTokens' | 'regions' | 'pieces'>;
 }
 
 /** 只展示已投入的攻方和战场所属守方；没有把留守军当成参战军。 */
-export function QidahenBattlePreparation({ pending, selectedTroops, showSelectionHint, battlefield }: Props) {
+export function QidahenBattlePreparation({ pending, selectedTroops, showSelectionHint, battlefield, declaration }: Props) {
     const { t } = useTranslation('game-qidahen');
     const declaring = pending.battleStep === 'defender-declaration';
     const boundary = QIDAHEN_REGION_BOUNDARY_TYPES.find(item => item.id === pending.attackBoundaryType);
+    // 宣战时只比较公开数量。守城与出城尚未决定时不预设战场。
+    if (declaring && declaration) {
+        const region = declaration.regions.find(r => !r.isLogicalRegion && r.id === pending.targetRuntimeRegionId);
+        if (region) {
+            const mode = resolvePendingBattleMode(pending, region, {
+                defenderSortieBattle: Boolean(pending.defenderDeclaration?.defenderSortieBattle),
+                defenderHoldCity: Boolean(pending.defenderDeclaration?.defenderHoldCity),
+            });
+            const side = (id: typeof pending.defenderFactionId, name: string | null, count: number, role: 'attacker' | 'defender') =>
+                <div data-testid={'qidahen-declare-' + role}>
+                    {id !== 'neutral' && <OptimizedImage src={QIDAHEN_FACTION_MARKER_ASSET[id]} alt=""
+                        className="size-8 object-contain [clip-path:circle(48%)]" placeholder={false} />}
+                    <span><small>{id === 'neutral' ? pending.defenderLabel : declaration.factions[id].name} {t(`board.battleRoll.${role}`)}</small>
+                        {name} <b>{count}</b></span>
+                </div>;
+            return <section className="qh-compare-forces" data-testid="qidahen-battle-preparation">
+                {side(pending.attackerFactionId, pending.sourceRegionName, pending.committedTroops, 'attacker')}
+                <span title={t('board.actions.pendingTarget.battleWidthTitle')}>{boundary?.label} {pending.battleWidth}<br/>⟶</span>
+                {side(pending.defenderFactionId, pending.targetRegionName, getEffectivePendingDefenderTroops(region,pending,mode), 'defender')}
+            </section>;
+        }
+    }
     const committed = pending.forceCommitments?.flatMap(force => force.selectedSpecialPieceIds ?? []) ?? [];
     const target = battlefield?.regions.find(region => !region.isLogicalRegion && region.id === pending.targetRuntimeRegionId);
     const defending = target && battlefield ? expandSpecialTroopStacksToCompatPieces(getPendingActionDefenderForceSnapshot(target, pending,
@@ -32,11 +55,14 @@ export function QidahenBattlePreparation({ pending, selectedTroops, showSelectio
         .filter(piece => disclosed.has(piece.id))
         .map(piece => [piece.id, piece.level] as const));
     return (
-        <section data-testid="qidahen-battle-preparation" className="qh-preparation space-y-2">
-            <div className="flex items-center gap-2.5 text-[20px] font-black leading-6 text-[#fff3d6]">
+        <section data-testid="qidahen-battle-preparation" className="qh-preparation">
+            <div className="qh-battle-heading">
                 <span>{pending.sourceRegionName}</span>
                 <span aria-hidden="true" className="text-[#c5a060]">→</span>
                 <span>{pending.targetRegionName}</span>
+                <small title={t('board.actions.pendingTarget.battleWidthTitle')}>
+                    {boundary?.label} <span className="sr-only">{t('board.actions.pendingTarget.battleWidthTitle')}</span> {pending.battleWidth}
+                </small>
             </div>
             {battlefield && tokens ? <div className="grid grid-cols-2 gap-3 pt-1">
                 {(['attacker', 'defender'] as const).map(side => {
@@ -52,25 +78,11 @@ export function QidahenBattlePreparation({ pending, selectedTroops, showSelectio
                     </div>;
                 })}
             </div> : null}
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-[#c5a060]/30 pt-2">
-                {!battlefield && declaring ? <div>
-                    <div className="text-[12px] text-[#e6cf9f]">{t('board.battleRoll.defender')}</div>
-                    <div className="mt-1 text-[18px] font-black text-[#fff3d6]">{pending.defenderLabel}</div>
-                </div> : !battlefield ? <div>
-                    <div className="text-[12px] text-[#e6cf9f]">{t('board.actions.pendingTarget.selectedTroopsTitle')}</div>
-                    <div className="mt-1 text-[20px] font-black leading-6 text-[#fff3d6]" data-testid="qidahen-battle-committed-count">
-                        {selectedTroops == null
-                            ? t('board.actions.pendingTarget.chooseTroops')
-                            : `${selectedTroops} / ${pending.sourceAvailableTroops}`}
-                    </div>
+            {!battlefield && declaring ? <span className="sr-only">{t('board.battleRoll.defender')} {pending.defenderLabel}</span>
+                : !battlefield ? <div data-testid="qidahen-battle-committed-count">
+                    {selectedTroops == null ? t('board.actions.pendingTarget.chooseTroops')
+                        : t('board.actions.pendingTarget.selectedTroopsTitle') + ' ' + selectedTroops + ' / ' + pending.sourceAvailableTroops}
                 </div> : null}
-                <div className={battlefield ? 'flex w-full items-baseline justify-between gap-3' : undefined}>
-                    <div className="text-[13px] text-[#e6cf9f]">{t('board.actions.pendingTarget.battleWidthTitle')}</div>
-                    <div className="mt-1 text-[17px] font-black leading-6 text-[#fff3d6]">
-                        {boundary?.label} <span>{pending.battleWidth}</span>
-                    </div>
-                </div>
-            </div>
             {showSelectionHint && !declaring ? <div className="text-[14px] leading-5 text-[#f3d1a5]" data-testid="qidahen-pending-committed-troops">
                 {t('board.actions.pendingTarget.selectSourceTroops', { region: pending.sourceRegionName })}
             </div> : null}

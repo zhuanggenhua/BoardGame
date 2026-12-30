@@ -2,6 +2,16 @@ import { discardQidahenHandCards } from './handCardState';
 import { updateQidahenTurnLabel } from './turnLabelState';
 import type { QidahenCore } from './types';
 
+export function plunderSelection(faction: QidahenCore['factions']['ming'], factionId: keyof QidahenCore['factions'],
+    cards: QidahenCore['handCards'], pairCount: number): QidahenCore['handLimitDiscardSelection'] {
+    if (pairCount <= 0) return null;
+    if (cards.length < pairCount * 2) throw new Error('劫掠抽牌不足以配对');
+    const [candidateCardIds, ...remainingPlunderPairs] = Array.from({ length: pairCount }, (_, i) =>
+        cards.slice(i * 2, i * 2 + 2).map(c => c.id));
+    return { factionId, factionName: faction.name, handLimit: faction.handLimit, handCount: faction.handCount,
+        requiredDiscardCount: 1, candidateCardIds, remainingPlunderPairs, selectedCardIds: [] };
+}
+
 interface QidahenHandLimitDiscardDependencies {
     updateTurnLabel: (
         state: QidahenCore,
@@ -20,7 +30,21 @@ export const resolveQidahenHandLimitDiscard = (
         return state;
     }
     const selectedCardIds = selection.selectedCardIds.slice(0, selection.requiredDiscardCount);
-    const faction = state.factions[selection.factionId];
+    if (selection.remainingPlunderPairs) {
+        const kept = selectedCardIds[0];
+        if (!selection.candidateCardIds.includes(kept)) return state;
+        const [next, ...rest] = selection.remainingPlunderPairs;
+        const discarded = selection.candidateCardIds.filter(id => id !== kept);
+        const result = discardQidahenHandCards(state, discarded);
+        return dependencies.updateTurnLabel({
+            ...state, ...result,
+            turnPhase: next ? 'hand-limit-discard' : 'action-window',
+            handLimitDiscardSelection: next ? {
+                ...selection, handCount: result.factions[selection.factionId].handCount,
+                candidateCardIds: next, remainingPlunderPairs: rest, selectedCardIds: [],
+            } : null,
+        });
+    }
     return dependencies.updateTurnLabel({
         ...state,
         turnPhase: 'action-window',

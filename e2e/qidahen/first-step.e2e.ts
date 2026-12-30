@@ -1,3 +1,4 @@
+import { expectArmyOutline } from './campaignSelectionPixels';
 import { mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { expect, test } from '@playwright/test';
@@ -634,7 +635,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         await expect(page.locator('[data-testid="qidahen-draw-pile"]')).toContainText('大明抽牌');
         await expect(page.locator('[data-testid="qidahen-draw-pile"]')).toContainText('20');
         await expect(page.locator('[data-testid="qidahen-hand-zone"]')).toBeVisible();
-        await expect(page.locator('[data-testid^="qidahen-hand-card-"]:not([data-testid^="qidahen-hand-card-kind-"]):not([data-testid^="qidahen-hand-card-magnify-"])')).toHaveCount(3);
+        await expect(page.locator('button[data-testid^="qidahen-hand-card-"][data-qidahen-hand-card-touch-inspect="long-press"]')).toHaveCount(3);
         await expect(page.locator('[data-testid="qidahen-discard-pile"]')).toBeVisible();
         await expect(page.locator('[data-testid="qidahen-discard-pile"]')).toContainText('大明弃牌');
         await expect(page.locator('[data-testid="qidahen-discard-pile"]')).toContainText('7');
@@ -862,7 +863,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
                 throw new Error('qidahen test harness state injector unavailable');
             }
             const next = structuredClone(snapshot);
-            const mongolCards = next.core.handCards.filter((card) => card.faction === 'mongol');
+            const mongolCards = next.core.handCards.filter((card: QidahenCore['handCards'][number]) => card.faction === 'mongol');
             const extraCards = Array.from({ length: 6 }, (_, index) => ({
                 ...mongolCards[index % mongolCards.length],
                 id: `mongol-over-limit-e2e-${index + 1}`,
@@ -881,16 +882,25 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         await expect(page.locator('[data-testid="qidahen-recruit-choice-level-2-troops"]')).toBeHidden();
         await page.locator('[data-testid^="qidahen-map-guide-hit-target-"][data-action="select-region"]').first().click();
         await expect(page.locator('[data-testid="qidahen-recruit-map-first-hint"]')).toBeHidden();
-        await page.locator('[data-testid="qidahen-recruit-choice-level-2-troops"]').click();
+        const recruit = page.getByTestId('qidahen-recruit-choice-level-2-troops');
+        await recruit.click();
+        await expect(recruit).toBeHidden();
+        const returns = page.locator('[data-testid^="qidahen-recruit-choice-return:"]');
+        for (let i = 0; i < 3 && await returns.count(); i++) {
+            const id = await returns.first().getAttribute('data-testid');
+            await returns.first().click();
+            await expect(page.getByTestId(id!)).toBeHidden();
+        }
+        await expect(returns).toHaveCount(0);
         await page.locator('[data-testid="qidahen-wheel-move-target-move-1-free"]').click();
 
         await expect(page.getByTestId('qidahen-player-mongol')).toContainText('当前');
         await expect(page.locator('[data-testid="qidahen-hand-limit-discard-selection"]')).toContainText('检查手牌上限');
         await expect(page.locator('[data-testid="qidahen-hand-limit-discard-selection"]')).toContainText('手牌 12/10');
         await expect(page.locator('[data-testid="qidahen-hand-limit-discard-selection"]')).toContainText('需弃 2');
-        await expect.poll(async () => page.locator('[data-testid^="qidahen-hand-card-"]').count()).toBeGreaterThanOrEqual(3);
+        await expect.poll(async () => page.locator('button[data-testid^="qidahen-hand-card-"][data-qidahen-hand-card-touch-inspect="long-press"]').count()).toBeGreaterThanOrEqual(3);
         const currentState = await readRequiredQidahenHarnessState(page);
-        const visibleHandCardIds = await page.locator('button[data-testid^="qidahen-hand-card-"]').evaluateAll((nodes) => (
+        const visibleHandCardIds = await page.locator('button[data-testid^="qidahen-hand-card-"][data-qidahen-hand-card-touch-inspect="long-press"]').evaluateAll((nodes) => (
             nodes
                 .map((node) => node.getAttribute('data-testid') ?? '')
                 .filter((testId) => testId.startsWith('qidahen-hand-card-') && !testId.startsWith('qidahen-hand-card-magnify-'))
@@ -958,7 +968,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         await expect(page.locator('[data-testid="qidahen-draw-pile"]')).toContainText('蒙古抽牌');
         await expect(page.locator('[data-testid="qidahen-discard-pile"]')).toContainText('蒙古弃牌');
         await expect(page.locator('[data-testid="qidahen-discard-pile"]')).toContainText('3');
-        await expect.poll(async () => page.locator('[data-testid^="qidahen-hand-card-"]').count()).toBeGreaterThanOrEqual(3);
+        await expect.poll(async () => page.locator('button[data-testid^="qidahen-hand-card-"][data-qidahen-hand-card-touch-inspect="long-press"]').count()).toBeGreaterThanOrEqual(3);
         const finalState = await readRequiredQidahenHarnessState(page);
         expect(finalState.core.currentPlayer).toBe('1');
         expect(finalState.core.turnPhase).toBe('action-window');
@@ -988,7 +998,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
 
         const beforeCancelState = await readRequiredQidahenHarnessState(page);
         await previewActionPayment(page, /征召军队/);
-        await page.locator('[data-testid^="qidahen-hand-card-"]').first().click();
+        await page.locator('button[data-testid^="qidahen-hand-card-"][data-qidahen-hand-card-touch-inspect="long-press"]').first().click();
         await expect(page.locator('[data-testid="qidahen-action-payment-status"]')).toContainText('已选 1 / 1 张');
         await waitForAtlasFrames(page, '[data-testid^="qidahen-hand-card-"] [data-card-atlas-frame]');
         await saveScreenshot(page, ACTION_PAYMENT_DISCARD_SELECTION_SCREENSHOT);
@@ -1071,7 +1081,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
                 defenderPayCost: null,
             };
             next.core.postBattleSelection = null;
-            next.core.regions = next.core.regions.map((region) => {
+            next.core.regions = next.core.regions.map((region: QidahenCore['regions'][number]) => {
                 if (region.isLogicalRegion) return region;
                 if (region.id === 'city-region-16') {
                     return {
@@ -1148,7 +1158,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
             next.core.wheelActionUsed = true;
             next.core.factionActionUsed = false;
             next.core.selectedRegionId = 'city-region-14';
-            next.core.factions.jin.characters = next.core.factions.jin.characters.map((character) => ({
+            next.core.factions.jin.characters = next.core.factions.jin.characters.map((character: QidahenCore['factions']['jin']['characters'][number]) => ({
                 ...character,
                 inPlay: false,
             }));
@@ -1174,7 +1184,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
                 defenderPayCost: null,
             };
             next.core.postBattleSelection = null;
-            next.core.regions = next.core.regions.map((region) => {
+            next.core.regions = next.core.regions.map((region: QidahenCore['regions'][number]) => {
                 if (region.isLogicalRegion) return region;
                 if (region.id === 'city-region-16') {
                     return {
@@ -1300,7 +1310,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
                     },
                 ],
             };
-            next.core.regions = next.core.regions.map((region) => {
+            next.core.regions = next.core.regions.map((region: QidahenCore['regions'][number]) => {
                 if (region.isLogicalRegion) return region;
                 if (region.id === 'city-region-24') {
                     return {
@@ -1448,7 +1458,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
                     },
                 ],
             };
-            next.core.regions = next.core.regions.map((region) => {
+            next.core.regions = next.core.regions.map((region: QidahenCore['regions'][number]) => {
                 if (region.isLogicalRegion) return region;
                 if (region.id === 'city-region-24') {
                     return {
@@ -1544,7 +1554,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
                 resolutionHint: '测试：选择实际出兵',
                 defenderPayCost: null,
             };
-            next.core.regions = next.core.regions.map((region) => {
+            next.core.regions = next.core.regions.map((region: QidahenCore['regions'][number]) => {
                 if (region.isLogicalRegion) return region;
                 if (region.id === 'city-region-16') {
                     return {
@@ -1580,21 +1590,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         await expect(committedTroopTokens.nth(1)).toHaveAttribute('data-pending-committed-selected', 'true');
         await expect(committedTroopTokens.nth(2)).toHaveAttribute('data-pending-committed-selected', 'false');
         await expect(committedTroopTokens.nth(3)).toHaveAttribute('data-pending-committed-selected', 'false');
-        const selectedGeometry = await committedTroopTokens.nth(0).evaluate(token => {
-            const image = token.querySelector('img');
-            const highlight = token.querySelector('[data-testid^="qidahen-pending-committed-highlight-"]');
-            if (!image || !highlight) throw new Error('Selected troop image or highlight is missing');
-            const body = token.getBoundingClientRect();
-            const face = image.getBoundingClientRect();
-            const ring = highlight.getBoundingClientRect();
-            return { body: body.toJSON(), face: face.toJSON(), ring: ring.toJSON() };
-        });
-        expect(Math.abs(selectedGeometry.face.width - selectedGeometry.body.width)).toBeLessThan(0.5);
-        expect(Math.abs(selectedGeometry.face.height - selectedGeometry.body.height)).toBeLessThan(0.5);
-        expect(selectedGeometry.ring.left).toBeLessThan(selectedGeometry.body.left);
-        expect(selectedGeometry.ring.top).toBeLessThan(selectedGeometry.body.top);
-        expect(selectedGeometry.ring.right).toBeGreaterThan(selectedGeometry.body.right);
-        expect(selectedGeometry.ring.bottom).toBeGreaterThan(selectedGeometry.body.bottom);
+        await expectArmyOutline(committedTroopTokens.nth(0), 'selected');
         await saveScreenshot(page, COMMITTED_TROOPS_SCREENSHOT);
         await resolvePendingActionByCommand(page, { retreatLossMode: 'rear-guard', committedTroops: 2 });
 
@@ -1606,6 +1602,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         const finalState = await readRequiredQidahenHarnessState(page);
         const sourceRegion = finalState.core.regions.find((region) => region.id === 'city-region-16');
         const targetRegion = finalState.core.regions.find((region) => region.id === 'city-region-14');
+        if (!sourceRegion || !targetRegion) throw new Error('战后源地区或目标地区不存在');
         expect(sourceRegion.troops).toBe(2);
         expect(targetRegion.controller).toBe('ming');
         expect(targetRegion.troops).toBe(2);
@@ -1656,7 +1653,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
             next.core.postBattleSelection = null;
             next.core.factions.ming.defeatMarkers = 0;
             next.core.factions.jin.defeatMarkers = 0;
-            next.core.regions = next.core.regions.map((region) => {
+            next.core.regions = next.core.regions.map((region: QidahenCore['regions'][number]) => {
                 if (region.isLogicalRegion) {
                     return region;
                 }
@@ -1758,7 +1755,7 @@ test('只截图第一步选择参与部队高亮', async ({ page }) => {
     await expect(page.locator('[data-testid="qidahen-map-selection-banner"]')).toContainText('选择参与部队');
     const troopPicker = page.locator('[data-pending-committed-selectable="true"][data-pending-committed-index="2"]').first();
     await expect(troopPicker).toBeVisible();
-    await expect(page.locator('[data-testid^="qidahen-pending-committed-highlight-"]').first()).toBeVisible();
+    await expectArmyOutline(troopPicker, 'candidate');
     await troopPicker.click();
     await expect(troopPicker).toHaveAttribute('data-pending-committed-selected', 'true');
     await expect(page.locator('[data-testid="qidahen-map-guide-hit-target-city-region-22"][data-action="wheel-dispatch"]')).toBeVisible();

@@ -1,3 +1,4 @@
+import { chooseReplacements } from './helpers/recruitSupply';
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { createRespondToPromptCommand, getCurrentInteractionData, getCurrentInteractionSummary } from '../../../engine/testing/interactionTestFacade';
@@ -47,6 +48,7 @@ describe('正式入门同源的正常对局选择分支', () => {
         game.send('EXECUTE_SELECTED_ACTION', {});
         game.send('SELECT_REGION', { regionId: 'city-region-28' });
         game.choose(id);
+        chooseReplacements(()=>game.state.core,game.choose);
         const region = game.state.core.regions.find(region => region.id === 'city-region-28')!;
         expect(region.troops).toBe(before + count);
         expect(region.specialTroops.filter(stack => stack.level === level).reduce((sum, stack) => sum + stack.count, 0)).toBeGreaterThanOrEqual(count);
@@ -74,6 +76,7 @@ describe('正式入门同源的正常对局选择分支', () => {
         expect(game.attempt('RESOLVE_PENDING_ACTION', {}, '0').success).toBe(false);
         expect(game.diceCalls).toBe(beforeDice);
         game.choose('defender-fight');
+        for (let side = 0; side < 2 && game.state.core.pendingTargetAction?.tacticWindow?.phase === 'commit'; side++) game.choose('tactic-pass');
         game.choose('fight');
         const rolls = game.state.core.pendingTargetAction!.resolvedBattleRolls!;
         expect(game.state.core.pendingTargetAction?.battleStep).toBe('retreat');

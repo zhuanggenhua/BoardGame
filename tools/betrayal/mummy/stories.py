@@ -1,4 +1,9 @@
 """Render five-shot masters with the existing waking.blood edit. Run via artifact-care."""
+if __name__ == '__main__':
+    import os as _artifact_os
+    if _artifact_os.name == 'nt' and _artifact_os.path.isfile('D:/codex-home/tools/artifact_entry.py'):
+        import runpy as _artifact_runpy
+        _artifact_runpy.run_path('D:/codex-home/tools/artifact_entry.py')['launch'](__file__)
 import os, sys, subprocess as sp, tempfile, json, shutil
 from pathlib import Path
 from PIL import Image

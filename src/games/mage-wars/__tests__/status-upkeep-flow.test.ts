@@ -1,3 +1,4 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import type { Command, MatchState, RandomFn } from '../../../engine/types';
@@ -81,11 +82,11 @@ describe('mage-wars status and upkeep flow', () => {
             }),
         ]));
         const defeatAvailableIndex = defeated.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DEFEAT_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DEFEAT_AVAILABLE)
             && event.payload.targetObjectId === defender.id
         ));
         const defeatedIndex = defeated.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === defender.id
         ));
         expect(defeatAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -281,7 +282,7 @@ describe('mage-wars status and upkeep flow', () => {
             anchoredToObjectId: toxicTarget.id,
         });
         const state: MatchState<MageWarsCore> = {
-            core: [rottedCat, toxicTarget, toxicEnchantment].reduce(
+            core: [rottedCat, toxicTarget, toxicEnchantment].reduce<MageWarsCore>(
                 (core, object) => withArenaObject(core, object),
                 {
                     ...baseState.core,
@@ -351,7 +352,7 @@ describe('mage-wars status and upkeep flow', () => {
             statusTokens: { [STATUS_TOKEN_IDS.ROT]: 1 },
         });
         const state: MatchState<MageWarsCore> = {
-            core: [rottedCat, nonlivingSkeleton].reduce(
+            core: [rottedCat, nonlivingSkeleton].reduce<MageWarsCore>(
                 (core, object) => withArenaObject(core, object),
                 {
                     ...baseState.core,
@@ -379,7 +380,7 @@ describe('mage-wars status and upkeep flow', () => {
             payload: {},
         });
         const rotDamageEvents = upkeep.events.filter((event) => (
-            event.type === 'DAMAGE_DEALT'
+            isMageEvent(event, 'DAMAGE_DEALT')
             && event.payload.sourceAbilityId === 'mw.status.rot.upkeep'
         ));
 
@@ -445,11 +446,11 @@ describe('mage-wars status and upkeep flow', () => {
             payload: {},
         }, burnRandom);
         const burnDamageEvents = upkeep.events.filter((event) => (
-            event.type === 'DAMAGE_DEALT'
+            isMageEvent(event, 'DAMAGE_DEALT')
             && event.payload.sourceAbilityId === 'mw.status.burn.upkeep'
         ));
         const burnRemovalEvents = upkeep.events.filter((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED)
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.BURN
         ));
 
@@ -600,7 +601,7 @@ describe('mage-wars status and upkeep flow', () => {
             }),
         ]));
         expect(attacked.events.some((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED)
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.SLEEP
         ))).toBe(false);
         expect(attacked.state.core.objects[armoredSleeper.id].statusTokens).toEqual({
@@ -843,10 +844,29 @@ describe('mage-wars status and upkeep flow', () => {
             expect(advanced.state.core.objects[cat.id].statusTokens[STATUS_TOKEN_IDS.CRIPPLE] ?? 0).toBe(removes ? 0 : 1);
             expect(advanced.state.core.objects[cat.id].statusTokens[STATUS_TOKEN_IDS.WEAK]).toBe(1);
             expect(advanced.state.core.objects[enemy.id].statusTokens[STATUS_TOKEN_IDS.CRIPPLE]).toBe(1);
-            expect(advanced.events.some((event) => event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED
+            expect(advanced.events.some((event) => isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED)
                 && event.payload.statusTokenId === STATUS_TOKEN_IDS.CRIPPLE)).toBe(removes);
         },
     );
+
+    it.each(['mage','creature'])('%s 的多枚残废逐一检定，保留失败和反击延后的标记',kind=>{
+        const s=setupState('creatureAction');
+        const payload=kind==='mage'?{}:{objectId:'cat'};
+        if (kind==='mage') s.core.players['0'].statusTokens.cripple=4;
+        else s.core=withArenaObject(s.core,makeArenaObject('cat','0',PLAYER_ZERO_START_ZONE,{statusTokens:{cripple:4}}));
+        const idle=runCommand(s,{type:MAGE_WARS_COMMANDS.CREATURE_NO_ACTION,playerId:'0',payload});
+        expect(idle.success,idle.error).toBe(true);
+        idle.state.core.activeCreatureAction!.deferredStatusTokenCounts.cripple=1;
+        const rolls=[7,6,12];
+        const end=runCommand(idle.state,{type:FLOW_COMMANDS.ADVANCE_PHASE,playerId:'0',payload:{}},
+            {...fixedRandom,d:()=>rolls.shift()!});
+        expect(end.success,end.error).toBe(true);
+        expect(rolls).toHaveLength(0);
+        const actor=kind==='mage'?end.state.core.players['0']:end.state.core.objects.cat;
+        expect(actor.statusTokens.cripple).toBe(2);
+        expect(end.events.flatMap(e=>isMageEvent(e,MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED)
+            && e.payload.statusTokenId==='cripple'?[e.payload.effectDieResult]:[])).toEqual([7,12]);
+    });
 
     it('prevents stunned mages from moving, guarding, or making basic melee attacks', () => {
         const baseState = setupState('creatureAction');

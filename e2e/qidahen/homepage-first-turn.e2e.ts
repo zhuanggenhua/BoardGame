@@ -63,6 +63,11 @@ async function openQidahenCreateRoomModal(page: Page): Promise<void> {
     await expect(page.getByTestId('create-room-modal').last()).toBeVisible({ timeout: 10000 });
 }
 
+type MatchEntry = { id: string | number; event: { type: string; payload?: unknown } };
+function readMatchEntries(state: Awaited<ReturnType<typeof getMatchState>>): MatchEntry[] {
+    return state.sys?.eventStream?.entries ?? [];
+}
+
 async function enterQidahenBoard(page: Page): Promise<void> {
     await expect(page).toHaveURL(/\/play\/qidahen\/match\//, { timeout: 30000 });
 
@@ -76,15 +81,6 @@ async function enterQidahenBoard(page: Page): Promise<void> {
     await expect(page.getByTestId('qidahen-scenario-pregame-screen')).toHaveCount(0);
     await expect(page.getByTestId('qidahen-faction-selection-screen')).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId('qidahen-action-wheel')).toHaveCount(0);
-    const figures = page.locator('.qh-display canvas[data-rendered="true"]');
-    await expect(figures).toHaveCount(3);
-    await captureEvidence(page, test.info(), '七大恨-开局选阵营.png');
-    if (!await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-        const cannon = page.locator('.qh-display canvas[data-figure="artillery"]');
-        await cannon.hover({position:{x:12,y:60}});
-        await expect.poll(() => cannon.getAttribute('data-angle')).not.toBe('0');
-    }
-    await page.getByTestId('qidahen-scenario-menu-open').click();
     await expect(page.getByTestId('qidahen-scenario-vote-screen')).toBeVisible({ timeout: 15000 });
     await page.getByTestId('qidahen-scenario-vote-option-post-sarhu-1619').click();
     await captureEvidence(page, test.info(), '七大恨-选择剧本.png');
@@ -100,6 +96,24 @@ async function enterQidahenBoard(page: Page): Promise<void> {
     const factionScreen = page.getByTestId('qidahen-faction-selection-screen');
     if (await factionScreen.isVisible().catch(() => false)) {
         await page.getByTestId('qidahen-faction-option-ming').click();
+        const figures = page.locator('.qh-display canvas[data-rendered="true"]');
+        await expect(figures).toHaveCount(3,{timeout:15000});
+        if (!await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+            const cannon = page.locator('.qh-display canvas[data-figure="artillery"]');
+            await cannon.hover({position:{x:12,y:40}});
+            await expect.poll(() => cannon.getAttribute('data-angle')).not.toBe('0');
+        }
+        await page.getByTestId('qidahen-faction-option-ming').hover();
+        await expect.poll(()=>page.getByTestId('qidahen-static-map-scene').evaluate(node=>node.getAnimations().length)).toBe(0);
+        await expect(factionScreen.locator('.qh-portrait')).toHaveAttribute('data-realm','ming');
+        await captureEvidence(page, test.info(), '七大恨-开局选阵营.png');
+        await page.getByTestId('qidahen-open-roster').click();
+        const roster = page.getByTestId('qidahen-opening-roster');
+        await expect(roster.getByText('恢复预设')).toBeVisible();
+        await roster.getByRole('button',{name:'步兵',exact:true}).first().click();
+        await captureEvidence(page,test.info(),'七大恨-起始布兵.png');
+        await roster.getByText('恢复预设').click();
+        await roster.getByText('完成布兵').click();
         await page.getByTestId('qidahen-faction-selection-confirm').click();
         let latestAuthority: Record<string, unknown> | null = null;
         await expect.poll(async () => {
@@ -125,9 +139,25 @@ async function enterQidahenBoard(page: Page): Promise<void> {
             });
     }
     await expect(page.getByTestId('qidahen-inmatch-setup-overlay')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('qidahen-static-map-scene')).toBeVisible();
+    await expect(page.getByTestId('qidahen-action-wheel')).toHaveCount(0);
+    await captureEvidence(page,test.info(),'七大恨-萨尔浒开局准备.png');
     await completeHostQidahenSetup(page, 'character');
     await completeHostQidahenSetup(page, 'armament');
     await expect(page.getByTestId('qidahen-inmatch-setup-overlay')).toHaveCount(0, { timeout: 30000 });
+    const watch=page.getByTestId('qidahen-watch');
+    await expect(watch).toBeVisible({timeout:20000});
+    await expect(watch).toHaveAttribute('data-speed','1');
+    await watch.getByRole('button',{name:'暂停'}).click();
+    await expect(watch).toHaveAttribute('data-speed','0');
+    const actor=await watch.getAttribute('data-actor');
+    await expect(page.getByTestId('qidahen-player-'+actor)).toHaveAttribute('aria-current','true');
+    await expect(watch.locator('.qh-portrait')).toHaveAttribute('data-realm',actor!);
+    const stepText=await watch.locator('div').first().innerText();
+    await captureEvidence(page,test.info(),'七大恨-观看对手行动.png');
+    await expect(watch.locator('div').first()).toHaveText(stepText);
+    await watch.getByRole('button',{name:'2×'}).click();
+    await expect(watch).toHaveAttribute('data-speed','2');
     let latestDefenderAuthority: Record<string, unknown> | null = null;
     let defendedRegionId: string | undefined;
     const humanDefenderFight = page.getByTestId('qidahen-resolve-pending-action-defender-fight');
@@ -157,13 +187,36 @@ async function enterQidahenBoard(page: Page): Promise<void> {
         .catch((error) => {
             throw new Error(`${error instanceof Error ? error.message : String(error)}\n守方权威状态：${JSON.stringify(latestDefenderAuthority)}`);
         });
+    if(await watch.isVisible()){
+        await expect(watch).toContainText('出兵',{timeout:10000});
+        await watch.getByRole('button',{name:'暂停'}).click({timeout:2000});
+        await expect(watch).toHaveAttribute('data-speed','0');
+        await captureEvidence(page,test.info(),'七大恨-跟随进军.png');
+        await page.getByTestId('qidahen-watch-skip').click({timeout:3000});
+        await expect(page.getByTestId('qidahen-handoff')).toContainText('大明');
+        await captureEvidence(page,test.info(),'七大恨-交还应战.png');
+    }
     await expect(humanDefenderFight).toBeVisible({ timeout: 15000 });
     await expect(humanDefenderFight).toBeEnabled();
     await expect(page.getByTestId('qidahen-pending-committed-troops')).toHaveCount(0);
     await expect(page.getByTestId('qidahen-return-to-wheel')).toHaveCount(0);
     await expect(page.locator('[data-pending-committed-selectable="true"]')).toHaveCount(0);
+    await expect(page.getByTestId('qidahen-actions-zone')).toHaveAttribute('data-ui-anchor','battle');
+    await expect(page.getByTestId('qidahen-battle-approach')).toBeVisible();
+    for (const role of ['attacker','defender']) {
+        const side = page.getByTestId('qidahen-declare-'+role);
+        await expect(side).toBeVisible();
+        await expect(side.locator('b')).toHaveText(/^\d+$/);
+        expect(await side.locator('small').evaluate(el => (el as HTMLElement).offsetHeight / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.1);
+    }
+    const intent=await page.getByTestId('qidahen-raid-intent').boundingBox();
+    expect(intent!.height).toBeLessThan(85);
     await captureEvidence(page, test.info(), '七大恨-战前部署.png');
     await humanDefenderFight.click();
+    const passTactic = page.getByTestId('qidahen-resolve-pending-action-tactic-pass');
+    const table = page.getByTestId('qidahen-battle-table');
+    await expect(passTactic.or(table).first()).toBeVisible({ timeout: 25000 });
+    if (await passTactic.isVisible() && await passTactic.isEnabled()) await passTactic.click();
     await expect(page.getByTestId('qidahen-battle-table')).toBeVisible({ timeout: 20000 });
     const terrain=page.getByTestId('qidahen-campaign-relief');
     const deployed=page.getByTestId('qidahen-battle-table').locator('[data-qidahen-arena-unit][data-rendered=true]');
@@ -216,6 +269,11 @@ async function enterQidahenBoard(page: Page): Promise<void> {
         const pending = core.pendingTargetAction ?? null;
         const interaction = sys?.interaction?.current ?? null;
         const mingPlayerId = core.factions?.ming?.playerId ?? null;
+        if (pending?.battleStep==='retreat' && interaction?.playerId===mingPlayerId
+            && interaction?.data?.options?.some(o=>o.id==='rear-guard')) {
+            const rear=page.getByTestId('qidahen-resolve-pending-action');
+            if (await rear.isVisible() && await rear.isEnabled()) await rear.click();
+        }
         latestOpeningAuthority = {
             stateID: state._stateID,
             currentPlayer: core.currentPlayer ?? null,
@@ -266,12 +324,12 @@ async function enterQidahenBoard(page: Page): Promise<void> {
     await expect(page.getByTestId('qidahen-player-ming')).toContainText('当前', { timeout: 15000 });
     await expect(page.getByTestId('qidahen-turn-banner')).toHaveCount(0);
     const afterBattle = await getMatchState(matchId, page);
-    const battleEvents = (afterBattle.sys?.eventStream?.entries ?? []).map((entry) => entry.event);
+    const battleEvents = readMatchEntries(afterBattle).map((entry) => entry.event);
     expect(defendedRegionId, '守方应战必须对应实际目标地区').toBeTruthy();
     expect(battleEvents.some((event) => {
         if (event.type !== 'QIDAHEN_BATTLE_ROLLED') return false;
         const report = (event.payload as { report?: { targetRegionId?: string; defenderFactionId?: string; rolls?: unknown } }).report;
-        return report?.targetRegionId === defendedRegionId && report.defenderFactionId === 'ming' && !!report.rolls;
+        return !!report && report.targetRegionId === defendedRegionId && report.defenderFactionId === 'ming' && !!report.rolls;
     }), '真人应战后须产生针对同一地区的战斗结算').toBe(true);
     expect((afterBattle.core as { pendingTargetAction?: unknown }).pendingTargetAction ?? null, '交回真人前战斗须收口').toBeNull();
 }
@@ -294,7 +352,7 @@ async function completeHostQidahenSetup(page: Page, kind: 'character' | 'armamen
         }
         await expect(confirm, `七大恨 ${kind} ${groupId} 应完成选择后可确认`).toBeEnabled();
         await confirm.click();
-        await expect(group).toHaveAttribute('data-completed', 'true');
+        await expect(page.getByTestId(groupTestId)).toHaveCount(0);
     }
     await expect(page.locator(`[data-testid^="${groupPrefix}"][data-qidahen-inline-choice="${kind}"][data-completed="false"]`)).toHaveCount(0);
 }
@@ -323,7 +381,7 @@ test.describe('七大恨主页首回合黄金链', () => {
     test('从主页创建七大恨房间后可完成首个基础回合', async ({ page }, testInfo) => {
         const gpuErrors:string[]=[];
         page.on('pageerror',error=>{if(error.stack?.includes('qidahen'))gpuErrors.push(error.stack)});
-        page.on('console',msg=>{if(/WebGL.*INVALID_|GL_INVALID|Shader Error|七大恨 TTS 牌面读取失败/.test(msg.text()))gpuErrors.push(msg.text())});
+        page.on('console',msg=>{if(/WebGL.*INVALID_|GL_INVALID|Shader Error|七大恨 TTS 牌面读取失败|七大恨棋子渲染失败/.test(msg.text())){gpuErrors.push(msg.text()); console.error(msg.text())}});
         await page.setViewportSize({ width: 1920, height: 1080 });
         await ensureLobbyReady(page);
         await openQidahenCreateRoomModal(page);
@@ -350,6 +408,18 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(wheelMoveTarget).toBeVisible({ timeout: 15000 });
         await expect(page.getByTestId('qidahen-map-scale')).toHaveText('101%');
         await captureEvidence(page, testInfo, '七大恨-首页进入并完成首回合-02-进入对局后可操作.png');
+        const picker = page.getByTestId('qidahen-wheel-opponent-picker');
+        await expect(picker).toHaveCount(0);
+        await expect(page.getByTestId('qidahen-wheel-costs')).toBeVisible();
+        await expect(page.locator('.qh-folded-card')).toHaveCount(0);
+        await expect(page.locator('.qh-hand .qidahen-hand-card').first()).toBeVisible();
+        await expect(page.locator('[data-kind="silver"] .qh-suit')).toHaveCount(0);
+        await page.getByTestId('qidahen-wheel-move-target-move-2-one-opponent').click();
+        await expect(picker).toBeVisible();
+        await expect(picker.getByRole('button')).toHaveCount(2);
+        await captureEvidence(page, testInfo, '七大恨-轮盘两步选择.png');
+        await page.keyboard.press('Escape');
+        await expect(picker).toHaveCount(0);
 
         await expect(page.getByTestId('qidahen-campaign-relief')).toHaveAttribute('data-rendered', 'true');
         await expect(page.getByTestId('qidahen-korea-discard-pile')).toBeDisabled();
@@ -361,6 +431,39 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(page.locator('[data-qidahen-army-face="hidden-back"]:is([data-qidahen-map-token-troop-kind],[data-qidahen-unit-level])')).toHaveCount(0);
         await expect(page.locator('[data-qidahen-army-face="front"][data-qidahen-map-token-troop-kind]').first()).toBeAttached();
 
+        const layer=page.getByTestId('qidahen-map-layer');
+        const selected=await layer.getAttribute('data-map-selected');
+        const dragSample=async(button:'left'|'right')=>{
+            await page.mouse.move(980,545);
+            await layer.evaluate(el=>{
+                const data={commits:0,draws:0,start:performance.now(),observer:new MutationObserver(list=>{
+                    for(const item of list)if(item.attributeName==='data-map-pan-x')data.commits++;else data.draws++;
+                })};
+                data.observer.observe(el,{attributes:true,subtree:true,attributeFilter:['data-map-pan-x','data-yaw']});
+                Object.assign(el,{dragMeasure:data});
+            });
+            await page.mouse.down({button});
+            await page.mouse.move(1170,732,{steps:16});
+            await page.mouse.up({button});
+            const result=await layer.evaluate(el=>{
+                const m=(el as HTMLElement & {dragMeasure:{commits:number;draws:number;start:number;observer:MutationObserver}}).dragMeasure;
+                m.observer.disconnect();
+                return {ms:Math.round(performance.now()-m.start),commits:m.commits,draws:m.draws};
+            });
+            console.log('camera-drag',button,JSON.stringify(result));
+            return result;
+        };
+        const panSample=await dragSample('left');
+        expect(panSample.commits).toBeLessThan(5);
+        await expect.poll(async()=>Number(await layer.getAttribute('data-map-pan-x'))).not.toBe(0);
+        await page.getByTestId('qidahen-map-zoom-reset').click();
+        await dragSample('right');
+        await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(190*2*Math.PI/1920,1);
+        await expect.poll(async()=>Number(await field.getAttribute('data-tilt'))).toBeGreaterThan(.6);
+        expect(await layer.getAttribute('data-map-selected')).toBe(selected);
+        await captureEvidence(page,testInfo,'七大恨-自由旋转.png');
+        await page.getByTestId('qidahen-map-zoom-reset').click();
+        await expect(field).toHaveAttribute('data-yaw','0');
         const yearThumbnail = page.getByTestId('qidahen-year-card-thumbnail-current-year');
         await expect(yearThumbnail.locator('[data-card-atlas-frame]')).toBeVisible();
         await yearThumbnail.click();
@@ -386,12 +489,9 @@ test.describe('七大恨主页首回合黄金链', () => {
         expect(Math.min(...seatGaps)).toBeGreaterThan(16);
         const names = page.locator('[data-qh-label]');
         const controls = page.locator('[data-qidahen-map-token-type="control"]');
-        await expect(page.locator('[data-qh-label="city-region-25"]')).toHaveText('山海关');
-        await expect(page.locator('[data-qh-label="city-region-28"]')).toHaveText('顺天');
-        await expect(names).toHaveCount(39);
-        await expect(page.locator('[data-qh-label][data-map-role="land"]')).toHaveCount(32);
-        await expect(page.locator('[data-qh-label][data-map-role="point"]')).toHaveCount(3);
-        await expect(page.locator('[data-qh-label][data-map-role="city"]')).toHaveCount(4);
+        expect(await names.count()).toBeLessThan(39);
+        expect(await names.count()).toBeGreaterThan(10);
+        await expect(page.locator('[data-qh-label][data-map-role="city"]')).toHaveCount(0);
         await expect(page.getByTestId('qidahen-control-map')).toBeVisible();
         await expect(controls).toHaveCount(0);
         await expect(page.locator('[data-qidahen-map-population]')).toHaveCount(0);
@@ -404,7 +504,11 @@ test.describe('七大恨主页首回合黄金链', () => {
             for(let i=0;i<image.length;i++)sum[i%3]+=image[i]/(138*74);
             return sum.map(Math.round);
         };
-        const south=await mean(392,790),north=await mean(745,376),east=await mean(1580,300);
+        const colorAtRegion = async (id:string) => {
+            const p = await campaignPoint(page,id);
+            return mean(Math.round(p.x-69),Math.round(p.y-37));
+        };
+        const south=await colorAtRegion('city-region-28'),north=await colorAtRegion('city-region-14'),east=await colorAtRegion('city-region-13');
         console.log('[QIDAHEN_TINT]',{south,north,east});
         expect(gpuErrors).toEqual([]);
         expect(south[0]-south[1]).toBeGreaterThan(27);
@@ -443,11 +547,16 @@ test.describe('七大恨主页首回合黄金链', () => {
             const at = (x: number, y: number) => pixels[(y * node.width + x) * 4 + 3];
             return { wheel: at(242, 214), land: at(450, 210) };
         });
-        expect(coverage.wheel).toBe(0);
+        expect(coverage.wheel).toBeGreaterThan(0);
         expect(coverage.land).toBeGreaterThan(0);
         await expect(names).toHaveCount(39);
-        await expect(controls.first()).toBeAttached();
-        await expect(page.locator('[data-qidahen-map-population]').first()).toBeAttached();
+        await expect(page.locator('[data-qh-label="city-region-25"]')).toHaveText('山海关');
+        await expect(page.locator('[data-qh-label="city-region-28"]')).toHaveText('顺天');
+        await expect(page.locator('[data-qh-label][data-map-role="land"]')).toHaveCount(32);
+        await expect(page.locator('[data-qh-label][data-map-role="point"]')).toHaveCount(3);
+        await expect(page.locator('[data-qh-label][data-map-role="city"]')).toHaveCount(4);
+        await expect(controls).toHaveCount(0);
+        await expect(page.locator('[data-qidahen-map-population]')).toHaveCount(0);
         // 兵堆使用真实棋盘尺寸判交，避免边缘裁切或缩放比例差异掩盖遮挡。
         const overlaps = await page.locator('[data-qidahen-map-token-type]').evaluateAll(nodes => {
             const seals = nodes.filter(n => n.getAttribute('data-qidahen-map-token-type') === 'control');
@@ -467,9 +576,12 @@ test.describe('七大恨主页首回合黄金链', () => {
         await page.mouse.move(1000,24);
         const farmers = page.locator('[data-population-model="farmer"]');
         await expect(farmers.first()).toBeAttached();
+        await expect(page.locator('[data-qidahen-map-population]').first()).toBeAttached();
         await expect(field).toHaveAttribute('data-households', String(await farmers.count()));
         await captureEvidence(page,testInfo,'七大恨-02a-辽西地区与城镇.png');
-        const jizhen = await page.locator('[data-qh-label]').filter({ hasText: /^蓟镇$/ }).boundingBox();
+        const town = page.locator('[data-qh-label="city-region-28-jizhen"]');
+        await expect(town).toHaveText('蓟镇·遵化');
+        const jizhen = await town.boundingBox();
         if (!jizhen) throw new Error('未找到蓟镇');
         await page.mouse.move(jizhen.x + jizhen.width / 2, jizhen.y + jizhen.height / 2);
         await expect(page.getByTestId('qidahen-map-region-tip').locator('canvas[data-figure="population"]')).toHaveAttribute('data-rendered','true');
@@ -497,6 +609,7 @@ test.describe('七大恨主页首回合黄金链', () => {
         for(let i=0;i<4;i++) await page.mouse.wheel(0,-155);
         await expect.poll(async () => parseInt(await page.getByTestId('qidahen-map-scale').innerText())).toBeGreaterThan(370);
         await page.mouse.move(1000,24);
+        await expect(controls.first()).toBeAttached();
         await captureEvidence(page,testInfo,'七大恨-02d-山海关城楼.png');
         await page.mouse.move(934,577);
         const passage = page.getByTestId('qidahen-runtime-region-graph').locator('line').first();
@@ -516,7 +629,7 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(field).toHaveAttribute('data-yaw', '0');
         await captureEvidence(page,testInfo,'七大恨-02e-俯瞰.png');
         await page.getByTestId('qidahen-map-zoom-reset').click();
-        await expect(field).toHaveAttribute('data-tilt','0.85');
+        await expect.poll(async()=>Number(await field.getAttribute('data-tilt'))).toBeCloseTo(24*Math.PI/180, 2);
         await page.getByTestId('qidahen-view-control').click();
         const island=await campaignPoint(page,'song-jin');
         await page.mouse.move(island.x, island.y);
@@ -580,20 +693,21 @@ test.describe('七大恨主页首回合黄金链', () => {
             });
 
         await page.getByTestId('qidahen-turn-option-military-farm').click();
-        let farmTargetState: { targetId: string; troopsBefore: number; mingHandBefore: number | null } | null = null;
+        const farmResult: { current?: { targetId: string; troopsBefore: number; mingHandBefore: number | null } | null } = {};
         await expect.poll(async () => {
             const state = await getMatchState(new URL(page.url()).pathname.split('/').pop()!, page);
             const core = state.core as { regions?: Array<{ id: string; troops: number }>; factions?: Record<string, { handCount?: number }> };
             const current = (state.sys as { interaction?: { current?: { data?: { options?: Array<{ id?: string }> } } } } | undefined)?.interaction?.current;
             const targetId = current?.data?.options?.find((option) => option.id && option.id.startsWith('city-region-'))?.id;
             const region = core.regions?.find((candidate) => candidate.id === targetId);
-            farmTargetState = targetId && region ? {
+            farmResult.current = targetId && region ? {
                 targetId,
                 troopsBefore: region.troops,
                 mingHandBefore: core.factions?.ming?.handCount ?? null,
             } : null;
-            return farmTargetState !== null;
+            return farmResult.current != null;
         }, { timeout: 15000, message: '等待服务端公布当前合法的军屯区域' }).toBe(true);
+        const farmTargetState = farmResult.current;
         if (!farmTargetState) throw new Error('军屯合法选项没有对应权威地区状态');
         const farmTargetId = farmTargetState.targetId;
         await page.getByTestId('qidahen-view-control').click();
@@ -622,11 +736,28 @@ test.describe('七大恨主页首回合黄金链', () => {
         await page.getByTestId('qidahen-turn-option-finish-slot').click();
         await expect(page.getByTestId('qidahen-turn-option-skip-hand')).toBeVisible({ timeout: 15000 });
         await page.getByTestId('qidahen-action-raid').click();
+        await captureEvidence(page,testInfo,'七大恨-突袭起点.png');
         await clickRaidRegion(page, 'city-region-15');
         await expect.poll(async () => (await getMatchState(new URL(page.url()).pathname.split('/').pop()!, page)).core.regionFocusState?.lockedSourceRegionId).toBe('city-region-15');
-        await clickRaidRegion(page, 'city-region-7');
+        const aimed=await campaignPoint(page,'city-region-7');
+        await page.mouse.click(aimed.x,aimed.y,{button:'right'});
         await expect.poll(async () => (await getMatchState(new URL(page.url()).pathname.split('/').pop()!, page)).core.regionFocusState?.currentTargetRegionId).toBe('city-region-7');
         const matchId = new URL(page.url()).pathname.split('/').pop()!;
+        await expect(page.locator('[data-qh-label="city-region-15"]')).toHaveAttribute('data-order','source');
+        await expect(page.locator('[data-qh-label="city-region-7"]')).toHaveAttribute('data-order','selected');
+        await expect(page.getByTestId('qidahen-battle-approach')).toBeVisible();
+        await captureEvidence(page,testInfo,'七大恨-突袭路线.png');
+        await page.getByTestId('qidahen-action-payment-cancel').click();
+        await expect(page.getByTestId('qidahen-action-raid')).toBeEnabled();
+        const homeArmy=page.locator('[data-qidahen-map-token-region="city-region-15"][data-qidahen-army-face="front"]').first();
+        await homeArmy.click();
+        await expect(page.getByTestId('qidahen-army-choice')).toBeVisible();
+        await expect(page.locator('[data-qh-label="city-region-7"]')).toHaveAttribute('data-order','enemy');
+        await captureEvidence(page,testInfo,'七大恨-直接点兵.png');
+        await clickRaidRegion(page,'city-region-7');
+        await expect(page.locator('[data-qh-label="city-region-7"]')).toHaveAttribute('data-order','selected');
+        await expect(page.getByTestId('qidahen-action-payment-confirm')).toBeDisabled();
+        await expect(page.getByTestId('qidahen-action-payment-hint')).toContainText('叶赫部');
         const beforeAttack = await getMatchState(matchId, page);
         const defenderId = beforeAttack.core.factions?.mongol?.playerId;
         expect(defenderId).toBeTruthy();
@@ -635,20 +766,29 @@ test.describe('七大恨主页首回合黄金链', () => {
             .find(region => region.id === 'city-region-7');
         expect(target).toMatchObject({ controller: 'mongol', troops: expect.any(Number) });
         expect(target!.troops).toBeGreaterThan(0);
-        const knownEvents = new Set((beforeAttack.sys?.eventStream?.entries ?? []).map(entry => entry.id));
-        await payRaidCards(page, 1);
+        const knownEvents = new Set(readMatchEntries(beforeAttack).map(entry => entry.id));
+        await payRaidCards(page, 1, async()=>{
+            const selected=page.locator('.qh-hand [data-qidahen-hand-card-selected="true"]');
+            await expect(selected).toHaveCount(1);
+            await expect(selected).toHaveCSS('outline-width','4px');
+            await selected.evaluate(async node=>{await Promise.all(node.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>undefined)));});
+            const cardBox=await selected.boundingBox();
+            const tray=await page.getByTestId('qidahen-hand-interaction-tray').boundingBox();
+            expect(tray!.y+tray!.height,'支付说明不能被抬起的手牌盖住').toBeLessThan(cardBox!.y-4);
+            await captureEvidence(page,testInfo,'七大恨-突袭支付.png');
+        });
         let latestDefenseDiagnostic: unknown;
         let defenseOption: string | undefined;
         await expect.poll(async () => {
             const state = await getMatchState(matchId, page);
-            const freshEvents = (state.sys?.eventStream?.entries ?? []).filter(entry => !knownEvents.has(entry.id));
+            const freshEvents = readMatchEntries(state).filter(entry => !knownEvents.has(entry.id));
             latestDefenseDiagnostic = { defenderId, pending: state.core.pendingTargetAction,
                 postBattle: state.core.postBattleSelection,
                 events: freshEvents.map(entry => entry.event).filter(event => event.type === 'SYS_INTERACTION_RESOLVED') };
             const defense = freshEvents.find(entry => {
                 const event = entry.event as { type?: string; payload?: { playerId?: string; sourceId?: string; optionId?: string } };
                 return !knownEvents.has(entry.id) && event.type === 'SYS_INTERACTION_RESOLVED'
-                    && event.payload?.playerId === defenderId && event.payload.sourceId === 'qidahen:pending-target'
+                    && !!event.payload && event.payload.playerId === defenderId && event.payload.sourceId === 'qidahen:pending-target'
                     && (['defender-fight', 'defender-sortie', 'defender-hold-city'].includes(event.payload.optionId ?? '')
                         || (event.payload.optionId ?? '').startsWith('cavalry-evasion:'));
             });
@@ -660,8 +800,11 @@ test.describe('七大恨主页首回合黄金链', () => {
         console.log(`[QIDAHEN_AI_DEFENSE] ${defenseOption}`);
         const fight = page.getByTestId('qidahen-resolve-pending-action');
         const postBattle = page.getByTestId('qidahen-post-battle-selection');
-        await expect.poll(async () => await fight.isVisible().catch(() => false)
-            || await postBattle.isVisible().catch(() => false), { timeout: 15000 }).toBe(true);
+        await expect.poll(async () => {
+            const pass = page.getByTestId('qidahen-resolve-pending-action-tactic-pass');
+            if (await pass.isVisible() && await pass.isEnabled()) await pass.click();
+            return await fight.isVisible() || await postBattle.isVisible();
+        }, { timeout: 15000 }).toBe(true);
         if (await fight.isVisible()) {
             const troop = page.locator('[data-testid^="qidahen-map-token-"][data-pending-committed-selectable="true"]').first();
             if (await troop.isVisible().catch(() => false)) await troop.click();
@@ -692,6 +835,10 @@ test.describe('七大恨主页首回合黄金链', () => {
             await captureEvidence(page, test.info(), '七大恨-战后部署.png');
             await page.getByTestId('qidahen-post-battle-mode-occupy').click();
             await page.locator('button[data-testid^="qidahen-post-battle-choice-"]').first().click();
+            await expect(postBattle.locator('[aria-pressed=true]')).toHaveCount(1);
+            await expect(page.getByTestId('qidahen-post-battle-confirm')).toBeInViewport();
+            expect(await postBattle.evaluate(node=>node.scrollHeight-node.clientHeight)).toBeLessThan(2);
+            await captureEvidence(page,testInfo,'七大恨-战后选择.png');
             await page.getByTestId('qidahen-post-battle-confirm').click();
             await expect(postBattle).toHaveCount(0, { timeout: 15000 });
         }

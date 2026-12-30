@@ -117,6 +117,16 @@ describe('七大恨房间 setup 解析', () => {
         }
     });
 
+    it('本地战斗将控制交给人类响应席，不代管 AI 或教程里的暗牌', () => {
+        const nextSeat = (type: 'human' | 'ai', active: boolean) => engineConfig.resolveLocalRuntimeControlledPlayerId?.({
+            state: {sys:{tutorial:{active}, interaction:{current:{playerId:'2', data:{ sourceId:'qidahen:pending-target' }}}}} as never,
+            fallbackPlayerId:'0', seatControllers: {'2':{type}},
+        });
+        expect(nextSeat('human', false)).toBe('2');
+        expect(nextSeat('ai', false)).toBe('0');
+        expect(nextSeat('human', true)).toBe('0');
+    });
+
     it('赐印招安的本地教程席位跟随正式交互授权玩家', () => {
         const state = {
             sys: {

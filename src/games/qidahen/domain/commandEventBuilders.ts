@@ -212,6 +212,7 @@ const buildQidahenTacticCardPlayedEvent = (
 ): QidahenEvent => ({
     type: 'TACTIC_CARD_PLAYED',
     payload: {
+        ...(command.payload.decision ? { decision: command.payload.decision } : {}),
         cardId: command.payload.cardId,
         playerId: command.playerId,
     },

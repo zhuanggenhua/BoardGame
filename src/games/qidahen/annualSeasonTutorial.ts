@@ -78,7 +78,8 @@ export function resolveAnnualSeasonTutorialStep(state: MatchState<QidahenCore>, 
     if (!candidates.length) throw new Error(`年度教程没有合法候选: ${step.id}`);
 
     if (step.id === PAYMENT) {
-        return { ...step, allowedTargets: undefined, tooltipAnchorTarget: `qidahen-hand-guide-${candidates[0]}` };
+        return { ...step, content:'game-qidahen:tutorial.annual.steps.claim-payment', hideOverlay:false,
+            avoidOverlapSelectors:['.qh-payment'], allowedTargets: undefined, tooltipAnchorTarget: `qidahen-hand-guide-${candidates[0]}` };
     }
     if (step.id.startsWith(CHRONOLOGY_OPPONENT_PREFIX)) {
         const current = state.sys.interaction?.current as { id?: string; data?: { multi?: unknown } } | null | undefined;
@@ -93,7 +94,7 @@ export function resolveAnnualSeasonTutorialStep(state: MatchState<QidahenCore>, 
         const explained = data.upkeepTasks.slice(0, data.upkeepIndex)
             .some(previous => previous.factionId === 'ming' && previous.reason === task.reason);
         return { ...step, allowedTargets: undefined, highlightTarget: `qidahen-map-region-focus-${task.regionId}`,
-            tooltipAnchorTarget: 'qidahen-map-region-focus-name', hideOverlay: explained,
+            tooltipAnchorTarget: 'qidahen-map-region-focus-name', hideOverlay: explained, avoidOverlapSelectors:['.qh-payment'],
             content: `game-qidahen:tutorial.annual.steps.season-upkeep-${task.reason}` };
     }
 

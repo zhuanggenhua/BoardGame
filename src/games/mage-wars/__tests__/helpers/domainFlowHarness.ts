@@ -8,7 +8,7 @@ import {
     getPromptOption as getEnginePromptOption,
     getPromptOptions as getEnginePromptOptions,
 } from '../../../../engine/testing/interactionTestFacade';
-import type { Command, MatchState, RandomFn } from '../../../../engine/types';
+import type { Command, MatchState, RandomFn, GameEvent } from '../../../../engine/types';
 import { MageWarsDomain, MAGE_WARS_COMMANDS } from '../../domain';
 import {
     getFormalStartingZoneIdFromConfig,
@@ -31,6 +31,13 @@ import type {
 } from '../../domain/types';
 import { engineConfig } from '../../game';
 import type { MageWarsCastSpellCommand } from '../../domain/commands';
+
+// 管线同时发布系统事件和领域事件，先核对判别字段，再断言对应的载荷。
+export function isMageEvent<T extends MageWarsEvent['type']>(
+    event: GameEvent, type: T,
+): event is Extract<MageWarsEvent, { type: T }> {
+    return event.type === type;
+}
 
 export const playerIds = ['0', '1'];
 export const PLAYER_ZERO_START_ZONE = getFormalStartingZoneIdFromConfig(0);
@@ -368,9 +375,9 @@ export function takeNoCreatureAction(state: MatchState<MageWarsCore>, playerId: 
     return finishCreatureAction(result.state, playerId);
 }
 
-export function readMageWarsPhaseExitEvents(result: MageWarsEvent[] | PhaseExitResult | void): MageWarsEvent[] {
+export function readMageWarsPhaseExitEvents(result: GameEvent[] | PhaseExitResult | void): GameEvent[] {
     if (!result) return [];
-    return (Array.isArray(result) ? result : result.events ?? []) as MageWarsEvent[];
+    return Array.isArray(result) ? result : result.events ?? [];
 }
 
 export function planCommand(spellCardIds: number[], playerId = '0'): MageWarsCommand {

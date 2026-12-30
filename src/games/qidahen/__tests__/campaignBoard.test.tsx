@@ -38,7 +38,10 @@ describe('七大恨立体战局', () => {
         expect(middle.labels.length).toBeLessThan(39);
         const tactical = renderMap(2.3, 'terrain');
         expect(tactical.labels).toHaveLength(39);
-        const political = renderMap(1.01, 'control');
+        const far = renderMap(1.01, 'control');
+        expect(far.labels.map(l=>l.name)).toEqual(names);
+        expect(far.labels.some(l=>l.role==='city')).toBe(false);
+        const political = renderMap(1.48, 'control');
         expect(political.labels).toHaveLength(39);
         expect(political.labels.filter((l) => l.role === 'land')).toHaveLength(32);
         expect(political.labels.filter((l) => l.role === 'point')).toHaveLength(3);
@@ -53,7 +56,8 @@ describe('七大恨立体战局', () => {
         );
         expect(political.tokens.filter((t) => t.type === 'control')).toHaveLength(0);
         expect(political.populations).toHaveLength(0);
-        const close = renderMap(1.45, 'control');
+        expect(tactical.tokens.filter(t=>t.type==='control')).toHaveLength(0);
+        const close = renderMap(3, 'terrain');
         expect(close.tokens).toHaveLength(core.mapTokens.length);
         expect(close.populations).toHaveLength(1);
         const target = renderMap(1.01, 'terrain', ['song-jin']);
@@ -97,8 +101,8 @@ describe('七大恨立体战局', () => {
     it('内外长城过河时两侧缓降到水面，城道下不会出现垂直断崖', () => {
         const { altitude } = campaignTerrain();
         for (const [x, y, dx, dy] of [
-            [177, 640, 0.7, -0.72],
-            [485, 514, 1, 0],
+            [177, 640, 0.8, -0.5],
+            [202, 611, 1, 0],
         ]) {
             const section = Array.from({ length: 73 }, (_, i) => altitude(x + (i - 36) * dx, y + (i - 36) * dy));
             expect(Math.min(...section)).toBe(0);
@@ -177,7 +181,7 @@ describe('七大恨立体战局', () => {
             // 蓟镇南岸的可点陆地，以及海湾和登莱之间的航道。
             expect(campaignTerrain().altitude(616, 607)).toBeGreaterThan(0);
             expect(campaignTerrain().altitude(617, 646)).toBe(0);
-            expect(campaignTerrain().altitude(842, 264)).toBe(0);
+            expect(campaignTerrain().altitude(849, 273)).toBe(0);
             expect(campaignTerrain().altitude(447.5, 427.5)).toBeGreaterThan(80);
             expect(campaignTerrain().altitude(863, 523)).toBeGreaterThan(0);
             expect(campaignTerrain().wood.some((w) => w > 0.75)).toBe(true);

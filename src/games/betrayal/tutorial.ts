@@ -793,11 +793,13 @@ const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
             aiActions: [
                 {
                     commandType: BETRAYAL_COMMANDS.MOVE_TO_ROOM,
+                    waitForBoardSyncAfter: true,
                     playerId: '1',
                     payload: { roomId: 'entrance-hall' },
                 },
                 {
                     commandType: BETRAYAL_COMMANDS.EXPLORE_ROOM,
+                    waitForBoardSyncAfter: true,
                     playerId: '1',
                     payload: { roomId: 'ground-east' },
                 },
@@ -824,11 +826,13 @@ const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
             aiActions: [
                 {
                     commandType: BETRAYAL_COMMANDS.MOVE_TO_ROOM,
+                    waitForBoardSyncAfter: true,
                     playerId: '2',
                     payload: { roomId: 'ground-east' },
                 },
                 {
                     commandType: BETRAYAL_COMMANDS.EXPLORE_ROOM,
+                    waitForBoardSyncAfter: true,
                     playerId: '2',
                     payload: { roomId: 'frontier-ground-east-east' },
                 },

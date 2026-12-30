@@ -2,10 +2,10 @@ import { QIDAHEN_ORDINARY_CHRONOLOGY_CARDS, buildQidahenActualYearCardSlots, bui
 import { filterFactionOrderForScenario } from './factionTurnOrder';
 import { getYearLabelByIndex } from './characterChronologyConfig';
 import { countQidahenControlledRuntimeRegions } from './victoryResolution';
-import { resolveJinDaisanConflict, resolveJinHuangtaijiConflict, resolveMingCharacterConflict, resolveNurhaciRemovedByYuanChonghuan } from './characterConflictState';
+import { resolveMingCharacterConflict, resolveNurhaciRemovedByYuanChonghuan } from './characterConflictState';
 import type { QidahenCore, QidahenFactionId } from './types';
 
-const GROUPS: Record<'taiji' | 'beile' | 'donglin' | 'eunuch', readonly string[]> = {
+export const GROUPS: Record<'taiji' | 'beile' | 'donglin' | 'eunuch', readonly string[]> = {
     taiji: ['mongol-choghtu-taiji', 'mongol-oba-taiji', 'mongol-gunchu-ketuji'],
     beile: ['jin-daisan', 'jin-amin', 'jin-manggultai', 'jin-huangtaiji'],
     donglin: ['ming-xiong-tingbi', 'ming-sun-chengzong', 'ming-sun-yuanhua', 'ming-yuan-chonghuan'],
@@ -66,6 +66,6 @@ export function applyQidahenChronologyCharacter(core: QidahenCore, factionId: Qi
     const eligible = getQidahenChronologyCharacterCandidates(core, factionId);
     if (characterIds.some(id => !eligible.some(character => character.id === id))) return core;
     let factions = { ...core.factions, [factionId]: { ...core.factions[factionId], characters: core.factions[factionId].characters.map(character => characterIds.includes(character.id) ? { ...character, inPlay: true } : character) } };
-    for (const resolve of [resolveMingCharacterConflict, resolveJinDaisanConflict, resolveJinHuangtaijiConflict, resolveNurhaciRemovedByYuanChonghuan]) factions = resolve(factions).factions;
+    for (const resolve of [resolveMingCharacterConflict, resolveNurhaciRemovedByYuanChonghuan]) factions = resolve(factions).factions;
     return { ...core, factions };
 }

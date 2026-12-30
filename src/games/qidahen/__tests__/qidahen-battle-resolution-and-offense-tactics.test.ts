@@ -228,28 +228,28 @@ it('巴雅喇打出后会让本次进攻守方所有部队防御等级 -1', () =
                 label: '巴雅喇',
                 side: 'defender',
                 troopKind: 'infantry',
-                levelBonus: -1,
+                levelBonus: 0, defenseBonus: -1,
             }),
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1602-bayara',
                 label: '巴雅喇',
                 side: 'defender',
                 troopKind: 'cavalry',
-                levelBonus: -1,
+                levelBonus: 0, defenseBonus: -1,
             }),
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1602-bayara',
                 label: '巴雅喇',
                 side: 'defender',
                 troopKind: 'artillery',
-                levelBonus: -1,
+                levelBonus: 0, defenseBonus: -1,
             }),
         ]));
         expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('巴雅喇：本次进攻中守方所有部队防御等级 -1');
         expect(defenderRolls).toEqual(expect.arrayContaining([
-            expect.objectContaining({ troopKind: 'infantry', level: 2 }),
-            expect.objectContaining({ troopKind: 'cavalry', level: 1 }),
-            expect.objectContaining({ troopKind: 'artillery', level: 1 }),
+            expect.objectContaining({ troopKind: 'infantry', level: 3 }),
+            expect.objectContaining({ troopKind: 'cavalry', level: 2 }),
+            expect.objectContaining({ troopKind: 'artillery', level: 2 }),
         ]));
     });
 
@@ -328,7 +328,7 @@ it('策反内应打出后会让 1 个敌方炮兵临时转为攻方参战', () =
                             id: 'jin-artillery-lv2',
                             label: '后金炮兵',
                             faction: 'jin',
-                            troopKind: 'artillery',
+                            troopKind: 'artillery', troopClass:'auxiliary',
                             count: 1,
                             level: 2,
                         },
@@ -346,11 +346,12 @@ it('策反内应打出后会让 1 个敌方炮兵临时转为攻方参战', () =
             return region;
         });
 
-        const tacticPlayed = apply(core, {
+        const played = apply(core, {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '0',
             payload: { cardId: 'test-instigate-defection-insider-card' },
         });
+        const tacticPlayed = apply(played,{type:QIDAHEN_COMMANDS.RESOLVE_INSTIGATE_DEFECTION,playerId:'0',payload:{choiceId:played.instigateDefectionSelection!.choices[0].id}});
         const resolved = apply(tacticPlayed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
@@ -368,7 +369,7 @@ it('策反内应打出后会让 1 个敌方炮兵临时转为攻方参战', () =
                 convertEnemyTroopCount: 1,
             }),
         ]);
-        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('策反/内应：本次战斗中 1 个敌方炮兵临时改为攻方阵营并立即参战');
+        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('打出战术牌「策反/内应」');
         expect(artilleryStage?.attackerRolls ?? []).toEqual(expect.arrayContaining([
             expect.objectContaining({ troopKind: 'artillery', level: 2, dieSides: 8 }),
         ]));
@@ -462,7 +463,7 @@ it('策反打出后复用炮兵转侧窄口并保留真实牌名摘要', () => {
                             id: 'jin-artillery-lv2',
                             label: '后金炮兵',
                             faction: 'jin',
-                            troopKind: 'artillery',
+                            troopKind: 'artillery', troopClass:'auxiliary',
                             count: 1,
                             level: 2,
                         },
@@ -480,11 +481,12 @@ it('策反打出后复用炮兵转侧窄口并保留真实牌名摘要', () => {
             return region;
         });
 
-        const tacticPlayed = apply(core, {
+        const played = apply(core, {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '0',
             payload: { cardId: 'test-instigate-defection-card' },
         });
+        const tacticPlayed = apply(played,{type:QIDAHEN_COMMANDS.RESOLVE_INSTIGATE_DEFECTION,playerId:'0',payload:{choiceId:played.instigateDefectionSelection!.choices[0].id}});
         const resolved = apply(tacticPlayed, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
@@ -502,11 +504,11 @@ it('策反打出后复用炮兵转侧窄口并保留真实牌名摘要', () => {
                 convertEnemyTroopCount: 1,
             }),
         ]);
-        expect(tacticPlayed.pendingTargetAction?.restriction).toContain('策反：1 个敌方炮兵临时转为攻方');
+        expect(tacticPlayed.pendingTargetAction?.restriction).toContain('策反：1 个敌方次级部队临时转阵');
         expect(tacticPlayed.pendingTargetAction?.restriction).not.toContain('策反/内应：1 个敌方炮兵临时转为攻方');
-        expect(tacticPlayed.pendingTargetAction?.resolutionHint).toContain('策反敌方炮兵转攻方');
+        expect(tacticPlayed.pendingTargetAction?.resolutionHint).toContain('转阵');
         expect(tacticPlayed.pendingTargetAction?.resolutionHint).not.toContain('策反/内应敌方炮兵转攻方');
-        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('策反：本次战斗中 1 个敌方炮兵临时改为攻方阵营并立即参战');
+        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('打出战术牌「策反」');
         expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).not.toContain('策反/内应：本次战斗中 1 个敌方炮兵临时改为攻方阵营并立即参战');
         expect(artilleryStage?.attackerRolls ?? []).toEqual(expect.arrayContaining([
             expect.objectContaining({ troopKind: 'artillery', level: 2, dieSides: 8 }),
@@ -1001,7 +1003,7 @@ it('乌真超哈特殊牌正式打出后会让 1 个攻方步兵提前在炮兵�
         ]);
     });
 
-it('箭如雨下战斗掷骰层会让野战攻方步兵先结算并压制守方反击', () => {
+it('箭如雨下战斗掷骰层会让野战攻方骑兵先结算并压制守方反击', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
@@ -1021,7 +1023,7 @@ it('箭如雨下战斗掷骰层会让野战攻方步兵先结算并压制守方�
             boundaryUnitCap: null,
             sourceAvailableTroops: 2,
             committedTroops: 2,
-            movementProfileId: 'dispatch-infantry',
+            movementProfileId: 'dispatch-cavalry',
             attackPressure: 2,
             attackBoundaryType: 'plain',
             resolutionHint: '测试',
@@ -1032,7 +1034,7 @@ it('箭如雨下战斗掷骰层会让野战攻方步兵先结算并压制守方�
                     sourceCardDefId: 'qidahen-atlas05-1615-arrows-like-rain',
                     label: '箭如雨下',
                     side: 'attacker',
-                    troopKind: 'infantry',
+                    troopKind: 'cavalry',
                     levelBonus: 0,
                     priorityRoll: true,
                 },
@@ -1051,10 +1053,10 @@ it('箭如雨下战斗掷骰层会让野战攻方步兵先结算并压制守方�
                     troops: 2,
                     specialTroops: [
                         {
-                            id: 'ming-infantry-lv2',
-                            label: '大明步兵',
+                            id: 'ming-cavalry-lv2',
+                            label: '大明骑兵',
                             faction: 'ming',
-                            troopKind: 'infantry',
+                            troopKind: 'cavalry',
                             count: 2,
                             level: 2,
                         },
@@ -1070,10 +1072,10 @@ it('箭如雨下战斗掷骰层会让野战攻方步兵先结算并压制守方�
                     population: 0,
                     specialTroops: [
                         {
-                            id: 'jin-infantry-lv2',
-                            label: '后金步兵',
+                            id: 'jin-cavalry-lv2',
+                            label: '后金骑兵',
                             faction: 'jin',
-                            troopKind: 'infantry',
+                            troopKind: 'cavalry',
                             count: 1,
                             level: 2,
                         },
@@ -1088,24 +1090,24 @@ it('箭如雨下战斗掷骰层会让野战攻方步兵先结算并压制守方�
             playerId: '0',
             payload: {},
         });
-        const infantryStage = resolved.postBattleSelection?.battleRolls?.stages.find((stage) => stage.phase === 'infantry');
+        const cavalryStage = resolved.postBattleSelection?.battleRolls?.stages.find((stage) => stage.phase === 'cavalry');
 
         expect(core.pendingTargetAction?.tacticModifiers).toEqual([
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1615-arrows-like-rain',
                 label: '箭如雨下',
                 side: 'attacker',
-                troopKind: 'infantry',
+                troopKind: 'cavalry',
                 levelBonus: 0,
                 priorityRoll: true,
             }),
         ]);
-        expect(resolved.actionLog[0]?.text).toContain('步兵(箭如雨下指定步兵先掷) 攻4/4=8/守-=0');
-        expect(infantryStage?.attackerRolls).toHaveLength(2);
-        expect(infantryStage?.defenderRolls).toHaveLength(0);
+        expect(resolved.actionLog[0]?.text).toContain('骑兵(箭如雨下指定骑兵先掷) 攻4/4=8/守-=0');
+        expect(cavalryStage?.attackerRolls).toHaveLength(2);
+        expect(cavalryStage?.defenderRolls).toHaveLength(0);
     });
 
-it('拒马战斗掷骰层会让对手箭如雨下先结算修正失效', () => {
+it('箭如雨下使拒马无效', () => {
         const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
@@ -1125,7 +1127,7 @@ it('拒马战斗掷骰层会让对手箭如雨下先结算修正失效', () => {
             boundaryUnitCap: null,
             sourceAvailableTroops: 2,
             committedTroops: 2,
-            movementProfileId: 'dispatch-infantry',
+            movementProfileId: 'dispatch-cavalry',
             attackPressure: 2,
             attackBoundaryType: 'plain',
             resolutionHint: '测试',
@@ -1136,7 +1138,7 @@ it('拒马战斗掷骰层会让对手箭如雨下先结算修正失效', () => {
                     sourceCardDefId: 'qidahen-atlas05-1615-arrows-like-rain',
                     label: '箭如雨下',
                     side: 'attacker',
-                    troopKind: 'infantry',
+                    troopKind: 'cavalry',
                     levelBonus: 0,
                     priorityRoll: true,
                 },
@@ -1167,10 +1169,10 @@ it('拒马战斗掷骰层会让对手箭如雨下先结算修正失效', () => {
                     troops: 2,
                     specialTroops: [
                         {
-                            id: 'ming-infantry-lv2',
-                            label: '大明步兵',
+                            id: 'ming-cavalry-lv2',
+                            label: '大明骑兵',
                             faction: 'ming',
-                            troopKind: 'infantry',
+                            troopKind: 'cavalry',
                             count: 2,
                             level: 2,
                         },
@@ -1186,10 +1188,10 @@ it('拒马战斗掷骰层会让对手箭如雨下先结算修正失效', () => {
                     population: 0,
                     specialTroops: [
                         {
-                            id: 'jin-infantry-lv2-a',
-                            label: '后金步兵',
+                            id: 'jin-cavalry-lv2-a',
+                            label: '后金骑兵',
                             faction: 'jin',
-                            troopKind: 'infantry',
+                            troopKind: 'cavalry',
                             count: 2,
                             level: 2,
                         },
@@ -1204,13 +1206,11 @@ it('拒马战斗掷骰层会让对手箭如雨下先结算修正失效', () => {
             playerId: '0',
             payload: {},
         });
-        expect(resolved.actionLog[0]?.text).toContain('步兵 攻4/4=8/守');
-        expect(resolved.actionLog[0]?.text).not.toContain('箭如雨下指定步兵先掷');
-        expect(resolved.actionLog[0]?.text).toContain('攻方造成 2 损伤');
-        expect(resolved.actionLog[0]?.text).toContain('守方造成 2 损伤');
+        expect(resolved.actionLog[0]?.text).toContain('箭如雨下指定骑兵先掷');
+        expect(resolved.actionLog[0]?.text).toContain('攻4/4=8');
     });
 
-it('箭如雨下与拒马会按打出先后结算，并在同一时点发动时两者都生效', () => {
+it('箭如雨下与拒马先后或同时发动均以箭如雨下为准', () => {
         const buildCore = (arrowsPlayedAt: number, chevalPlayedAt: number) => {
             const core = QidahenDomain.setup(['0', '1', '2'], random);
             setFactionCharactersInPlay(core, 'jin', []);
@@ -1243,42 +1243,20 @@ it('箭如雨下与拒马会按打出先后结算，并在同一时点发动时�
                         playedAt: arrowsPlayedAt,
                         label: '箭如雨下',
                         side: 'attacker',
-                        troopKind: 'infantry',
+                        troopKind: 'cavalry',
                         levelBonus: 0,
                         priorityRoll: true,
                         cancelEnemyTacticSourceCardDefIds: ['qidahen-atlas05-1636-cheval-de-frise'],
                     },
                     {
-                        id: 'test-cavalry-roll-as-infantry',
-                        sourceCardDefId: 'test-cavalry-roll-as-infantry-source',
-                        playedAt: 0,
-                        label: '测试骑兵转步兵阶段',
-                        side: 'attacker',
-                        troopKind: 'cavalry',
-                        levelBonus: 0,
-                        rollAsPhase: 'infantry',
-                        rollUnitCount: 1,
-                    },
-                    {
-                        id: 'test-cheval-de-frise-timing-infantry',
-                        sourceCardDefId: 'qidahen-atlas05-1636-cheval-de-frise',
-                        playedAt: chevalPlayedAt,
-                        label: '拒马',
-                        side: 'defender',
-                        troopKind: 'infantry',
-                        levelBonus: 0,
-                        cancelEnemyTacticSourceCardDefIds: ['qidahen-atlas05-1615-arrows-like-rain'],
-                    },
-                    {
-                        id: 'test-cheval-de-frise-timing-cavalry',
+                        id: 'test-frise',
                         sourceCardDefId: 'qidahen-atlas05-1636-cheval-de-frise',
                         playedAt: chevalPlayedAt,
                         label: '拒马',
                         side: 'defender',
                         troopKind: 'cavalry',
                         levelBonus: 0,
-                        cancelEnemyTacticSourceCardDefIds: ['qidahen-atlas05-1615-arrows-like-rain'],
-                        cancelEnemyRollAsPhaseSourceCardDefIds: ['test-cavalry-roll-as-infantry-source'],
+                        rollAsPhase:'infantry',rollUnitCount:2,
                     },
                 ],
             };
@@ -1298,10 +1276,10 @@ it('箭如雨下与拒马会按打出先后结算，并在同一时点发动时�
                         troops: 3,
                         specialTroops: [
                             {
-                                id: 'ming-infantry-lv2',
-                                label: '大明步兵',
+                                id: 'ming-cavalry-lv2',
+                                label: '大明骑兵',
                                 faction: 'ming',
-                                troopKind: 'infantry',
+                                troopKind: 'cavalry',
                                 count: 2,
                                 level: 2,
                             },
@@ -1325,10 +1303,10 @@ it('箭如雨下与拒马会按打出先后结算，并在同一时点发动时�
                         population: 0,
                         specialTroops: [
                             {
-                                id: 'jin-infantry-lv2',
-                                label: '后金步兵',
+                                id: 'jin-cavalry-lv2',
+                                label: '后金骑兵',
                                 faction: 'jin',
-                                troopKind: 'infantry',
+                                troopKind: 'cavalry',
                                 count: 2,
                                 level: 2,
                             },
@@ -1351,27 +1329,14 @@ it('箭如雨下与拒马会按打出先后结算，并在同一时点发动时�
                     defenderCavalryEvasion: false,
                     attackerCavalryPlunder: false,
                 },
-            )?.stages.find((stage) => stage.phase === 'infantry');
+            )?.stages.find((stage) => stage.phase === 'cavalry');
         };
 
-        const chevalLater = resolve(1, 2);
-        expect(chevalLater?.priorityNote).toBeNull();
-        expect(chevalLater?.attackerRolls).not.toEqual(expect.arrayContaining([
-            expect.objectContaining({ troopKind: 'cavalry' }),
-        ]));
-        expect(chevalLater?.defenderRolls).toHaveLength(2);
-
-        const arrowsLater = resolve(2, 1);
-        expect(arrowsLater?.priorityNote).toBe('箭如雨下指定步兵先掷');
-        expect(arrowsLater?.attackerRolls).toEqual(expect.arrayContaining([
-            expect.objectContaining({ troopKind: 'cavalry' }),
-        ]));
-
-        const simultaneous = resolve(1, 1);
-        expect(simultaneous?.priorityNote).toBe('箭如雨下指定步兵先掷');
-        expect(simultaneous?.attackerRolls).not.toEqual(expect.arrayContaining([
-            expect.objectContaining({ troopKind: 'cavalry' }),
-        ]));
+        const first = resolve(1,2);
+        expect(first?.priorityNote).toBe('箭如雨下指定骑兵先掷');
+        expect(first?.attackerRolls.length).toBeGreaterThan(0);
+        expect(resolve(2,1)).toEqual(first);
+        expect(resolve(1,1)).toEqual(first);
     });
 
 it.each([
@@ -1429,16 +1394,8 @@ it.each([
         });
 
         expect(tacticPlayed.pendingTargetAction?.tacticModifiers).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                sourceCardDefId: 'qidahen-atlas05-1636-cheval-de-frise',
-                troopKind: 'infantry',
-                cancelEnemyTacticSourceCardDefIds: ['qidahen-atlas05-1615-arrows-like-rain'],
-            }),
-            expect.objectContaining({
-                sourceCardDefId: 'qidahen-atlas05-1636-cheval-de-frise',
-                troopKind: 'cavalry',
-                cancelEnemyRollAsPhaseSourceCardDefIds: ['qidahen-atlas05-1639-cavalry-firearm'],
-            }),
+            expect.objectContaining({side:'attacker',troopKind:'cavalry',rollAsPhase:'infantry',rollValueBonus:-1}),
+            expect.objectContaining({side:'defender',troopKind:'cavalry',rollAsPhase:'infantry',rollValueBonus:0}),
         ]));
     });
 
@@ -1863,7 +1820,7 @@ it('乌真超哈特殊牌战斗掷骰层底座会让一个步兵提前在炮兵�
         expect(resolved.actionLog[0]?.text).toContain('步兵 攻4=4/守');
     });
 
-it('骑兵冲锋打出后会让本次野战攻方每个骑兵额外掷 2 颗骰', () => {
+it('骑兵冲锋打出后会让本次野战攻方每个骑兵掷骰点数 +2', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
@@ -1966,12 +1923,12 @@ it('骑兵冲锋打出后会让本次野战攻方每个骑兵额外掷 2 颗骰'
                 side: 'attacker',
                 troopKind: 'cavalry',
                 levelBonus: 0,
-                diceCountBonus: 2,
+                rollValueBonus: 2,
             }),
         ]);
-        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('骑兵冲锋：本次野战中攻方每个骑兵部队额外掷 2 颗骰');
-        expect(resolved.actionLog[0]?.text).toContain('骑兵 攻4/4/4/4/4/4=24/守-=0');
-        expect(cavalryStage?.attackerRolls).toHaveLength(6);
+        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('骑兵冲锋：本次野战中攻方每个骑兵部队掷骰点数 +2');
+        expect(resolved.actionLog[0]?.text).toContain('骑兵 攻4->6/4->6=12/守-=0');
+        expect(cavalryStage?.attackerRolls).toHaveLength(2);
         expect(cavalryStage?.attackerRolls).toEqual(expect.arrayContaining([
             expect.objectContaining({ troopKind: 'cavalry', level: 2, dieSides: 8 }),
         ]));

@@ -135,29 +135,6 @@
     height: 72px !important;
 }
 
-[data-qidahen-layout-mode='mobile-landscape'] [data-testid='qidahen-inmatch-setup-overlay'] {
-    align-items: stretch !important;
-    padding: 6px !important;
-}
-
-[data-qidahen-layout-mode='mobile-landscape'] [data-testid='qidahen-inmatch-setup-overlay'] > div {
-    padding: 8px !important;
-}
-
-[data-qidahen-layout-mode='mobile-landscape'] [data-testid='qidahen-inmatch-setup-title'] {
-    font-size: 20px !important;
-    margin-top: 2px !important;
-}
-
-[data-qidahen-layout-mode='mobile-landscape'] [data-testid='qidahen-inmatch-setup-book-page-status'] {
-    display: none !important;
-}
-
-[data-qidahen-layout-mode='mobile-landscape'] [data-testid='qidahen-inmatch-setup-book-page-player'] {
-    grid-column: 1 / -1;
-    padding: 8px !important;
-}
-
 [data-qidahen-layout-mode='mobile-landscape'] [data-qidahen-setup-choice-shell],
 [data-qidahen-layout-mode='mobile-landscape'] [data-qidahen-inline-choice] [data-testid*='-option-'] {
     width: 108px !important;

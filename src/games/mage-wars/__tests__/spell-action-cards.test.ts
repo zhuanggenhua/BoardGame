@@ -1,3 +1,4 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { declineGift } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
@@ -142,7 +143,7 @@ describe('mage-wars spell action cards', () => {
         const prompt = getCurrentPrompt(attacked.state)!;
         const continued = runCommand(attacked.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0', payload: { interactionId: prompt.id, optionId: 'pass' } } as never);
         expect(continued.success, continued.error).toBe(true);
-        const damageEvent = continued.events.find((event) => event.type === 'DAMAGE_DEALT');
+        const damageEvent = continued.events.find((event) => isMageEvent(event, 'DAMAGE_DEALT'));
         expect(damageEvent).toMatchObject({
             payload: {
                 targetId: livingCat.id,
@@ -257,11 +258,11 @@ describe('mage-wars spell action cards', () => {
             }),
         ]));
         const pushAvailableIndex = pushed.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_PUSH_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.SPELL_ATTACK_PUSH_AVAILABLE)
             && event.payload.targetObjectId === flyingAngel.id
         ));
         const pushResolvedIndex = pushed.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.SPELL_PUSH_RESOLVED
+            isMageEvent(event, MAGE_WARS_EVENTS.SPELL_PUSH_RESOLVED)
             && event.payload.targetObjectId === flyingAngel.id
         ));
         expect(pushAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -311,7 +312,7 @@ describe('mage-wars spell action cards', () => {
             },
         }, pushRandom);
 
-        const damageEvent = pushed.events.find((event) => event.type === 'DAMAGE_DEALT');
+        const damageEvent = pushed.events.find((event) => isMageEvent(event, 'DAMAGE_DEALT'));
         expect(pushed.success).toBe(true);
         expect(damageEvent).toMatchObject({
             payload: {
@@ -501,7 +502,7 @@ describe('mage-wars spell action cards', () => {
         expect(pushed.state.core.players['1'].mageZoneId).toBe(ARENA_ZONE_IDS.A1);
         expect(pushed.state.core.objects[equipment.id].zoneId).toBe(ARENA_ZONE_IDS.A1);
         expect(pushed.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.WALL_PASSAGE_DAMAGE_AVAILABLE);
-        const wallRolls = pushed.events.filter((event) => event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED);
+        const wallRolls = pushed.events.filter((event) => isMageEvent(event, MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED));
         expect(wallRolls).toHaveLength(5);
         expect(wallRolls.every((event) => event.payload.diceResults.length === 2)).toBe(true);
         expect(pushed.state.core.players['1'].damage).toBe(10);
@@ -953,7 +954,7 @@ describe('mage-wars spell action cards', () => {
         });
         const rawExplodeEventTypes = rawExplodeEvents.map((event) => event.type);
         const exploded = runCommand(state, explodeCommand, statusRandom);
-        const damageEvent = exploded.events.find((event) => event.type === 'DAMAGE_DEALT');
+        const damageEvent = exploded.events.find((event) => isMageEvent(event, 'DAMAGE_DEALT'));
 
         expect(rawExplodeEventTypes).toContain(MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE);
         expect(rawExplodeEventTypes).not.toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED);
@@ -1019,11 +1020,11 @@ describe('mage-wars spell action cards', () => {
             }),
         ]));
         const destructionAvailableIndex = exploded.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE)
             && event.payload.targetObjectId === equipment.id
         ));
         const destroyedIndex = exploded.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === equipment.id
         ));
         const attackRolledIndex = exploded.events.findIndex((event) => (
@@ -1248,11 +1249,11 @@ describe('mage-wars spell action cards', () => {
             }),
         ]));
         const destructionAvailableIndex = dissolved.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE)
             && event.payload.targetObjectId === equipment.id
         ));
         const destroyedIndex = dissolved.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === equipment.id
         ));
         expect(destructionAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -1462,11 +1463,11 @@ describe('mage-wars spell action cards', () => {
             }),
         ]));
         const destructionAvailableIndex = dispelled.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE)
             && event.payload.targetObjectId === visibleEnchantment.id
         ));
         const destroyedIndex = dispelled.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === visibleEnchantment.id
         ));
         expect(destructionAvailableIndex).toBeGreaterThanOrEqual(0);

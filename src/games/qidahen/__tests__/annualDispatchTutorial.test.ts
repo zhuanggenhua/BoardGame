@@ -1,3 +1,4 @@
+import { chooseReplacements } from './helpers/recruitSupply';
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { clearCurrentInteraction, createRespondToPromptCommand, getCurrentInteractionData, getCurrentInteractionSummary, getPromptOptions, injectRawBlockingInteraction } from '../../../engine/testing/interactionTestFacade';
@@ -154,7 +155,8 @@ it.each(['friendly', 'enemy', 'destroyed', 'no-dice', 'legacy-destroyed', 'legac
     choose('hand-action:recruit');
     const card = state.core.handCards.find(item => item.faction === 'ming' && item.cardKind === 'silver')!;
     send('SELECT_PAYMENT_CARD', { cardId: card.id }); send('EXECUTE_SELECTED_ACTION', {});
-    send('SELECT_REGION', { regionId: 'city-region-15' }); choose('level-2-troops'); choose('finish-slot');
+    send('SELECT_REGION', { regionId: 'city-region-15' }); choose('level-2-troops');
+        chooseReplacements(() => state.core, choose); choose('finish-slot');
     emptyTurn(); emptyTurn();
     if (state.core.handLimitDiscardSelection) {
         const limit = state.core.handLimitDiscardSelection;
@@ -193,6 +195,7 @@ it.each(['friendly', 'enemy', 'destroyed', 'no-dice', 'legacy-destroyed', 'legac
         send('SYS_TUTORIAL_NEXT', {}, '0');
         expect(state.sys.tutorial.step?.id).toBe('battle-roll');
         const beforeDice = diceCalls;
+        for (let side = 0; side < 2 && getPromptOptions(state).some(o => o.id === 'tactic-pass'); side++) choose('tactic-pass');
         if (mode.startsWith('legacy-')) send('RESOLVE_PENDING_ACTION', {}, '0');
         else choose('fight');
         const rollEvents = lastEvents.filter(event => event.type === QIDAHEN_BATTLE_ROLLED) as QidahenBattleRolledEvent[];
@@ -251,7 +254,10 @@ it.each(['friendly', 'enemy', 'destroyed', 'no-dice', 'legacy-destroyed', 'legac
             const withdraw = state.core.postBattleSelection!.choices.find(choice => choice.mode === 'withdraw');
             expect(withdraw).toBeDefined();
             const before = state.core.regions.find(region => region.id === targetId)!.controller;
+            const report = state.core.postBattleSelection!.battleReport;
+            expect(report?.targetRuntimeRegionId).toBe(targetId);
             choose(withdraw!.id);
+            expect(state.core.lastSeasonSummary?.battleReport).toEqual(report);
             expect(state.core.regions.find(region => region.id === targetId)!.controller).toBe(before);
             expect(state.sys.tutorial.step?.id).toBe('done');
             return;

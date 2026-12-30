@@ -229,9 +229,7 @@ export const GameHUD = ({
                 : 'game_hud_fab_position:qidahen:tutorial:v1')
         : isTicTacToePortraitMobile
             ? 'game_hud_fab_position:tictactoe:portrait:v1'
-        : isBetrayalGame
-            ? 'game_hud_fab_position:betrayal:v2'
-            : _gameId === 'fate-domination' ? 'game_hud_fab_position:fate-domination:v2' : undefined);
+        : _gameId === 'fate-domination' ? 'game_hud_fab_position:fate-domination:v2' : undefined);
     const fabMenuLegacyOffsetStorageKey = gameHudFabLayout?.legacyOffsetStorageKey;
 
     const [localChatEmotes, setLocalChatEmotes] = useState<MatchEmoteEvent[]>([]);
@@ -1024,7 +1022,8 @@ export const GameHUD = ({
             <SeatEmoteOverlay events={seatEmoteEvents} resolveEmote={resolveHudEmote} />
 
             {(!undoOnly || visibleItems.some(item => item.id.startsWith('undo-'))) && <FabMenu
-                className={undoOnly ? 'game-undo-only-hud' : isExternal ? 'platform-global-fab external-game-fab' : 'platform-global-fab'}
+                className={undoOnly ? 'game-undo-only-hud' : isExternal ? 'platform-global-fab external-game-fab'
+                    : ['platform-global-fab', gameHudFabLayout?.className].filter(Boolean).join(' ')}
                 closeOnOutsideClick={undoOnly || closeOnOutsideClick}
                 isDark={false}
                 items={undoOnly ? visibleItems.filter(item => item.id.startsWith('undo-')) : isExternal
@@ -1032,8 +1031,8 @@ export const GameHUD = ({
                     : visibleItems}
                 position={fabMenuPosition}
                 initialOffset={gameHudFabLayout?.resolveInitialOffset?.(viewportHeight)
-                    ?? (isQidahenTutorialLandscape
-                        ? { top: -48 }
+                    ?? (isQidahenTutorial
+                        ? { left: 44, top: isQidahenTutorialLandscape ? Math.max(12, viewportHeight * 0.16 - 56) : 90 }
                     : isTicTacToePortraitMobile
                         // 放在标题与棋盘之间的空档，避免闭合态悬浮球压住棋盘格。
                         ? { top: Math.max(0, Math.min(64, viewportHeight * 0.075)) }

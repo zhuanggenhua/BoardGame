@@ -65,3 +65,20 @@ it('诅咒之网只取回选择的一张，死亡生物和其他诅咒照常弃�
     expect(result.state.core.players['0'].discardSpellCardIds.sort()).toEqual([1700,1800]);
     expect(result.state.core.players['1'].discardSpellCardIds).toContain(2819);
 });
+
+it.each(['curse:1800','curse:1804','skip'])('同一区域两名受诅咒的生物一起死亡，合并成一次回收选择 %s', choice => {
+    const s = prepared(1707,MAGE_IDS.WARLOCK_APPRENTICE);
+    for (const card of [1800,1804]) {
+        const victim = place(s,'cat'+card,2906,'1',{life:2,armor:0});
+        place(s,'curse'+card,card,'0',{anchoredToObjectId:victim.id,revealed:true});
+    }
+    const hit = cast(s,{targetZoneId:'a3'});
+    expect(hit.success, hit.error).toBe(true);
+    expect(getPromptOptions(hit.state).map(o=>o.id).sort()).toEqual(['curse:1800','curse:1804','skip']);
+    const result = respond(hit.state,choice,'0');
+    expect(result.success,result.error).toBe(true);
+    expect(readCurrentMageWarsPrompt(result.state)).toBeFalsy();
+    const mage = result.state.core.players['0'];
+    expect(mage.curseweaveRound).toBe(choice==='skip'?undefined:s.core.turnNumber);
+    expect(mage.discardSpellCardIds.sort()).toEqual([1707,1800,1804].filter(id=>'curse:'+id!==choice));
+});

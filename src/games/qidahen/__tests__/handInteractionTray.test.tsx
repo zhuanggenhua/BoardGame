@@ -132,7 +132,7 @@ describe('七大恨手牌决策托盘', () => {
         core.regions = [];
         const { actions } = mountTray(core);
         expect(screen.getByTestId('qidahen-action-payment-hint').textContent).toContain('选择出兵地区');
-        fireEvent.click(screen.getByRole('button', { name: '确认执行' }));
+        fireEvent.click(screen.getByRole('button', { name: '发起突袭' }));
         expect(actions.onConfirmSelectedAction).not.toHaveBeenCalled();
     });
 
@@ -145,7 +145,7 @@ describe('七大恨手牌决策托盘', () => {
         }} bottom={309} {...actions} />);
         expect(screen.getByTestId('qidahen-action-payment-hint').textContent).toContain('辽东 → 叶赫部 · 平原 3');
         expect(screen.getByTestId('qidahen-action-payment-selected-cards').textContent).toContain('银两');
-        expect((screen.getByRole('button', { name: '确认执行' }) as HTMLButtonElement).disabled).toBe(false);
+        expect((screen.getByRole('button', { name: '发起突袭' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
     it('超手牌上限按当前选择数确认，不会使用另一项支付的选择数', () => {

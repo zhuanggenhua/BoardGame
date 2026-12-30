@@ -116,6 +116,7 @@ const buildQidahenFactionSelectedEvent = (
 ): QidahenEvent => ({
     type: 'FACTION_SELECTED',
     payload: {
+        deployment: command.payload.deployment,
         playerId: command.playerId,
         factionId: command.payload.factionId,
     },
@@ -352,15 +353,16 @@ const buildQidahenPendingActionResolvedEvent = (
 
     const awaitingFeignedResponse = pendingTargetAction && buildQidahenFeignedRetreatSelection(state.core, pendingTargetAction,
         { playerId: command.playerId, attackerCavalryPlunder: command.payload.attackerCavalryPlunder });
-    const battleRolls = pendingTargetAction?.resolvedBattleRolls ?? (pendingTargetAction && pendingTargetAction.battleStep !== 'defender-declaration' && !awaitingFeignedResponse
+    const battleRolls = pendingTargetAction?.resolvedBattleRolls ?? (pendingTargetAction && pendingTargetAction.actionId !== 'marriage-subjugation' && pendingTargetAction.battleStep !== 'defender-declaration' && !awaitingFeignedResponse
         ? dependencies.createStructuredBattleRolls(state.core, pendingTargetAction, random, {
+            casualtyPieceId: command.payload.casualtyPieceId,
             defenderSortieBattle: (pendingTargetAction.defenderDeclaration?.defenderSortieBattle ?? command.payload.defenderSortieBattle) === true,
             defenderHoldCity: (pendingTargetAction.defenderDeclaration?.defenderHoldCity ?? command.payload.defenderHoldCity) === true,
             defenderCavalryEvasion: command.payload.defenderCavalryEvasion === true,
             attackerCavalryPlunder: command.payload.attackerCavalryPlunder === true,
         }) : null);
     // 劫掠可能先进入诈败响应，不提前公开战斗快照。
-    const battleVisualReport = pendingTargetAction && battleRolls && !pendingTargetAction.resolvedBattleRolls
+    const battleVisualReport = pendingTargetAction && battleRolls && !battleRolls.damageChoice && !pendingTargetAction.resolvedBattleRolls
         && !command.payload.attackerCavalryPlunder
         ? buildPublicBattleReport(state.core, pendingTargetAction, battleRolls,
             `${state.sys.matchId ?? ''}:${state.sys.revision ?? 0}:legacy:${pendingTargetAction.battleMode ?? 'field'}`)
@@ -370,6 +372,10 @@ const buildQidahenPendingActionResolvedEvent = (
         payload: {
             playerId: command.playerId,
             pendingTargetAction,
+            passShelter: command.payload.passShelter,
+            passDefenseIndex: command.payload.passDefenseIndex,
+            marriageCardIds: command.payload.marriageCardIds,
+            marriagePieceId: command.payload.marriagePieceId,
             committedTroops: pendingTargetAction?.resolvedBattleRolls ? undefined : command.payload.committedTroops,
             retreatLossMode: command.payload.retreatLossMode,
             defenderSortieBattle: command.payload.defenderSortieBattle,

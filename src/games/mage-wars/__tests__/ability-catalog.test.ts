@@ -215,16 +215,20 @@ describe('mage-wars ability catalog', () => {
 
         expect(enabledCandidates.length).toBeGreaterThan(0);
         expect(enabledCandidates.every((candidate) => candidate.value?.manaCost === 7)).toBe(true);
-        expect(enabledCandidates.every((candidate) => candidate.commands?.[0]?.payload.manaCost === 7)).toBe(true);
-
-        const validCommand = enabledCandidates[0]?.commands?.[0];
-        const commandWithPlayer = validCommand && { ...validCommand, playerId: '0' };
-        expect(commandWithPlayer && validateCommand(state, commandWithPlayer)).toEqual({ valid: true });
+        for (const candidate of enabledCandidates) {
+            expect(candidate.commands?.[0]).toMatchObject({type: MAGE_WARS_COMMANDS.CAST_SPELL, payload: {manaCost: 7}});
+        }
+        const validCommand = enabledCandidates[0].commands![0];
+        const commandWithPlayer: import('../domain/commands').MageWarsCastSpellCommand = {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0',
+            payload: validCommand.payload as import('../domain/commands').MageWarsCastSpellCommand['payload'],
+        };
+        expect(validateCommand(state, commandWithPlayer)).toEqual({ valid: true });
 
         const wrongManaPoolCommand = {
-            ...commandWithPlayer!,
+            ...commandWithPlayer,
             payload: {
-                ...commandWithPlayer!.payload,
+                ...commandWithPlayer.payload,
                 manaCost: 18,
             },
         };
@@ -741,7 +745,7 @@ describe('mage-wars ability catalog', () => {
                 max: 1,
                 metadata: {
                     targetMode: 'creature-status-removal',
-                    statusTokenScope: 'single-status-type',
+                    statusTokenScope: 'single-token',
                 },
             },
             resolution: { type: 'choice-request' },
@@ -773,7 +777,7 @@ describe('mage-wars ability catalog', () => {
                 action: 'activate-mage-ability',
                 playerId: '0',
                 abilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK,
-                manaCost: 4,
+                manaCost: 2,
                 targetObjectId: 'burning-cleric-0',
                 statusTokenIds: [STATUS_TOKEN_IDS.BURN],
             },
@@ -781,7 +785,7 @@ describe('mage-wars ability catalog', () => {
                 type: MAGE_WARS_COMMANDS.USE_MAGE_ABILITY,
                 payload: {
                     abilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK,
-                    manaCost: 4,
+                    manaCost: 2,
                     targetObjectId: 'burning-cleric-0',
                     statusTokenIds: [STATUS_TOKEN_IDS.BURN],
                 },
@@ -807,7 +811,7 @@ describe('mage-wars ability catalog', () => {
                 type: MAGE_WARS_COMMANDS.USE_MAGE_ABILITY,
                 payload: {
                     abilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK,
-                    manaCost: 4,
+                    manaCost: 2,
                     targetObjectId: 'burning-cleric-0',
                     statusTokenIds: [STATUS_TOKEN_IDS.BURN],
                 },
@@ -820,7 +824,7 @@ describe('mage-wars ability catalog', () => {
             type: MAGE_WARS_COMMANDS.USE_MAGE_ABILITY,
             payload: {
                 abilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK,
-                manaCost: 4,
+                manaCost: 2,
                 targetObjectId: 'burning-cleric-0',
                 statusTokenIds: [STATUS_TOKEN_IDS.BURN],
             },
@@ -861,7 +865,7 @@ describe('mage-wars ability catalog', () => {
             ai: { status: 'shared-policy', policyId: 'choice-request:simple-target' },
             metadata: {
                 abilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_STANDARD,
-                statusTokenScope: 'multiple-status-types',
+                statusTokenScope: 'any-tokens',
             },
         });
 
@@ -892,7 +896,8 @@ describe('mage-wars ability catalog', () => {
             target.targetRef === 'afflicted-angel-0'
             && target.commandPreview.some((command) => (
                 command.type === MAGE_WARS_COMMANDS.USE_MAGE_ABILITY
-                && command.payload?.manaCost === 9
+                && typeof command.payload === 'object' && command.payload !== null
+                && 'manaCost' in command.payload && command.payload.manaCost === 9
             ))
         ))).toBe(true);
 

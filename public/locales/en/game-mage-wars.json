@@ -379,6 +379,7 @@
       }
     },
     "revealWindow": {
+      "afterRoll": "{{normal}} normal · {{critical}} critical · effect die {{effect}}. Pay {{cost}} mana to reveal {{name}}",
       "title": "Reveal enchantment",
       "reveal": "Pay {{cost}} mana to reveal {{name}}",
       "pass": "Keep face down",
@@ -396,6 +397,7 @@
       "transfer": "Death Link · {{name}}"
     },
     "mageGift": {
+      "bind": "Bind {{name}}",
       "title": "Choose a mage ability",
       "pet": "Make {{name}} a Pet for {{amount}} mana",
       "reaper": "Make {{name}} a Bloodreaper for {{amount}} life",
@@ -431,6 +433,9 @@
       }
     },
     "spellCastChoice": {
+      "normal": "Mage action",
+      "quick": "Quickcast",
+      "quickSummon": "Quick summon",
       "fallbackTitle": "Cast Spell"
     },
     "objectAbilityChoice": {
@@ -513,6 +518,7 @@
     "equipmentNotAttachedToMage": "This equipment is not attached to your mage and cannot be used to attack.",
     "cannotAttackSelf": "You cannot attack yourself; choose another target.",
     "cannotTargetSelf": "This effect cannot target its source.",
+    "damageBarrierOccupied": "This creature already has a damage barrier. Only one is allowed.",
     "invalidEquipmentSlot": "Invalid equipment slot.",
     "duplicateEquipment": "A mage cannot wear two copies of the same equipment.",
     "equipmentSlotOccupied": "You cannot replace equipment on an enemy mage.",

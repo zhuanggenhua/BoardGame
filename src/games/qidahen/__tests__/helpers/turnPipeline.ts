@@ -24,6 +24,9 @@ export function respond(state: State, id: string | string[], seat = getCurrentIn
 }
 export function choose(state: State, ...choices: (string|string[])[]) {
     for (const id of choices) {
+        if (typeof id === 'string' && (id === 'fight' || id.startsWith('cavalry-plunder-'))) {
+            for (let side = 0; side < 2 && ids(state).includes('tactic-pass'); side++) state = choose(state, 'tactic-pass');
+        }
         const result = respond(state, id);
         expect(result.success, JSON.stringify({step:frame(state)?.step, id, options:ids(state), error:result.success ? '' : result.error})).toBe(true);
         state = result.state;

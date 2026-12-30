@@ -18,7 +18,10 @@ export const armyMapBoundsSeparate = (a: ReturnType<typeof getArmyMapBounds>, b:
 );
 
 /** 逐兵选择后放大地图时，兵牌屏幕尺寸不低于进入选择前的尺寸。 */
-export const getArmyScreenScale = (zoom: number, entryZoom: number) => Math.min(1, entryZoom / zoom);
+export const getArmyScreenScale = (zoom: number, entryZoom: number, baseScale?: number) => {
+    const readableZoom = baseScale == null ? entryZoom : Math.max(entryZoom, 64 / (26 * baseScale));
+    return Math.min(1, readableZoom / zoom);
+};
 
 function placeStackedArmyRegion(
     pieces: readonly QidahenMapToken[], site: PopulationSite, obstacles: readonly ReturnType<typeof getArmyMapBounds>[],

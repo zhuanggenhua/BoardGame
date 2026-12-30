@@ -11,7 +11,7 @@ describe('mage-wars active creature counts', () => {
         });
         const sleeping = makeArenaObject('newly-summoned', '0', PLAYER_ZERO_START_ZONE, { actionReady: false });
         const banished = makeArenaObject('banished', '0', PLAYER_ZERO_START_ZONE, {
-            banished: { remainingTokens: 1, returnToZoneId: PLAYER_ZERO_START_ZONE },
+            banished: { sourceSpellCardId: 3413, remainingTokens: 1, returnToZoneId: PLAYER_ZERO_START_ZONE },
         });
         const core = [stunned, sleeping, banished].reduce(withArenaObject, base.core);
         expect(countMageWarsActiveCreatures(core, '0')).toBe(2);

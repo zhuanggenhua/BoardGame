@@ -1,3 +1,4 @@
+import { Envoy } from './CampaignDecision';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
@@ -16,8 +17,9 @@ export const QidahenTopBar: React.FC<{
     core: QidahenCore;
     factionTones: Record<QidahenFactionId, QidahenFactionTone>;
     yearOpening?: boolean;
+    replayActor?: QidahenFactionId;
     onInspectFaction: (factionId: QidahenFactionId) => void;
-}> = ({ core, factionTones, yearOpening = false, onInspectFaction }) => {
+}> = ({ core, factionTones, replayActor, yearOpening = false, onInspectFaction }) => {
     const { t } = useTranslation('game-qidahen');
 
     return (
@@ -29,12 +31,12 @@ export const QidahenTopBar: React.FC<{
             style={{ height: QIDAHEN_OPTION_B_GEOMETRY.topBarHeight }}
         >
             <span className="qh-year" data-testid="qidahen-imperial-year-badge">
-                {t('board.player.yearRoundBadge', { round: core.roundNumber })}
+                {core.currentYear}
             </span>
             <div className="qh-realms">
                 {(['ming', 'mongol', 'jin'] as const).map((id) => {
                     const faction = core.factions[id];
-                    const current = yearOpening
+                    const current = replayActor ? replayActor === id : yearOpening
                         ? core.currentFactionOrder[0] === id
                         : core.currentPlayer === faction.playerId;
 
@@ -55,6 +57,7 @@ export const QidahenTopBar: React.FC<{
                             aria-haspopup="dialog"
                             onClick={() => onInspectFaction(id)}
                         >
+                            <Envoy faction={id} />
                             <OptimizedImage
                                 src={factionTones[id].chip}
                                 alt=""
@@ -65,7 +68,7 @@ export const QidahenTopBar: React.FC<{
                             <strong>{faction.name}</strong>
                             {current && (
                                 <span className="qh-turn">
-                                    {t(yearOpening ? 'board.player.yearFirst' : 'board.player.current')}
+                                    {t(!replayActor && yearOpening ? 'board.player.yearFirst' : 'board.player.current')}
                                 </span>
                             )}
                             <span className="qh-stat">

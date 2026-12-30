@@ -1537,8 +1537,8 @@ describe('mage-wars mage equipment', () => {
             sys: planningState.sys,
         }, planCommand([ringId, attackId]));
         const equipped = runCommand({
-            core: planned.state.core,
-            sys: { ...planned.state.sys, phase: 'initiativeQuickcast', phaseActorId: '0' },
+            core: { ...planned.state.core, phaseActorId: '0' },
+            sys: { ...planned.state.sys, phase: 'initiativeQuickcast' },
         }, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',

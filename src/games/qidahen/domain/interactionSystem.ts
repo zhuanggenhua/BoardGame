@@ -1,9 +1,14 @@
+import { stageBeile } from './characterConflictState';
+import { eiduKinds } from './battleRollMath';
+import { syncTactics } from './sealedTactics';
+import { resolveTacticOrder } from './resolvedEventReducers';
 import { isSpectatorPlayerId } from '../../../engine/playerView';
 import { QIDAHEN_TURN_RESOLUTION_FRAME, type QidahenTurnResolutionFrame } from './turnResolutionTypes';
 import type { GameEvent, MatchState, RandomFn } from '../../../engine/types';
 import { INTERACTION_COMMANDS, INTERACTION_EVENTS } from '../../../engine/systems/InteractionSystem';
-import { QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID } from './interactionSources';
-import { isQidahenBattleCasualtyOrderValid } from './pendingTargetChoicePayload';
+import { QIDAHEN_MA_SHI_TRADE_INTERACTION_SOURCE_ID, QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID } from './interactionSources';
+import { resolveMarriageChoice } from './marriageDecision';
+import { normalizePendingTargetInteractionPayload, isQidahenBattleCasualtyOrderValid } from './pendingTargetChoicePayload';
 import type { EngineSystem, HookResult } from '../../../engine/systems/types';
 import {
     readQidahenResolvedPayload,
@@ -52,6 +57,13 @@ const resolveQidahenInteractionEvent = (
         random,
         onBattleRolled,
     };
+    const window = state.core.pendingTargetAction?.tacticWindow;
+    if (context.payload.sourceId === QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID && window && window.phase !== 'done') {
+        const decision = context.payload.optionId === 'tactic-pass' ? 'pass'
+            : context.payload.optionId === 'tactic-reveal' ? 'reveal' : 'conceal';
+        return resolveTacticOrder(state.core, { type:'TACTIC_CARD_PLAYED', timestamp:event.timestamp,
+            payload:{ playerId:state.core.factions[window.actor].playerId, cardId:'', decision } });
+    }
     for (const resolver of QIDAHEN_INTERACTION_EVENT_RESOLVERS) {
         const resolvedCore = resolver(context);
         if (resolvedCore !== undefined) {
@@ -60,6 +72,43 @@ const resolveQidahenInteractionEvent = (
     }
     return undefined;
 };
+
+// 必须早于 SimpleChoiceSystem (21) 消费响应。事件桥在其后接续结算。
+export function createQidahenResponseValidationSystem(): EngineSystem<QidahenCore> {
+    return {
+        id: 'qidahen-response-validation',
+        name: '七大恨选择校验',
+        priority: 20.5,
+        beforeCommand: ({ state, command }) => {
+            if (command.type !== INTERACTION_COMMANDS.RESPOND) return;
+            const current = state.sys.interaction?.current;
+            const data = current?.data as { sourceId?: string } | undefined;
+            const payload = command.payload as { optionId?: string; mergedValue?: unknown };
+            if (data?.sourceId === QIDAHEN_MA_SHI_TRADE_INTERACTION_SOURCE_ID && payload.mergedValue != null) {
+                return { halt: true, error: 'unknownAction' };
+            }
+            if (data?.sourceId !== QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID) return;
+            const pending = state.core.pendingTargetAction;
+            // 兵种、转降对象、守城方式、承伤棋子只能来自本次服务端候选项。
+            if (payload.mergedValue && typeof payload.mergedValue === 'object') {
+                const allowed = pending?.damageChoice ? [] : [
+                    'committedTroops', 'attackerCasualtyPriority', 'defenderCasualtyPriority',
+                    ...(payload.optionId === 'marriage-pay' ? ['marriageCardIds'] : []),
+                ];
+                if (Object.keys(payload.mergedValue).some(key => !allowed.includes(key))) {
+                    return { halt: true, error: 'unknownAction' };
+                }
+            }
+            if (pending?.actionId === 'marriage-subjugation' && payload.optionId === 'marriage-pay'
+                && !resolveMarriageChoice(state.core, pending, normalizePendingTargetInteractionPayload(payload.mergedValue))) {
+                return { halt: true, error: 'paymentIncomplete' };
+            }
+            if (!isQidahenBattleCasualtyOrderValid(payload.mergedValue)) {
+                return { halt: true, error: 'invalidCasualtyPriority' };
+            }
+        },
+    };
+}
 
 export function createQidahenInteractionSystem(): EngineSystem<QidahenCore> {
     return {
@@ -78,7 +127,7 @@ export function createQidahenInteractionSystem(): EngineSystem<QidahenCore> {
                     const data = (frame as QidahenTurnResolutionFrame).metadata.qidahenTurn;
                     if (core.factions[data.factionId].playerId === playerId) return frame;
                     return { ...frame, metadata: { ...frame.metadata, qidahenTurn: {
-                        ...data, paymentCardIds: [], selectedPieceIds: [],
+                        ...data, paymentCardIds: [], selectedPieceIds: [], dispatchPlan:undefined,
                     } } };
                 }),
             } }),
@@ -89,24 +138,13 @@ export function createQidahenInteractionSystem(): EngineSystem<QidahenCore> {
                     if (entry.event.type === QIDAHEN_BATTLE_ROLLED) return entry;
                     const data = entry.event.payload as { sourceId?: string; playerId?: string; optionId?: string } | null;
                     const publicChoice = entry.event.type === INTERACTION_EVENTS.RESOLVED
-                        && data?.sourceId === QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID;
+                        && data?.sourceId === QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID && !data.optionId?.startsWith('tactic-');
                     const payload = publicChoice
                         ? { sourceId: data.sourceId, playerId: data.playerId, optionId: data.optionId } : {};
                     return { ...entry, event: { ...entry.event, payload } };
                 }),
             } }),
         }),
-
-        beforeCommand: ({ state, command }) => {
-            if (command.type !== INTERACTION_COMMANDS.RESPOND) return;
-            const current = state.sys.interaction?.current;
-            const data = current?.data as { sourceId?: string } | undefined;
-            if (data?.sourceId !== QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID) return;
-            const payload = command.payload as { mergedValue?: unknown };
-            if (!isQidahenBattleCasualtyOrderValid(payload.mergedValue)) {
-                return { halt: true, error: 'invalidCasualtyPriority' };
-            }
-        },
 
         afterEvents: ({ state, events, random }): HookResult<QidahenCore> | void => {
             let nextState = state;
@@ -150,6 +188,20 @@ export function createQidahenInteractionSystem(): EngineSystem<QidahenCore> {
                 }
             }
 
+            let staged = stageBeile(syncTactics(nextState.core));
+            const battle = staged.pendingTargetAction;
+            if (!staged.fieldOrder && battle?.battleStep==='tactics' && !battle.eidu
+                && !battle.damageChoice && !battle.resolvedBattleRolls && battle.actionId!=='marriage-subjugation'
+                && (!battle.tacticWindow || battle.tacticWindow.phase==='done')
+                && !staged.instigateDefectionSelection && !staged.pincerAdvanceSelection && !staged.wuzhenChaohaSelection
+                && !staged.infantryCavalryCombinedSelection) {
+                const kinds=eiduKinds(staged,battle);
+                if (kinds.length>1) staged={...staged,fieldOrder:{kind:'priority',actor:'jin',kinds}};
+            }
+            if (staged !== nextState.core) {
+                nextState = { ...nextState, core: staged };
+                shouldClearRuntimeInteractionCurrent = true;
+            }
             const stateReadyForSync = shouldClearRuntimeInteractionCurrent
                 ? clearQidahenRuntimeInteractionCurrent(nextState)
                 : nextState;

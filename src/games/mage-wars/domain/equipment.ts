@@ -1,4 +1,18 @@
 import type { MageWarsCore } from './types';
+import { getMageWarsCombatTraitsFromConfig } from '../data/configPackage';
+
+// 第 29 页。无论来自装备还是已展示的结界，一个生物只能有一道反伤屏障。
+export function damageBarrierOn(core: MageWarsCore, hostId: string) {
+    return Object.values(core.objects).find(o =>
+        (o.anchoredToPlayerId ?? o.anchoredToObjectId) === hostId
+        && (o.kind === 'equipment' || (o.kind === 'enchantment' && o.revealed))
+        && getMageWarsCombatTraitsFromConfig(o.sourceSpellCardId)?.damageBarrier);
+}
+
+export function conflictsWithBarrier(core: MageWarsCore, hostId: string | undefined, cardId: number) {
+    return !!hostId && !!getMageWarsCombatTraitsFromConfig(cardId)?.damageBarrier
+        && !!damageBarrierOn(core, hostId);
+}
 
 // 原卡右侧的部位图标。双手武器占两处，魔杖的两个图标则是任选其一。
 const slots = {
@@ -22,6 +36,8 @@ function conflicts(a: EquipmentSlot, b: EquipmentSlot): boolean {
 }
 
 export function equipmentPlacements(core: MageWarsCore, wearer: string, cardId: number) {
+    if (getMageWarsCombatTraitsFromConfig(cardId)?.damageBarrier
+        && damageBarrierOn(core, wearer)?.kind === 'enchantment') return [];
     const worn = Object.values(core.objects).filter(o => o.kind === 'equipment' && o.anchoredToPlayerId === wearer);
     const used = new Map<string, EquipmentSlot>();
     // 旧局没有部位字段。先保留固定部位，再为可选部位找空位。

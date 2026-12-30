@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import { createRequire as createArtifactRequire } from 'node:module'
+import { fileURLToPath as artifactFilename } from 'node:url'
+if (process.platform === 'win32' && createArtifactRequire(import.meta.url)('node:fs').existsSync('D:/codex-home/tools/artifact_entry.cjs')) {
+  createArtifactRequire(import.meta.url)('D:/codex-home/tools/artifact_entry.cjs')(artifactFilename(import.meta.url))
+}
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

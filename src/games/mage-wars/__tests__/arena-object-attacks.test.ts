@@ -1,3 +1,4 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { describe, expect, it } from 'vitest';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { MAGE_WARS_COMMANDS } from '../domain';
@@ -640,7 +641,7 @@ describe('mage-wars arena object attacks', () => {
             }),
         ]));
         expect(attacked.events.some((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED)
             && event.payload.targetObjectId === target.id
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.BURN
         ))).toBe(false);
@@ -702,7 +703,7 @@ describe('mage-wars arena object attacks', () => {
             }),
         ]));
         expect(attacked.events.some((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED)
             && event.payload.targetObjectId === target.id
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.BURN
         ))).toBe(false);
@@ -941,14 +942,14 @@ describe('mage-wars arena object attacks', () => {
 
         expect(toxinImmune.success).toBe(true);
         expect(toxinImmune.events.some((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED)
             && event.payload.targetObjectId === nonlivingTarget.id
         ))).toBe(false);
         expect(toxinImmune.state.core.objects[nonlivingTarget.id].statusTokens[STATUS_TOKEN_IDS.WEAK]).toBeUndefined();
 
         expect(uncontainableCrippleImmune.success).toBe(true);
         expect(uncontainableCrippleImmune.events.some((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED)
             && event.payload.targetObjectId === uncontainableTarget.id
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.CRIPPLE
         ))).toBe(false);
@@ -1117,7 +1118,7 @@ describe('mage-wars arena object attacks', () => {
             },
         });
 
-        const damageEvent = attacked.events.find((event) => event.type === 'DAMAGE_DEALT');
+        const damageEvent = attacked.events.find((event) => isMageEvent(event, 'DAMAGE_DEALT'));
         expect(attacked.success).toBe(true);
         expect(damageEvent).toMatchObject({
             payload: {
@@ -1216,7 +1217,7 @@ describe('mage-wars arena object attacks', () => {
         const target2 = makeArenaObject('target-2', '1', PLAYER_ZERO_START_ZONE, { life: 30 });
         const target3 = makeArenaObject('target-3', '1', PLAYER_ZERO_START_ZONE, { life: 30 });
         const core = [pentagram, attacker1, attacker2, attacker3, attacker4, target1, target2, target3]
-            .reduce((nextCore, object) => withArenaObject(nextCore, object), { ...baseState.core, phaseReadyPlayerIds: [] });
+            .reduce<MageWarsCore>((nextCore, object) => withArenaObject(nextCore, object), { ...baseState.core, phaseReadyPlayerIds: [] });
 
         const first = runCommand({ core, sys: baseState.sys }, {
             type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK,

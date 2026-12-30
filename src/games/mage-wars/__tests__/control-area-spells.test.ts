@@ -1,3 +1,4 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { getCurrentPrompt as readCurrentMageWarsPrompt } from './helpers/domainFlowHarness';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import { describe, expect, it } from 'vitest';
@@ -242,11 +243,11 @@ describe('mage-wars control and area spells', () => {
         const attackRolls = chained.events.filter((event) => event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED);
         const damageEvents = chained.events.filter((event) => event.type === 'DAMAGE_DEALT');
         const statusAvailableEvents = chained.events.filter((event) => (
-            event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_STATUS_EFFECT_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.SPELL_ATTACK_STATUS_EFFECT_AVAILABLE)
             && event.payload.sourceAbilityId === 'mw.spell.1703'
         ));
         const statusPlacedEvents = chained.events.filter((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED)
             && event.payload.sourceAbilityId === 'mw.spell.1703'
         ));
 
@@ -331,11 +332,11 @@ describe('mage-wars control and area spells', () => {
         });
         for (const targetId of [firstTarget.id, secondTarget.id, thirdTarget.id]) {
             const availableIndex = chained.events.findIndex((event) => (
-                event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_STATUS_EFFECT_AVAILABLE
+                isMageEvent(event, MAGE_WARS_EVENTS.SPELL_ATTACK_STATUS_EFFECT_AVAILABLE)
                 && event.payload.targetObjectId === targetId
             ));
             const placedIndex = chained.events.findIndex((event) => (
-                event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED
+                isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED)
                 && event.payload.targetObjectId === targetId
             ));
             expect(availableIndex).toBeGreaterThanOrEqual(0);

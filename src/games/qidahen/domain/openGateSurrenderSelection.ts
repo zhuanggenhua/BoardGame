@@ -1,3 +1,4 @@
+import { GROUPS } from './chronologyResolution';
 import { syncQidahenCorePieceCollections } from './coreDerivedState';
 import { buildPaymentState } from './factionActionWindow';
 import {
@@ -101,12 +102,8 @@ export const buildQidahenOpenGateSurrenderSelection = (
     eventCard: QidahenHandCard,
     paymentCardIds: readonly string[],
 ): QidahenOpenGateSurrenderSelection | null => {
-    if (
-        eventCard.cardDefId !== QIDAHEN_OPEN_GATE_SURRENDER_CARD_DEF_ID
-        || (ownerFactionId !== 'jin' && ownerFactionId !== 'ming')
-    ) {
-        return null;
-    }
+    // atlas05 第 21 帧为蒙古牌，牌尾明确后金、大明使用效果同上。
+    if (eventCard.cardDefId !== QIDAHEN_OPEN_GATE_SURRENDER_CARD_DEF_ID) return null;
     return {
         phase: 'choose-effects',
         eventCardId: eventCard.id,
@@ -163,10 +160,10 @@ const finalizeQidahenOpenGateSurrender = (
         confirmedActionId: 'play-event-card',
         lastSeasonSummary: {
             id: `summary-${timestamp}`,
-            title: '开门迎降',
+            title: '权斗与政变',
             lines: [
                 ...selection.summaryLines,
-                '开门迎降使用后移出游戏；此牌未进入弃牌堆。',
+                '权斗与政变使用后移出游戏；此牌未进入弃牌堆。',
                 extraDiscardCount > 0
                     ? `额外弃 ${extraDiscardCount} 张手牌作为费用。`
                     : '没有额外弃牌费用。',
@@ -176,7 +173,7 @@ const finalizeQidahenOpenGateSurrender = (
             {
                 id: `log-${timestamp}`,
                 faction: selection.ownerFactionId,
-                text: `${selection.ownerFactionName} 执行事件「开门迎降」：${selection.summaryLines.join('；')}。事件牌移出游戏。`,
+                text: `${selection.ownerFactionName} 执行事件「权斗与政变」：${selection.summaryLines.join('；')}。事件牌移出游戏。`,
             },
             ...state.actionLog,
         ].slice(0, 6),
@@ -383,13 +380,13 @@ export const resolveQidahenOpenGateSurrenderInteraction = (
     }
 
     if (selection.phase === 'ming-faction') {
-        const targetFactionId = optionIds[0] as QidahenFactionId | undefined;
-        if (!targetFactionId || !['ming', 'mongol', 'jin'].includes(targetFactionId)) {
-            return state;
-        }
+        const party = optionIds[0];
+        if (party !== 'donglin' && party !== 'eunuch') return state;
+        const targetFactionId = 'ming';
+        const affected = (id:string) => GROUPS[party].includes(id);
         const targetFaction = state.factions[targetFactionId];
         const discardedCount = targetFaction.characters.filter((character) => (
-            character.inPlay && !character.removedFromGame
+            affected(character.id) && character.inPlay && !character.removedFromGame
         )).length;
         const nextState = {
             ...state,
@@ -398,7 +395,7 @@ export const resolveQidahenOpenGateSurrenderInteraction = (
                 [targetFactionId]: {
                     ...targetFaction,
                     characters: targetFaction.characters.map((character) => (
-                        character.inPlay && !character.removedFromGame
+                        affected(character.id) && character.inPlay && !character.removedFromGame
                             ? { ...character, inPlay: false, removedFromGame: false }
                             : character
                     )),
@@ -411,7 +408,7 @@ export const resolveQidahenOpenGateSurrenderInteraction = (
                 ...selection,
                 summaryLines: [
                     ...selection.summaryLines,
-                    `大明选择${targetFaction.name}，弃掉该派系全部 ${discardedCount} 张在场人物。`,
+                    `大明选择${party === 'donglin' ? '东林' : '阉党'}，弃掉该派系全部 ${discardedCount} 张在场人物。`,
                 ],
             },
             timestamp,

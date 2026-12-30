@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import { useArmyOrders } from '../ui/useArmyOrders';
 import { createSeededRandom } from '../../../engine';
 import { QidahenDomain } from '../domain';
 import { buildQidahenTutorialSetupData } from '../tutorialSetup';
@@ -27,6 +29,33 @@ describe('突袭的军源与目标属于玩家决定', () => {
         expect(getExplicitRaidTargetAction(core,'ming')).toMatchObject({sourceRegionId:'city-region-15',targetRegionId:'city-region-7'});
         core=reduceQidahenRegionSelected(core,getQidahenRaidSourceCandidateIds(core)[0]!,4);
         expect(core.explicitRegionId).toBeNull();
+    });
+    it('点兵和点目标只预览，按服务端确认顺序转交选择，不会擅自支付或重发',()=>{
+        const select=vi.fn(), cancel=vi.fn(), choose=vi.fn();
+        const menu={canAct:true,step:'menu',choose,handOptions:[{id:'order',value:{actionId:'raid'}}]} as unknown as Parameters<typeof useArmyOrders>[1];
+        const first=opening();
+        const hook=renderHook(({core,open})=>useArmyOrders(core,{...menu,canAct:!open},true,open,select,cancel),
+            {initialProps:{core:first,open:false}});
+        act(()=>hook.result.current.choose('city-region-7'));
+        expect(hook.result.current.source).toBeNull();
+        act(()=>hook.result.current.choose('city-region-15'));
+        expect(hook.result.current.targets).toContain('city-region-7');
+        act(()=>hook.result.current.dismiss());
+        expect(hook.result.current.targets).toEqual([]);
+        expect(choose).not.toHaveBeenCalled();
+        act(()=>hook.result.current.choose('city-region-15'));
+        act(()=>hook.result.current.choose('city-region-7'));
+        expect(choose.mock.calls).toEqual([['order']]);
+        expect(select).not.toHaveBeenCalled();
+        const core=preview();
+        hook.rerender({core,open:true});
+        hook.rerender({core:{...core},open:true});
+        expect(select.mock.calls).toEqual([['city-region-15']]);
+        const locked=reduceQidahenRegionSelected(core,'city-region-15',2);
+        hook.rerender({core:locked,open:true});
+        hook.rerender({core:{...locked},open:true});
+        expect(select.mock.calls).toEqual([['city-region-15'],['city-region-7']]);
+        hook.unmount();
     });
     it('取消后不残留来源，下一次必须重新选择', () => {
         const core=reduceQidahenRegionSelected(preview(),'city-region-15',2);

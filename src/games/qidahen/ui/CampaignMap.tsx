@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { QidahenCore } from '../domain/types';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { QIDAHEN_MAP_HEIGHT as H, QIDAHEN_MAP_WIDTH as W } from './mapRegions';
-import { initialOrbit, type CampaignLens } from './campaignTerrain';
+import { initialOrbit, pickGround, projectGround, type CampaignLens } from './campaignTerrain';
 import type { FieldFigure, mountCampaignScene } from './campaignScene';
 
 export type CampaignView = 'terrain' | 'control';
@@ -69,8 +69,11 @@ type CampaignProps = {
     figures?: readonly FieldFigure[];
     ink?: React.RefObject<HTMLCanvasElement | null>;
     feedback?: React.RefObject<HTMLCanvasElement | null>;
+    mapScale?: number;
+    motion?: React.MutableRefObject<((next:CampaignLens|null)=>void)|null>;
     refresh?: React.MutableRefObject<(() => void) | null>;
     onUnavailable?: (lost: boolean) => void;
+    targets?: readonly [string, number][];
     hoveredId?: string | null;
     view: CampaignView;
     regions: QidahenCore['regions'];
@@ -80,6 +83,7 @@ type CampaignProps = {
 
 const backdrop = { ...initialOrbit, x: W / 2, y: H / 2, width: W, height: H };
 const noPopulation: readonly PopulationPlacement[] = [];
+const noTargets: [string, number][] = [];
 const noArmies: FieldFigure[] = [];
 export function CampaignMap({
     src,
@@ -91,7 +95,10 @@ export function CampaignMap({
     ink,
     feedback,
     refresh,
+    motion,
+    mapScale=1,
     view,
+    targets = noTargets,
     hoveredId = null,
     regions,
     fortifications,
@@ -110,8 +117,8 @@ export function CampaignMap({
         .map((f) => f.id)
         .join('|');
     const field = React.useMemo(() => (ownership ? districtField(ownership) : null), [ownership]);
-    const currentDisplay = React.useRef({ field, hoveredId, view });
-    currentDisplay.current = { field, hoveredId, view };
+    const currentDisplay = React.useRef({ field, hoveredId, view, targets });
+    currentDisplay.current = { field, hoveredId, view, targets };
     // 战后同一次提交会同时恢复势力、军队、人口和镜头。等这些变化都就位再提交一张地图。
     const requested = React.useRef<number | null>(null);
     const requestDraw = React.useCallback(() => {
@@ -136,6 +143,7 @@ export function CampaignMap({
         const display = currentDisplay.current;
         scene.current?.setDistricts(display.field);
         scene.current?.setControl(display.view === 'control' ? control.current : null);
+        scene.current?.select(display.targets);
         scene.current?.hover(display.hoveredId);
         requestDraw();
     }, [requestDraw]);
@@ -143,9 +151,10 @@ export function CampaignMap({
         if (view === 'terrain') paint();
     }, [field, view, paint]);
     React.useLayoutEffect(() => {
+        scene.current?.select(targets);
         scene.current?.hover(hoveredId);
         requestDraw();
-    }, [hoveredId, requestDraw]);
+    }, [hoveredId, targets, requestDraw]);
     React.useLayoutEffect(() => {
         if (refresh) refresh.current = redraw;
         redraw();
@@ -162,6 +171,55 @@ export function CampaignMap({
         latest.current = { lens, figures, formKey, population };
         requestDraw();
     }, [lens, figures, formKey, population, requestDraw]);
+    // 拖动期间复用已经排好的地名和兵棋，只更新相机与屏幕投影。松手后重新做一次避让。
+    React.useLayoutEffect(()=>{
+        const canvas=ref.current, root=canvas?.parentElement;
+        if(!motion || !canvas || !root || unavailable || engagement) return;
+        const marks=new Map<HTMLElement,{x:number;y:number;ground:{x:number;y:number};transform:string}>();
+        let moving=false;
+        const clear=()=>{
+            if(!moving)return;
+            moving=false;
+            for(const [node,p] of marks)node.style.transform=p.transform;
+            marks.clear();
+            root.style.translate='';
+            canvas.style.translate='';
+            scene.current?.updatePopulation(latest.current.population);
+        };
+        motion.current=(next)=>{
+            const renderer=scene.current;
+            if(!next || !renderer){clear();requestDraw();return;}
+            if(requested.current!==null){cancelAnimationFrame(requested.current);requested.current=null;}
+            moving=true;
+            const base=latest.current.lens;
+            const rotate=next.yaw!==base.yaw || next.tilt!==base.tilt;
+            if(rotate && !marks.size){
+                root.querySelectorAll<HTMLElement>('[data-qh-label],[data-qidahen-map-token-type],[data-qidahen-map-population]').forEach(node=>{
+                    const x=node.offsetLeft,y=node.offsetTop;
+                    marks.set(node,{x,y,ground:pickGround(base,{x,y}),transform:node.style.transform});
+                });
+            }
+            const shift=(point:{x:number;y:number})=>{
+                const p=projectGround(next,pickGround(base,point));
+                return {x:p.x+base.x-next.x,y:p.y+base.y-next.y};
+            };
+            const u=base.x-next.x,v=base.y-next.y;
+            const c=Math.cos(next.yaw),s=Math.sin(next.yaw);
+            const dx=c*u-s*v,dy=(s*u+c*v)*Math.cos(next.tilt);
+            // 内容层自身已经缩放；translate 在父坐标系内，画布则反向补偿。
+            const ratio=mapScale;
+            root.style.translate=rotate?'':dx*ratio+'px '+dy*ratio+'px';
+            canvas.style.translate=rotate?'':-dx+'px '+-dy+'px';
+            for(const [node,p] of marks){
+                const pos=projectGround(next,p.ground);
+                node.style.transform='translate('+ (pos.x-p.x)+'px,'+(pos.y-p.y)+'px) '+p.transform;
+            }
+            renderer.updatePopulation(latest.current.population.map(p=>({...p,point:rotate?shift(p.point):
+                {x:p.point.x+dx+next.x-base.x,y:p.point.y+dy+next.y-base.y}})));
+            renderer.draw(next);
+        };
+        return ()=>{clear();motion.current=null;};
+    },[motion,mapScale,lens,engagement,unavailable,requestDraw]);
     const combat = React.useRef(engagement);
     React.useLayoutEffect(() => {
         combat.current = engagement;

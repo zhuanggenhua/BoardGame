@@ -1,7 +1,7 @@
 import type { QidahenCore, QidahenFactionId } from './types';
 import type { QidahenCharacterJudgementTask } from './turnResolutionTypes';
 
-export type QidahenCharacterOutcome = 'none' | 'down' | 'remove' | 'party-conflict' | QidahenFactionId;
+export type QidahenCharacterOutcome = 'unresolved' | 'none' | 'down' | 'remove' | 'party-conflict' | QidahenFactionId;
 const factions = ['ming', 'mongol', 'jin'] as const;
 const donglin = new Set(['ming-xiong-tingbi', 'ming-sun-chengzong', 'ming-sun-yuanhua', 'ming-yuan-chonghuan']);
 
@@ -20,7 +20,7 @@ export function getQidahenCharacterJudgementOutcome(core: QidahenCore, task: Qid
         case 'ming-mao-wenlong': {
             const occupier = core.regions.find(region => !region.isLogicalRegion && region.id === 'city-region-22')?.controller;
             if (roll >= 1 && roll <= 4) {
-                if (!occupier || occupier === 'neutral' || occupier === task.factionId) throw new Error('Rule source does not specify Mao Wenlong defection without a Dongjiang occupier');
+                if (!occupier || occupier === 'neutral' || occupier === task.factionId) return {outcome:'unresolved',roll};
                 outcome = occupier;
             } else outcome = roll >= 5 && roll <= 8 ? 'down' : 'none';
             break;
@@ -36,19 +36,19 @@ export function getQidahenCharacterJudgementOutcome(core: QidahenCore, task: Qid
         case 'jin-eidu': outcome = roll === 1 ? 'mongol' : roll === 2 ? 'remove' : 'none'; break;
         case 'jin-fan-wencheng': outcome = roll >= 1 && roll <= 2 ? 'down' : 'none'; break;
         case 'jin-amin':
-            if (roll === 3 || roll === 9 || roll === 10) throw new Error('Amin printed judgement overlaps at 3 and omits 9/10; authoritative errata required');
+            if (roll === 3 || roll === 9 || roll === 10) return {outcome:'unresolved',roll};
             outcome = roll >= 1 && roll <= 2 ? 'ming' : roll >= 4 && roll <= 6 ? 'down' : 'none'; break;
         case 'jin-manggultai': outcome = roll === 1 ? 'remove' : roll >= 2 && roll <= 3 ? 'mongol' : roll >= 4 && roll <= 6 ? 'down' : 'none'; break;
         case 'jin-yanguli': outcome = roll >= 1 && roll <= 2 ? 'remove' : roll >= 3 && roll <= 6 ? 'down' : 'none'; break;
         default: throw new Error(`Character ${task.characterId} has no judgement table`);
     }
-    if (roll === 0 && !['mongol-oba-taiji', 'mongol-qisai-noyan', 'mongol-gunchu-ketuji'].includes(task.characterId)) throw new Error(`Rule source does not specify modified zero for ${task.characterId}`);
+    if (roll === 0 && !['mongol-oba-taiji', 'mongol-qisai-noyan', 'mongol-gunchu-ketuji'].includes(task.characterId)) return {outcome:'unresolved',roll};
     return { outcome, roll };
 }
 
 export function applyQidahenCharacterJudgement(core: QidahenCore, task: QidahenCharacterJudgementTask, outcome: QidahenCharacterOutcome): QidahenCore {
     const character = core.factions[task.factionId].characters.find(item => item.id === task.characterId && item.inPlay);
-    if (!character) return core;
+    if (!character || outcome==='unresolved') return core;
     const after = { ...character, defeatMarkers: task.reason === 'defeat-marker' ? Math.max(0, character.defeatMarkers - 1) : character.defeatMarkers };
     if (outcome !== 'none') Object.assign(after, { inPlay: false, defeatMarkers: 0, removedFromGame: outcome === 'remove' });
     const transfer = factions.includes(outcome as QidahenFactionId) ? outcome as QidahenFactionId : null;

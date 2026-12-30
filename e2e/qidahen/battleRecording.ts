@@ -226,7 +226,11 @@ export async function beginBattleRecording(page: Page, directory: string, flow: 
         const encodeOriginalFrames = () => {
             const list = resolve(frameDirectory, 'frames.txt');
             writeFileSync(list, frames.map((frame, index) => `file '${frame.path.replaceAll('\\', '/')}'\noption framerate 1000${index + 1 < frames.length ? '\nduration ' + (frames[index + 1].at - frame.at) : ''}`).join('\n'));
-            execFileSync(ffmpeg, ['-y', '-f', 'concat', '-safe', '0', '-i', list, '-fps_mode', 'passthrough', '-enc_time_base', '1:1000', '-c:v', 'libvpx-vp9', '-crf', '30', '-b:v', '0', video], { stdio: 'ignore', timeout: 90_000 });
+            // 1080p 逐帧录像沿用原时间戳和 CRF。限制编码并发，关闭实时编码器的主动丢帧。
+            execFileSync(ffmpeg, ['-y', '-f', 'concat', '-safe', '0', '-i', list,
+                '-fps_mode', 'passthrough', '-enc_time_base', '1:1000', '-c:v', 'libvpx-vp9',
+                '-threads', '4', '-row-mt', '1', '-deadline', 'realtime', '-cpu-used', '4', '-drop-threshold', '0',
+                '-crf', '30', '-b:v', '0', video], { stdio: ['ignore','ignore','pipe'], timeout: 90_000 });
         };
         // 诊断运行即使阶段断言失败，也保留同次真实帧编码的视频供私有排查。
         if (diagnosticMode) encodeOriginalFrames();

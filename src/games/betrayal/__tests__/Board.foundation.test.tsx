@@ -1,5 +1,6 @@
 /* @vitest-environment happy-dom */
 import React from 'react';
+import { GameClientContext, type GameClientContextValue } from '../../../engine/transport/reactContext';
 import type { PixiMapSceneHostProps } from '../../../engine/mapRenderer';
 import {
   act,
@@ -7075,6 +7076,34 @@ describe('Betrayal Board foundation', () => {
         await waitFor(() => {
             expect(screen.queryByTestId('betrayal-discovery-panel')).not.toBeInTheDocument();
         }, { timeout: 5000 });
+    });
+
+    it.each([false, true])('移动演出只暂停本机 AI，联机=%s', (online) => {
+        const core = createBetrayalFoundationCore(['0', '1', '2']);
+        core.currentPlayer = '1';
+        const pause = vi.fn();
+        const client = { setLocalAutomationPaused: pause } as unknown as GameClientContextValue;
+        const tree = (entries: EventStreamEntry[], selecting = false) => (
+            <GameClientContext.Provider value={client}>
+                <ToastProvider><TutorialProvider><GameModeProvider mode="local">
+                    <Board
+                        G={{ core: selecting ? { ...core, phase: 'characterSelect' } : core,
+                            sys: { eventStream: { entries, maxEntries: 100, nextId: entries.length + 1 } } } as MatchState<Record<string, unknown>>}
+                        seatControllers={{ '0': { type: 'human' }, '1': { type: 'local-ai' } }}
+                        isMultiplayer={online} playerID="0" dispatch={() => {}} isConnected
+                        matchData={defaultMatchData}
+                    />
+                </GameModeProvider></TutorialProvider></ToastProvider>
+            </GameClientContext.Provider>
+        );
+        const view = render(tree([], true));
+        view.rerender(tree([]));
+        view.rerender(tree([{ id: 1, event: { type: 'EXPLORER_MOVED', timestamp: 1,
+            payload: { playerId: '1', roomId: 'hallway', logText: '队友移动到门厅' } } }]));
+        expect(screen.queryByTestId('betrayal-settlements')).toBeNull();
+        if (!online) expect(pause).toHaveBeenLastCalledWith(true);
+        view.unmount();
+        expect(pause.mock.calls).toEqual(online ? [] : [[true], [false]]);
     });
 
     it('别人触发的普通事件投骰仅触发者推进，观看方不会收到确认请求', () => {

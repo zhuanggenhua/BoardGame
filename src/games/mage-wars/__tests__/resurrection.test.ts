@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import type { MatchState } from '../../../engine/types';
 import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
 import { MAGE_WARS_COMMANDS } from '../domain/commands';

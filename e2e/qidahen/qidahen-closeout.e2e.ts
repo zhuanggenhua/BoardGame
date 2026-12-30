@@ -2289,7 +2289,8 @@ test.describe('七大恨新游戏收口', () => {
         await expect(page.locator('[data-tutorial-step="choose-post-battle-outcome"]')).toBeVisible();
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('撤回会放弃占领');
         await expect(page.locator('[data-testid="qidahen-post-battle-choice-occupy"]')).toContainText('占领该区');
-        await expect(page.getByTestId('qidahen-post-battle-scroll-hint')).toHaveText('滚动列表查看全部选项。');
+        await expect(page.getByTestId('qidahen-post-battle-confirm')).toBeInViewport();
+        await expect(page.locator('.qh-consequence')).toBeVisible();
         const occupyChoiceList = page.getByTestId('qidahen-post-battle-choice-list');
         const occupyChoiceContentFits = await occupyChoiceList.locator('button').evaluateAll((buttons) => (
             buttons.every((button) => getComputedStyle(button).flexShrink === '0' && button.scrollHeight <= button.clientHeight)

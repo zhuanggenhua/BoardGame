@@ -9,7 +9,9 @@ import { blockMaterials, sculptArmy, miniatureKey, type Figure } from './armyScu
 import type { QidahenMapToken } from '../domain/types';
 import { QIDAHEN_MAP_WIDTH as W, QIDAHEN_MAP_HEIGHT as H } from './mapRegions';
 
+const strokes = { candidate: 0x77f7e2, selected: 0xffbc37, recommended: 0xffe690, source: 0x9cdfff, hover: 0xfff9df };
 export type FieldFigure = {
+    emphasis?: keyof typeof strokes;
     pieceId?: string;
     imageSrc?: string;
     x: number;
@@ -66,7 +68,7 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
         transparent: true,
         depthWrite: false,
         vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-        fragmentShader: `varying vec2 vUv;void main(){gl_FragColor=vec4(.06,.033,.012,.78*(1.-smoothstep(.23,.5,length(vUv-.5))));}`,
+        fragmentShader: `varying vec2 vUv;void main(){gl_FragColor=vec4(.052,.04,.022,.61*(1.-smoothstep(.14,.51,length(vUv-.5))));}`,
     });
     const forms = new Map<string, T.BufferGeometry>();
     let lastLens: CampaignLens | undefined,
@@ -104,8 +106,21 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
               )
             : undefined;
     }
+    // 反面外壳复用兵牌的倒角网格和深度缓冲，随视角转动，线宽以 CSS 像素计。
+    const edges = new Map<number, T.MeshBasicMaterial>();
+    const shells: { mesh: T.Mesh; radius: number; stroke: number }[] = [];
+    function outline(model: T.Mesh, color: number, stroke: number, order: number) {
+        if (!edges.has(color)) edges.set(color, new T.MeshBasicMaterial({
+            color, side: T.BackSide, depthWrite: false, toneMapped: false,
+        }));
+        const mesh = new T.Mesh(model.geometry, edges.get(color)!);
+        mesh.renderOrder = order;
+        model.add(mesh);
+        shells.push({ mesh, radius: model.scale.x, stroke });
+    }
     function updateArmy(figures: readonly FieldFigure[]) {
         army.clear();
+        shells.length = 0;
         positions.clear();
         for (const f of figures) {
             if (f.pieceId) positions.set(f.pieceId, f);
@@ -113,14 +128,20 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
             if (!forms.has(key)) forms.set(key, sculptArmy(f.kind, f.faction, f.level));
             const model = new T.Mesh(forms.get(key), materials.material(f.kind, f.faction, f.imageSrc));
             model.userData.block = true;
+            model.userData.facing = f.faction === 'ming' ? -0.18 : 0.18;
             model.scale.setScalar(f.size * 0.47);
-            model.position.set(f.x, -f.y, campaignTerrain().altitude(f.x, f.y) + f.size * 0.12);
+            if (f.emphasis) {
+                const stroke = f.emphasis === 'candidate' ? 1.65 : 2.8;
+                outline(model, 0x19252b, stroke + 1, 1);
+                outline(model, strokes[f.emphasis], stroke, 2);
+            }
+            model.position.set(f.x, -f.y, campaignTerrain().altitude(f.x, f.y) + f.size * 0.47);
             const shadow = new T.Mesh(shadowGeometry, shadowMaterial);
             shadow.position.copy(model.position);
-            shadow.position.z -= f.size * 0.12;
+            shadow.position.z -= f.size * 0.465;
             shadow.position.x += f.size * 0.09;
-            shadow.position.y -= f.size * 0.055;
-            shadow.scale.set(f.size * 1.39, f.size * 1.15, 1);
+            shadow.position.y += f.size * 0.055;
+            shadow.scale.set(f.size * 1.32, f.size * 0.72, 1);
             army.add(shadow, model);
         }
         canvas.dataset.standards = String(figures.filter((f) => f.kind === 'standard').length);
@@ -161,9 +182,15 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
         const last = Math.min(ROWS - 1, Math.ceil((y + PAD + reach) / STEP) + 1);
         ground.geometry.setDrawRange(first * rowIndices, Math.max(0, last - first) * rowIndices);
         uniforms.overview.value = Math.min(1, Math.max(0, (width / W - 0.39) / 0.49));
+        const cssWidth = Math.max(1, canvas.getBoundingClientRect().width);
+        uniforms.unitsPerPixel.value = width / cssWidth;
+        for (const { mesh, radius, stroke } of shells) {
+            const delta = uniforms.unitsPerPixel.value * stroke / radius;
+            mesh.scale.set(1 + delta, 1 + delta, 1 + delta * 4);
+        }
         const pixels = Math.min(
             2176,
-            Math.max(960, Math.round(canvas.getBoundingClientRect().width * window.devicePixelRatio)),
+            Math.max(960, Math.round(cssWidth * window.devicePixelRatio)),
         );
         const rows = Math.round((pixels * height) / width);
         if (canvas.width !== pixels || canvas.height !== rows) renderer.setSize(pixels, rows, false);
@@ -180,7 +207,7 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
         camera.updateProjectionMatrix();
         if (army.visible)
             for (const block of army.children)
-                if (block.userData.block) block.rotation.set(Math.max(0.01, tilt - 0.42), 0, yaw, 'ZXY');
+                if (block.userData.block) block.rotation.set(Math.PI / 2, 0, yaw + block.userData.facing, 'ZXY');
         households.position.copy(camera.position);
         households.quaternion.copy(camera.quaternion);
         population.forEach(({ point, size = 32 }, i) => {
@@ -214,6 +241,15 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
                 tint.needsUpdate = true;
             }
         },
+        select(targets: readonly [string, number][]) {
+            const values = uniforms.targets.value;
+            values.fill(0);
+            for (const [id, state] of targets) {
+                const index = districtNumber(id);
+                if (index) values[index] = state;
+            }
+            uniforms.targeting.value = values.some(Boolean) ? 1 : 0;
+        },
         hover(id: string | null) {
             uniforms.hoverRegion.value = districtNumber(id);
         },
@@ -230,6 +266,7 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
                 item.material.dispose();
             }
             for (const model of forms.values()) model.dispose();
+            for (const edge of edges.values()) edge.dispose();
             shadowMaterial.dispose();
             shadowGeometry.dispose();
             cancelAnimationFrame(frame);

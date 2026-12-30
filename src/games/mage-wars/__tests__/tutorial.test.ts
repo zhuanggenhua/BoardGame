@@ -249,7 +249,7 @@ describe('Mage Wars single-match tutorial', () => {
     it.each([
         { guard: 'counterstrike', counter: 'reveal', upkeep: 'pay', defense: 'defend', repeatUpkeep: true },
         { guard: 'pass', counter: 'decline-payment', upkeep: 'destroy', defense: 'pass', repeatUpkeep: false },
-    ])('continues one match after $guard / $counter / $upkeep / $defense', ({ guard, counter, upkeep, defense, repeatUpkeep }) => {
+    ])('continues one match after $guard / $counter / $upkeep / $defense', async ({ guard, counter, upkeep, defense, repeatUpkeep }) => {
         const match = loadMatch();
         const visited = new Set<string>();
         const compressed = new Set<string>();
@@ -390,7 +390,7 @@ describe('Mage Wars single-match tutorial', () => {
         }
         const context = makeAiContext();
         expect(context.legalActions.length).toBeGreaterThan(0);
-        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const decision = await mageWarsAiRuntime.localPolicies?.baseline.decide(context);
         const selected = context.legalActions.find(({ actionId }) => actionId === decision?.actionId);
         expect(selected?.commands.length).toBeGreaterThan(0);
         for (const command of selected?.commands ?? []) {

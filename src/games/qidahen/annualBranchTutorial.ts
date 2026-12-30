@@ -25,12 +25,22 @@ export function resolveAnnualBranchTutorialStep(state: MatchState<QidahenCore>, 
                 tooltipAnchorTarget: 'qidahen-wheel-recruit-train-selection' };
         }
         const input = getQidahenRecruitTrainMapInput(core);
+        if (progress.phase === 'choose-recruit-kind') {
+            return {...step,content:'game-qidahen:tutorial.annual.steps.training-recruit-kind',allowedTargets:choices.map(c=>c.id),
+                highlightTarget:'qidahen-wheel-recruit-train-selection',tooltipAnchorTarget:'qidahen-wheel-recruit-train-selection'};
+        }
+        if (progress.phase === 'replace-recruit') {
+            const candidate = choices.find(c => c.regionId !== progress.recruitDestination && c.pieceId?.includes('recruit')) ?? choices[0];
+            return { ...step, content: 'game-qidahen:tutorial.annual.steps.training-replace',
+                allowedTargets: undefined, recommendedTargets: candidate ? [candidate.id] : undefined,
+                highlightTarget: 'qidahen-wheel-recruit-train-selection', tooltipAnchorTarget: 'qidahen-wheel-recruit-train-selection', tooltipMaxWidth: 240 };
+        }
         if (progress.phase === 'choose-recruit-target') {
             const regionId = input.regionIds.includes('city-region-15-liaodong') ? 'city-region-15-liaodong' : input.regionIds[0];
             return { ...step, content: 'game-qidahen:tutorial.annual.steps.training-practice-recruit',
                 allowedTargets: regionId ? [`recruit:${regionId}`] : undefined,
                 highlightTarget: regionId ? `qidahen-map-region-focus-${regionId}` : 'qidahen-wheel-recruit-train-selection',
-                tooltipAnchorTarget: regionId ? 'qidahen-map-region-focus-name' : undefined };
+                tooltipAnchorTarget: 'qidahen-wheel-recruit-train-selection', tooltipMaxWidth: 230 };
         }
         const preferred = progress.actionsCompleted === 0 ? artilleryId : progress.actionsCompleted === 1
             ? core.pieces.find(piece => piece.sourceStackId.startsWith('ming-farm-') && piece.troopKind === 'infantry')?.id : cavalryId;
@@ -40,7 +50,7 @@ export function resolveAnnualBranchTutorialStep(state: MatchState<QidahenCore>, 
         const choice = token?.regionId ? input.choiceFor(token.regionId, token.id) : undefined;
         return { ...step, content: 'game-qidahen:tutorial.annual.steps.training-fallback', allowedTargets: choice ? [choice.id] : undefined,
             highlightTarget: token?.regionId ? `qidahen-map-region-focus-${token.regionId}` : 'qidahen-wheel-recruit-train-selection',
-            tooltipAnchorTarget: token ? `qidahen-map-token-${token.id}` : undefined };
+            tooltipAnchorTarget: 'qidahen-wheel-recruit-train-selection', tooltipMaxWidth: 220 };
     }
     if (step.id === 'opponent-retreat' && state.sys.interaction?.current) {
         return { ...step, aiActions: [{ commandType: 'SYS_INTERACTION_RESPOND', playerId: state.sys.interaction.current.playerId,
@@ -56,6 +66,7 @@ export function resolveAnnualBranchTutorialStep(state: MatchState<QidahenCore>, 
     }
     if (step.id === 'training-move' && state.sys.tutorial.selectedBranch === 'recovery') return { ...step,
         content: 'game-qidahen:tutorial.annual.steps.training-move-recovery',
+        highlightTarget:'qidahen-wheel-move-move-3-all-opponents',
         allowedTargets: ['move-3-all-opponents'], advanceOnEvents: [{ type: 'WHEEL_MOVE_EXECUTED', match: { moveId: 'move-3-all-opponents' } }] };
     if (step.id === 'recruit-troops' && core.explicitRegionId) {
         return { ...step, highlightTarget: `qidahen-map-region-focus-${core.explicitRegionId}` };

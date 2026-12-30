@@ -27,11 +27,6 @@ const QIDAHEN_DROUGHT_EVENT_CARD_DEF_IDS = new Set([
     'qidahen-atlas05-1637-mongol-drought-alt',
 ]);
 
-const QIDAHEN_SECOND_HALF_WHEEL_POSITIONS = new Set([
-    'wheel-midyear',
-    'wheel-new-year',
-]);
-
 interface QidahenSelectedActionPreparationDependencies {
     updateTurnLabel: (
         state: QidahenCore,
@@ -113,7 +108,6 @@ export function prepareQidahenSelectedAction(
     const selectedEventIsGinsengAndSable = selectedEventActionCard?.cardDefId === 'qidahen-atlas05-1630-ginseng-and-sable';
     const selectedEventIsTributeEdict = selectedEventActionCard?.cardDefId === 'qidahen-atlas05-1633-tribute-edict';
     const selectedEventIsMongolNoblesCongress = selectedEventActionCard?.cardDefId === 'qidahen-atlas05-1623-mongol-nobles-congress';
-    const selectedEventIsPowerStruggleCoup = selectedEventActionCard?.cardDefId === 'qidahen-atlas05-1621-power-struggle-coup';
     const selectedEventIsDefeatInDetail = selectedEventActionCard?.cardDefId === 'qidahen-atlas05-1601-defeat-in-detail';
     const selectedEventIsNortheastArmy = selectedEventActionCard?.cardDefId === 'qidahen-atlas05-1631-northeast-army';
     const selectedEventIsNortheastArmyBlockedByNewYear = Boolean(
@@ -123,7 +117,7 @@ export function prepareQidahenSelectedAction(
     const selectedEventIsDroughtBlockedBySecondHalf = Boolean(
         selectedEventActionCard?.cardDefId
         && QIDAHEN_DROUGHT_EVENT_CARD_DEF_IDS.has(selectedEventActionCard.cardDefId)
-        && QIDAHEN_SECOND_HALF_WHEEL_POSITIONS.has(state.actionWheelPosition)
+        && state.actionWheelPosition === 'wheel-new-year'
     );
     const selectedArmamentActionCard = actionId === 'upgrade-armament'
         ? state.handCards.find((card) => (
@@ -211,6 +205,7 @@ export function prepareQidahenSelectedAction(
     }
 
     if (selectedEventIsTributeEdict && selectedEventActionCard) {
+        if (currentFactionId !== 'ming') return {kind:'blocked',state};
         const selection = buildQidahenTributeEdictOpponentSelection(
             state,
             currentFactionId,
@@ -332,40 +327,16 @@ export function prepareQidahenSelectedAction(
         };
     }
 
-    if (selectedEventIsPowerStruggleCoup && selectedEventActionCard) {
-        const selection = buildQidahenOpenGateSurrenderSelection(
-            state,
-            currentFactionId,
-            selectedEventActionCard,
-            spentCardIds,
-        );
-        if (!selection) {
-            return {
-                kind: 'blocked',
-                state: dependencies.updateTurnLabel({
-                    ...state,
-                    lastSeasonSummary: dependencies.buildSeasonSummary('开门迎降', timestamp, [
-                        '开门迎降只能由后金或大明使用；当前势力不能执行这张牌。',
-                        '本次未消耗手牌，也未结算事件效果。',
-                    ]),
-                    actionLog: [
-                        {
-                            id: `log-${timestamp}`,
-                            faction: currentFactionId,
-                            text: `${state.factions[currentFactionId].name} 尝试执行事件「开门迎降」，但该势力不能使用这张牌。`,
-                        },
-                        ...state.actionLog,
-                    ].slice(0, 6),
-                }),
-            };
-        }
+    const powerStruggle = selectedEventActionCard
+        && buildQidahenOpenGateSurrenderSelection(state, currentFactionId, selectedEventActionCard, spentCardIds);
+    if (powerStruggle) {
         return {
             kind: 'blocked',
             state: dependencies.updateTurnLabel({
                 ...state,
                 turnPhase: 'open-gate-surrender',
-                openGateSurrenderSelection: selection,
-                lastSeasonSummary: dependencies.buildSeasonSummary('开门迎降', timestamp, [
+                openGateSurrenderSelection: powerStruggle,
+                lastSeasonSummary: dependencies.buildSeasonSummary('权斗与政变', timestamp, [
                     '选择只执行第一项、只执行第二项，或依次执行两项。',
                     '第一项由后金处理人物与部队损失，第二项由大明选择一个派系弃掉全部在场人物。',
                 ]),
@@ -401,7 +372,7 @@ export function prepareQidahenSelectedAction(
             state: dependencies.updateTurnLabel({
                 ...state,
                 lastSeasonSummary: dependencies.buildSeasonSummary('执行事件', timestamp, [
-                    `${selectedEventActionCard.label}不能在轮盘行动标记进入下半年后使用。`,
+                    `${selectedEventActionCard.label}不能在轮盘行动标记位于新年时使用。`,
                     '本次未消耗手牌，也未结算事件效果。',
                 ]),
                 actionLog: [

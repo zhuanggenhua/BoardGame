@@ -1,3 +1,7 @@
+import { syncQidahenCorePieceCollections } from '../domain/coreDerivedState';
+import { buildRegularTroopStack } from '../domain/troopStacks';
+import { placementSupply } from '../domain/troopSupply';
+import { chooseReplacements } from './helpers/recruitSupply';
 import { start,move,choose,frame,ids,respond } from './helpers/turnPipeline';
 import { battlefield,dispatchStart,dispatch,fight,source,target } from './helpers/dispatchPipeline';
 import { getQidahenTurnResolutionFrame } from '../domain/turnResolutionOpportunities';
@@ -6,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { getQidahenDriveTigerConsentSelectionForCore, QidahenDomain } from '../domain';
 
 import { resolveQidahenInternalDispatchInteractionChoice, resolveQidahenWheelDispatchInteractionChoice } from '../domain/actionWindowDispatch';
-import { resolveQidahenDriveTigerConsentInteractionChoice, resolveQidahenKhanEdictInteractionChoice, resolveQidahenMaShiTradeInteractionChoice, resolveQidahenRecruitInteractionChoice } from '../domain/actionWindowChoices';
+import { resolveQidahenMaShiTradeInteractionChoice, resolveQidahenDriveTigerConsentInteractionChoice, resolveQidahenKhanEdictInteractionChoice, resolveQidahenRecruitInteractionChoice } from '../domain/actionWindowChoices';
 
 import { syncQidahenCurrentCoreSelections } from '../domain/coreDerivedState';
 import { QIDAHEN_COMMANDS } from '../domain/commands';
@@ -24,6 +28,7 @@ import { engineConfig } from '../game';
 import { random, apply, getDriveTigerConsentSelection, getRecruitSelection, getMaShiTradeSelection, getKhanEdictSelection, getDiplomacySelection, getInternalDispatchSelection, getWheelDispatchSelection, applyPipeline, getPromptSummary, getPromptData, getPromptSourceId, respondToPrompt, expectNoPrompt, factionHandCards, clearRuntimeBattleFixture, setRegionCavalry } from './helpers/paymentSelectionHarness';
 
 function finishWheel(core: QidahenCore) {
+    chooseReplacements(() => core, id => { core = resolveQidahenRecruitInteractionChoice(core,id as `return:${string}`,100); });
     let next=choose(move(start(core)), 'finish-slot');
     if(frame(next)?.step==='finish-hand') next=choose(next,'skip-hand');
     return next;
@@ -222,6 +227,7 @@ it('征召军队选择现在会正式挂到交互提示，并通过提示响应�
         });
 
         state = respondToPrompt(state, '0', { optionId: 'level-2-troops' });
+        chooseReplacements(()=>state.core, id=>{ state=respondToPrompt(state,'0',{optionId:id}); });
 
         expect(frame(state)?.step).toBe('menu');
         expect(state.core.recruitSelection).toBeNull();
@@ -338,7 +344,7 @@ it('征召军队 resolver 现在可以直接吃 interaction 快照，而不是�
             targetRegionId: 'song-jin',
         });
 
-        const resolved = resolveQidahenRecruitInteractionChoice(
+        let resolved = resolveQidahenRecruitInteractionChoice(
             {
                 ...state.core,
                 recruitSelection: null,
@@ -348,6 +354,7 @@ it('征召军队 resolver 现在可以直接吃 interaction 快照，而不是�
             interactionData?.qidahenRecruitSelection ?? null,
         );
 
+        chooseReplacements(()=>resolved, id=>{resolved=resolveQidahenRecruitInteractionChoice(resolved,id as `return:${string}`,101);});
         expect(resolved.turnPhase).toBe('action-window');
         expect(resolved.selectedRegionId).toBe('song-jin');
         expect(resolved.explicitRegionId).toBeNull();
@@ -508,7 +515,7 @@ it('征召军队 legacy host 字段单独残留时，不会再被当成正式等
 it('马市贸易选择现在会正式挂到交互提示，并通过提示响应收口', () => {
         let state: MatchState<QidahenCore> = {
             core: {
-                ...QidahenDomain.setup(['0', '1', '2'], random),
+                ...QidahenDomain.setup(['0', '1', '2'], random, { scenario: 'post-sarhu-1619' }),
                 currentPlayer: '1',
                 selectedRegionId: 'song-jin',
                 selectedActionId: 'ma-shi-trade',
@@ -517,6 +524,14 @@ it('马市贸易选择现在会正式挂到交互提示，并通过提示响应�
             sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
         };
 
+        const rear = state.core.regions.find(r => !r.isLogicalRegion && r.controller === 'ming' && r.id !== 'song-jin' && r.troops > 0)!;
+        const supply = placementSupply(state.core, 'ming', false, 0);
+        const extra = supply.capacity - supply.candidates.length;
+        if (extra) {
+            rear.specialTroops.push(buildRegularTroopStack('ming', 'trade-supply', extra, 2));
+            rear.troops += extra;
+            state.core = syncQidahenCorePieceCollections(state.core);
+        }
         state = applyPipeline(state, {
             type: QIDAHEN_COMMANDS.EXECUTE_ACTION,
             playerId: '1',
@@ -526,13 +541,26 @@ it('马市贸易选择现在会正式挂到交互提示，并通过提示响应�
         expect(getPromptSourceId(state)).toBe('qidahen:ma-shi-trade');
         expect(getPromptOptions(state).map((option) => option.id)).toEqual(['1', '2', '3']);
 
-        state = respondToPrompt(state, '1', { optionId: '3' });
+        const before = state.core.factions.mongol.handCount;
+        const initial = state.core.regions.find(r => r.id === 'song-jin')?.troops ?? 0;
+        const required = placementSupply(state.core, 'ming', false, 3).required;
+        expect(required).toBe(3);
+        const ming = state.core.factions.ming.playerId;
+        expect(ming).not.toBe('1');
+        state = respondToPrompt(state, ming, { optionId: '3' });
+        for (let i = 0; i < required; i++) {
+            expect(state.core.factions.mongol.handCount).toBe(before);
+            const optionId = getPromptOptions(state).find(o => state.core.pieces.some(p => 'return:' + p.id === o.id && p.regionId !== 'song-jin'))!.id;
+            expect(optionId).toMatch(/^return:/);
+            state = respondToPrompt(state, ming, { optionId });
+            expect(getPromptOptions(state).some(o => o.id === optionId)).toBe(false);
+        }
 
         expect(frame(state)?.step).toBe('menu');
         expect(state.core.maShiTradeSelection).toBeNull();
         expect(state.core.turnPhase).toBe('action-window');
-        expect(state.core.regions.find((region) => region.id === 'song-jin')).toMatchObject({ troops: 3 });
-        expect(state.core.factions.mongol.handCount).toBe(11);
+        expect(state.core.regions.find((region) => region.id === 'song-jin')).toMatchObject({ troops: initial + 3 });
+        expect(state.core.factions.mongol.handCount).toBe(before + 6);
     });
 
 it('马市贸易 resolver 现在可以直接吃 interaction 快照，而不是硬依赖 core.maShiTradeSelection 留在宿主上', () => {

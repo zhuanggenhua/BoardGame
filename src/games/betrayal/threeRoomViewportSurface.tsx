@@ -379,13 +379,13 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
     const followed = React.useRef<string | undefined>(undefined);
     React.useLayoutEffect(() => {
         const camera = rendererOwner.current?.camera;
-        if (!ready || !camera || interactionBlocked || !manor.originId || manor.trip || manor.stairs.size) return;
+        if (!ready || !camera || manualCameraOwned || manor.watchedFigure || interactionBlocked || !manor.originId || manor.trip || manor.stairs.size) return;
         const room = manor.rooms.find(r => r.id === manor.originId && r.floor === manor.floor);
         const key = manor.floor + '/' + manor.originId;
         if (!room || followed.current === key) return;
         followed.current = key;
         camera.follow?.(resolveRoomCenterPoint(room, manor.layout), manor.reduced);
-    }, [ready, manor, interactionBlocked]);
+    }, [ready, manor, interactionBlocked, manualCameraOwned]);
 
     const lastDuel = React.useRef<import('./manor/shotTrack').ManorShot | undefined>(undefined);
     React.useLayoutEffect(() => {
@@ -426,8 +426,13 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         if (rollShot && check) return camera.present({
             kind: 'check', key: scope + 'roll/' + (checkRoom ?? manor.originId), subject: check,
         });
+        const actor = manor.watchedFigure;
+        const pawn = actor && figureCenter(actor);
+        if (actor && pawn && !manualCameraOwned && !combatMotion) return camera.present({
+            kind: 'follow', key: scope + actor + '/' + manor.originId, subject: pawn,
+        });
         camera.present();
-    }, [ready, manor, sprites, rollDuel, checkRoom, previewSlot, discoveryShot, rollShot, combatMotion, combatRevision, fallback, figureRetry]);
+    }, [ready, manor, manualCameraOwned, sprites, rollDuel, checkRoom, previewSlot, discoveryShot, rollShot, combatMotion, combatRevision, fallback, figureRetry]);
 
     const flightRef = React.useRef<HTMLDivElement>(null);
     const cardVisual = React.useMemo(() => combatMotion?.kind === 'steal' && combatMotion.itemId !== 'mummy-girl-token'

@@ -15,7 +15,7 @@ export function useCampaignOrbit() {
         setTarget((old) => {
             if (typeof command !== 'string') return command;
             if (command === 'tilt')
-                return { ...old, tilt: old.tilt > 0.9 ? 0.32 : old.tilt < 0.5 ? initialOrbit.tilt : 1.04 };
+                return { ...old, tilt: old.tilt > 0.9 ? 0.23 : old.tilt < 0.3 ? initialOrbit.tilt : 1.04 };
             return { ...old, yaw: old.yaw + ((command === 'left' ? -1 : 1) * Math.PI) / 6 };
         });
     React.useEffect(() => {
@@ -40,7 +40,12 @@ export function useCampaignOrbit() {
         id = requestAnimationFrame(frame);
         return () => cancelAnimationFrame(id);
     }, [target]);
-    return { orbit, turnCamera };
+    const dragCamera = React.useCallback((next:Orbit) => {
+        current.current=next;
+        setTarget(next);
+        setOrbit(next);
+    },[]);
+    return { orbit, turnCamera, dragCamera };
 }
 
 export const MapViewportControls: React.FC<{
@@ -65,7 +70,7 @@ export const MapViewportControls: React.FC<{
             {onTurn &&
                 (['left', 'tilt', 'right'] as const).map((direction) => {
                     const Icon = { left: RotateCcw, right: RotateCw, tilt: Mountain }[direction];
-                    const title = t(`board.map.camera_${direction}`);
+                    const title = { left: t('board.map.camera_left'), right: t('board.map.camera_right'), tilt: t('board.map.camera_tilt') }[direction];
                     return (
                         <button
                             key={direction}
@@ -74,7 +79,7 @@ export const MapViewportControls: React.FC<{
                             disabled={disabled}
                             onClick={() => onTurn(direction)}
                             aria-label={title}
-                            title={title}
+                            title={t('board.map.cameraDragHint', { title })}
                             className="qh-camera"
                         >
                             <Icon size={19} />

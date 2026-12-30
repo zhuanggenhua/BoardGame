@@ -57,6 +57,7 @@ describe('年度教程对手耗损交互', () => {
                 send('CONFIRM_WHEEL_RECRUIT_TRAIN_PAYMENT');
                 send('RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', { choiceId: 'action:recruit' });
                 send('RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', { choiceId: 'recruit:city-region-13' });
+                send('RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE',{choiceId:'kind:infantry'});
                 send('RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', { choiceId: 'finish' });
                 continue;
             }

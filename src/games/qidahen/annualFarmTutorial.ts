@@ -52,7 +52,7 @@ export function resolveAnnualFarmTutorialStep(state: MatchState<QidahenCore>, st
                     : data.completedSubactions.includes('military-farm') ? 'farm-menu-after-farm' : 'farm-menu-after-reclaim';
         const target = preferred?.startsWith('hand-action:') ? 'qidahen-action-recruit'
             : preferred ? `qidahen-turn-option-${preferred}` : 'qidahen-action-wheel';
-        return { ...base, content: `${TEXT}${content}`, highlightTarget: target, tooltipAnchorTarget: target,
+        return { ...base, content: `${TEXT}${content}`, highlightFrame: 'ring', position: 'right', tooltipArrow: 'anchor', highlightTarget: target, tooltipAnchorTarget: target,
             recommendedTargets: preferred ? [preferred] : undefined };
     }
     const preferred = phase === 'farm-target' ? 'city-region-15' : 'city-region-15-liaodong';
@@ -60,6 +60,6 @@ export function resolveAnnualFarmTutorialStep(state: MatchState<QidahenCore>, st
     return { ...base, content: `${TEXT}${phase === 'farm-target' ? 'farm-target-dynamic' : 'reclaim-target-dynamic'}`,
         tooltipMaxWidth: 260,
         highlightTarget: region ? `qidahen-map-region-focus-${region.id}` : 'qidahen-turn-confirm',
-        tooltipAnchorTarget: region ? 'qidahen-map-region-focus-name' : 'qidahen-turn-confirm',
+        position: 'bottom', tooltipAnchorTarget: 'qidahen-action-wheel',
         recommendedTargets: region ? [region.id] : undefined };
 }

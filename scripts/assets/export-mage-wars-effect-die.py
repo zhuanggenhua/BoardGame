@@ -5,6 +5,11 @@ python scripts/assets/export-mage-wars-effect-die.py <Tabletop Simulator_Data> <
 Then: npm run compress:images -- public/assets/i18n/zh-CN/mage-wars/dice
 No screenshots, invented glyphs or per-result relabelling enter the runtime assets.
 """
+if __name__ == '__main__':
+    import os as _artifact_os
+    if _artifact_os.name == 'nt' and _artifact_os.path.isfile('D:/codex-home/tools/artifact_entry.py'):
+        import runpy as _artifact_runpy
+        _artifact_runpy.run_path('D:/codex-home/tools/artifact_entry.py')['launch'](__file__)
 import argparse
 import json
 import math

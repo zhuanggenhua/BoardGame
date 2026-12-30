@@ -1,5 +1,3 @@
-import { resolve } from 'node:path';
-import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
     QIDAHEN_PRINTED_REGION_DEFINITIONS,
@@ -9,7 +7,7 @@ import {
 } from '../ui/mapGraph';
 import { QIDAHEN_MAP_HEIGHT as height, QIDAHEN_MAP_WIDTH as width } from '../ui/mapRegions';
 import { citySites, districtField, districtNumber } from '../ui/campaignAtlas';
-import { buildQidahenRuntimeRegionIdByPixel } from '../ui/runtimeRegionOwnership';
+import { provinceOwnership } from '../ui/printedProvinces';
 import { resolveQidahenPrimaryRuntimeRegionId } from '../domain/regionConfig';
 import { countQidahenControlledRuntimeRegions } from '../domain/victoryResolution';
 import { QidahenDomain } from '../domain';
@@ -19,8 +17,8 @@ import { expandSpecialTroopStacksToCompatPieces, sortCompatPiecesForSelection } 
 
 const random: RandomFn = { random: () => 0, d: () => 1, range: min => min, shuffle: items => [...items] };
 
-describe('七大恨原版蒙版、地区着色与点选', () => {
-    let ownership: ReturnType<typeof buildQidahenRuntimeRegionIdByPixel>;
+describe('七大恨原版共边分区、地区着色与点选', () => {
+    let ownership: ReturnType<typeof provinceOwnership>;
     let field: Uint8Array;
     const pixel = (x: number, y: number) => Math.floor(y) * width + Math.floor(x);
     const rgba = (x: number, y: number) => {
@@ -31,10 +29,7 @@ describe('七大恨原版蒙版、地区着色与点选', () => {
         resolveQidahenMapRegionAtPoint(ownership, width, height, { x, y }, candidates);
 
     beforeAll(async () => {
-        const path = resolve(process.cwd(), 'src/games/qidahen/data/region-mask.png');
-        const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-        expect([info.width, info.height, info.channels]).toEqual([width, height, 4]);
-        ownership = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), width, height);
+        ownership = provinceOwnership();
         field = districtField(ownership);
         expect(field.length).toBe(width * height * 4);
     });
@@ -59,9 +54,33 @@ describe('七大恨原版蒙版、地区着色与点选', () => {
         }
     });
 
-    // 锦州、山海关的字牌中心压在邻区上。选择父地域不能直接取红通道的底层像素。
+    it('从各区印刷定位点能抵达该区每一个着色像素，斜边允许对角相连', () => {
+        const visited = new Uint8Array(ownership.length);
+        const stack: number[] = [];
+        for (const r of QIDAHEN_RUNTIME_REGION_DEFINITIONS) {
+            if (r.mapRole === 'city') continue;
+            const start = pixel(r.seed!.x, r.seed!.y);
+            expect(ownership[start], r.name).toBe(r.id);
+            stack.push(start);
+            visited[start] = 1;
+            while (stack.length) {
+                const k = stack.pop()!;
+                const x = k % width;
+                for (let row = k - width; row <= k + width; row += width) {
+                    for (let j = row - Number(x > 0); j <= row + Number(x + 1 < width); j++) {
+                        if (visited[j] || ownership[j] !== r.id) continue;
+                        visited[j] = 1;
+                        stack.push(j);
+                    }
+                }
+            }
+        }
+        expect(ownership.findIndex((owner, i) => owner != null && !visited[i])).toBe(-1);
+    });
+
+    // 山海关的字牌中心压在邻区上。选择父地域不能直接取红通道的底层像素。
     it.each([
-        ['jinzhou', '锦州', 'city-region-19-liaoxi', 'city-region-14'],
+        ['jinzhou', '锦州', 'city-region-19-liaoxi', 'city-region-19-liaoxi'],
         ['song-jin', '皮岛', 'city-region-22', 'city-region-22'],
         ['city-region-24', '宁远', 'city-region-19-liaoxi', 'city-region-19-liaoxi'],
         ['city-region-25', '山海关', 'city-region-28-jizhen', 'city-region-19-liaoxi'],
@@ -87,17 +106,17 @@ describe('七大恨原版蒙版、地区着色与点选', () => {
     });
 
     it('辽东和辽北的真实接边向内渐变，印刷轮盘、表格和海面不制造地界', () => {
-        expect(pick(854, 385)).toBe('city-region-15-liaodong');
-        expect(pick(855, 385)).toBe('city-region-15');
-        expect(rgba(854, 385)[1]).toBe(0);
-        expect(rgba(855, 385)[1]).toBe(0);
-        expect(rgba(853, 385)[1]).toBe(16);
-        expect(rgba(857, 385)[1]).toBe(16);
-        for (const [x, y] of [[242, 214], [90, 130], [942, 813]]) {
+        expect(pick(856, 385)).toBe('city-region-15-liaodong');
+        expect(pick(857, 385)).toBe('city-region-15');
+        expect(rgba(856, 385)[1]).toBe(5);
+        expect(rgba(857, 385)[1]).toBe(1);
+        expect(rgba(853, 385)[1]).toBe(26);
+        expect(rgba(860, 385)[1]).toBe(22);
+        for (const [x, y] of [[942, 813], [840, 590]]) {
             expect(pick(x, y)).toBeNull();
             expect(rgba(x, y)).toEqual([0, 255, 0, 0]);
         }
-        expect(pick(91, 130)).toBe('city-region-8');
+        for(const [x,y] of [[242,214],[90,130],[91,130]]) expect(pick(x,y)).toBe('city-region-8');
         expect(rgba(91, 130)[1]).toBeGreaterThan(0);
     });
 

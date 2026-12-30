@@ -1,3 +1,4 @@
+import { isMongolCharacter } from './characterCatalogState';
 import { buildDriveTigerDispatchSelectionFromRegionSemantics } from './dispatchSelectionBuilders';
 import { buildPaymentState } from './factionActionWindow';
 import {
@@ -226,12 +227,12 @@ export function buildQidahenMongolNoblesCongressEffectSelection(
         return null;
     }
 
-    const playableCharacters = state.factions.mongol.characters
+    const playableCharacters = Object.values(state.factions).flatMap(f=>f.characters).filter(c=>isMongolCharacter(c.id))
         .filter((character) => !character.inPlay && !character.removedFromGame);
     const returnableCharacters = (Object.keys(state.factions) as QidahenFactionId[])
         .filter((factionId) => factionId !== 'mongol')
         .flatMap((factionId) => state.factions[factionId].characters.filter((character) => (
-            character.faction === 'mongol'
+            isMongolCharacter(character.id)
             && character.inPlay
             && !character.removedFromGame
         )));
@@ -281,7 +282,7 @@ function buildQidahenMongolNoblesCongressCharacterSelection(
     effectChoiceId: string,
 ): QidahenEventOpponentHandChoiceSelection | null {
     if (effectChoiceId === 'play-character') {
-        const choices = state.factions.mongol.characters
+        const choices = Object.values(state.factions).flatMap(f=>f.characters).filter(c=>isMongolCharacter(c.id))
             .filter((character) => !character.inPlay && !character.removedFromGame)
             .map((character) => ({
                 id: character.id,
@@ -310,7 +311,7 @@ function buildQidahenMongolNoblesCongressCharacterSelection(
                 const faction = state.factions[factionId];
                 return faction.characters
                     .filter((character) => (
-                        character.faction === 'mongol'
+                        isMongolCharacter(character.id)
                         && character.inPlay
                         && !character.removedFromGame
                     ))
@@ -741,26 +742,16 @@ export function resolveQidahenEventOpponentHandChoice(
         if (!choice) {
             return state;
         }
-        const selectedCharacter = state.factions.mongol.characters.find((character) => character.id === choice.cardId);
-        if (!selectedCharacter || selectedCharacter.inPlay || selectedCharacter.removedFromGame) {
-            return state;
-        }
-
+        const source = Object.values(state.factions).find(f=>f.characters.some(c=>c.id===choice.cardId));
+        const selectedCharacter = source?.characters.find(c=>c.id===choice.cardId);
+        if (!source || !selectedCharacter || !isMongolCharacter(selectedCharacter.id) || selectedCharacter.inPlay || selectedCharacter.removedFromGame) return state;
         const nextFactions = {
             ...state.factions,
-            mongol: {
-                ...state.factions.mongol,
-                characters: state.factions.mongol.characters.map((character) => (
-                    character.id === selectedCharacter.id
-                        ? {
-                            ...character,
-                            inPlay: true,
-                            removedFromGame: false,
-                            defeatMarkers: 0,
-                        }
-                        : character
-                )),
-            },
+            [source.id]: {...source,characters:source.characters.filter(c=>c.id!==selectedCharacter.id)},
+            mongol:{...state.factions.mongol,characters:[
+                ...state.factions.mongol.characters.filter(c=>c.id!==selectedCharacter.id),
+                {...selectedCharacter,faction:'mongol' as const,inPlay:true,defeatMarkers:0},
+            ]},
         };
 
         return finalizeQidahenMongolNoblesCongress(
@@ -783,7 +774,7 @@ export function resolveQidahenEventOpponentHandChoice(
             return state;
         }
         const selectedCharacter = state.factions[sourceFactionId].characters.find((character) => character.id === choice.cardId);
-        if (!selectedCharacter || selectedCharacter.faction !== 'mongol' || !selectedCharacter.inPlay || selectedCharacter.removedFromGame) {
+        if (!selectedCharacter || !isMongolCharacter(selectedCharacter.id) || !selectedCharacter.inPlay || selectedCharacter.removedFromGame) {
             return state;
         }
         const returnedCharacter = {

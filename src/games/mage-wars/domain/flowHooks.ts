@@ -1,3 +1,4 @@
+import { createMageWarsRevealWindowEvent } from './enchantmentRevealWindow';
 import { combatObjects } from './wallTargets';
 import type { FlowHooks } from '../../../engine/systems/FlowSystem';
 import type { RandomFn } from '../../../engine/types';
@@ -507,33 +508,27 @@ function createCreatureActionCrippleEscapeAvailableEvents(
     timestamp: number,
     random: RandomFn,
 ): MageWarsEvent[] {
+    const action = core.activeCreatureAction;
+    if (!action) return [];
+    const actor = action.objectId ? core.objects[action.objectId] : core.players[action.playerId];
+    if (!actor) return [];
+    const statusTokenId = STATUS_TOKEN_IDS.CRIPPLE;
+    const count = getStatusTokenAmount(actor, statusTokenId) - (action.deferredStatusTokenCounts[statusTokenId] ?? 0);
+    const target = action.objectId ? { targetObjectId: actor.id } : { targetPlayerId: actor.id };
+    // 规则书第 42 页及官方补充规则 Cripple。法师也能逃逸，每枚单独掷骰。
     const events: MageWarsEvent[] = [];
-
-    for (const objectId of core.activeCreatureAction?.objectId ? [core.activeCreatureAction.objectId] : []) {
-        const object = core.objects[objectId];
-        const crippleAmount = object ? Math.max(0,
-            getStatusTokenAmount(object, STATUS_TOKEN_IDS.CRIPPLE)
-            - (core.activeCreatureAction?.deferredStatusTokenCounts[STATUS_TOKEN_IDS.CRIPPLE] ?? 0),
-        ) : 0;
-        if (!object || crippleAmount <= 0) continue;
-
+    for (let attempt = 0; attempt < count; attempt++) {
         const effectDieResult = random.d(12);
         if (effectDieResult < 7) continue;
-
         events.push({
             type: MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVAL_AVAILABLE,
             payload: {
-                targetObjectId: object.id,
-                statusTokenId: STATUS_TOKEN_IDS.CRIPPLE,
-                amount: crippleAmount,
-                sourceAbilityId: 'mw.status.cripple.escape-check',
-                effectDieResult,
+                ...target, statusTokenId, amount: 1, attempt,
+                sourceAbilityId: 'mw.status.cripple.escape-check', effectDieResult,
             },
-            sourceCommandType,
-            timestamp,
+            sourceCommandType, timestamp,
         });
     }
-
     return events;
 }
 
@@ -710,6 +705,20 @@ export const mageWarsFlowHooks: FlowHooks<MageWarsCore> = {
     onPhaseExit: ({ state, from, command, random }) => {
         const phase = from as MageWarsPhase;
         if (SIMULTANEOUS_PREPARATION_PHASES.has(phase)) {
+            // 第 21 页。重置结束展示法力融合能立即增加聚魔，聚魔结束展示则要等到下一轮。
+            // 阶段已完成的标记与普通玩家确认共用。最后一个响应关闭后只做一次阶段切换。
+            if (phase !== 'planning' && !allPlayersReady(state.core, state.core.phaseReadyPlayerIds ?? [])
+                && (command.payload === undefined || allPlayersReady(state.core, resolveReadyPlayerIds(state.core, command.playerId)))) {
+                const window = createMageWarsRevealWindowEvent(state, {
+                    continuation: { kind: 'phase-end', phase, sourceCommandType: command.type, timestamp: command.timestamp ?? 0 },
+                    passedObjectIds: [], objectIds: [], playerIds: [], zoneIds: [],
+                });
+                if (window) return {
+                    halt: true,
+                    updatedState: updatePhaseControl(state, { phaseReadyPlayerIds: [...state.core.playerOrder] }),
+                    events: [window],
+                };
+            }
             // 自动流程命令使用 undefined payload；无决策阶段直接完成，不伪造两名玩家的
             // “准备”点击，也避免在没有新事件时留下半完成的阶段。
             if (command.payload === undefined && (phase === 'reset' || phase === 'channel' || phase === 'upkeep')) {
@@ -930,8 +939,8 @@ export const mageWarsFlowHooks: FlowHooks<MageWarsCore> = {
         if (phase === 'reset' || phase === 'channel') {
             const ready = state.core.phaseReadyPlayerIds ?? [];
             const nextPlayerId = state.core.playerOrder.find((playerId) => !ready.includes(playerId));
-            if (nextPlayerId) return { autoContinue: true, playerId: nextPlayerId };
-            return;
+            if (state.sys.interaction?.current || state.sys.interaction?.queue?.length) return;
+            return { autoContinue: true, playerId: nextPlayerId ?? state.core.currentPlayerId };
         }
 
         if (phase === 'upkeep') {

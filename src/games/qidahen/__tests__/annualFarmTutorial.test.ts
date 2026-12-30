@@ -1,3 +1,4 @@
+import { chooseReplacements } from './helpers/recruitSupply';
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { createRespondToPromptCommand, getCurrentInteractionData, getCurrentInteractionSummary, getPromptOptions } from '../../../engine/testing/interactionTestFacade';
@@ -100,6 +101,7 @@ describe('首回合开垦军屯遵循正式局面', () => {
         expect(run.state.core.recruitSelection).not.toBeNull();
         run.send('SELECT_REGION', { regionId: 'city-region-15' });
         run.choose('level-2-troops');
+        chooseReplacements(() => run.state.core, run.choose);
         expect(getAnnualFarmPhase(run.state)).toBe('menu');
         expect(run.state.sys.tutorial.step?.content).toContain('farm-menu-initial');
         expect(run.options()).toContain('military-farm');

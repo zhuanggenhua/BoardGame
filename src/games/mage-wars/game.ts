@@ -55,12 +55,14 @@ export const engineConfig = {
     onlineAiRecovery: {
         activeTurnLegalActionOnlyPhases: ['planning'],
         resolveCurrentPlayerId: ({ state, phase, fallbackPlayerId }: {
-            state: MatchState<MageWarsCore>; phase: string; fallbackPlayerId: string | null;
+            state: MatchState<unknown>; phase: string; fallbackPlayerId: string | null;
         }) => {
-            if (phase !== 'planning') return state.core.phaseActorId ?? fallbackPlayerId;
-            const ready = state.core.phaseReadyPlayerIds ?? [];
+            const core = state.core as Partial<MageWarsCore> | undefined;
+            if (!core || !Array.isArray(core.playerOrder)) return fallbackPlayerId;
+            if (phase !== 'planning') return core.phaseActorId ?? fallbackPlayerId;
+            const ready = core.phaseReadyPlayerIds ?? [];
             if (fallbackPlayerId && !ready.includes(fallbackPlayerId)) return fallbackPlayerId;
-            return state.core.playerOrder.find((playerId) => !ready.includes(playerId)) ?? fallbackPlayerId;
+            return core.playerOrder.find((playerId) => !ready.includes(playerId)) ?? fallbackPlayerId;
         },
     },
     prepareLocalTutorialMatch: (state: MatchState<MageWarsCore>, playerIds: string[]) =>

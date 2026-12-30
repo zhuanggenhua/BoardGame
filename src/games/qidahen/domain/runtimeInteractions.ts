@@ -1,3 +1,4 @@
+import { QIDAHEN_SUPPLY_SOURCE } from './interactionSources';
 import type { MatchState } from '../../../engine/types';
 import {
     resolveInteraction,
@@ -87,6 +88,7 @@ export function syncQidahenRuntimeInteractionState(
         return clearQidahenRuntimeInteractionCurrent(state);
     }
 
+    if (state.core.fieldOrder || state.core.supplyQueue?.length) return syncQidahenSpecificInteraction(state, QIDAHEN_SUPPLY_SOURCE);
     return getRegisteredQidahenRuntimeInteractionSourceIds().reduce(
         (currentState, sourceId) => syncQidahenSpecificInteraction(
             currentState,

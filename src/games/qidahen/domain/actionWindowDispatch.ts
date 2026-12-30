@@ -489,6 +489,7 @@ export const resolveQidahenWheelDispatchInteractionChoice = (
     );
     return dependencies.updateTurnLabel({
         ...state,
+        navy: undefined,
         selectedRegionId: chosenTarget.targetRegionId,
         explicitRegionId: chosenTarget.targetRegionId,
         regionFocusState: buildQidahenRegionFocusState(chosenTarget.targetRegionId, {
@@ -498,7 +499,8 @@ export const resolveQidahenWheelDispatchInteractionChoice = (
         }),
         turnPhase: 'resolve-pending',
         wheelDispatchProgress: null,
-        pendingTargetAction,
+        pendingTargetAction: state.navy ? {...pendingTargetAction,waterRaid:chosenTarget.pathRegionIds.some((rid,i,path)=>
+            i>0 && state.regions.find(r=>r.id===path[i-1])?.boundaryTypeByRegionId[rid]==='coast')} : pendingTargetAction,
         actionLog: [
             {
                 id: `log-wheel-dispatch-target-${timestamp}`,

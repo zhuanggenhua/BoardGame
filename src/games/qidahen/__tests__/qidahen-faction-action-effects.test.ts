@@ -1,3 +1,4 @@
+import { chooseReplacements } from './helpers/recruitSupply';
 import { resolveBattle } from './helpers/paymentSelectionHarness';
 import { mingTurn, grantPardonFixture } from './helpers/paymentSelectionHarness';
 import { describe, expect, it } from 'vitest';
@@ -79,11 +80,12 @@ it('征召军队选择等级 2 部队后会给目标区增加 6 兵', () => {
             playerId: '0',
             payload: { actionId: 'recruit' },
         });
-        const next = apply(selecting, {
+        let next = apply(selecting, {
             type: QIDAHEN_COMMANDS.RESOLVE_RECRUIT_CHOICE,
             playerId: '0',
             payload: { choiceId: 'level-2-troops' },
         });
+        chooseReplacements(()=>next, id=>{ next=apply(next,{type:'RESOLVE_RECRUIT_CHOICE',playerId:'0',payload:{choiceId:id as `return:${string}`}}); });
 
         expect(next.selectedActionId).toBe('recruit');
         expect(next.selectedPaymentCardIds).toEqual([]);
@@ -92,7 +94,7 @@ it('征召军队选择等级 2 部队后会给目标区增加 6 兵', () => {
         expect(next.selectedRegionId).toBe('song-jin');
         expect(next.recruitSelection).toBeNull();
         expect(next.factions.ming.handCount).toBe(2);
-        expect(next.factions.ming.troops).toBe(29);
+        expect(next.factions.ming.troops).toBe(26);
         expect(next.regions.find((region) => region.id === 'song-jin')?.troops).toBe(6);
         expect(next.regions.find((region) => region.id === 'song-jin')?.specialTroops).toEqual(expect.arrayContaining([
             expect.objectContaining({
@@ -290,11 +292,12 @@ it('征召军队不会把围城区当正规军建军目标，而会回退到非�
 
         expect(getRecruitSelection(selecting)?.targetRegionId).toBe('city-region-24');
 
-        const resolved = apply(selecting, {
+        let resolved = apply(selecting, {
             type: QIDAHEN_COMMANDS.RESOLVE_RECRUIT_CHOICE,
             playerId: '0',
             payload: { choiceId: 'level-2-troops' },
         });
+        chooseReplacements(()=>resolved, id=>{ resolved=apply(resolved,{type:'RESOLVE_RECRUIT_CHOICE',playerId:'0',payload:{choiceId:id as `return:${string}`}}); });
 
         expect(resolved.regions.find((region) => region.id === 'song-jin')).toMatchObject({
             troops: 2,
@@ -2243,7 +2246,7 @@ it('马市贸易在选择建立 3 个部队后会给大明加兵，并让蒙古�
         });
         const next = apply(selecting, {
             type: QIDAHEN_COMMANDS.RESOLVE_MA_SHI_TRADE_CHOICE,
-            playerId: '1',
+            playerId: selecting.factions.ming.playerId,
             payload: { troopCount: 3 },
         });
 
@@ -2382,7 +2385,7 @@ it('马市贸易以逻辑区宁远作为当前选区时，会保留当前焦点�
 
         const resolved = apply(selecting, {
             type: QIDAHEN_COMMANDS.RESOLVE_MA_SHI_TRADE_CHOICE,
-            playerId: '1',
+            playerId: selecting.factions.ming.playerId,
             payload: { troopCount: 3 },
         });
 
@@ -2457,7 +2460,7 @@ it('马市贸易进入数量选择后点逻辑区宁远时，会保留已锁焦�
 
         const retargeted = apply(selecting, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '1',
+            playerId: '0',
             payload: { regionId: 'ning-yuan' },
         });
 
@@ -2508,7 +2511,7 @@ it('马市贸易进入数量选择后就算 core.maShiTradeSelection 被清空�
             maShiTradeSelection: null,
         }, {
             type: QIDAHEN_COMMANDS.SELECT_REGION,
-            playerId: '1',
+            playerId: '0',
             payload: { regionId: 'ning-yuan' },
         });
 
@@ -2572,7 +2575,7 @@ it('马市贸易在非围城 cityState 城市建兵时会先并回守军，再�
         });
         const resolved = apply(selecting, {
             type: QIDAHEN_COMMANDS.RESOLVE_MA_SHI_TRADE_CHOICE,
-            playerId: '1',
+            playerId: selecting.factions.ming.playerId,
             payload: { troopCount: 3 },
         });
 

@@ -1,3 +1,4 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { declineGift } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import type { MatchState, RandomFn } from '../../../engine/types';
@@ -10,7 +11,7 @@ import {
     MAGE_IDS,
     STATUS_TOKEN_IDS,
 } from '../domain/ids';
-import type { MageWarsCommand, MageWarsCore } from '../domain/types';
+import type { MageWarsCommand, MageWarsCore, MageWarsArenaObjectState } from '../domain/types';
 import {
     isMageWarsFlyingArenaObject,
     isMageWarsSmallArenaObject,
@@ -173,11 +174,11 @@ describe('mage-wars creature summoning', () => {
             }),
         ]));
         const defeatAvailableIndex = attackedObject.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_DEFEAT_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.SPELL_ATTACK_DEFEAT_AVAILABLE)
             && event.payload.targetObjectId === objectId
         ));
         const defeatedIndex = attackedObject.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === objectId
         ));
         expect(defeatAvailableIndex).toBeGreaterThanOrEqual(0);

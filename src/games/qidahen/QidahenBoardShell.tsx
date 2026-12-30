@@ -24,6 +24,8 @@ interface StagePlacement {
 }
 
 interface QidahenBoardMetrics {
+    mobileLandscape: boolean;
+    hudWidth: number;
     scene: StagePlacement;
     hud: StagePlacement;
     mobileEdgePull: number;
@@ -41,13 +43,15 @@ const buildMetrics = (
 ): QidahenBoardMetrics => {
     const isMobileLandscape = width <= layout.mobileMaxViewportWidth && width > height;
     const hudScale = Math.min(width / layout.width, height / layout.height);
-    const sceneScale = isMobileLandscape
-        ? hudScale
-        : Math.max(width / layout.width, height / layout.height);
-    const hudLeft = Math.max(0, (width - layout.width * hudScale) / 2);
+    const sceneScale = Math.max(width / layout.width, height / layout.height);
+    // 横屏手机把剩余宽度给两侧命令栏；地图独立铺满，原有地面投影保持等比。
+    const hudWidth = isMobileLandscape ? width / hudScale : layout.width;
+    const hudLeft = Math.max(0, (width - hudWidth * hudScale) / 2);
     const hudTop = Math.max(0, (height - layout.height * hudScale) / 2);
 
     return {
+        mobileLandscape: isMobileLandscape,
+        hudWidth,
         scene: {
             scale: sceneScale,
             left: (width - layout.width * sceneScale) / 2,
@@ -99,7 +103,7 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
     }, [layout]);
 
     const hudStyle = {
-        width: layout.width,
+        width: metrics.hudWidth,
         height: layout.height,
         left: metrics.hud.left,
         top: metrics.hud.top,
@@ -108,6 +112,9 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
         transformOrigin: 'top left',
         // 固定HUD不能被按钮聚焦或浏览器scrollIntoView滚动；各决策面板自己承接滚动。
         overflow: 'clip',
+        '--qh-side-room': `${(metrics.hudWidth - layout.width) / 2}px`,
+        // 悬浮菜单和调试键在视口坐标内，换算成缩放后的 HUD 单位。
+        '--qh-utility-inset': `${Math.max(88, (86 - metrics.hud.left) / metrics.hud.scale)}px`,
         '--qidahen-mobile-edge-pull': `${metrics.mobileEdgePull}px`,
         '--qidahen-mobile-top-inset': `${metrics.mobileTopInset}px`,
         '--qidahen-mobile-bottom-inset': `${metrics.mobileBottomInset}px`,
@@ -124,6 +131,7 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
             ref={containerRef}
             className="qh-campaign relative h-full min-h-0 w-full overflow-hidden"
             data-testid="qidahen-board"
+            data-qidahen-touch-landscape={metrics.mobileLandscape || undefined}
             data-qidahen-layout-mode="desktop"
             style={{
                 backgroundColor,

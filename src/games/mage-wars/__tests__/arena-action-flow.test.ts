@@ -1,3 +1,4 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { respond } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
@@ -528,11 +529,11 @@ describe('mage-wars arena action flow', () => {
             }),
         ]));
         const clearAvailableIndex = advanced.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_CLEAR_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_CLEAR_AVAILABLE)
             && event.payload.objectId === gremlinId
         ));
         const traitsClearedIndex = advanced.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_CLEARED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_TEMPORARY_TRAITS_CLEARED)
             && event.payload.objectId === gremlinId
         ));
         expect(clearAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -758,7 +759,7 @@ describe('mage-wars arena action flow', () => {
             event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE
         ));
         const defeatedIndex = healed.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === greyAngel.id
         ));
         expect(sourceConsumeAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -1042,7 +1043,7 @@ describe('mage-wars arena action flow', () => {
             },
         }, jetStreamRandom);
 
-        const damageEvent = jetStream.events.find((event) => event.type === 'DAMAGE_DEALT');
+        const damageEvent = jetStream.events.find((event) => isMageEvent(event, 'DAMAGE_DEALT'));
         expect(jetStream.success).toBe(true);
         expect(jetStream.events.find((event) => event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED)).toMatchObject({
             payload: { diceResults: [1, 1, 1, 1], rawEffectDieResult: 3, effectDieResult: 5 },
@@ -1206,7 +1207,7 @@ describe('mage-wars arena action flow', () => {
             life: 20,
         });
         const readyShadowState: MatchState<MageWarsCore> = {
-            core: [enemyBlocker, enemyDestinationBlocker].reduce(
+            core: [enemyBlocker, enemyDestinationBlocker].reduce<MageWarsCore>(
                 (core, object) => withArenaObject(core, object),
                 {
                     ...summoned.state.core,
@@ -1618,7 +1619,7 @@ describe('mage-wars arena action flow', () => {
             },
         }, jetStreamRandom);
 
-        const damageEvent = jetStream.events.find((event) => event.type === 'DAMAGE_DEALT');
+        const damageEvent = jetStream.events.find((event) => isMageEvent(event, 'DAMAGE_DEALT'));
         expect(jetStream.success).toBe(true);
         expect(jetStream.events.find((event) => event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED)).toMatchObject({
             payload: { diceResults: [1, 1, 1, 1], rawEffectDieResult: 3, effectDieResult: 5 },
@@ -1684,7 +1685,7 @@ describe('mage-wars arena action flow', () => {
         const attackEvent = attacked.events.find((event) => (
             event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED
         ));
-        const damageEvent = attacked.events.find((event) => event.type === 'DAMAGE_DEALT');
+        const damageEvent = attacked.events.find((event) => isMageEvent(event, 'DAMAGE_DEALT'));
 
         expect(attacked.success).toBe(true);
         expect(attackEvent).toMatchObject({

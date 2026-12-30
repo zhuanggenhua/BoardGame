@@ -79,6 +79,7 @@ export interface MageWarsUseMageAbilityCommand extends Command<typeof MAGE_WARS_
         targetPlayerId?: PlayerId;
         targetObjectId?: string;
         statusTokenIds: StatusTokenId[];
+        statusTokenAmounts?: Partial<Record<StatusTokenId, number>>;
     };
 }
 

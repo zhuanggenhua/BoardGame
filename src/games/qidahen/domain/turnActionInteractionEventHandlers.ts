@@ -1,3 +1,7 @@
+import { QIDAHEN_SUPPLY_SOURCE } from './interactionSources';
+import { resolveFieldOrder } from './fieldOrders';
+import { advanceQidahenTurnIfReady } from './turnAdvance';
+import { replaceEventPiece } from './eventSupply';
 import type { QidahenCore } from './types';
 import { QIDAHEN_DIPLOMACY_INTERACTION_SOURCE_ID, QIDAHEN_DRIVE_TIGER_CONSENT_INTERACTION_SOURCE_ID, QIDAHEN_EVENT_CHARACTER_TARGET_INTERACTION_SOURCE_ID, QIDAHEN_EVENT_OPPONENT_HAND_CHOICE_INTERACTION_SOURCE_ID, QIDAHEN_GRANT_PARDON_INTERACTION_SOURCE_ID, QIDAHEN_HAND_LIMIT_DISCARD_INTERACTION_SOURCE_ID, QIDAHEN_INTERNAL_DISPATCH_INTERACTION_SOURCE_ID, QIDAHEN_KHAN_EDICT_INTERACTION_SOURCE_ID, QIDAHEN_MA_SHI_TRADE_INTERACTION_SOURCE_ID, QIDAHEN_OPEN_GATE_SURRENDER_INTERACTION_SOURCE_ID, QIDAHEN_RECRUIT_INTERACTION_SOURCE_ID, QIDAHEN_WHEEL_DISPATCH_INTERACTION_SOURCE_ID } from './interactionSources';
 import { getQidahenDiplomacySelectionFromInteraction, getQidahenDriveTigerConsentSelectionFromInteraction, getQidahenEventCharacterTargetSelectionFromInteraction, getQidahenEventOpponentHandChoiceSelectionFromInteraction, getQidahenGrantPardonSelectionFromInteraction, getQidahenInternalDispatchSelectionFromInteraction, getQidahenKhanEdictSelectionFromInteraction, getQidahenMaShiTradeSelectionFromInteraction, getQidahenOpenGateSurrenderSelectionFromInteraction, getQidahenRecruitSelectionFromInteraction, getQidahenWheelDispatchSelectionFromInteraction } from './interactionSelectionAccessors';
@@ -250,6 +254,8 @@ const resolveQidahenMaShiTradeInteractionEvent = (
         troopCount,
         event.timestamp ?? 0,
         maShiTradeSelection,
+        undefined,
+        getQidahenResolvedChoiceId(payload),
     );
 };
 
@@ -384,7 +390,11 @@ const resolveQidahenOpenGateSurrenderInteractionEvent = (
 
 export const resolveQidahenTurnActionInteractionEvent = (
     context: QidahenInteractionResolutionContext,
-): QidahenCore | null | undefined => resolveQidahenHandLimitDiscardInteractionEvent(context)
+): QidahenCore | null | undefined => context.payload.sourceId === QIDAHEN_SUPPLY_SOURCE
+    ? advanceQidahenTurnIfReady(context.state.core.fieldOrder
+        ? resolveFieldOrder(context.state.core,getQidahenResolvedChoiceId(context.payload) ?? '',context.event.timestamp,context.random)
+        : replaceEventPiece(context.state.core,getQidahenResolvedChoiceId(context.payload) ?? ''),context.event.timestamp)
+    : resolveQidahenHandLimitDiscardInteractionEvent(context)
     ?? resolveQidahenRecruitInteractionEvent(context)
     ?? resolveQidahenGrantPardonInteractionEvent(context)
     ?? resolveQidahenDiplomacyInteractionEvent(context)

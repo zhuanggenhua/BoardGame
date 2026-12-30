@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { buildings } from './campaignAtlas';
+import { buildings, districtSlots } from './campaignAtlas';
 import { campaignTerrain, COLS, ROWS, STEP, PAD, smooth, noise } from './campaignTerrain';
 import { buildGreatWall } from './campaignWall';
 import { QIDAHEN_MAP_WIDTH as W, QIDAHEN_MAP_HEIGHT as H } from './mapRegions';
@@ -18,11 +18,14 @@ export function createCampaignGround(overlay: T.Texture) {
         for (let step = 1; step < 50; step += step < 8 ? 1 : 3) {
             const j = i - step - Math.floor(step * 0.6) * COLS;
             if (j < 0 || i % COLS < step) break;
-            shade = Math.max(shade, (z[j] - z[i] - step * STEP * 0.85) / (step * STEP + 3));
+            shade = Math.max(shade, (z[j] - z[i] - step * STEP * 0.62) / (step * STEP + 3));
         }
         data[i * 4] = water[i];
         data[i * 4 + 1] = wood[i];
-        data[i * 4 + 2] = smooth(0, 0.52, shade);
+        // 山谷遮蔽在建模时计算，镜头移动不重算。
+        const valley = i > COLS*4 && i < z.length-COLS*4
+            ? (z[i-4]+z[i+4]+z[i-COLS*4]+z[i+COLS*4])*.25-z[i] : 0;
+        data[i * 4 + 2] = Math.max(smooth(0, 0.63, shade),smooth(0,6,valley)*.76);
         data[i * 4 + 3] = noise(x / 89, y / 89);
     }
     geometry.setAttribute('rampart', new T.BufferAttribute(rampart, 1));
@@ -58,6 +61,9 @@ export function createCampaignGround(overlay: T.Texture) {
             political: { value: 0 },
             overview: { value: 1 },
             hoverRegion: { value: 0 },
+            targets: { value: new Float32Array(districtSlots) },
+            targeting: { value: 0 },
+            unitsPerPixel: { value: 1 },
             overlay: { value: overlay },
             size: { value: new T.Vector2(W, H) },
         },
@@ -76,7 +82,8 @@ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
 varying float vShadow;
 varying vec2 vTrack;
 uniform sampler2D overlay, districts, paint;
-uniform float political, overview, hoverRegion;
+uniform float political, overview, hoverRegion, targeting, unitsPerPixel;
+uniform float targets[${districtSlots}];
 uniform vec2 size;
 varying vec4 vBiome;
 varying vec3 vNormal,vPos;
@@ -94,31 +101,34 @@ float grain=noise(p*1.73),detail=noise(p*.47),w=vBiome.x+(detail-.5)*1.2;
 float h=vPos.z;
 vec3 col;
 if(w<0.){
-float wave=noise(p*vec2(.08,.8)+noise(p*.19));
+float wave=noise(p*vec2(.085,.64)+noise(p*.16));
 float curl=noise(p*.026)+noise(p*.009)*.6;
-col=mix(vec3(.275,.534,.537),vec3(.085,.212,.288),smoothstep(0.,74.,-w+curl*8.));
-col+=vec3(.05,.081,.087)*(.28*wave+.62*curl+.1*detail);
-col+=vec3(.135,.18,.18)*smoothstep(.86,.99,wave)*(.23+.62*curl);
-col=mix(col,vec3(.77,.8,.711),.67*(1.-smoothstep(.1,1.95,-w+grain*.4)));
+float shelf=smoothstep(0.,59.,-w+curl*7.);
+col=mix(vec3(.26,.555,.515),vec3(.072,.192,.27),shelf);
+float breakers=1.-smoothstep(.18,1.2,abs(-w-3.6+wave*1.8));
+float glint=smoothstep(.78,.96,wave)*smoothstep(.25,1.1,curl);
+col+=vec3(.09,.12,.134)*(.18*wave+.54*curl+.07*detail);
+col+=vec3(.23,.21,.173)*(glint+.85*breakers*detail);
+col=mix(col,vec3(.884,.844,.69),.72*(1.-smoothstep(.12,1.8,-w+grain*.6)));
 }else{
 float wide=noise(p*.010);
 float variation=noise(p*.034)*.48+.39*wide+.1*detail+.03*grain;
 float dry=1.-smoothstep(100.,899.,p.x+wide*156.-p.y*.13);
 float north=1.-smoothstep(430.,598.,p.y+p.x*.15-68.);
 float steppe=smoothstep(.2,.84,dry*north+.31*wide);
-vec3 grass=mix(vec3(.43,.51,.323),vec3(.673,.65,.394),variation);
+vec3 grass=mix(vec3(.318,.427,.278),vec3(.664,.629,.412),variation);
 col=mix(grass,mix(vec3(.532,.438,.306),vec3(.764,.639,.411),variation),steppe);
 vec2 field=mat2(.915,-.402,.402,.915)*p/vec2(7.,12.);
 float crop=hash(floor(field));
 float farm=(1.-smoothstep(15.,19.,h))*smoothstep(.75,1.,n.z)*smoothstep(.33,.61,noise(p*.025))*(1.-north);
-col=mix(col,mix(vec3(.478,.53,.302),vec3(.754,.665,.38),crop),farm*.64);
-float grove=smoothstep(.493,.735,vBiome.y+.001*h+.12*(1.-smoothstep(9.,31.,vTrack.x)));
+col=mix(col,mix(vec3(.478,.53,.302),vec3(.754,.665,.38),crop),farm*.39);
+float grove=smoothstep(.493,.704,vBiome.y+.001*h+.12*(1.-smoothstep(9.,31.,vTrack.x)));
 vec3 leaf=mix(vec3(.144,.279,.211),vec3(.243,.312,.178),dry);
 col=mix(col,leaf,grove*.86);
 col=mix(vec3(.74,.65,.489),col,smoothstep(0.,5.,w));
 float crag=smoothstep(.18,.71,1.-n.z+(variation-.52)*.3);
-float mountain=max(crag*.74,smoothstep(29.,60.,h+variation*5.));
-vec3 stone=mix(vec3(.236,.325,.319),vec3(.522,.535,.48),variation*.65+noise(p*.12)*.29);
+float mountain=max(crag*.8,smoothstep(25.,54.,h+variation*6.));
+vec3 stone=mix(vec3(.214,.279,.275),vec3(.615,.573,.49),variation*.65+noise(p*.12)*.29);
 float seam=noise(p*vec2(.24,.04)+vec2(h*.072,-h*.031));
 stone*=.71+.29*seam+.14*detail;
 col=mix(col,stone,mountain);
@@ -126,8 +136,9 @@ col=mix(col,vec3(.726,.767,.791),smoothstep(71.,115.,h+15.*(n.z-.6)+12.*(variati
 col=mix(col,vec3(.257,.32,.202),.60*(1.-smoothstep(2.,22.,vTrack.x)));
 float trail=(1.-smoothstep(.65,2.38,vTrack.y))*smoothstep(1.,6.,w);
 col=mix(col,vec3(.813,.69,.475),trail*.72);
-float sun=max(0.,dot(n,normalize(vec3(-1.,.4,1.1))));
-col*=vec3(.611,.697,.791)+vec3(.62,.49,.344)*sun*(1.-vBiome.z);
+float sun=max(0.,dot(n,normalize(vec3(-1.,.57,.87))));
+col*=vec3(.56,.654,.766)+vec3(.84,.67,.45)*sun*(1.-vBiome.z);
+col*=1.-.19*vBiome.z;
 col*= (.955+.047*detail+.056*grain)*(1.-vShadow*.82);
 float cloud=smoothstep(.32,.74,noise(p*vec2(.005,.008)+12.)*.73+noise(p*.018)*.27);
 col*=mix(vec3(.77,.84,.94),vec3(1.12,1.08,1.015),cloud);
@@ -146,38 +157,71 @@ vec2 sampleAt=vec2(uv.x,1.-uv.y);
 vec4 dye=texture2D(paint,sampleAt);
 vec3 parchment=vec3(.863,.778,.599);
 float luma=dot(col,vec3(.27,.55,.18));
-float relief=clamp(.78+luma*.47+detail*.04+grain*.04,.78,1.25);
+float relief=clamp(.54+luma*.91+detail*.028+grain*.027,.58,1.23);
 float isLand=step(.5,region);
-// 旧轮盘、表格和外框处渐隐到同一层纸纹。空白像素不产生行政归属或拾取。
-float northwest=smoothstep(0.,66.,max(p.x-380.,p.y-371.));
-float rim=smoothstep(10.,47.,min(min(p.x,size.x-p.x),p.y))*smoothstep(8.,69.,size.y-p.y);
-float paper=mix(.19,.79,wash)*rim;
-float districtFade=mix(isLand,1.,smoothstep(0.,8.,w));
-vec3 base=mix(parchment,dye.rgb,smoothstep(.2,.98,dye.a)*.9*political*northwest);
+// 疆界按实时控制权分级。省内不叠政治色块描边。
+float rim=smoothstep(0.,105.,min(min(p.x,size.x-p.x),min(p.y,size.y-p.y))+(vBiome.w-.5)*36.);
+float high=smoothstep(19.,58.,h);
+float paper=mix(.012,.68,wash)*rim*(1.-high*.54);
+float districtFade=isLand*smoothstep(-.6,3.4,w);
+vec3 base=mix(parchment,dye.rgb,smoothstep(.2,.98,dye.a)*political);
 col=mix(col,base*relief,paper*districtFade);
-if(region>.5){
+if(region>.5 && w>-.9){
  float d=atlas.g*15.9375;
- float weight=.66+.34*overview;
- float fringe=1.-smoothstep(0.,12.,d);
- vec3 bank=mix(vec3(.31,.224,.158),base*.52,political);
- float rule=1.-smoothstep(.0,weight*1.42,d);
- float hair=(1.-smoothstep(.0,1.,abs(d-1.52*weight)));
- col=mix(col,bank,.44*fringe);
- col=mix(col,vec3(.996,.888,.652),hair*.36);
- col=mix(col,vec3(.158,.131,.113),.78*rule);
- if(region==hoverRegion){
+ vec2 stepUV=vec2(4.8)/size;
+ float frontier=0.;
+ if(d<3.6 && political>.5){
+   for(int i=0;i<4;i++){
+     vec2 dv=i==0?vec2(stepUV.x,0.):i==1?vec2(-stepUV.x,0.):i==2?vec2(0.,stepUV.y):vec2(0.,-stepUV.y);
+     vec4 across=texture2D(paint,sampleAt+dv);
+     frontier=max(frontier,across.a*smoothstep(.075,.18,distance(across.rgb,dye.rgb)));
+   }
+ }
+ float weight=mix(.56,.35,overview);
+ float line=1.-smoothstep(0.,1.1+weight,d);
+ float inside=mix(.52,.28,overview);
+ col=mix(col,vec3(.23,.154,.098),inside*line);
+ col=mix(col,vec3(1.,.968,.81),frontier*(1.-smoothstep(.58,1.5,d))*.97);
+ col=mix(col,dye.rgb*.37,frontier*smoothstep(.75,1.55,d)*(1.-smoothstep(1.7,3.5,d))*.98);
+ if(targeting<.5 && region==hoverRegion){
     col=mix(col,vec3(1.,.885,.52),.24+.69*(1.-smoothstep(.5,2.8,d)));
  }
 }
-if(hoverRegion>.5 && floor(key.a*255.+.5)==hoverRegion)col=mix(col,vec3(1.,.81,.24),.55);
+if(targeting<.5 && hoverRegion>.5 && floor(key.a*255.+.5)==hoverRegion)col=mix(col,vec3(1.,.81,.24),.55);
 col=mix(col,vec3(.241,.157,.071),smoothstep(.06,.46,atlas.b));
 col=mix(col,vec3(1.,.892,.512),smoothstep(.46,.84,atlas.b));
 vec4 mark=texture2D(overlay,sampleAt);
-col=mix(col,mark.rgb*(.70+dot(col,vec3(.22,.32,.09))*.7),min(.94,mark.a));
+// 纸版在外缘裁断了部分省份，避免将纸边画成笔直的国界。高亮边线仍有足够反差。
+float inkEdge=smoothstep(0.,25.,min(min(p.x,size.x-p.x),min(p.y,size.y-p.y)));
+col=mix(col,mark.rgb*(.75+dot(col,vec3(.22,.32,.09))*.65),min(.97,mark.a*inkEdge));
+// 选择在地形和势力墨层之后着色。按版图命中编号区分城、属地和独立地区。
+if(targeting>.5){
+ int city=int(floor(key.a*255.+.5));
+ bool site=city>0 && targets[city]>.5;
+ float id=site ? float(city) : region;
+ float status=targets[int(id)];
+ if(status>.5){
+    bool chosen=status>2.5;
+    // 触屏抬指后仍保留地区说明，已选边缘优先于指向色。
+    bool pointing=!chosen && id==hoverRegion;
+    vec3 accent=chosen ? vec3(.96,1.,1.) : status>1.5 ? vec3(1.,.43,.24) : vec3(.22,.96,.85);
+    float d=atlas.g*15.9375/clamp(unitsPerPixel,.42,3.5);
+    float stroke=chosen ? 3.6 : pointing ? 2.6 : 1.65;
+    // 只有提交前的实际选择才提亮整片土地，轮廓内侧渐隐，保留原本的阵营色与地貌。
+    if(chosen) col=mix(col,accent,site ? .46 : .13+.29*(1.-smoothstep(3.,12.,d)));
+    else col=mix(col,accent,site ? .26 : pointing ? .11 : .025);
+    if(!site){
+       col=mix(col,vec3(.055,.104,.119),.84*(1.-smoothstep(stroke+.5,stroke+1.6,d)));
+       col=mix(col,pointing ? vec3(.64,1.,.93) : accent,1.-smoothstep(stroke-.6,stroke+.35,d));
+    }
+ }else if(region>.5){
+    col=mix(col,vec3(.07,.115,.16),.21);
+ }
+}
 }
 float edge=max(max(-p.x,p.x-size.x),max(-p.y,p.y-size.y));
 col = mix(col,vec3(.62,.689,.748),depth*(.51-.3*wash));
-col=mix(col,vec3(.163,.236,.248),smoothstep(-15.,111.,edge)*.85);
+col=mix(col,vec3(.163,.236,.248),smoothstep(-55.,132.,edge)*.84);
 gl_FragColor=vec4(col,1.);
 }`,
     });
@@ -219,7 +263,8 @@ function scenery(wall?: ReturnType<typeof buildGreatWall>) {
                     -y + dx * si + dy * co,
                     z + layer * height + dx * slope + (layer ? 0 : curve * Math.abs(Math.sin(a * 2))),
                 );
-                colors.push(paint.r, paint.g, paint.b);
+                const light = !wall && sides > 4 ? (layer ? 1.35 : .58) : 1;
+                colors.push(paint.r*light, paint.g*light, paint.b*light);
                 if (!layer) {
                     const p = start + j,
                         q = start + ((j + 1) % sides);
@@ -385,13 +430,16 @@ function eachTree(draw: (x: number, y: number, z: number, s: number, c: number) 
             y > H + 125 ||
             z[i] > 53 ||
             water[i] < 4 ||
-            wood[i] < (rampart[i] < 31 ? 0.49 : 0.653) ||
-            random() > (x > 986 && y > 350 ? 0.055 : 0.135)
+            wood[i] < (rampart[i] < 31 ? 0.49 : 0.615) ||
+            random() > (x > 986 && y > 350 ? 0.043 : 0.123) * smooth(.43,.74,wood[i])
         )
             continue;
-        const s = 0.39 + random() * 0.62,
+        const s = 0.48 + random() * 0.64,
             c = random();
         draw(x, y, z[i], s, c);
+        // 针叶林成簇种植，补树与地影用同一随机序列。
+        if (wood[i] > .69 && c > .36 && i+COLS+2 < z.length && water[i+COLS+2] > 4)
+            draw(x+STEP*2,y+STEP,z[i+COLS+2],s*.83,1-c);
     }
 }
 export function createWoodland() {
@@ -400,13 +448,13 @@ export function createWoodland() {
         const tint = noise(x / 27, y / 22) * 0.74 + c * 0.26;
         const color =
             tint < 0.29
-                ? 0x886c34
+                ? 0x866337
                 : tint < 0.43
-                  ? 0x586632
+                  ? 0x697037
                   : tint < 0.55
-                    ? 0x3a5433
+                    ? 0x455c36
                     : tint < 0.68
-                      ? 0x294732
+                      ? 0x294434
                       : 0x263f30;
         if (c > 0.57 || z > 32) {
             ring(x, y, z - 1.5, 6.2 * s, 6.2 * s, 7.6 * s, 0.12, color, 6);

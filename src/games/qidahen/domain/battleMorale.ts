@@ -33,6 +33,7 @@ export const applyQidahenBattleDamage = <T extends MoraleUnit>(
 /** 基础防御为3；军备/战术改变防御时，每次先按当前实际承伤单位的防御折算骰点。 */
 export function consumeQidahenBattleRollTotal<T extends MoraleUnit>(
     units: readonly T[], total: number, defenseOf: (unit: T) => number, artilleryFirst = false,
+    choose?: (eligible: T[], remaining: number, point: number) => T,
 ): { units: T[]; damage: number } {
     let next = units.map(unit => ({ ...unit }));
     let remaining = Math.max(0, total);
@@ -40,15 +41,16 @@ export function consumeQidahenBattleRollTotal<T extends MoraleUnit>(
     while (remaining > 0) {
         const candidates = next.filter(unit => unit.level > 0 && (artilleryFirst || unit.troopKind !== 'artillery'));
         const artillery = artilleryFirst ? candidates.filter(unit => unit.troopKind === 'artillery') : [];
-        const target = (artillery.length ? artillery : candidates).reduce<T | null>((highest, unit) => (
-            highest == null || unit.level > highest.level ? unit : highest
-        ), null);
-        if (!target) break;
+        const pool = artillery.length ? artillery : candidates;
+        const highest = Math.max(...pool.map(unit => unit.level));
+        const tied = pool.filter(unit => unit.level === highest);
+        if (!tied.length || tied.every(unit => remaining < defenseOf(unit))) break;
+        const target = tied.length > 1 && choose ? choose(tied, remaining, damage) : tied[0];
         const defense = defenseOf(target);
         if (remaining < defense) break;
         remaining -= defense;
         damage += 1;
-        next = applyQidahenBattleDamage(next, 1, artilleryFirst);
+        target.level = target.troopKind === 'artillery' ? 0 : target.level - 1;
     }
     return { units: next, damage };
 }

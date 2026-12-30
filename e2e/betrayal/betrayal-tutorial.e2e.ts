@@ -4987,9 +4987,18 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     );
 
     await page.getByTestId("betrayal-action-endTurn").click();
+    for (const [seat, cardName] of [["1", "指环"], ["2", "狗"]]) {
+      const nextResult = page.getByTestId("betrayal-discovery-continue");
+      await expect(page.getByTestId("betrayal-discovery-panel")).toHaveAccessibleName(new RegExp(cardName), { timeout: 15000 });
+      await expect(nextResult).toBeEnabled();
+      await page.waitForTimeout(2400);
+      await expect(page.getByTestId("betrayal-settlements")).toHaveCount(0);
+      expect((await readBetrayalHauntTutorialState(page)).currentPlayer).toBe(seat);
+      await nextResult.click();
+    }
     await expect
       .poll(() => readBetrayalOmenNamesByPlayer(page), {
-        message: "默认主线中其它席位必须通过隐藏自动桥接完成正式探索",
+        message: "逐条读完队友行动后，两名队友应完成正式探索",
         timeout: 30000,
       })
       .toMatchObject({

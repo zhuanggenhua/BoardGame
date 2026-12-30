@@ -1247,7 +1247,8 @@ function createArenaObjectAttackVampiricHealingOpportunity(
     if (!controller || event.payload.healing <= 0) return null;
 
     const attacker = event.payload.attackerObjectId ? args.state.core.objects[event.payload.attackerObjectId] : controller;
-    if (!attacker || isMageWarsLimitedLifeArenaObject(args.state.core, attacker)) return null;
+    if (!attacker || isMageWarsLimitedLifeArenaObject(args.state.core, attacker)
+        || attacker.damage >= resolveMageWarsObjectEffectiveLife(args.state.core, attacker)) return null;
     const actualHealing = Math.min(attacker.damage, event.payload.healing);
     const opportunityId = [
         'mw-attack-vampiric-healing',
@@ -1498,6 +1499,7 @@ function createStatusTokenRemovalOpportunity(
         targetId,
         event.payload.statusTokenId,
         event.timestamp ?? 0,
+        ...(event.payload.attempt === undefined ? [] : [event.payload.attempt]),
     ].join('-');
 
     return {
@@ -1725,21 +1727,8 @@ function createDamageBarrierOpportunity(
     const sourceAbilityId = sourceObject.kind === 'enchantment'
         ? `mw.spell.${event.payload.sourceSpellCardId}.damage-barrier`
         : `mw.equipment.${event.payload.sourceSpellCardId}.damage-barrier`;
-    const nonLethalDamageCap = event.payload.lethal
-        ? undefined
-        : attackerObject
-            ? Math.max(
-                0,
-                resolveMageWarsObjectEffectiveLife(args.state.core, attackerObject)
-                    - attackerObject.damage
-                    - 1,
-            )
-            : attackerPlayer
-                ? Math.max(0, resolveMageWarsObjectEffectiveLife(args.state.core, attackerPlayer) - attackerPlayer.damage - 1)
-                : undefined;
-    const baseDamage = nonLethalDamageCap === undefined
-        ? event.payload.baseDamage
-        : Math.min(event.payload.baseDamage, nonLethalDamageCap);
+    // 星形伤害忽略护甲。普通攻击同样可以杀死攻击者。
+    const baseDamage = event.payload.baseDamage;
     const normalDamage = event.payload.diceCritical
         ? event.payload.diceResults.reduce((sum, value, index) => sum + (event.payload.diceCritical?.[index] ? 0 : value), 0)
         : undefined;
@@ -1755,7 +1744,9 @@ function createDamageBarrierOpportunity(
         additionalModifiers: event.payload.lethal
             ? []
             : attackerObject
-                ? createMageWarsObjectArmorDamageModifiers(attackerObject, { pierce: 0, normalDamage })
+                ? createMageWarsObjectArmorDamageModifiers({
+                    targetObjectId: attackerObject.id, armor: resolveMageWarsObjectEffectiveArmor(args.state.core, attackerObject),
+                }, { normalDamage })
                 : createMageWarsMageEquipmentArmorDamageModifiers(args.state.core, { targetPlayerId: targetId }, { normalDamage }),
         timestamp: event.timestamp ?? 0,
     });
@@ -1764,10 +1755,10 @@ function createDamageBarrierOpportunity(
             ? total + (damageEvent.payload.actualDamage ?? damageEvent.payload.amount)
             : total
     ), 0);
-    const defeatEvents: MageWarsEvent[] = [];
+    const aftermath: MageWarsEvent[] = [];
     if (damageAmount > 0 && attackerObject) {
         if (attackerObject.damage + damageAmount >= resolveMageWarsObjectEffectiveLife(args.state.core, attackerObject)) {
-            defeatEvents.push({
+            aftermath.push({
                 type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
                 payload: {
                     objectId: attackerObject.id,
@@ -1779,7 +1770,7 @@ function createDamageBarrierOpportunity(
             });
         }
     } else if (damageAmount > 0 && attackerPlayer && attackerPlayer.damage + damageAmount >= resolveMageWarsObjectEffectiveLife(args.state.core, attackerPlayer)) {
-        defeatEvents.push({
+        aftermath.push({
             type: MAGE_WARS_EVENTS.MAGE_DEFEATED,
             payload: {
                 defeatedPlayerId: attackerPlayer.id,
@@ -1790,6 +1781,21 @@ function createDamageBarrierOpportunity(
         });
     }
 
+    const effectDieResult = event.payload.effectDieResult;
+    if (!aftermath.length && effectDieResult !== undefined && effectDieResult >= 7) {
+        const statusTokenId = effectDieResult >= 11 ? STATUS_TOKEN_IDS.STUN : STATUS_TOKEN_IDS.DAZE;
+        if (!attackerObject || canMageWarsStatusTokenAffectArenaObject(statusTokenId, attackerObject)) {
+            aftermath.push({
+                type: MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED,
+                payload: {
+                    ...(attackerPlayer ? { targetPlayerId: targetId } : { targetObjectId: targetId }),
+                    statusTokenId, amount: 1, deferActionEndRemoval: true,
+                    spellCardId: event.payload.sourceSpellCardId, sourceAbilityId, effectDieResult,
+                },
+                sourceCommandType: event.sourceCommandType, timestamp: event.timestamp,
+            });
+        }
+    }
     const opportunityId = [
         'mw-damage-barrier',
         event.payload.sourceObjectId,
@@ -1821,7 +1827,7 @@ function createDamageBarrierOpportunity(
                 payload: { ...event.payload },
                 sourceCommandType: event.sourceCommandType,
                 timestamp: event.timestamp,
-            }, ...damageEvents, ...defeatEvents],
+            }, ...damageEvents, ...aftermath],
         },
         metadata: {
             mageWarsTimingOpportunity: MAGE_WARS_TIMING_OPPORTUNITY_KINDS.DAMAGE_BARRIER,
@@ -3026,9 +3032,23 @@ function createRevealWindowOpportunity(
     const { objectId, ownerId } = event.payload;
     const object = args.state.core.objects[objectId];
     const cost = resolveMageWarsEnchantmentRevealManaCost(args.state.core, object) ?? 0;
-    const id = `mw-reveal-window-${objectId}-${event.timestamp ?? 0}`;
+    const { continuation, promptIndex = 0 } = event.payload.context;
+    const { rolled } = event.payload.context;
+    const step = rolled ? '-rolled' : continuation.kind === 'phase-end' ? '-' + continuation.phase
+        : continuation.kind === 'activation' || continuation.kind === 'after-move' ? '-' + continuation.kind
+        : ('params' in continuation ? continuation.params.afterDefense
+            : continuation.kind === 'spell-ability' && continuation.skipDefense) ? '-after-defense' : '';
+    const id = `mw-reveal-window-${objectId}-${event.timestamp ?? 0}-${promptIndex}${step}`;
     const candidates: ChoiceRequestCandidate<MageWarsRevealWindowChoiceValue>[] = [
-        { id: 'reveal', label: 'interaction.revealWindow.reveal', labelKey: 'interaction.revealWindow.reveal', labelParams: { cost, name: object.name }, value: { action: 'reveal', objectId }, displayMode: 'button' },
+        {
+            id: 'reveal', label: 'interaction.revealWindow.reveal',
+            labelKey: rolled ? 'interaction.revealWindow.afterRoll' : 'interaction.revealWindow.reveal',
+            labelParams: { cost, name: object.name, ...(rolled ? {
+                normal: rolled.roll.normal, critical: rolled.roll.total - rolled.roll.normal,
+                effect: rolled.rawEffectDieResult ?? '—',
+            } : {}) },
+            value: { action: 'reveal', objectId }, displayMode: 'button',
+        },
         { id: 'pass', label: event.payload.context.mandatoryPayment ? 'interaction.revealWindow.decline' : 'interaction.revealWindow.pass', labelKey: event.payload.context.mandatoryPayment ? 'interaction.revealWindow.decline' : 'interaction.revealWindow.pass', value: { action: 'pass', objectId }, displayMode: 'button' },
     ];
     return {

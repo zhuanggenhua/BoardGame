@@ -333,6 +333,7 @@ const buildCurrentInteractionActions = (
         return actions;
     }
 
+    const pendingMarriage = getQidahenPendingTargetActionForCore(state.core, state.sys.interaction?.current);
     for (const option of options) {
         appendIfValid(actions, state, playerId, createSingleCommandAction(playerId, {
             actionId: createAiLegalActionId('interaction', interactionId, option.id),
@@ -342,6 +343,10 @@ const buildCurrentInteractionActions = (
             payload: {
                 interactionId,
                 optionId: option.id,
+                ...(option.id === 'marriage-pay' && pendingMarriage ? { mergedValue: {
+                    marriageCardIds: state.core.handCards.filter(c => c.faction === pendingMarriage.defenderFactionId)
+                        .slice(0, pendingMarriage.defenderPayCost ?? 0).map(c => c.id),
+                } } : {}),
             },
             metadata: {
                 interactionId,
@@ -858,6 +863,8 @@ const buildPendingActionResolutionActions = (
 
     for (const option of buildPendingTargetChoiceOptions(state.core, pending)) {
         const { choiceId, ...payload } = option.value;
+        if (choiceId === 'marriage-pay') payload.marriageCardIds = state.core.handCards
+            .filter(c => c.faction === pending.defenderFactionId).slice(0, pending.defenderPayCost ?? 0).map(c => c.id);
         appendIfValid(actions, state, playerId, createSingleCommandAction(playerId, {
             actionId: createAiLegalActionId('resolve-pending-action', option.id),
             kind: 'resolve-pending-action',

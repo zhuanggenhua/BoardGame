@@ -90,8 +90,9 @@ describe('年度教程外交与雇佣', () => {
         expect(second).not.toBe(first);
         match.choose(second);
         expect(current().id).toBe('diplomacy-cycle');
+        expect(current().content).toContain('diplomacy-continue');
         match.choose('finish-diplomacy');
-        expect(current().content).toContain('diplomacy-menu-dynamic');
+        expect(current().content).toContain('hire-menu');
 
         for (const [index, count] of [2, 1].entries()) {
             match.choose('hire');
@@ -104,6 +105,7 @@ describe('年度教程外交与雇佣', () => {
             const troops = match.state.core.regions.find(region => region.id === regionId)!.troops;
             match.choose(regionId);
             expect(match.state.core.regions.find(region => region.id === regionId)!.troops).toBe(troops + count);
+            expect(current().content).toContain('diplomacy-done');
             expect(current().id).toBe('diplomacy-cycle');
         }
         match.choose('finish-slot');
@@ -149,7 +151,7 @@ describe('年度教程外交与雇佣', () => {
             expect(match.state.sys.tutorial.step?.id).toBe('diplomacy-cycle');
         }
         expect(getQidahenTurnResolutionFrame(match.state)?.metadata.qidahenTurn.step).toBe('menu');
-        expect(match.state.sys.tutorial.step?.content).toContain('diplomacy-menu-dynamic');
+        expect(match.state.sys.tutorial.step?.content).toContain('hire-menu');
         match.choose('finish-slot');
         match.choose('skip-hand');
         expect(match.state.sys.tutorial.step?.id).toBe('done');

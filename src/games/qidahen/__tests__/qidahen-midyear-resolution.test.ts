@@ -1,3 +1,6 @@
+import { createQidahenTurnData } from '../domain/turnResolutionOpportunities';
+import { buildQidahenTurnChoice } from '../domain/turnResolutionChoices';
+import { advanceQidahenTurnResolutionData } from '../domain/turnResolutionProgress';
 import { describe, expect, it } from 'vitest';
 import { createInitialCore } from '../domain/initialCoreSetup';
 import { reduceQidahenTurnResolutionFact } from '../domain/turnResolutionFacts';
@@ -81,8 +84,26 @@ describe('年中真实税赋、人物额外判定与战败标记', () => {
         expect(next.factions.ming.characters.find(character => character.id === 'jin-amin')).toMatchObject({ faction: 'ming', inPlay: false });
         expect(getQidahenChronologyCharacterCandidates(next, 'ming').every(character => !character.inPlay)).toBe(true);
     });
+    it.each([3,9,10])('阿敏点数 %i 暂停结算，保留原骰和战败标记直至裁定',rawRoll=>{
+        const core=initial();
+        setCharacters(core,'jin',['jin-amin']);
+        const task=judgement('jin','jin-amin');
+        const character=core.factions.jin.characters.find(c=>c.id===task.characterId)!;
+        character.defeatMarkers=1;
+        const prepared=advanceQidahenTurnResolutionData(core,{...createQidahenTurnData(core),judgementTasks:[task]},{
+            type:'TURN_RESOLUTION_APPLIED',timestamp:1,payload:{frameId:'court',factionId:'jin',fromStep:'character-judgement',
+                fact:{kind:'judgement',task,rawRoll,outcome:'unresolved'}}});
+        expect(prepared.judgementIndex).toBe(0);
+        expect(applyQidahenCharacterJudgement(core,task,'unresolved')).toBe(core);
+        const choice=buildQidahenTurnChoice(core,prepared)!;
+        expect(choice.candidates.map(c=>c.id)).toEqual(rawRoll===3?['ming','down']:['none','reroll']);
+        const outcome=rawRoll===3?'down':'none';
+        expect(choice.resolve([outcome])).toMatchObject({rawRoll,outcome});
+        const end=applyQidahenCharacterJudgement(core,task,outcome);
+        expect(end.factions.jin.characters.find(c=>c.id===task.characterId)).toMatchObject({defeatMarkers:0,inPlay:rawRoll!==3});
+    });
     it('印刷表未解决的重叠和缺项明确报出，不凭实现编造答案', () => {
         const core = initial(); setCharacters(core, 'mongol', []);
-        for (const raw of [3, 9, 10]) expect(() => getQidahenCharacterJudgementOutcome(core, judgement('jin', 'jin-amin'), raw)).toThrow(/authoritative errata/);
+        for (const raw of [3, 9, 10]) expect(getQidahenCharacterJudgementOutcome(core, judgement('jin', 'jin-amin'), raw)).toEqual({roll:raw,outcome:'unresolved'});
     });
 });

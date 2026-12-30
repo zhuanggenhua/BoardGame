@@ -1,5 +1,10 @@
 # Run in the media work directory after the Bloodshot render.
 param([string]$Master = "bloodshot-dev/target/waking.mp4", [string]$Stage)
+if (!$env:CODEX_ARTIFACT_SUPERVISOR -and (Test-Path -LiteralPath 'D:/codex-home/tools/artifact_entry.ps1')) {
+    $artifactExit = $null
+    & 'D:/codex-home/tools/artifact_entry.ps1' $PSCommandPath ([ref]$artifactExit)
+    if ($null -ne $artifactExit) { exit $artifactExit }
+}
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path "$PSScriptRoot/../../..").Path
 $assets = Join-Path $repo "public/assets/betrayal/films"

@@ -260,7 +260,7 @@ describe('mage-wars local AI support', () => {
         expect(MageWarsDomain.validate(state, { ...cast!.commands[0], playerId: '1', timestamp: 1 } as never).valid).toBe(true);
     });
 
-    it('策略层会比较准备方案，而不是永远按动作种类拿第一个', () => {
+    it('策略层会比较准备方案，而不是永远按动作种类拿第一个', async () => {
         let core = withMage(MageWarsDomain.setup(PLAYER_IDS, fixedRandom), MAGE_IDS.WIZARD_APPRENTICE);
         core = addObject(core, sourceObject('familiar-ai', 2908, 'creature', ARENA_ZONE_IDS.A2, 3));
         const state = stateFor(core, 'planning');
@@ -275,14 +275,14 @@ describe('mage-wars local AI support', () => {
             seatController: { type: 'local-ai', minimumActionDelayMs: 0 },
         });
 
-        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const decision = await mageWarsAiRuntime.localPolicies?.baseline.decide(context);
         const selectedAction = context.legalActions.find((action) => action.actionId === decision?.actionId);
 
         expect(selectedAction?.kind).toBe('plan-spells');
         expect(selectedAction?.metadata?.planningValueTotal).toBeGreaterThan(0);
     });
 
-    it('有明确击杀窗口时优先攻击目标，不会先移动或推进阶段', () => {
+    it('有明确击杀窗口时优先攻击目标，不会先移动或推进阶段', async () => {
         let core = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
         core = withMage(core, MAGE_IDS.WIZARD_APPRENTICE);
         core = {
@@ -315,7 +315,7 @@ describe('mage-wars local AI support', () => {
             seatController: { type: 'local-ai', minimumActionDelayMs: 0 },
         });
 
-        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const decision = await mageWarsAiRuntime.localPolicies?.baseline.decide(context);
         const selectedAction = context.legalActions.find((action) => action.actionId === decision?.actionId);
 
         expect(selectedAction?.kind).toBe('object-attack');
@@ -325,7 +325,7 @@ describe('mage-wars local AI support', () => {
         });
     });
 
-    it('合法但被高护甲挡住的攻击没有收益时，不会为了消耗行动而优先攻击', () => {
+    it('合法但被高护甲挡住的攻击没有收益时，不会为了消耗行动而优先攻击', async () => {
         let core = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
         core = withMage(core, MAGE_IDS.WIZARD_APPRENTICE);
         core = {
@@ -358,7 +358,7 @@ describe('mage-wars local AI support', () => {
             seatController: { type: 'local-ai', minimumActionDelayMs: 0 },
         });
 
-        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const decision = await mageWarsAiRuntime.localPolicies?.baseline.decide(context);
         const selectedAction = context.legalActions.find((action) => action.actionId === decision?.actionId);
 
         expect(selectedAction?.kind).not.toBe('object-attack');
@@ -368,7 +368,7 @@ describe('mage-wars local AI support', () => {
         { damage: 0, spellCardId: 3402, expected: 'advance-phase' },
         { damage: 0, spellCardId: 3408, expected: 'advance-phase' },
         { damage: 12, spellCardId: 3402, expected: 'cast-spell' },
-    ])('女祭司快速施法时按实际可恢复伤害决策 $spellCardId / $damage', ({ damage, spellCardId, expected }) => {
+    ])('女祭司快速施法时按实际可恢复伤害决策 $spellCardId / $damage', async ({ damage, spellCardId, expected }) => {
         const core = withMage(MageWarsDomain.setup(PLAYER_IDS, fixedRandom), MAGE_IDS.PRIESTESS_APPRENTICE, 20);
         core.currentPlayerId = '0';
         core.phaseActorId = '0';
@@ -383,13 +383,13 @@ describe('mage-wars local AI support', () => {
         });
         expect(context.legalActions.some(action => action.kind === 'cast-spell'
             && (action.metadata?.targetPlayerId === '0' || action.metadata?.targetZoneId === core.players['0'].mageZoneId))).toBe(true);
-        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const decision = await mageWarsAiRuntime.localPolicies?.baseline.decide(context);
         const chosen = context.legalActions.find(action => action.actionId === decision?.actionId);
         expect(chosen?.kind).toBe(expected);
         if (damage > 0) expect(chosen?.metadata?.targetPlayerId).toBe('0');
     });
 
-    it('完整行动可选群体治疗时，友方都满血则保留法力', () => {
+    it('完整行动可选群体治疗时，友方都满血则保留法力', async () => {
         const core = withMage(MageWarsDomain.setup(PLAYER_IDS, fixedRandom), MAGE_IDS.PRIESTESS_APPRENTICE, 20);
         core.players['0'] = {
             ...core.players['0'], preparedSpellSlots: 1, preparedSpellCardIds: [3405], actionReady: true,
@@ -401,11 +401,11 @@ describe('mage-wars local AI support', () => {
         });
         expect(context.legalActions.some(action => action.kind === 'cast-spell'
             && action.metadata?.targetZoneId === core.players['0'].mageZoneId)).toBe(true);
-        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const decision = await mageWarsAiRuntime.localPolicies?.baseline.decide(context);
         expect(context.legalActions.find(action => action.actionId === decision?.actionId)?.kind).not.toBe('cast-spell');
     });
 
-    it('法师生命过低时优先守卫，而不是无意义地推进阶段', () => {
+    it('法师生命过低时优先守卫，而不是无意义地推进阶段', async () => {
         let core = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
         core = withMage(core, MAGE_IDS.PRIESTESS_APPRENTICE);
         core = {
@@ -433,7 +433,7 @@ describe('mage-wars local AI support', () => {
             seatController: { type: 'local-ai', minimumActionDelayMs: 0 },
         });
 
-        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const decision = await mageWarsAiRuntime.localPolicies?.baseline.decide(context);
         const selectedAction = context.legalActions.find((action) => action.actionId === decision?.actionId);
 
         expect(selectedAction?.kind).toBe('guard');
@@ -443,7 +443,7 @@ describe('mage-wars local AI support', () => {
         const state = stateFor(MageWarsDomain.setup(PLAYER_IDS, fixedRandom), 'planning');
 
         const resolution = await resolveNextLocalAiAction({
-            engineConfig,
+            engineConfig: engineConfig as import('../../../engine/transport/engineConfig').AnyGameEngineConfig,
             state,
             matchId: 'local:mage-wars-ai-runner-test',
             seatControllers: {

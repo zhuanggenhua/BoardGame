@@ -90,6 +90,7 @@ import {
 } from './domain/mageAbilityRuntime';
 import {
     buildMageWarsSpellCastOpportunity,
+    buildMageWarsSpellCastActions,
     type MageWarsSpellCastChoiceValue,
 } from './domain/spellCastRuntime';
 import {
@@ -2940,7 +2941,8 @@ function ArenaStage({
     const pendingSpellTargetZoneId = pendingSpellTargetObject?.zoneId ?? pendingSpellTargetPlayer?.mageZoneId;
     const selectedObject = selectedObjectId ? core.objects[selectedObjectId] : undefined;
     const selectedMage = selectedMageId ? core.players[selectedMageId] : undefined;
-    const selectedMageRestoreAbilityId = selectedMage ? resolveMageWarsPriestessRestoreAbilityIdForPhase(phase) : undefined;
+    const selectedMageRestoreAbilityId = selectedMage ? resolveMageWarsPriestessRestoreAbilityIdForPhase(phase,
+        hasTemporaryQuickActionAfterMove(selectedMage) || hasMageWarsStunStatus(selectedMage)) : undefined;
     const canUseSelectedMageRestoreAbility = Boolean(
         selectedMage
         && selectedMage.id === activePlayer?.id
@@ -3410,7 +3412,7 @@ function ArenaStage({
                             || isSelectedSpellPlayerTarget(occupant)
                             ? 'target'
                             : undefined;
-                    const occupantRestoreAbilityId = resolveMageWarsPriestessRestoreAbilityIdForPhase(phase, hasTemporaryQuickActionAfterMove(occupant));
+                    const occupantRestoreAbilityId = resolveMageWarsPriestessRestoreAbilityIdForPhase(phase, hasTemporaryQuickActionAfterMove(occupant) || hasMageWarsStunStatus(occupant));
                     const occupantCanUseRestoreAbility = Boolean(
                         canAct
                         && !selectedSpell
@@ -4049,6 +4051,8 @@ function MageAbilityStatusChoiceDock({
                                             >
                                                 <TokenImage src={token.image} alt={getVisibleStatusTokenLabel(t, statusTokenId)} className="h-5 w-5" />
                                                 {getVisibleStatusTokenLabel(t, statusTokenId)}
+                                                {(selection.value?.statusTokenAmounts?.[statusTokenId] ?? 1) > 1
+                                                    ? ' ×' + selection.value?.statusTokenAmounts?.[statusTokenId] : ''}
                                             </span>
                                         ) : null;
                                     })}
@@ -4145,7 +4149,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         startTutorial(MageWarsTutorial);
     }, [reset, startTutorial]);
     const toast = useToast();
-    const [spellSelection, setSpellSelection] = useState<{ cardId: number; casterObjectId?: string; boundSourceObjectId?: string } | null>(null);
+    const [spellSelection, setSpellSelection] = useState<{ cardId: number; casterObjectId?: string; boundSourceObjectId?: string; mode?: string } | null>(null);
     const selectedSpellCardId = spellSelection?.cardId ?? null;
     const [pendingSpellCastSelection, setPendingSpellCastSelection] = useState<PendingSpellCastSelection | null>(null);
     const [explicitObjectId, setSelectedObjectId] = useState<string | null>(null);
@@ -4593,7 +4597,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         ? pendingMageAbilityTargetsByObjectId.get(pendingMageAbilityStatusTargetObjectId) ?? []
         : [];
     const phasePriestessRestoreAbilityId = resolveMageWarsPriestessRestoreAbilityIdForPhase(phase,
-        Boolean(activePlayer && hasTemporaryQuickActionAfterMove(activePlayer)));
+        Boolean(activePlayer && (hasTemporaryQuickActionAfterMove(activePlayer) || hasMageWarsStunStatus(activePlayer))));
     const mageRestoreAvailablePlayerIds = new Set<PlayerId>(
         phasePriestessRestoreAbilityId
             ? players
@@ -4612,15 +4616,17 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     const selectedSpell = selectedSpellCardId == null
         ? undefined
         : getMageWarsSpellCardFromConfig(selectedSpellCardId);
-    const selectedSpellCastOpportunity = selectedSpellCardId != null && activePlayer
-        ? buildMageWarsSpellCastOpportunity({
+    const castActions = selectedSpellCardId != null && activePlayer
+        ? buildMageWarsSpellCastActions({
             state: G,
             playerId: activePlayer.id,
             spellCardId: selectedSpellCardId,
             casterObjectId: spellSelection?.casterObjectId,
             boundSourceObjectId: spellSelection?.boundSourceObjectId,
         })
-        : null;
+        : [];
+    const selectedCastAction = castActions.find(action => action.mode === spellSelection?.mode) ?? castActions[0];
+    const selectedSpellCastOpportunity = selectedCastAction?.opportunity;
     const selectedSpellCastRequest = selectedSpellCastOpportunity
         ? buildChoiceRequestFromOpportunity(selectedSpellCastOpportunity)
         : null;
@@ -4887,6 +4893,26 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         setPendingMageAbilityStatusTargetObjectId(null);
         return true;
     };
+    const spellModeChoices = canAct && !G.sys.interaction?.current && !pendingSpellCastSelection
+        && castActions.length > 1 && !boardTutorialActive && !pendingWallEdgeId
+        ? castActions.map(({ mode, opportunity }) => ({
+            id: 'cast-' + mode, mode, selected: !selectedSpellUsesConfirmChoice && selectedCastAction.mode === mode,
+            label: mode === 'quickSummon' ? t('interaction.spellCastChoice.quickSummon')
+                : mode === 'normal' || (mode === 'default' && castActions[1].mode === 'quickSummon')
+                    ? t('interaction.spellCastChoice.normal') : t('interaction.spellCastChoice.quick'),
+            onSelect: () => {
+                if (!selectedSpellUsesConfirmChoice) {
+                    setSpellSelection(prev => prev && { ...prev, mode });
+                    return;
+                }
+                const request = buildChoiceRequestFromOpportunity(opportunity);
+                if (!request) return;
+                const surface = projectChoiceRequestToDirectSelectionTargets<MageWarsSpellCastChoiceValue>(
+                    request, {playerId: request.playerId});
+                const selection = surface.targets.find(t => !t.disabled && !t.stale);
+                if (selection) submitSpellCastTargetSelection(selection);
+            },
+        })) : undefined;
     const objectAbilityModeChoices = pendingObjectAbilityModeSelections.length > 1
         ? pendingObjectAbilityModeSelections.map((selection) => ({
             id: selection.id,
@@ -5460,13 +5486,14 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         const willSelectPreparedSpell = selectedSpellCardId !== cardId || spellSelection?.casterObjectId !== casterObjectId
             || spellSelection?.boundSourceObjectId !== boundSourceObjectId;
         if (canAct && activePlayer) {
-            const opportunity = buildMageWarsSpellCastOpportunity({
+            const modes = buildMageWarsSpellCastActions({
                 state: G,
                 playerId: activePlayer.id,
                 spellCardId: cardId,
                 casterObjectId,
                 boundSourceObjectId,
             });
+            const opportunity = modes[0]?.opportunity;
             const request = opportunity ? buildChoiceRequestFromOpportunity(opportunity) : null;
             if (!hasEnabledChoiceCandidate(request?.candidates)) {
                 const card = getMageWarsSpellCardFromConfig(cardId);
@@ -5483,7 +5510,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                 showPreparedSpellDenied(deniedReason);
                 return;
             }
-            if (request?.kind === 'confirm') {
+            if (request?.kind === 'confirm' && (modes.length === 1 || boardTutorialActive)) {
                 const surface = projectChoiceRequestToDirectSelectionTargets<MageWarsSpellCastChoiceValue>(
                     request,
                     { playerId: request.playerId },
@@ -5805,7 +5832,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                                 const selection = pendingWallSelections.find((entry) => !readMageWarsCastSpellPayload(entry)?.extensionWallEdgeId);
                                 if (selection) submitSpellCastTargetSelection(selection);
                             },
-                        }] : objectAbilityModeChoices}
+                        }] : spellModeChoices ?? objectAbilityModeChoices}
                         fxBus={fxBus}
                         onFxImpact={mageWarsEvents.onEffectImpact}
                         onFxComplete={mageWarsEvents.onEffectComplete}

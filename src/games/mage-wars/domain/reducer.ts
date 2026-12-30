@@ -306,13 +306,15 @@ function defeatArenaObject(core: MageWarsCore, objectId: string): MageWarsCore {
     for (const id of defeatedIds) {
         const defeated = core.objects[id];
         const ownerId = defeated.cardOwnerId ?? defeated.ownerId;
+        const bound = defeated.boundSpellCardId;
+        if (bound !== undefined) {
+            next = updatePlayer(next, defeated.ownerId, player => ({
+                ...player, discardSpellCardIds: [bound, ...player.discardSpellCardIds],
+            }));
+        }
         next = updatePlayer(next, ownerId, (player) => ({
             ...player,
-            discardSpellCardIds: [
-                defeated.sourceSpellCardId,
-                ...(defeated.boundSpellCardId === undefined ? [] : [defeated.boundSpellCardId]),
-                ...player.discardSpellCardIds,
-            ],
+            discardSpellCardIds: [defeated.sourceSpellCardId, ...player.discardSpellCardIds],
             ...(isMageWarsLivingArenaObject(defeated) ? {
                 defeatedLivingCreatureCardIds: [...(player.defeatedLivingCreatureCardIds ?? []), defeated.sourceSpellCardId],
             } : {}),
@@ -496,8 +498,9 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             if (event.payload.caster.kind === 'mage' && event.payload.castMode === 'action') {
                 core = updatePlayer(core, event.payload.playerId, clearPostMoveAttackTraits);
             }
-            if (event.payload.caster.kind === 'mage' && event.payload.castMode === 'quickcast'
-                && getMageWarsSpellCardFromConfig(event.payload.spellCardId)?.spellType === '生物') {
+            if (event.payload.usedQuickSummon || (event.payload.caster.kind === 'mage'
+                && event.payload.castMode === 'quickcast'
+                && getMageWarsSpellCardFromConfig(event.payload.spellCardId)?.spellType === '生物')) {
                 core = updatePlayer(core, event.payload.playerId, mage => ({ ...mage, quickSummonRound: core.turnNumber }));
             }
             if (event.payload.caster.kind === 'arena-object') {
@@ -541,7 +544,8 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             const discardAfterCast = !innate && (spellType === '攻击' || spellType === '咒语');
             if (event.payload.caster.kind === 'mage') {
                 if (spellType === '咒语') core = applyDivineReward(core, event.payload.caster.playerId, event.payload.spellCardId);
-                if (!event.payload.paymentAlreadyApplied && event.payload.castMode === 'quickcast' && spellType === '生物') {
+                if (!event.payload.paymentAlreadyApplied && (event.payload.usedQuickSummon
+                    || (event.payload.castMode === 'quickcast' && spellType === '生物'))) {
                     core = updatePlayer(core, event.payload.playerId, mage => ({ ...mage, quickSummonRound: core.turnNumber }));
                 }
             }
@@ -826,7 +830,10 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                 restrainedByObjectId: event.payload.restrainedByObjectId,
             }));
 
+        case MAGE_WARS_EVENTS.MOVE_COMPLETED:
+            return core.activeCreatureAction ? { ...core, activeCreatureAction: { ...core.activeCreatureAction, moving: undefined } } : core;
         case MAGE_WARS_EVENTS.MAGE_MOVED: {
+            if (core.activeCreatureAction) core = { ...core, activeCreatureAction: { ...core.activeCreatureAction, moving: true } };
             const moved = moveArenaOccupant(
                 core,
                 event.payload.playerId,
@@ -862,6 +869,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
         }
 
         case MAGE_WARS_EVENTS.ARENA_OBJECT_MOVED: {
+            if (core.activeCreatureAction) core = { ...core, activeCreatureAction: { ...core.activeCreatureAction, moving: true } };
             const movingObject = core.objects[event.payload.objectId];
             const isTeleportMove = event.payload.movementMode === 'teleport';
             if (isTeleportMove) core = detachTeleportConjurations(core, { targetObjectId: event.payload.objectId });

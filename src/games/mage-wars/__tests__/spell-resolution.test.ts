@@ -1,3 +1,4 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { describe, expect, it } from 'vitest';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
@@ -490,7 +491,7 @@ describe('mage-wars spell resolution', () => {
         expect(actionLogKinds(healed.state)).toContain(MAGE_WARS_EVENTS.SPELL_HEALING_ROLLED);
     });
 
-    it('uses priestess quick restoration to pay and remove all same-name status tokens from a creature', () => {
+    it('uses priestess quick restoration to pay and remove one status token from a creature', () => {
         const baseState = setupState('initiativeQuickcast');
         const burningCleric = makeArenaObject('burning-cleric-1', '1', PLAYER_ONE_START_ZONE, {
             sourceSpellCardId: 2907,
@@ -515,7 +516,7 @@ describe('mage-wars spell resolution', () => {
                 abilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK,
                 targetObjectId: burningCleric.id,
                 statusTokenIds: [STATUS_TOKEN_IDS.BURN],
-                manaCost: 4,
+                manaCost: 2,
             },
         };
         const rawRestoreEvents = MageWarsDomain.execute(restoreState, restoreCommand, fixedRandom);
@@ -532,7 +533,7 @@ describe('mage-wars spell resolution', () => {
                 payload: expect.objectContaining({
                     playerId: '1',
                     abilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK,
-                    manaCost: 4,
+                    manaCost: 2,
                     targetObjectId: burningCleric.id,
                     statusTokenIds: [STATUS_TOKEN_IDS.BURN],
                 }),
@@ -542,7 +543,7 @@ describe('mage-wars spell resolution', () => {
                 payload: expect.objectContaining({
                     targetObjectId: burningCleric.id,
                     statusTokenId: STATUS_TOKEN_IDS.BURN,
-                    amount: 2,
+                    amount: 1,
                     sourceAbilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK,
                 }),
             }),
@@ -551,26 +552,27 @@ describe('mage-wars spell resolution', () => {
                 payload: expect.objectContaining({
                     targetObjectId: burningCleric.id,
                     statusTokenId: STATUS_TOKEN_IDS.BURN,
-                    amount: 2,
+                    amount: 1,
                     sourceAbilityId: MAGE_WARS_MAGE_ABILITY_IDS.PRIESTESS_RESTORE_QUICK,
                 }),
             }),
         ]));
         const removalAvailableIndex = restored.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVAL_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVAL_AVAILABLE)
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.BURN
         ));
         const removedIndex = restored.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED)
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.BURN
         ));
         expect(removalAvailableIndex).toBeGreaterThanOrEqual(0);
         expect(removedIndex).toBeGreaterThan(removalAvailableIndex);
         expect(restored.state.core.objects[burningCleric.id].statusTokens).toEqual({
+            [STATUS_TOKEN_IDS.BURN]: 1,
             [STATUS_TOKEN_IDS.DAZE]: 1,
         });
         expect(restored.state.core.players['1']).toMatchObject({
-            mana: baseState.core.players['1'].mana - 4,
+            mana: baseState.core.players['1'].mana - 2,
             quickcastReady: false,
             actionReady: true,
             preparedSpellCardIds: [],
@@ -729,7 +731,7 @@ describe('mage-wars spell resolution', () => {
         const rawDrainEventTypes = rawDrainEvents.map((event) => event.type);
         const drained = runCommand(drainState, drainCommand);
 
-        const damageEvent = drained.events.find((event) => event.type === 'DAMAGE_DEALT');
+        const damageEvent = drained.events.find((event) => isMageEvent(event, 'DAMAGE_DEALT'));
         expect(planned.success).toBe(true);
         expect(rawDrainEventTypes).toContain(MAGE_WARS_EVENTS.SPELL_DIRECT_DAMAGE_HEALING_AVAILABLE);
         expect(rawDrainEventTypes).not.toContain(MAGE_WARS_EVENTS.SPELL_HEALING_ROLLED);
@@ -928,7 +930,7 @@ describe('mage-wars spell resolution', () => {
             event.type === MAGE_WARS_EVENTS.SPELL_DIRECT_DAMAGE_DEFEAT_AVAILABLE
         ));
         const defeatedIndex = drained.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === livingTarget.id
         ));
         expect(healingAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -1073,11 +1075,11 @@ describe('mage-wars spell resolution', () => {
             }),
         ]));
         const statusAvailableIndex = result.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_STATUS_EFFECT_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.SPELL_ATTACK_STATUS_EFFECT_AVAILABLE)
             && event.payload.targetPlayerId === '1'
         ));
         const statusPlacedIndex = result.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED)
             && event.payload.targetPlayerId === '1'
         ));
         expect(statusAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -1094,13 +1096,14 @@ describe('mage-wars spell resolution', () => {
             core: withPlayerMage(planningState.core, '0', MAGE_IDS.WIZARD_APPRENTICE),
             sys: planningState.sys,
         }, planCommand([spellCardId]));
-        const conjuration = makeArenaObject('vine-1', '1', ARENA_ZONE_IDS.A2, {
+        // FAQ 18 禁止直接远程指定缠绕藤蔓。此处用合法的魔物验证状态免疫。
+        const conjuration = makeArenaObject('temple', '1', ARENA_ZONE_IDS.A2, {
             kind: 'conjuration',
-            sourceSpellCardId: 2224,
-            sourceObjectId: 'spell-card-2224',
-            name: '缠绕藤蔓',
-            life: 30,
-            attackOrTraitLine: '活体；火焰+2；水流免疫',
+            sourceSpellCardId: 2203,
+            sourceObjectId: 'spell-card-2203',
+            name: '阿希拉神殿',
+            life: 10, armor: 0,
+            attackOrTraitLine: '非活体',
         });
         const stunRandom: RandomFn = {
             ...fixedRandom,
@@ -1336,7 +1339,7 @@ describe('mage-wars spell resolution', () => {
             }),
         ]));
         expect(result.events.some((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_PLACED)
             && event.payload.targetObjectId === target.id
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.BURN
         ))).toBe(false);
@@ -1650,11 +1653,11 @@ describe('mage-wars spell resolution', () => {
             }),
         ]));
         const removalAvailableIndex = result.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVAL_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVAL_AVAILABLE)
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.BURN
         ));
         const removedIndex = result.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED
+            isMageEvent(event, MAGE_WARS_EVENTS.STATUS_TOKEN_REMOVED)
             && event.payload.statusTokenId === STATUS_TOKEN_IDS.BURN
         ));
         expect(removalAvailableIndex).toBeGreaterThanOrEqual(0);

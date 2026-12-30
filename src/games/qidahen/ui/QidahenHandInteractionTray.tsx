@@ -87,7 +87,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
                     cost: interaction.action.cost, selected: interaction.selectedCount,
                     defaultValue: '需弃 {{cost}} 张 · 已选 {{selected}} 张',
                 });
-            confirmLabel = interaction.action.id === 'upgrade-armament'
+            confirmLabel = interaction.action.id==='raid' ? '发起突袭' : interaction.action.id === 'upgrade-armament'
                 ? t('board.handInteraction.confirmUseArmament', { defaultValue: '使用并升级' })
                 : t('board.handInteraction.confirmExecute', { defaultValue: '确认执行' });
             onConfirm = actions.onConfirmSelectedAction;
@@ -100,6 +100,13 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
         case 'hand-limit':
             panelTestId = 'qidahen-hand-limit-discard-selection';
             confirmTestId = 'qidahen-resolve-hand-limit-discard';
+            if (interaction.selection.pairsLeft) {
+                title = '劫掠 · 选一张保留';
+                status = `另 1 张弃置 · 剩余 ${interaction.selection.pairsLeft} 组`;
+                confirmLabel = '确认保留';
+                onConfirm = actions.onResolveHandLimitDiscard;
+                break;
+            }
             title = t('board.handInteraction.handLimitTitle', {
                 factionName: interaction.selection.factionName, defaultValue: '{{factionName}} · 检查手牌上限',
             });
@@ -131,7 +138,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
     const trayBottom = bottom ?? QIDAHEN_OPTION_B_GEOMETRY.bottomDock.handInteractionTrayBottom;
     return (
         <div
-            className="pointer-events-auto absolute left-1/2 z-[75] w-[680px] max-w-[calc(100%-400px)]"
+            className="pointer-events-auto absolute left-1/2 z-[75] w-[740px] max-w-[calc(100%-400px)]"
             data-testid="qidahen-hand-interaction-tray"
             data-hand-interaction-kind={interaction.kind}
             data-hand-interaction-action={interaction.kind === 'action' ? interaction.action.id : undefined}
@@ -174,9 +181,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
                     {interaction.kind === 'action' && interaction.action.id === 'raid' ? (
                         <div className="mt-0.5 pl-4 text-[12px]" data-testid="qidahen-action-payment-hint" style={{ color: '#c5b188' }}>
                             {interaction.raidTarget
-                                ? t('board.handInteraction.raidPaymentTarget', {
-                                    ...interaction.raidTarget, defaultValue: '目标：{{targetRegionName}} · {{resolutionHint}}',
-                                })
+                                ? interaction.raidTarget.resolutionHint
                                 : t(interaction.raidSourceSelected ? 'board.handInteraction.raidPaymentInvalidTarget' : 'board.handInteraction.raidPaymentSelectSource', {
                                     defaultValue: interaction.raidSourceSelected ? '在地图上选择目标地区' : '在地图上选择出兵地区',
                                 })}

@@ -1,7 +1,8 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { getCurrentPrompt as readCurrentMageWarsPrompt } from './helpers/domainFlowHarness';
 import { describe, expect, it } from 'vitest';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
-import type { Command, MatchState } from '../../../engine/types';
+import type { MatchState } from '../../../engine/types';
 import { MAGE_WARS_COMMANDS } from '../domain';
 import { MAGE_WARS_EVENTS } from '../domain/events';
 import { resolveMageWarsObjectAttackEvents } from '../domain/execute';
@@ -41,7 +42,7 @@ import {
 
 function payMentalCalm(result: ReturnType<typeof runCommand>) {
     const response = runCommand(result.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0',
-        payload: { interactionId: getPromptInteractionId(result.state, 'mw.mental-calm.choice'), optionId: 'pay' } } as Command);
+        payload: { interactionId: getPromptInteractionId(result.state, 'mw.mental-calm.choice'), optionId: 'pay' } });
     expect(response.success, response.error).toBe(true);
     return { ...response, events: [...result.events, ...response.events] };
 }
@@ -57,7 +58,7 @@ describe('mage-wars reaction equipment', () => {
         const id = getPromptInteractionId(attack.state, 'mw.mental-calm.choice');
         const actions = buildMageWarsAiLegalActions({ state: attack.state, playerId: '0' });
         expect(actions.map((action) => (action.commands[0]?.payload as { optionId?: string })?.optionId)).toEqual(expect.arrayContaining(['pay', 'cancel']));
-        const result = runCommand(attack.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0', payload: { interactionId: id, optionId: choice } } as Command);
+        const result = runCommand(attack.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0', payload: { interactionId: id, optionId: choice } });
         expect(result.success, result.error).toBe(true);
         expect(result.state.core.players['0'].mana).toBe(choice === 'pay' ? 3 : 5);
         if (choice === 'pay') expect(result.state.core.objects[target.id].damage).toBeGreaterThan(0);
@@ -377,7 +378,7 @@ describe('mage-wars reaction equipment', () => {
                 interactionId: getPromptInteractionId(incoming.state, 'mw.counterstrike.choice'),
                 optionId: 'counterstrike',
             },
-        } as Command);
+        });
 
         expect(ranged.success).toBe(true);
         expect(ranged.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.MANA_SPENT);
@@ -670,7 +671,7 @@ describe('mage-wars reaction equipment', () => {
                 interactionId: getPromptInteractionId(waiting.state, 'mw.defense.choice'),
                 optionId: 'defend-equipment-offset-bracers-3715-defense-0',
             },
-        } as Command, {
+        }, {
             ...fixedRandom,
             d: (sides: number) => (sides === 12 ? 8 : fixedRandom.d(sides)),
         });
@@ -738,7 +739,7 @@ describe('mage-wars reaction equipment', () => {
                 interactionId: getPromptInteractionId(waiting.state, 'mw.defense.choice'),
                 optionId: 'defend-equipment-offset-bracers-fail-3715-defense-0',
             },
-        } as Command);
+        });
 
         expect(failed.success).toBe(true);
         expect(failed.events.filter((event) => event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED)).toHaveLength(1);
@@ -797,14 +798,14 @@ describe('mage-wars reaction equipment', () => {
                 interactionId: getPromptInteractionId(basic.state, 'mw.defense.choice'),
                 optionId: 'defend-equipment-offset-bracers-shared-3715-defense-0',
             },
-        } as Command, { ...fixedRandom, d: () => 9 });
+        }, { ...fixedRandom, d: () => 9 });
         expect(avoided.success).toBe(true);
         expect(avoided.events.some(event => event.type === MAGE_WARS_EVENTS.ATTACK_MISSED)).toBe(true);
         expect(avoided.state.core.players['1'].guarding).toBe(true);
         const pass = runCommand(avoided.state, {
             type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
             payload: { interactionId: getPromptInteractionId(avoided.state, 'mw.counterstrike.choice'), optionId: 'pass' },
-        } as Command);
+        });
         expect(pass.success).toBe(true);
         expect(pass.state.core.players['1'].guarding).toBe(false);
         expect(pass.state.core.players['1'].actionReady).toBe(true);
@@ -849,7 +850,7 @@ describe('mage-wars reaction equipment', () => {
                 interactionId: getPromptInteractionId(spell.state, 'mw.defense.choice'),
                 optionId: 'defend-equipment-orb-defense-0',
             },
-        } as Command, {
+        }, {
             ...fixedRandom,
             d: (sides: number) => (sides === 12 ? 8 : fixedRandom.d(sides)),
         });
@@ -895,7 +896,7 @@ describe('mage-wars reaction equipment', () => {
         });
 
         const barrierDamage = attacked.events.find((event) => (
-            event.type === 'DAMAGE_DEALT'
+            isMageEvent(event, 'DAMAGE_DEALT')
             && event.payload.sourceAbilityId === 'mw.equipment.3700.damage-barrier'
         ));
         expect(rawAttackEvents.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.DAMAGE_BARRIER_AVAILABLE);

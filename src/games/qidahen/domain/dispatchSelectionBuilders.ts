@@ -1,3 +1,4 @@
+import { hasCityDefense } from './passDefense';
 import {
     getNonSiegedCityActionSourceSnapshot,
     materializeNonSiegedCityActionSourceRegion,
@@ -620,10 +621,10 @@ export const buildWheelDispatchSelectionFromRegionSemantics = (
                 ? targetRuntimeRegion.siegeState?.attackerTroops ?? 0
                 : targetKind === 'siege-attacker'
                     ? targetRuntimeRegion.siegeState?.attackerTroops ?? 0
-                    : getEffectiveDefenderTroops(targetRuntimeRegion, isQidahenCityRuntimeRegion(targetRuntimeRegion.id) ? 'city' : 'field');
+                    : getEffectiveDefenderTroops(targetRuntimeRegion, hasCityDefense(state, targetRuntimeRegion.id) ? 'city' : 'field');
             const battleMode = targetKind === 'siege-attacker' || targetKind === 'siege-reinforce'
                 ? 'field' as const
-                : isQidahenCityRuntimeRegion(targetRuntimeRegion.id) ? 'city' as const : 'field' as const;
+                : hasCityDefense(state, targetRuntimeRegion.id) ? 'city' as const : 'field' as const;
             return {
                 battleMode,
                 targetKind,

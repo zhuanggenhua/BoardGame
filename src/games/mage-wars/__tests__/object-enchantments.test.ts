@@ -1,9 +1,10 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { getCurrentPrompt as readCurrentMageWarsPrompt } from './helpers/domainFlowHarness';
 import { declineGift } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
-import type { Command, MatchState, RandomFn } from '../../../engine/types';
+import type { MatchState, RandomFn } from '../../../engine/types';
 import {
     buildAiLegalActionsFromInteractionDecision,
     type AiDecisionDescriptor,
@@ -173,10 +174,8 @@ describe('mage-wars object enchantments', () => {
             playerId: '0',
             payload: {},
         });
-        const regenerationEvent = upkeep.events.find((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_REGENERATED
-            && event.payload.objectId === woundedCat.id
-        ));
+        const regenerationEvent = upkeep.events.filter(event => isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_REGENERATED))
+            .find(event => event.payload.objectId === woundedCat.id);
         expect(regrowthCast.success).toBe(true);
         expect(regrowthEnchantment).toMatchObject({
             kind: 'enchantment',
@@ -329,7 +328,7 @@ describe('mage-wars object enchantments', () => {
             payload: { objectId: normalTarget.id, toZoneId: ARENA_ZONE_IDS.A2 },
         });
         const normalDamage = normalMove.events.find((event) => (
-            event.type === 'DAMAGE_DEALT'
+            isMageEvent(event, 'DAMAGE_DEALT')
             && event.payload.targetId === normalTarget.id
         ));
 
@@ -375,7 +374,7 @@ describe('mage-wars object enchantments', () => {
         expect(teleportMove.events.find((event) => event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_MOVED)?.payload)
             .toMatchObject({ movementMode: 'teleport' });
         expect(teleportMove.events.some((event) => (
-            event.type === 'DAMAGE_DEALT'
+            isMageEvent(event, 'DAMAGE_DEALT')
             && event.payload.targetId === teleportTarget.id
         ))).toBe(false);
         expect(teleportMove.state.core.objects[teleportTarget.id].damage).toBe(0);
@@ -442,9 +441,9 @@ describe('mage-wars object enchantments', () => {
                 interactionId: getPromptInteractionId(firstAttack.state, 'mw.battle-fury.choice'),
                 optionId: repeatOption!.id,
             },
-        } as Command);
+        });
         const repeatAttackEvent = repeatAttack.events.find((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED)
         ));
 
         const afterOpponent = takeNoCreatureAction(finishCreatureAction(repeatAttack.state, '0'), '1', target.id);
@@ -590,7 +589,7 @@ describe('mage-wars object enchantments', () => {
             payload: {},
         });
         const damageEvent = upkeep.events.find((event) => (
-            event.type === 'DAMAGE_DEALT'
+            isMageEvent(event, 'DAMAGE_DEALT')
             && event.payload.targetId === target.id
             && event.payload.sourceAbilityId === 'mw.spell.1820.upkeep'
         ));
@@ -671,7 +670,7 @@ describe('mage-wars object enchantments', () => {
                 interactionId: interaction.id,
                 optionId: 'pay',
             },
-        } as Command);
+        });
 
         expect(cast.success).toBe(true);
         expect(upkeep.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.UPKEEP_COST_AVAILABLE);
@@ -767,7 +766,7 @@ describe('mage-wars object enchantments', () => {
                 interactionId: getPromptInteractionId(upkeep.state, 'mw.upkeep-cost.choice'),
                 optionId: 'destroy',
             },
-        } as Command) : upkeep;
+        }) : upkeep;
         expect(resolved.success).toBe(true);
         expect(resolved.events).toContainEqual(expect.objectContaining({
             type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
@@ -826,7 +825,7 @@ describe('mage-wars object enchantments', () => {
                 interactionId: getPromptInteractionId(upkeep.state, 'mw.upkeep-cost.choice'),
                 optionId: 'pay',
             },
-        } as Command);
+        });
 
         expect(responded.success).toBe(true);
         expect(responded.events.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.MANA_SPENT);
@@ -878,7 +877,7 @@ describe('mage-wars object enchantments', () => {
                 interactionId: interaction.id,
                 optionId: 'heal-2',
             },
-        } as Command);
+        });
 
         expect(cast.success).toBe(true);
         expect(upkeep.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.UPKEEP_HEAL_TRANSFER_AVAILABLE);
@@ -1210,7 +1209,7 @@ describe('mage-wars object enchantments', () => {
             },
         });
         const paid = runCommand(attacked.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0',
-            payload: { interactionId: getPromptInteractionId(attacked.state, 'mw.enchantment-reveal-window'), optionId: 'reveal' } } as Command);
+            payload: { interactionId: getPromptInteractionId(attacked.state, 'mw.enchantment-reveal-window'), optionId: 'reveal' } });
         expect(paid.success, paid.error).toBe(true);
         const defenseAvailable = paid.events.find((event) => (
             event.type === MAGE_WARS_EVENTS.DEFENSE_AVAILABLE
@@ -1222,7 +1221,7 @@ describe('mage-wars object enchantments', () => {
                 interactionId: getPromptInteractionId(paid.state, 'mw.defense.choice'),
                 optionId: 'defend-defense-0',
             },
-        } as Command);
+        });
 
         expect(cast.success).toBe(true);
         expect(attachedBlock).toMatchObject({
@@ -1365,7 +1364,7 @@ describe('mage-wars object enchantments', () => {
                 interactionId: getPromptInteractionId(attacked.state, 'mw.defense.choice'),
                 optionId: 'defend-defense-0',
             },
-        } as Command, rawNineRandom);
+        }, rawNineRandom);
         const defenseRoll = defended.events.find((event) => (
             event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFENSE_ROLLED
         ));

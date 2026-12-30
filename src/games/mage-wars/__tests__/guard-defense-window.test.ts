@@ -1,7 +1,8 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
-import type { Command, MatchState, RandomFn } from '../../../engine/types';
+import type { MatchState, RandomFn } from '../../../engine/types';
 import {
     buildAiLegalActionsFromInteractionDecision,
     type AiDecisionDescriptor,
@@ -61,7 +62,7 @@ describe('mage-wars guard and defense window', () => {
             type: INTERACTION_COMMANDS.RESPOND,
             playerId: '1',
             payload: { interactionId: interaction.id, optionId: 'counterstrike' },
-        } as Command, roll);
+        }, roll);
         expect(countered.success).toBe(true);
         expect(countered.state.core.objects[attacker.id].statusTokens[STATUS_TOKEN_IDS.STUN]).toBe(1);
         const ended = runCommand(countered.state, {
@@ -101,7 +102,7 @@ describe('mage-wars guard and defense window', () => {
         const countered = runCommand(attacked.state, {
             type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
             payload: { interactionId: counterChoice.id, optionId: 'counterstrike' },
-        } as Command);
+        });
         expect(countered.success).toBe(true);
         expect(countered.state.core.objects[defender.id].guarding).toBe(true);
         expect(countered.state.core.objects[defender.id].temporaryTraits?.battleFuryConsumed).toBe(true);
@@ -110,7 +111,7 @@ describe('mage-wars guard and defense window', () => {
         const resolved = runCommand(countered.state, {
             type: INTERACTION_COMMANDS.RESPOND, playerId: '0',
             payload: { interactionId: defenseChoice.id, optionId },
-        } as Command, random);
+        }, random);
         expect(resolved.success).toBe(true);
         expect(resolved.state.core.objects[defender.id].guarding).toBe(false);
         expect(resolved.events.some((event) => event.type === MAGE_WARS_EVENTS.GUARD_REMOVED)).toBe(true);
@@ -239,7 +240,7 @@ describe('mage-wars guard and defense window', () => {
         const pass = runCommand(attack.state, {
             type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
             payload: { interactionId: getPromptInteractionId(attack.state, 'mw.counterstrike.choice'), optionId: 'pass' },
-        } as Command);
+        });
         expect(pass.success).toBe(true);
         expect(pass.state.core.players['1'].guarding).toBe(false);
         expect(pass.state.core.players['1'].actionReady).toBe(true);
@@ -429,7 +430,7 @@ describe('mage-wars guard and defense window', () => {
             type: INTERACTION_COMMANDS.RESPOND,
             playerId: '1',
             payload: { interactionId: interaction.id, optionId: 'pass' },
-        } as Command);
+        });
         expect(passed.success).toBe(true);
         expect(passed.state.core.objects[enemyGuard.id].guarding).toBe(false);
         expect(passed.events).toEqual(expect.arrayContaining([expect.objectContaining({
@@ -477,7 +478,7 @@ describe('mage-wars guard and defense window', () => {
         ]));
         expect(eventTypes).not.toContain(MAGE_WARS_EVENTS.GUARD_REMOVED);
         expect(attacked.events.filter((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED)
             && event.payload.attackerObjectId === enemyGuard.id
         ))).toHaveLength(0);
         expect(actionLogKinds(attacked.state)).toContain(MAGE_WARS_EVENTS.COUNTERSTRIKE_AVAILABLE);
@@ -565,13 +566,13 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: interaction.id,
                 optionId: 'pass',
             },
-        } as Command);
+        });
 
         expect(passed.success).toBe(true);
         expectNoPrompt(passed.state);
         expect(passed.events.map((event) => event.type)).toContain('SYS_INTERACTION_RESOLVED');
         expect(passed.events.filter((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED)
             && event.payload.attackerObjectId === enemyGuard.id
         ))).toHaveLength(0);
     });
@@ -610,7 +611,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: interaction.id,
                 optionId: 'counterstrike',
             },
-        } as Command);
+        });
 
         expect(counterstruck.success).toBe(true);
         expectNoPrompt(counterstruck.state);
@@ -704,7 +705,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: interaction.id,
                 optionId: 'pass',
             },
-        } as Command);
+        });
 
         expect(passed.success).toBe(true);
         expect(passed.state.core.objects[enchantment.id]).toBeDefined();
@@ -745,7 +746,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: interaction.id,
                 optionId: 'counterstrike',
             },
-        } as Command);
+        });
 
         expect(counterstruck.success).toBe(true);
         expect(counterstruck.events).toEqual(expect.arrayContaining([
@@ -766,11 +767,11 @@ describe('mage-wars guard and defense window', () => {
             }),
         ]));
         const consumeAvailableIndex = counterstruck.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE)
             && event.payload.sourceObjectId === enchantment.id
         ));
         const sourceDefeatedIndex = counterstruck.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === enchantment.id
         ));
         expect(consumeAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -815,7 +816,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: getPromptInteractionId(attacked.state, 'mw.counterstrike.choice'),
                 optionId: 'counterstrike',
             },
-        } as Command);
+        });
         const defenseInteraction = getSimpleChoicePrompt(counterstruck.state, 'mw.defense.choice');
 
         expect(defenseInteraction.data).toMatchObject({
@@ -832,7 +833,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: defenseInteraction.id,
                 optionId: 'defend-defense-0',
             },
-        } as Command, {
+        }, {
             ...fixedRandom,
             d: () => 8,
         });
@@ -855,11 +856,11 @@ describe('mage-wars guard and defense window', () => {
             }),
         ]));
         const consumeAvailableIndex = defended.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE)
             && event.payload.sourceObjectId === enchantment.id
         ));
         const sourceDefeatedIndex = defended.events.findIndex((event) => (
-            event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED
+            isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED)
             && event.payload.objectId === enchantment.id
         ));
         expect(consumeAvailableIndex).toBeGreaterThanOrEqual(0);
@@ -967,7 +968,7 @@ describe('mage-wars guard and defense window', () => {
             type: INTERACTION_COMMANDS.RESPOND,
             playerId: '1',
             payload: { interactionId: getPromptInteractionId(attacked.state, 'mw.counterstrike.choice'), optionId: 'pass' },
-        } as Command);
+        });
         expect(passed.success).toBe(true);
         expect(passed.state.core.objects[enemyGuard.id].guarding).toBe(false);
         expect(passed.events).toEqual(expect.arrayContaining([
@@ -1254,7 +1255,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: interaction.id,
                 optionId: 'pass',
             },
-        } as Command);
+        });
 
         expect(passed.success).toBe(true);
         expectNoPrompt(passed.state);
@@ -1313,7 +1314,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: interaction.id,
                 optionId: 'defend-defense-0',
             },
-        } as Command, rawNineRandom);
+        }, rawNineRandom);
 
         expect(defended.success).toBe(true);
         expect(defended.events).toEqual(expect.arrayContaining([
@@ -1370,7 +1371,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: interaction.id,
                 optionId: 'defend-defense-0',
             },
-        } as Command);
+        });
 
         expect(defended.success).toBe(true);
         expect(defended.events).toEqual(expect.arrayContaining([
@@ -1439,7 +1440,7 @@ describe('mage-wars guard and defense window', () => {
                 interactionId: getPromptInteractionId(waitingForDefense.state, 'mw.defense.choice'),
                 optionId: 'defend-defense-0',
             },
-        } as Command, rawNineRandom);
+        }, rawNineRandom);
 
         expect(defended.success).toBe(true);
         expect(defended.state.core.objects[defender.id].defenseUsesThisRound).toMatchObject({

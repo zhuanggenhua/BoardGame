@@ -32,7 +32,7 @@ export async function clickRaidRegion(page: Page, regionId: string): Promise<voi
 }
 
 /** 点击手牌露出且没有被遮挡的区域，再提交支付。 */
-export async function payRaidCards(page: Page, count: number): Promise<void> {
+export async function payRaidCards(page: Page, count: number, beforeConfirm?:()=>Promise<void>): Promise<void> {
     const cards = page.locator('button[data-testid^="qidahen-hand-card-"]:not([data-testid^="qidahen-hand-card-magnify-"])');
     const used = new Set<string>();
     for (let index = 0; index < count; index += 1) {
@@ -64,5 +64,6 @@ export async function payRaidCards(page: Page, count: number): Promise<void> {
     }
     const confirm = page.getByTestId('qidahen-action-payment-confirm');
     await expect(confirm).toBeEnabled({ timeout: 15000 });
+    await beforeConfirm?.();
     await confirm.click();
 }

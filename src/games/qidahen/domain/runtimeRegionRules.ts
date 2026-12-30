@@ -1,3 +1,4 @@
+import { configurePass, districtController } from './passBoundary';
 import { QIDAHEN_RUNTIME_REGION_DEFINITIONS, QIDAHEN_RUNTIME_REGION_GRAPH, getQidahenBoundaryTypeMeta, type QidahenPassageBoundaryType } from '../ui/mapGraph';
 import {
     getQidahenLogicalRuleRegionConfigs,
@@ -191,5 +192,9 @@ export const refreshRuntimeRegionRules = (
         controlLabel: getRegionControlLabel(region),
     }));
 
-    return appendLogicalRuleRegions(runtimeRegions);
+    const ruined = !!fortificationById.get('shanhaiguan')?.ruined;
+    runtimeRegions = configurePass(runtimeRegions, ruined);
+    const controller = districtController(runtimeRegions, ruined);
+    return appendLogicalRuleRegions(runtimeRegions).map(region => region.id === 'ji-zhen'
+        ? { ...region, controller, controlLabel: getRegionControlLabel({ ...region, controller }) } : region);
 };

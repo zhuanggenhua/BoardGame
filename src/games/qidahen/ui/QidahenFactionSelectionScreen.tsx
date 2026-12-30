@@ -1,8 +1,13 @@
+import { Envoy } from './CampaignDecision';
 import { QidahenArmyBlock } from './QidahenArmyBlock';
+import { openingRoster, type Deployment } from '../domain/setupTroopChoices';
+import { getQidahenTroopKindLabel } from '../domain/troopStacks';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CardPreview } from '../../../components/common/media/CardPreview';
-import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
+import './opening.css';
+import { applyQidahenScenarioRuntimeRegionPreset } from '../domain/scenarioRuntimeRegionPresets';
+import { createInitialRuntimeRegionSummaries } from '../domain/initialCoreSeeds';
 import type { QidahenCore, QidahenFactionId, QidahenScenarioId } from '../domain/types';
 import { getQidahenScenarioPreset } from '../domain/scenarioPresets';
 import {
@@ -12,24 +17,21 @@ import {
 } from '../roomSetup';
 import { getQidahenScenarioCardPreview } from './setupCardPreviews';
 import {
-    QIDAHEN_FACTION_MARKER_ASSET,
     QIDAHEN_FACTION_SELECT_COPY,
     QIDAHEN_FACTION_SELECT_IDS,
     QIDAHEN_SCENARIO_SHORT_NAME,
 } from './factionSelectionCopy';
 
-const SCENARIO_CARD_WIDTH = 420;
-const SCENARIO_CARD_HEIGHT = 582;
-
 export const QidahenFactionSelectionScreen: React.FC<{
+    drawMap: (regions: QidahenCore['regions'], faction: QidahenFactionId | null) => React.ReactNode;
     core: QidahenCore;
     playerID: string | null;
     playerNamesById: Record<string, string>;
     locale?: string;
     onCastScenarioVote: (scenarioId: QidahenScenarioId | null) => void;
-    onSelectFaction: (factionId: QidahenFactionId) => void;
+    onSelectFaction: (factionId: QidahenFactionId, deployment: Deployment) => void;
 }> = ({
-    core,
+    core, drawMap,
     playerID,
     playerNamesById,
     locale,
@@ -58,13 +60,15 @@ export const QidahenFactionSelectionScreen: React.FC<{
     const defaultDraftScenarioId = scenarioVotePending
         ? (scenarioOptions.find((option) => option.isPlayable)?.scenarioId ?? core.scenarioId)
         : core.scenarioId;
-    const [scenarioMenuOpen, setScenarioMenuOpen] = React.useState(false);
+    const [deploying, setDeploying] = React.useState(false);
+    const [drafts, setDrafts] = React.useState<Partial<Record<QidahenFactionId, Deployment>>>({});
+    const [readCard, setReadCard] = React.useState(false);
     const [draftScenarioId, setDraftScenarioId] = React.useState<QidahenScenarioId>(defaultDraftScenarioId);
     const [draftFactionId, setDraftFactionId] = React.useState<QidahenFactionId | null>(ownSelection);
 
     React.useEffect(() => {
         if (!scenarioVotePending) {
-            setScenarioMenuOpen(false);
+            setReadCard(false);
             setDraftScenarioId(core.scenarioId);
         }
     }, [core.scenarioId, scenarioVotePending]);
@@ -79,19 +83,14 @@ export const QidahenFactionSelectionScreen: React.FC<{
         }
     }, [draftFactionId, ownSelection, playerID, selectionState]);
 
-    if (!scenarioVotePending && !factionSelectionPending) {
-        return null;
-    }
-
-    const previewScenarioId = scenarioMenuOpen ? draftScenarioId : (scenarioVotePending ? defaultDraftScenarioId : core.scenarioId);
+    const previewScenarioId = scenarioVotePending ? draftScenarioId : core.scenarioId;
+    const regions = React.useMemo(() => applyQidahenScenarioRuntimeRegionPreset(createInitialRuntimeRegionSummaries(), previewScenarioId), [previewScenarioId]);
+    if (!scenarioVotePending && !factionSelectionPending) return null;
     const playableFactionIds = new Set(getQidahenPlayableFactions(previewScenarioId));
     const startHandByFaction = getQidahenScenarioPreset(previewScenarioId).factions;
     const confirmedCount = selectionState ? Object.keys(selectionState.selections).length : 0;
     const totalSeats = core.playerIds.length;
     const playerCount = scenarioVote?.playerCount ?? totalSeats;
-    const scenarioChipLabel = scenarioVotePending
-        ? t('board.factionSelection.scenarioMenu', { defaultValue: '剧本' })
-        : `${t('board.factionSelection.scenarioMenu', { defaultValue: '剧本' })} · ${QIDAHEN_SCENARIO_SHORT_NAME[core.scenarioId]}`;
     const canConfirmFaction = Boolean(
         factionSelectionPending
         && playerID
@@ -112,258 +111,83 @@ export const QidahenFactionSelectionScreen: React.FC<{
                 : core.factions[draftFactionId].name)
             : t('board.factionSelection.chooseAvailable', { defaultValue: '请选择一个未被占用的阵营' });
 
-    const scenarioButton = (
-        <button
-            type="button"
-            className="qidahen-faction-select__scenario-btn"
-            data-testid="qidahen-scenario-menu-open"
-            onClick={() => {
-                setDraftScenarioId(scenarioVotePending ? defaultDraftScenarioId : core.scenarioId);
-                setScenarioMenuOpen(true);
-            }}
-        >
-            {scenarioVotePending ? t('board.factionSelection.selectScenario') : scenarioChipLabel}
-        </button>
-    );
-
-    return (
-        <div
-            className="qidahen-faction-select pointer-events-auto absolute inset-0 overflow-hidden px-9 py-6"
-            data-testid="qidahen-faction-selection-screen"
-        >
-            <div className="qidahen-faction-select__sheet">
-                <div className="qidahen-faction-select__top">
-                    <h1 data-testid="qidahen-faction-selection-title">
-                        {scenarioVotePending ? t('board.scenarioVote.overlayTitle') : t('board.factionSelection.title', { defaultValue: '选择你的阵营' })}
-                    </h1>
-                    <div className="qidahen-faction-select__top-right">
-                        {!scenarioVotePending && scenarioButton}
-                        <div className="qidahen-faction-select__chip">
-                            {t('board.factionSelection.confirmedCount', {
-                                confirmed: confirmedCount,
-                                total: totalSeats,
-                                defaultValue: '已确认 {{confirmed}} / {{total}}',
-                            })}
-                        </div>
-                        <div
-                            className="qidahen-faction-select__chip"
-                            data-testid="qidahen-scenario-vote-player-count"
-                        >
-                            {t('board.scenarioVote.playerCountShort', {
-                                count: playerCount,
-                                defaultValue: '{{count}} 人',
-                            })}
-                        </div>
-                    </div>
-                </div>
-
-                <div className="qidahen-faction-select__factions" data-testid="qidahen-faction-selection-options">
-                    {QIDAHEN_FACTION_SELECT_IDS.map((factionId) => {
-                        const faction = core.factions[factionId];
-                        const copy = QIDAHEN_FACTION_SELECT_COPY[factionId];
+    const focus = draftFactionId ?? playableFactionIds.values().next().value ?? 'ming';
+    const copy = QIDAHEN_FACTION_SELECT_COPY[focus];
+    const draft = drafts[focus] ?? {};
+    const roster = openingRoster({...core, regions, scenarioId: previewScenarioId}, focus, draft);
+    const counts = (id: QidahenFactionId) => regions.reduce((n, r) => n + (!r.isLogicalRegion && r.controller === id ? r.troops : 0), 0);
+    const year = previewScenarioId.slice(-4);
+    return <div className="qh-opening pointer-events-auto absolute inset-0" data-testid="qidahen-faction-selection-screen">
+        {drawMap(regions, scenarioVotePending ? null : draftFactionId)}
+        <div className="qh-ink-shade" />
+        {!scenarioVotePending && draftFactionId && !deploying && !readCard &&
+            <Envoy key={draftFactionId} faction={draftFactionId} />}
+        <header>
+            <span>{scenarioVotePending ? t('board.opening.spacedTitle') : <button data-testid="qidahen-scenario-menu-open" onClick={() => {setDeploying(false);setReadCard(v => !v);}}>{year} · {QIDAHEN_SCENARIO_SHORT_NAME[previewScenarioId]}{'\u3000'}{t('board.opening.inspectOriginal')}</button>}</span>
+            <small data-testid="qidahen-scenario-vote-player-count">{scenarioVotePending ? t('board.opening.playerCount', { count: playerCount }) : t('board.opening.confirmedCount', { count: confirmedCount, total: totalSeats })}</small>
+        </header>
+        <main>
+            <h1 data-testid="qidahen-faction-selection-title">{scenarioVotePending ? t('board.opening.chooseScenario') : t('board.opening.chooseFaction')}</h1>
+            {scenarioVotePending ? <section data-testid="qidahen-scenario-vote-screen">
+                {scenarioOptions.map(option => {
+                    const picked = draftScenarioId === option.scenarioId;
+                    return <button type="button" className="qh-epoch" key={option.scenarioId}
+                        data-testid={`qidahen-scenario-vote-option-${option.scenarioId}`}
+                        disabled={!isHostViewer || !option.isPlayable}
+                        aria-pressed={picked} aria-label={option.fullLabel}
+                        onClick={() => setDraftScenarioId(option.scenarioId)}>
+                        <b>{option.scenarioId.slice(-4)}</b>
+                        <span data-testid={picked ? 'qidahen-scenario-host-selected-' + option.scenarioId : undefined}>{option.label}</span>
+                        {!option.isPlayable && <small data-testid={'qidahen-scenario-vote-locked-' + option.scenarioId}>{t('board.opening.unavailableScenario', { count: playerCount })}</small>}
+                    </button>;
+                })}
+                <p key={year}>{t(`board.opening.chronicles.${previewScenarioId}`)}</p>
+                <button className="qh-read" onClick={() => setReadCard(v => !v)}>{readCard ? t('board.opening.returnToMap') : t('board.opening.inspectScenario')}</button>
+            </section> : <>
+                <section className="qh-standards" data-testid="qidahen-faction-selection-options">
+                    {QIDAHEN_FACTION_SELECT_IDS.map(factionId => {
+                        const owner = Object.entries(selectionState?.selections ?? {}).find(([, f]) => f === factionId)?.[0];
                         const blocked = !playableFactionIds.has(factionId);
-                        const ownerPlayerId = selectionState
-                            ? Object.entries(selectionState.selections).find(([, selectedFactionId]) => selectedFactionId === factionId)?.[0] ?? null
-                            : null;
-                        const ownerSeatNumber = ownerPlayerId ? core.playerIds.indexOf(ownerPlayerId) + 1 : null;
-                        const selectedByViewer = draftFactionId === factionId && !blocked;
-                        const confirmedByViewer = ownerPlayerId != null && ownerPlayerId === playerID;
-                        const occupiedByOther = ownerPlayerId != null && ownerPlayerId !== playerID;
-                        const startHand = startHandByFaction[factionId]?.handCount;
-                        const occupancy = blocked
-                            ? t('board.factionSelection.unavailableInScenario', { defaultValue: '本剧本无此势力' })
-                            : confirmedByViewer
-                                ? t('board.factionSelection.youConfirmed', { defaultValue: '你已确认' })
-                                : occupiedByOther
-                                    ? t('board.factionSelection.occupiedBy', {
-                                        playerName: playerNamesById[ownerPlayerId] ?? t('board.factionSelection.seatFallback', {
-                                            seatNumber: ownerSeatNumber,
-                                            defaultValue: '席位 {{seatNumber}}',
-                                        }),
-                                        defaultValue: '{{playerName}} 已确认',
-                                    })
-                                    : t('board.factionSelection.available', { defaultValue: '可选择' });
-                        return (
-                            <button
-                                key={factionId}
-                                type="button"
-                                data-testid={`qidahen-faction-option-${factionId}`}
-                                data-selected={selectedByViewer ? 'true' : 'false'}
-                                disabled={!playerID || occupiedByOther || blocked}
-                                className={`qidahen-faction-select__faction${selectedByViewer ? ' is-selected' : ''}${blocked ? ' is-blocked' : ''}`}
-                                aria-pressed={selectedByViewer}
-                                onClick={() => {
-                                    if (!blocked && !occupiedByOther) {
-                                        setDraftFactionId(factionId);
-                                    }
-                                }}
-                            >
-                                <div className="qidahen-faction-select__who">
-                                    <QidahenArmyBlock faction={factionId} showcase className="qh-display"
-                                      kind={factionId === 'ming' ? 'artillery' : factionId === 'jin' ? 'infantry' : 'cavalry'} />
-                                    <span className="qh-seal">
-                                    <OptimizedImage
-                                        src={QIDAHEN_FACTION_MARKER_ASSET[factionId]}
-                                        locale={locale}
-                                        alt=""
-                                        aria-hidden="true"
-                                        className="qidahen-faction-select__token"
-                                        draggable={false}
-                                        placeholder={false}
-                                    />
-                                    <h2>{faction.name}</h2></span>
-                                </div>
-                                <p className="qidahen-faction-select__intro">{copy.intro}</p>
-                                <div className="qidahen-faction-select__facts">
-                                    {copy.facts}
-                                    {!blocked && startHand != null ? ` · 起始手牌 ${startHand}` : ''}
-                                </div>
-                                <div className="qidahen-faction-select__acts-label">
-                                    {t('board.factionSelection.factionActions', { defaultValue: '势力行动' })}
-                                </div>
-                                <ul className="qidahen-faction-select__acts">
-                                    {copy.actions.map((action) => (
-                                        <li key={action.id}>
-                                            <span
-                                                className="qidahen-faction-select__act"
-                                                data-testid={`qidahen-faction-act-${factionId}-${action.id}`}
-                                                tabIndex={0}
-                                                onClick={(event) => event.stopPropagation()}
-                                            >
-                                                {action.name}
-                                                <span className="qidahen-faction-select__tip">{action.effect}</span>
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                                <div className="qidahen-faction-select__occ">{occupancy}</div>
-                            </button>
-                        );
+                        return <button key={factionId} type="button" data-testid={'qidahen-faction-option-' + factionId}
+                            aria-pressed={draftFactionId === factionId} data-selected={draftFactionId === factionId}
+                            disabled={!playerID || blocked || (!!owner && owner !== playerID)}
+                            onClick={() => {setDraftFactionId(factionId); setReadCard(false); setDeploying(false);}}>
+                            <QidahenArmyBlock faction={factionId} showcase className="qh-display"
+                                kind={factionId === 'ming' ? 'artillery' : factionId === 'jin' ? 'infantry' : 'cavalry'} />
+                            <b>{core.factions[factionId].name}</b>
+                            <small>{blocked ? t('board.opening.notParticipating') : owner ? owner === playerID ? t('board.opening.ownConfirmed') : t('board.opening.playerConfirmed', { name: playerNamesById[owner] || t('board.opening.seat', { number: core.playerIds.indexOf(owner)+1 }) }) : t('board.opening.troopCount', { count: counts(factionId) })}</small>
+                        </button>;
                     })}
-                </div>
-
-                <div className="qidahen-faction-select__dock">
-                    <div className="qidahen-faction-select__status" data-testid="qidahen-faction-selection-status">
-                        {statusText}
-                    </div>
-                    {scenarioVotePending ? scenarioButton : <button
-                        type="button"
-                        data-testid="qidahen-faction-selection-confirm"
-                        disabled={!canConfirmFaction}
-                        className="qidahen-faction-select__confirm"
-                        onClick={() => {
-                            if (draftFactionId && canConfirmFaction) {
-                                onSelectFaction(draftFactionId);
-                            }
-                        }}
-                    >
-                        {t('board.factionSelection.confirmFaction', { defaultValue: '确认阵营' })}
-                    </button>}
-                </div>
-            </div>
-
-            {scenarioMenuOpen ? (
-                <div className="qidahen-faction-select__overlay" data-testid="qidahen-scenario-vote-screen">
-                    <div className="qidahen-faction-select__menu">
-                        <h3 data-testid="qidahen-scenario-vote-title">
-                            {t('board.scenarioVote.overlayTitle', { defaultValue: '起始剧本设置卡' })}
-                        </h3>
-                        <div className="qidahen-faction-select__cards">
-                            {scenarioOptions.map((option) => {
-                                const picked = draftScenarioId === option.scenarioId;
-                                const lockedReason = t('board.scenarioVote.unavailableForPlayerCountShort', {
-                                    count: playerCount,
-                                    defaultValue: `当前 ${playerCount} 人房不可投`,
-                                });
-                                return (
-                                    <button
-                                        key={option.scenarioId}
-                                        type="button"
-                                        className={`qidahen-faction-select__scen${picked ? ' is-picked' : ''}${option.isPlayable ? '' : ' is-bad'}`}
-                                        data-testid={`qidahen-scenario-vote-option-${option.scenarioId}`}
-                                        data-qidahen-scenario-host-selected={picked ? 'true' : undefined}
-                                        disabled={!isHostViewer || !option.isPlayable}
-                                        aria-pressed={picked}
-                                        aria-label={option.isPlayable ? option.fullLabel : `${option.fullLabel}，${lockedReason}`}
-                                        onClick={() => {
-                                            if (isHostViewer && option.isPlayable) {
-                                                setDraftScenarioId(option.scenarioId);
-                                            }
-                                        }}
-                                    >
-                                        <span
-                                            className="qidahen-faction-select__scen-frame"
-                                            data-testid={picked ? `qidahen-scenario-host-selected-${option.scenarioId}` : undefined}
-                                        >
-                                            <CardPreview
-                                                previewRef={getQidahenScenarioCardPreview(option.scenarioId)}
-                                                locale={locale}
-                                                title={option.fullLabel}
-                                                style={{
-                                                    width: SCENARIO_CARD_WIDTH,
-                                                    height: SCENARIO_CARD_HEIGHT,
-                                                    background: 'transparent',
-                                                }}
-                                            />
-                                        </span>
-                                        {!option.isPlayable ? (
-                                            <span
-                                                className="qidahen-faction-select__locked"
-                                                data-testid={`qidahen-scenario-vote-locked-${option.scenarioId}`}
-                                            >
-                                                {lockedReason}
-                                            </span>
-                                        ) : null}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <div className="qidahen-faction-select__menu-actions" data-testid="qidahen-scenario-vote-actions">
-                            {isHostViewer ? (
-                                <>
-                                    <button
-                                        type="button"
-                                        className="qidahen-faction-select__ghost"
-                                        data-testid="qidahen-scenario-vote-close"
-                                        onClick={() => setScenarioMenuOpen(false)}
-                                    >
-                                        {t('board.scenarioVote.close', { defaultValue: '关闭' })}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="qidahen-faction-select__confirm"
-                                        data-testid="qidahen-scenario-vote-confirm"
-                                        disabled={!draftScenarioId || !scenarioVotePending}
-                                        onClick={() => {
-                                            if (scenarioVotePending) {
-                                                onCastScenarioVote(draftScenarioId);
-                                            } else {
-                                                setScenarioMenuOpen(false);
-                                            }
-                                        }}
-                                    >
-                                        {t('board.scenarioVote.confirmScenario', { defaultValue: '确认采用' })}
-                                    </button>
-                                </>
-                            ) : (
-                                <>
-                                    <div className="qidahen-faction-select__waiting">
-                                        {t('board.scenarioVote.waitingHostShort', { defaultValue: '等待房主' })}
-                                    </div>
-                                    <button
-                                        type="button"
-                                        className="qidahen-faction-select__ghost"
-                                        data-testid="qidahen-scenario-vote-close"
-                                        onClick={() => setScenarioMenuOpen(false)}
-                                    >
-                                        {t('board.scenarioVote.close', { defaultValue: '关闭' })}
-                                    </button>
-                                </>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            ) : null}
-        </div>
-    );
+                </section>
+                <section className="qh-dossier" key={focus}>
+                    <p>{copy.intro}</p>
+                    <small>{t('board.opening.startHand', { count: startHandByFaction[focus]?.handCount })}{'\u3000'}{copy.facts}</small>
+                    <div>{copy.actions.map(action => <button key={action.id} type="button" data-testid={'qidahen-faction-act-' + focus + '-' + action.id}>
+                        {action.name}<span role="tooltip">{action.effect}</span></button>)}</div>
+                </section>
+                {draftFactionId && canConfirmFaction && <button className="qh-muster" data-testid="qidahen-open-roster"
+                    onClick={() => {setDeploying(v=>!v);setReadCard(false);}}>{deploying ? t('board.opening.collapseRoster') : t('board.opening.adjustRoster')}</button>}
+            </>}
+        </main>
+        {deploying && canConfirmFaction && <section className="qh-roster" data-testid="qidahen-opening-roster">
+            <h2>{t('board.opening.rosterTitle')} <button onClick={() => setDrafts({...drafts,[focus]:{}})}>{t('board.opening.resetRoster')}</button></h2>
+            <p>{roster.limits.map(l=><small key={l.label} style={{color:l.count>l.max?'#ff9278':undefined}}>{l.label} {l.count}/{l.max}</small>)}</p>
+            <div>{roster.slots.map(s => <div key={s.key}>
+                <b>{s.region}</b><small>{s.hire?t('board.opening.mercenary'):t('board.opening.regular')} · {t('board.opening.level', { level: s.level })}</small>
+                {s.locked ? <span>{getQidahenTroopKindLabel(s.kind)}{'\u3000'}{t('board.opening.fixed')}</span> : roster.options.map(kind =>
+                    <button key={kind} aria-pressed={kind === s.kind} onClick={() => setDrafts({...drafts,[focus]:{...draft,[s.key]:kind}})}>{getQidahenTroopKindLabel(kind)}</button>)}
+            </div>)}</div>
+            <footer><span role="status">{roster.error || t('board.opening.rosterHint')}</span>
+                <button onClick={()=>setDeploying(false)}>{t('board.opening.finishRoster')}</button></footer>
+        </section>}
+        <footer data-testid={scenarioVotePending ? 'qidahen-scenario-vote-actions' : undefined}>
+            {scenarioVotePending ? isHostViewer && <button className="qh-march" data-testid="qidahen-scenario-vote-confirm" disabled={!playableScenarioIds.has(draftScenarioId)} onClick={() => onCastScenarioVote(draftScenarioId)}>{t('board.opening.confirmScenario')}</button>
+                : <button className="qh-march" data-testid="qidahen-faction-selection-confirm" disabled={!canConfirmFaction || !!roster.error} onClick={() => draftFactionId && onSelectFaction(draftFactionId,draft)}>{t('board.opening.confirmFaction')}</button>}
+            <span data-testid="qidahen-faction-selection-status">{scenarioVotePending && isHostViewer ? t('board.opening.nextFaction') : scenarioVotePending ? statusText : roster.error || statusText}</span>
+        </footer>
+        {readCard && <button className="qh-manuscript" aria-label={t('board.opening.collapseOriginal')} onClick={() => setReadCard(false)}>
+            <CardPreview previewRef={getQidahenScenarioCardPreview(previewScenarioId)} locale={locale} title={QIDAHEN_SCENARIO_SHORT_NAME[previewScenarioId]} style={{width:504,height:699}}/>
+            {t('board.opening.clickToCollapse')}
+        </button>}
+    </div>;
 };

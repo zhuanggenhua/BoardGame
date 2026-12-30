@@ -3,7 +3,7 @@ import type { MapScenePoint } from '../../../engine/mapRenderer/types';
 
 type Pose = { x: number; z: number; zoom: number; bearing: number; tilt: number };
 export type ManorShot = {
-    kind: 'threshold' | 'discovery' | 'duel' | 'check';
+    kind: 'follow' | 'threshold' | 'discovery' | 'duel' | 'check';
     key: string;
     subject: MapScenePoint;
     other?: MapScenePoint;
@@ -12,6 +12,11 @@ export type ManorShot = {
 // Use the projected span of the pair, leaving room for the roll / card at screen left.
 export function frameShot(shot: ManorShot, home: Pose, width: number, height: number): Pose {
     const { kind, subject: a, other: b = a } = shot;
+    if (kind === 'follow') {
+        // Preserve the table bearing and the surrounding doors during hand-off.
+        const zoom = Math.min(3.65, width / 390, height / 245);
+        return { x: a.x, z: a.y - 12, zoom, bearing: home.bearing, tilt: .54 };
+    }
     const duel = kind === 'duel', door = kind === 'threshold';
     const dx = b.x - a.x, dz = b.y - a.y;
     const angle = home.bearing;
@@ -76,7 +81,7 @@ export function createShotTrack(read: () => Pose, write: (pose: Pose) => void) {
         home ??= read();
         current = next;
         size.set(width, height);
-        move(frameShot(next, home, width, height), next.kind === 'duel' ? 320 : 550);
+        move(frameShot(next, home, width, height), next.kind === 'duel' ? 320 : next.kind === 'follow' ? 680 : 550);
     }
     function cancel(restore = false) {
         stop();

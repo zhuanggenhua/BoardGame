@@ -6,10 +6,9 @@ import { getQidahenPopulationPlacements, QIDAHEN_MAP_REGION_GEOMETRY } from '../
 import { layoutQidahenControlMarkers } from '../ui/controlMarkerLayout';
 import { stackFieldArmies, groupCrowdedArmies, layoutOverflowArmyStacks } from '../ui/armyGroupLayout';
 import { routeArmyGroupConnector } from '../ui/armyGroupConnector';
-import sharp from 'sharp';
 import { createInitialCore } from '../domain/initialCoreSetup';
 import { syncQidahenMapTokensFromRegions } from '../domain/mapTokens';
-import { buildQidahenRuntimeRegionIdByPixel } from '../ui/runtimeRegionOwnership';
+import { provinceOwnership } from '../ui/printedProvinces';
 import { QIDAHEN_MAP_NAMEPLATE_OBSTACLES, QIDAHEN_PRINTED_NAMEPLATE_BOUNDS, QIDAHEN_RUNTIME_REGION_BY_ID, QIDAHEN_RUNTIME_REGION_DEFINITIONS } from '../ui/mapGraph';
 import { fitRegionObjects } from '../ui/regionObjectLayout';
 
@@ -33,8 +32,7 @@ it('没有陆地采样的据点兵堆也不能压住城池控制章', () => {
 
 it('辽西兵牌和人口可以避开地图字牌同时放入真实边界', async () => {
     const w = 1265, h = 893, id = 'city-region-19-liaoxi';
-    const data = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer();
-    const owners = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), w, h);
+    const owners = provinceOwnership();
     const sites = buildQidahenPopulationSites(owners, w, h, QIDAHEN_MAP_REGION_GEOMETRY);
     const token = { ...army('liaoxi'), regionId: id, x: 662 / w, y: 457 / h };
     const anchor = { x: 698, y: 473 };
@@ -61,8 +59,7 @@ it('辽西兵牌和人口可以避开地图字牌同时放入真实边界', asyn
 
 it('朵颜人口可避开真实地名字牌并以原尺寸回到地区内', async () => {
     const w = 1265, h = 893, id = 'duoyan';
-    const data = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer();
-    const owners = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), w, h);
+    const owners = provinceOwnership();
     const sites = buildQidahenPopulationSites(owners, w, h, QIDAHEN_MAP_REGION_GEOMETRY);
     const anchor = sites.get(id)!.anchor;
     const result = fitRegionObjects([], [], [{ regionId: id, point: { x: 544, y: 476 }, anchor, callout: true }], sites, w, h);
@@ -83,8 +80,7 @@ it('逐兵选择地图缩放过基准时兵牌屏幕尺寸连续，且不低于�
 
 it('辽北十支展开兵牌和人口可以同时留在真实地区', async () => {
     const w = 1265, h = 893;
-    const data = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer();
-    const owners = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), w, h);
+    const owners = provinceOwnership();
     const core = createInitialCore(['0', '1', '2']);
     const regions = core.regions.map(item => item.id === regionId ? { ...item, troops: 10, specialTroops: [] } : item);
     const scale = 1.72 / 3.35;
@@ -117,8 +113,7 @@ it('辽北十支展开兵牌和人口可以同时留在真实地区', async () =
 
 it('辽北不规则边界内十支展开兵牌在真实选择缩放下保持紧凑编组', async () => {
     const w = 1265, h = 893;
-    const data = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer();
-    const owners = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), w, h);
+    const owners = provinceOwnership();
     const core = createInitialCore(['0', '1', '2']);
     const regions = core.regions.map(item => item.id === regionId ? { ...item, troops: 10, specialTroops: [] } : item);
     const tokens = syncQidahenMapTokensFromRegions(regions).filter(token => token.type !== 'control')
@@ -190,8 +185,7 @@ it('已选与留守分别合堆，独立候选保留本体', () => {
 
 it('真实地图地区的不同阵营兵堆稳定、独立地位于区内', async () => {
     const w = 1265, h = 893;
-    const data = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer();
-    const owners = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), w, h);
+    const owners = provinceOwnership();
     const core = createInitialCore(['0', '1', '2']);
     const sites = buildQidahenPopulationSites(owners, w, h, QIDAHEN_MAP_REGION_GEOMETRY);
     const tokens = [army('ming-stack'), { ...army('jin-stack'), faction: 'jin' as const }];
@@ -249,8 +243,7 @@ it('目标选择时出兵牌相邻排列，不改变兵牌身份', () => {
 
 it('开局朵颜、山海关和宁远控制章互不重叠，城市章紧邻各自城名', async () => {
     const w = 1265, h = 893;
-    const data = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer();
-    const owners = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), w, h);
+    const owners = provinceOwnership();
     const core = createInitialCore(['0', '1', '2']);
     const before = structuredClone(core.mapTokens);
     const layout = layoutQidahenControlMarkers(core.mapTokens, buildQidahenPopulationSites(owners, w, h, core.regions), w, h);
@@ -373,8 +366,7 @@ it('窄区放不下逐枚兵牌时返回待检视地区，不丢失兵牌', () =
 
 it('正式地图辽北十支部队不压控制章，所有外置兵牌均有指回本区的引线', async () => {
     const w = 1265, h = 893;
-    const data = await sharp('src/games/qidahen/data/region-mask.png').ensureAlpha().raw().toBuffer();
-    const owners = buildQidahenRuntimeRegionIdByPixel(new Uint8ClampedArray(data), w, h);
+    const owners = provinceOwnership();
     const core = createInitialCore(['0', '1', '2']);
     const regions = core.regions.map(r => r.id === regionId ? { ...r, troops: 10, specialTroops: [] } : r);
     const tokens = syncQidahenMapTokensFromRegions(regions);
@@ -398,4 +390,21 @@ it('正式地图辽北十支部队不压控制章，所有外置兵牌均有指�
         expect(Math.abs(x - control.x * w) >= half + control.size! / 2 + 4
             || Math.abs(y - control.y * h) >= half + control.size! / 2 + 4).toBe(true);
     }
+});
+
+it('总览切入训练时，候选兵牌的点击尺寸不能撑大版图占地', () => {
+    const w = 1265, h = 893;
+    const core = createInitialCore(['0','1','2']);
+    const regions = core.regions.map(r => r.id === regionId ? {...r, troops:7, specialTroops:[]} : r);
+    const sites = buildQidahenPopulationSites(provinceOwnership(),w,h,regions);
+    const original = syncQidahenMapTokensFromRegions(regions);
+    for (const base of [0.45, 1.05, 1.52]) {
+        const scale = getArmyScreenScale(1.01, 1.01, base);
+        expect(scale).toBe(1);
+        const tokens = original.map(t => t.type === 'army' ? {...t, size:(t.size ?? 26)*scale} : t);
+        const layout = layoutQidahenFieldArmies(tokens,sites,w,h);
+        expect(layout.tokens.filter(t=>t.type === 'army' && t.regionId === regionId)).toHaveLength(7);
+        expect(layout.tokens.map(t=>t.id)).toEqual(original.map(t=>t.id));
+    }
+    expect(26 * 3.35 * getArmyScreenScale(3.35,1.01,1)).toBeCloseTo(64);
 });

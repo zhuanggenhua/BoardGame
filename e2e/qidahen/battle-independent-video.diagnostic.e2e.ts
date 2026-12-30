@@ -32,7 +32,11 @@ test('独立视频交叉检查战斗画面', async ({ browser }) => {
     await page.goto('/play/qidahen/tutorial/basic-opening', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: '从上次继续', exact: true }).click({ timeout: 90_000 });
     await expect(page.locator('[data-tutorial-step="battle-roll"]')).toBeVisible({ timeout: 60_000 });
-    await page.getByTestId('qidahen-resolve-pending-action').click();
+    await expect(page.getByTestId('qidahen-tactic-order')).toContainText('暗置战术');
+    await page.getByTestId('qidahen-resolve-pending-action-tactic-pass').click({timeout:15000});
+    const fight = page.getByTestId('qidahen-resolve-pending-action');
+    await expect(fight).toBeEnabled({ timeout:15000 });
+    await fight.click({ timeout:15000 });
     const map = page.getByTestId('qidahen-campaign-relief');
     await expect(map).toHaveAttribute('data-clash', 'cavalry', { timeout: 30000 });
     await expect(map).toHaveAttribute('data-clash-state', 'advance');
@@ -80,7 +84,13 @@ test('独立视频交叉检查战斗画面', async ({ browser }) => {
         await profiler.detach();
     }
 
-    expect((await orders.boundingBox())!.x).toBeGreaterThan(page.viewportSize()!.width / 2);
+    await expect(page.getByTestId('qidahen-actions-zone')).toHaveAttribute('data-ui-anchor', 'battle');
+    const box = (await orders.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    await expect(page.getByTestId('qidahen-review-battle')).toBeInViewport();
     await page.screenshot({ path: resolve(output, 'after.png') });
     const review = page.getByTestId('qidahen-review-battle');
     await expect(review).toHaveAttribute('aria-expanded', 'false');

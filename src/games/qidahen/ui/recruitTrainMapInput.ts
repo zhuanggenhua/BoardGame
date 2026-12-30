@@ -5,7 +5,7 @@ import type { QidahenCore, QidahenWheelRecruitTrainChoice } from '../domain/type
 export function getQidahenRecruitTrainMapInput(core: QidahenCore) {
     const choices = getQidahenWheelRecruitTrainChoices(core);
     const recruits = choices.filter(choice => choice.kind === 'recruit-target');
-    const training = choices.filter(choice => choice.kind === 'training-target');
+    const training = choices.filter(choice => choice.kind === 'training-target' || choice.kind === 'replace-recruit');
     const byToken = new Map<string, QidahenWheelRecruitTrainChoice>();
     for (const token of core.mapTokens) {
         if (token.type !== 'army') continue;

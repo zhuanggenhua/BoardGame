@@ -4,6 +4,7 @@ import { getUndoSnapshotCount } from '../../../engine/systems/UndoSystem';
 import { MAGE_WARS_INTERACTION_SOURCE_IDS } from './systems';
 import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
 import { MAGE_WARS_EVENTS } from './events';
+import { MAGE_GIFT_SOURCE, type MageGiftChoice } from './standardMageChoices';
 import type { MageWarsCore } from './types';
 
 /** 绑定选择在首次施放前仅对施法者可见，历史事件保留当时的可见范围。 */
@@ -24,7 +25,7 @@ function projectResponse(originalContext: Record<string, unknown>, playerId: str
 function privatePrompt(prompt: {data?:unknown}) {
     const source = (prompt.data as {sourceId?:string} | undefined)?.sourceId;
     const ids = MAGE_WARS_INTERACTION_SOURCE_IDS;
-    return [ids.ENCHANTMENT_REVEAL_WINDOW, ids.ENCHANTMENT_RESPONSE_REVEAL, ids.TRAP_ORDER, ids.COUNTER_ORDER,
+    return source === MAGE_GIFT_SOURCE || [ids.ENCHANTMENT_REVEAL_WINDOW, ids.ENCHANTMENT_RESPONSE_REVEAL, ids.TRAP_ORDER, ids.COUNTER_ORDER,
         ids.INFERNO_TRAP_CHOICE, ids.TELEPORT_TRAP_CHOICE].some(id=>id===source);
 }
 
@@ -69,6 +70,12 @@ export function createMageWarsEventVisibilitySystem(): EngineSystem<MageWarsCore
                     const event = entry.event;
                     const payload = event.payload as Record<string, unknown> | undefined;
                     if (!payload) return entry;
+                    if (event.type === MAGE_WARS_EVENTS.MAGE_GIFT_CHOSEN || payload.sourceId === MAGE_GIFT_SOURCE) {
+                        const choice = (payload.value ?? payload) as Partial<MageGiftChoice>;
+                        if (choice.gift?.kind === 'bind' && choice.gift.playerId !== playerId) {
+                            return { ...entry, event: { ...event, payload: { gift: choice.gift } } };
+                        }
+                    }
                     if (event.type === MAGE_WARS_EVENTS.COUNTER_ORDER) {
                         return { ...entry, event: { ...event, payload: { ownerId: payload.ownerId } } };
                     }

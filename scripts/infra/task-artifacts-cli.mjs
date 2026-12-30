@@ -8,7 +8,7 @@ if(!root)throw new Error('需要明确项目根目录');
 process.chdir(path.resolve(root));
 const warnings=[];
 console.warn=(...items)=>warnings.push(items.map(String).join(' '));
-if(op==='begin')console.log(JSON.stringify({directory:startTaskArtifacts().dir,warnings}));
+if(op==='begin')console.log(JSON.stringify({directory:startTaskArtifacts({ownerPid:process.ppid}).dir,warnings}));
 else if(op==='close') {
     if(!Number.isInteger(Number(code)))throw new Error('需要真实整数退出码');
     finishTaskArtifacts(directory,Number(code));

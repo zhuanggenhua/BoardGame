@@ -1,3 +1,4 @@
+import { QIDAHEN_RUNTIME_REGION_BY_ID } from '../ui/mapGraph';
 import { getEffectiveHomelandController } from './regionRuleSemantics';
 import {
     isQidahenHanRuntimeRegionId,
@@ -5,7 +6,6 @@ import {
     isQidahenMongolRuntimeRegionId,
 } from './regionEthnicity';
 import { resolveQidahenPrimaryRuntimeRegionId } from './regionConfig';
-import { addSpecialTroopStackToRegion } from './troopCompat';
 import { buildRegularTroopStack, buildSecondaryTroopStack } from './troopStacks';
 import type {
     QidahenArmamentId,
@@ -88,6 +88,7 @@ const isQidahenMongolBannersTargetRegion = (regionId: string): boolean => {
 };
 
 interface QidahenSelectedActionExecutionResolutionResult {
+    supplyQueue?: QidahenCore['supplyQueue'];
     factions: QidahenCore['factions'];
     lastSeasonSummary: QidahenSeasonSummary | null;
     regions: QidahenCore['regions'];
@@ -109,6 +110,7 @@ export const resolveQidahenSelectedActionExecutionResolution = (
     timestamp: number,
     dependencies: QidahenSelectedActionExecutionResolutionDependencies,
 ): QidahenSelectedActionExecutionResolutionResult => {
+    let supplyQueue: QidahenCore['supplyQueue'];
     let nextFactions = factions;
     let nextLastSeasonSummary: QidahenSeasonSummary | null = null;
     let nextRegions = state.regions;
@@ -127,37 +129,20 @@ export const resolveQidahenSelectedActionExecutionResolution = (
         const bannerAlreadyActive = (bannerArmament?.level ?? 0) > 0;
         const controlledRegions = nextRegions.filter((region) => (
             !region.isLogicalRegion
+            && QIDAHEN_RUNTIME_REGION_BY_ID.get(region.id)?.mapRole !== 'city'
             && config.isTargetRegion(region.id)
             && region.controller === 'jin'
         ));
-        const addedTroops = bannerAlreadyActive ? 0 : controlledRegions.length;
-
-        nextRegions = nextRegions.map((region) => {
-            if (!controlledRegions.some((targetRegion) => targetRegion.id === region.id)) {
-                return region;
-            }
-            const nextRegion = {
-                ...region,
-                troops: region.troops + (bannerAlreadyActive ? 0 : 1),
-                note: [
-                    region.note,
-                    bannerAlreadyActive
-                        ? `${config.title}：${config.regionKindLabel}区域已视为后金本土。`
-                        : `${config.title}：建立 1 个 2 级后金次级步兵，并将${config.regionKindLabel}区域视为后金本土。`,
-                ].filter(Boolean).join(' '),
-            };
-            return bannerAlreadyActive
-                ? nextRegion
-                : addSpecialTroopStackToRegion(
-                    nextRegion,
-                    buildSecondaryTroopStack('jin', `${config.troopSourceId}-${region.id}`, 1, 2),
-                );
-        });
+        if (!bannerAlreadyActive && controlledRegions.length) {
+            supplyQueue = controlledRegions.map(region => ({
+                chooseBanner: true, regionId: region.id, originalIds: state.pieces.filter(p=>p.faction==='jin').map(p=>p.id),
+                stack: buildSecondaryTroopStack('jin', `${config.troopSourceId}-${region.id}`, 1, 2),
+            }));
+        }
         nextFactions = {
             ...nextFactions,
             jin: {
                 ...nextFactions.jin,
-                troops: nextFactions.jin.troops + addedTroops,
                 armaments: nextFactions.jin.armaments.map((armament) => (
                     armament.id === config.armamentId
                         ? { ...armament, level: Math.max(1, armament.level) }
@@ -168,7 +153,7 @@ export const resolveQidahenSelectedActionExecutionResolution = (
         nextLastSeasonSummary = dependencies.buildSeasonSummary(config.title, timestamp, [
             bannerAlreadyActive
                 ? `${config.title}已经生效，本次未重复建立次级部队。`
-                : `后金控制 ${controlledRegions.length} 个${config.regionKindLabel}区域，建立 ${addedTroops} 个 2 级后金次级步兵。`,
+                : `后金控制 ${controlledRegions.length} 个${config.regionKindLabel}区域，每地可建立一支 2 级次级部队。`,
             `${config.regionKindLabel}区域之后视为后金本土。`,
         ]);
         return true;
@@ -411,53 +396,26 @@ export const resolveQidahenSelectedActionExecutionResolution = (
         && currentFactionId === 'jin'
         && selectedEventActionCardDefId === 'qidahen-atlas05-1609-seven-grievances'
     ) {
-        const selectedRegion = nextRegions.find((region) => region.id === nextSelectedRegionId);
-        if (
-            selectedRegion
-            && selectedRegion.controller === 'jin'
-            && getEffectiveHomelandController(state, selectedRegion.id) === 'jin'
-        ) {
-            const activeBannerCount = new Set(
-                state.activeEventCards
-                    .filter((card) => (
-                        card.ownerFactionId === 'jin'
-                        && QIDAHEN_SEVEN_GRIEVANCES_BANNER_CARD_DEF_IDS.includes(card.cardDefId)
-                    ))
-                    .map((card) => card.cardDefId),
-            ).size;
-            const addedTroops = 2 + activeBannerCount;
-            nextRegions = nextRegions.map((region) => (
-                region.id === selectedRegion.id
-                    ? addSpecialTroopStackToRegion({
-                        ...region,
-                        troops: region.troops + addedTroops,
-                        note: [
-                            region.note,
-                            `七大恨：在后金本土建立 ${addedTroops} 个 3 级主力步兵。`,
-                        ].filter(Boolean).join(' '),
-                    }, buildRegularTroopStack('jin', 'seven-grievances', addedTroops, 3))
-                    : region
-            ));
-            nextFactions = {
-                ...nextFactions,
-                jin: {
-                    ...nextFactions.jin,
-                    troops: nextFactions.jin.troops + addedTroops,
-                },
-            };
-            nextLastSeasonSummary = dependencies.buildSeasonSummary('七大恨', timestamp, [
-                activeBannerCount > 0
-                    ? `已生效 ${activeBannerCount} 张八旗事件，七大恨在 ${selectedRegion.name} 建立 ${addedTroops} 个 3 级后金步兵。`
-                    : `在 ${selectedRegion.name} 建立 2 个 3 级后金步兵。`,
+        const home = nextRegions.find(region => !region.isLogicalRegion && region.controller === 'jin'
+            && getEffectiveHomelandController(state, region.id) === 'jin');
+        if (home) {
+            const banners = new Set(state.activeEventCards.filter(c => c.ownerFactionId === 'jin'
+                && QIDAHEN_SEVEN_GRIEVANCES_BANNER_CARD_DEF_IDS.includes(c.cardDefId)).map(c => c.cardDefId));
+            const originalIds = state.pieces.filter(p=>p.faction==='jin').map(p=>p.id);
+            supplyQueue = Array.from({length:2 + banners.size}, (_,i)=>({
+                homeland: i < 2 ? 'base' : 'bonus', regionId: home.id, originalIds,
+                stack: buildRegularTroopStack('jin','seven-grievances',1,3),
+            }));
+            nextLastSeasonSummary = dependencies.buildSeasonSummary('七大恨',timestamp,[
+                '逐支选择后金本土部署两支 3 级主力步兵。', ...(banners.size ? ['八旗可额外建立 ' + banners.size + ' 支。'] : []),
             ]);
         } else {
-            nextLastSeasonSummary = dependencies.buildSeasonSummary('七大恨', timestamp, [
-                '当前选中区域不是后金本土，本次未建立部队。',
-            ]);
+            nextLastSeasonSummary = dependencies.buildSeasonSummary('七大恨',timestamp,['没有控制中的后金本土。']);
         }
     }
 
     return {
+        supplyQueue,
         factions: nextFactions,
         lastSeasonSummary: nextLastSeasonSummary,
         regions: nextRegions,

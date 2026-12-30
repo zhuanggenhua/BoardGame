@@ -264,21 +264,6 @@ body:has([data-testid=betrayal-character-select-screen],[data-testid=betrayal-bo
   [data-testid=betrayal-damage-allocation-panel]{padding:6px;gap:4px}
 }
 
-.manor-reader{position:absolute;right:224px;bottom:94px;z-index:58;width:min(300px,29vw);color:#f3dbad;
-  background:linear-gradient(105deg,#122f31,#061518);border:1px solid #ac8854;box-shadow:0 7px 26px #0009;
-  font:16px/1.6 Georgia,SimSun,serif;pointer-events:auto}
-.manor-reader[data-folded=true]{width:auto;right:110px;bottom:19px}
-.manor-reader button{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 12px}
-.manor-reader .reader-handle{width:100%;letter-spacing:.08em}
-.reader-handle b{margin-right:auto;color:#ffdb84;font-size:19px}
-.manor-reader button:hover{filter:brightness(1.25);background-color:#deb6731f}
-.reader-page>div{max-height:22vh;overflow:auto;padding:12px 16px;background:radial-gradient(#f6e7c5,#dbc298);color:#302217;overflow-wrap:anywhere}
-.reader-page strong{font-size:15px;color:#713426}
-.reader-page b{float:right;font:600 20px Georgia}
-.reader-page p{margin-top:6px;white-space:pre-line}
-.reader-page footer{display:flex;justify-content:space-between;color:#d5c9af;font-size:14px}
-.reader-page footer button:last-child{margin-left:auto;background:#e7c689;color:#20150b;font-size:16px;font-weight:bold}
-@media(max-width:800px){.manor-reader{width:min(290px,62vw);right:116px;bottom:86px;font-size:14px}}
 
 
 [data-testid=betrayal-mummy-reward-defender-holdings]{background:#092621eb;border-top:2px solid #77b598;padding:10px 16px}

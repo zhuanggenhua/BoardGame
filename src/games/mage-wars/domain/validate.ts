@@ -1,5 +1,5 @@
 import { combatObjects, attackSightBlocked, attackTarget, findWall } from './wallTargets';
-import { resolveEquipmentPlacement } from './equipment';
+import { resolveEquipmentPlacement, conflictsWithBarrier } from './equipment';
 import type { MatchState, ValidationResult } from '../../../engine/types';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import {
@@ -838,7 +838,7 @@ function validateMageWarsStealEnchantmentSpellCast(ctx: MageWarsSpellCastValidat
     if (getMageWarsSpellbookCardCost(player.mageId, targetObject.sourceSpellCardId)?.restrictionReason) {
         return invalid('invalidMageRestriction');
     }
-    if (!isMageWarsLegalStealEnchantmentNewTarget(state.core, targetObject, command.payload)) {
+    if (!isMageWarsLegalStealEnchantmentNewTarget(state.core, targetObject, command.payload, player.id)) {
         return invalid('invalidNewTarget');
     }
     const newTargetZoneId = resolveMageWarsStealEnchantmentNewTargetZoneId(state.core, command.payload);
@@ -889,7 +889,7 @@ function validateMageWarsMoveEnchantmentSpellCast(ctx: MageWarsSpellCastValidati
     if (isMageWarsSameEnchantmentAnchor(targetObject, command.payload)) {
         return invalid('sameEnchantmentTarget');
     }
-    if (!isMageWarsLegalStealEnchantmentNewTarget(state.core, targetObject, command.payload)) {
+    if (!isMageWarsLegalStealEnchantmentNewTarget(state.core, targetObject, command.payload, player.id)) {
         return invalid('invalidNewTarget');
     }
     const newTargetZoneId = resolveMageWarsStealEnchantmentNewTargetZoneId(state.core, command.payload);
@@ -953,7 +953,7 @@ function validateMageWarsVisibleAreaEnchantmentSpellCast(ctx: MageWarsSpellCastV
         return invalid('invalidTargetMode');
     }
     if (!command.payload.targetZoneId) return invalid('missingTargetZone');
-    if (!isMageWarsLegalVisibleAreaEnchantmentTarget(state.core, costResolution.spell, command.payload)) {
+    if (!isMageWarsLegalVisibleAreaEnchantmentTarget(state.core, costResolution.spell, command.payload, player.id)) {
         return invalid('invalidTargetZone');
     }
     if (!isMageWarsTargetInSpellRange(state.core, rangePlayer, costResolution.spell, command.payload.targetZoneId)) {
@@ -1102,6 +1102,7 @@ function validateMageWarsSelfEquipmentSpellCast(ctx: MageWarsSpellCastValidation
         return invalid('targetOutOfRange');
     }
     const placement = resolveEquipmentPlacement(state.core, wearer.id, costResolution.spell.spellCardId, command.payload.equipmentSlot);
+    if (!placement && conflictsWithBarrier(state.core, wearer.id, costResolution.spell.spellCardId)) return invalid('damageBarrierOccupied');
     if (!placement) return invalid('invalidEquipmentSlot');
     if (placement.duplicate) return invalid('duplicateEquipment');
     if (wearer.id !== player.id) {
@@ -1431,12 +1432,15 @@ function validateAction(
 
     switch (command.type) {
         case MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT: {
-            if (!['upkeep', 'deployment', 'initiativeQuickcast', 'creatureAction', 'finalQuickcast'].includes(phase)) return invalid('wrongPhase');
+            if (!['reset', 'channel', 'upkeep', 'planning', 'deployment', 'initiativeQuickcast', 'creatureAction', 'finalQuickcast'].includes(phase)) return invalid('wrongPhase');
             if (state.sys.interaction?.current) return invalid('interactionPending');
             const object = getArenaObject(state.core, command.payload.objectId);
             if (!object || object.kind !== 'enchantment' || object.revealed === true) return invalid('invalidTargetObject');
             if (object.ownerId !== player.id) return invalid('notYourObject');
             if (isMageWarsMandatoryTriggerOnlyEnchantmentCardId(object.sourceSpellCardId)) return invalid('invalidTargetObject');
+            if (conflictsWithBarrier(state.core, object.anchoredToPlayerId ?? object.anchoredToObjectId, object.sourceSpellCardId)) {
+                return invalid('damageBarrierOccupied');
+            }
             const cost = resolveMageWarsEnchantmentRevealManaCost(state.core, object);
             if (cost === undefined) return invalid('missingEnchantmentManaCost');
             if (player.mana < cost) return invalid('insufficientMana');

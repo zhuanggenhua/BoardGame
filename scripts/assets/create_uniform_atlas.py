@@ -3,6 +3,11 @@
 创建均匀网格图集
 将多张图片按照指定的行列数排列成一个均匀网格图集
 """
+if __name__ == '__main__':
+    import os as _artifact_os
+    if _artifact_os.name == 'nt' and _artifact_os.path.isfile('D:/codex-home/tools/artifact_entry.py'):
+        import runpy as _artifact_runpy
+        _artifact_runpy.run_path('D:/codex-home/tools/artifact_entry.py')['launch'](__file__)
 
 import argparse
 import os

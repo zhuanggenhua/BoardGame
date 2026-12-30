@@ -37,7 +37,7 @@ const setInPlayCharacters = (
 };
 
 const prepareCore = (
-    ownerFactionId: 'jin' | 'ming',
+    ownerFactionId: QidahenFactionId,
     jinCharacterCount: number,
     jinTroopCount: number,
 ): { core: QidahenCore; eventCard: QidahenHandCard } => {
@@ -49,7 +49,7 @@ const prepareCore = (
     const eventCard: QidahenHandCard = {
         ...sourceCard,
         id: `${ownerFactionId}-open-gate-surrender`,
-        label: '开门迎降',
+        label: '权斗与政变',
         faction: ownerFactionId,
         accent: ownerFactionId,
         status: 'payable',
@@ -101,7 +101,7 @@ const prepareCore = (
 
 const startSelection = (
     core: QidahenCore,
-    ownerFactionId: 'jin' | 'ming',
+    ownerFactionId: QidahenFactionId,
     eventCard: QidahenHandCard,
 ): QidahenCore => {
     const selection = buildQidahenOpenGateSurrenderSelection(
@@ -155,7 +155,17 @@ const respond = (
     },
 });
 
-describe('开门迎降', () => {
+describe('权斗与政变', () => {
+    it('蒙古能使用本方牌堆中的第 1621 号牌，选定两项后由后金应答', () => {
+        const {core} = prepareCore('mongol', 2, 3);
+        const card = core.factions.mongol.drawPile.find(c=>c.cardDefId==='qidahen-atlas05-1621-power-struggle-coup')!;
+        expect(card.label).toBe('权斗与政变');
+        const state = stateOf(startSelection(core,'mongol',card));
+        expect(state.sys.interaction?.current?.playerId).toBe(core.factions.mongol.playerId);
+        const result = respond(state,core.factions.mongol.playerId,{optionId:'both'});
+        expect(result.success).toBe(true);
+        expect(result.state.sys.interaction?.current?.playerId).toBe(core.factions.jin.playerId);
+    });
     it('只执行第一项时可一张人物都不弃；兵力不足则弃尽全部可用部队', () => {
         const { core, eventCard } = prepareCore('jin', 2, 3);
         let resolved = startSelection(core, 'jin', eventCard);
@@ -187,7 +197,7 @@ describe('开门迎降', () => {
         expect(countJinTroops(resolved)).toBe(0);
         expect(resolved.factions.jin.characters.filter((character) => character.inPlay)).toHaveLength(2);
         expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('场上只有 3 个，因此弃尽全部可用部队');
-        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('开门迎降使用后移出游戏');
+        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('权斗与政变使用后移出游戏');
     });
 
     it('只执行第一项时可弃掉部分后金人物，并按剩余人物数选择具体兵牌', () => {
@@ -231,24 +241,24 @@ describe('开门迎降', () => {
         });
         expect(countJinTroops(resolved)).toBe(4);
 
-        resolved = resolveQidahenOpenGateSurrenderInteraction(resolved, ['mongol'], 302);
+        resolved = resolveQidahenOpenGateSurrenderInteraction(resolved, ['eunuch'], 302);
         expect(resolved.openGateSurrenderSelection).toBeNull();
         expect(resolved.factions.jin.characters.some((character) => character.inPlay)).toBe(false);
-        expect(resolved.factions.mongol.characters.some((character) => character.inPlay)).toBe(false);
-        expect(resolved.factions.ming.characters.filter((character) => character.inPlay)).toHaveLength(2);
+        expect(resolved.factions.mongol.characters.some((character) => character.inPlay)).toBe(true);
+        expect(resolved.factions.ming.characters.filter((character) => character.inPlay)).toHaveLength(0);
         expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('选择依次执行第一项和第二项效果');
-        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('大明选择蒙古，弃掉该派系全部 2 张在场人物');
+        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('大明选择阉党，弃掉该派系全部 2 张在场人物');
     });
 
-    it('大明使用时效果相同，可只执行第二项并选择后金弃掉全部人物', () => {
+    it('大明使用时效果相同，可只执行第二项并选择东林且保留后金人物', () => {
         const { core, eventCard } = prepareCore('ming', 2, 2);
         let resolved = startSelection(core, 'ming', eventCard);
         resolved = resolveQidahenOpenGateSurrenderInteraction(resolved, ['ming-effect'], 400);
         expect(resolved.openGateSurrenderSelection?.phase).toBe('ming-faction');
 
-        resolved = resolveQidahenOpenGateSurrenderInteraction(resolved, ['jin'], 401);
+        resolved = resolveQidahenOpenGateSurrenderInteraction(resolved, ['donglin'], 401);
         expect(resolved.openGateSurrenderSelection).toBeNull();
-        expect(resolved.factions.jin.characters.some((character) => character.inPlay)).toBe(false);
+        expect(resolved.factions.jin.characters.some((character) => character.inPlay)).toBe(true);
         expect(resolved.handCards.some((card) => card.id === eventCard.id)).toBe(false);
         expect(resolved.discardPileCount).toBe(core.discardPileCount);
     });
@@ -282,9 +292,9 @@ describe('开门迎降', () => {
         expect(state.core.openGateSurrenderSelection?.phase).toBe('ming-faction');
         expect(state.sys.interaction?.current?.playerId).toBe(core.factions.ming.playerId);
 
-        result = respond(state, core.factions.jin.playerId, { optionId: 'mongol' });
+        result = respond(state, core.factions.jin.playerId, { optionId: 'eunuch' });
         expect(result.success).toBe(false);
-        result = respond(state, core.factions.ming.playerId, { optionId: 'mongol' });
+        result = respond(state, core.factions.ming.playerId, { optionId: 'eunuch' });
         expect(result.success).toBe(true);
         expect(result.state.core.openGateSurrenderSelection).toBeNull();
     });

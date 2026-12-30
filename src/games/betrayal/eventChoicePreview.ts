@@ -138,7 +138,15 @@ export function resolveEventTargetRooms(
 }
 
 /** 返回当前房间目标规则的文案键，供玩家理解哪些板块可选。 */
-export function resolveEventTargetInstructionKey(effect: UseEffectProfile | null): string | null {
+export type EventTargetInstructionKey =
+  | "board.discovery.targetAdjacentRoom"
+  | "board.discovery.targetSecretPassageRoom"
+  | "board.discovery.targetRequiredOrFloors"
+  | "board.discovery.targetDifferentFloor"
+  | "board.discovery.targetSameFloor"
+  | "board.discovery.targetDiscoveredRoom";
+
+export function resolveEventTargetInstructionKey(effect: UseEffectProfile | null): EventTargetInstructionKey | null {
   if (!effect) return null;
   if (effect.mode === "compound") {
     for (const child of effect.effects) {

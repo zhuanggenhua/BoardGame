@@ -2,7 +2,7 @@ import { getCurrentPrompt as readCurrentMageWarsPrompt } from './helpers/domainF
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
-import type { MageWarsCommand } from '../domain/types';
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { MAGE_WARS_EVENTS as EVT } from '../domain/events';
 import { reduceEvent } from '../domain/reducer';
 import { MageWarsDomain, MAGE_WARS_COMMANDS as CMD } from '../domain';
@@ -29,7 +29,7 @@ describe('法师作为结界宿主', () => {
         expect(resolveMageWarsObjectEffectiveLife(state.core, player)).toBe(player.life + 4);
         player.damage = player.life;
         expect(MageWarsDomain.isGameOver!(state.core)).toBeUndefined();
-        state.core = reduceEvent(state.core, { type: EVT.ARENA_OBJECT_DEFEATED,
+        state.core = reduceEvent(state.core, { type: EVT.ARENA_OBJECT_DEFEATED, timestamp: 1,
             payload: { objectId: 'e1808', ownerId: '1', sourceAbilityId: 'mw.spell.3419', spellCardId: 3419 } });
         expect(MageWarsDomain.isGameOver!(state.core)).toMatchObject({ winner: '1' });
     });
@@ -43,7 +43,7 @@ describe('法师作为结界宿主', () => {
             }));
         }
         for (const id of [first, second]) {
-            core = reduceEvent(core, { type: EVT.ENCHANTMENT_REVEALED, payload: { objectId: 'e' + id, sourceSpellCardId: id } });
+            core = reduceEvent(core, { type: EVT.ENCHANTMENT_REVEALED, timestamp: 1, payload: { objectId: 'e' + id, sourceSpellCardId: id } });
         }
         expect(isMageWarsFlyingArenaObject(host, core)).toBe(flying);
     });
@@ -68,7 +68,7 @@ describe('法师作为结界宿主', () => {
         const prompt = readCurrentMageWarsPrompt(cast.state)!;
         expect(prompt.playerId).toBe('1');
         const passed = runCommand(cast.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
-            payload: { interactionId: prompt.id, optionId: 'pass' } } as MageWarsCommand);
+            payload: { interactionId: prompt.id, optionId: 'pass' } });
         expect(passed.success, passed.error).toBe(true);
         const second = Object.values(passed.state.core.objects).find(o => o.ownerId === '0' && o.sourceSpellCardId === 1914);
         expect(second).toBeDefined();
@@ -98,7 +98,7 @@ describe('法师作为结界宿主', () => {
         const prompt = readCurrentMageWarsPrompt(result.state);
         expect(prompt?.playerId).toBe('1');
         const paid = runCommand(result.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
-            payload: { interactionId: prompt!.id, optionId } } as MageWarsCommand);
+            payload: { interactionId: prompt!.id, optionId } });
         expect(paid.success, paid.error).toBe(true);
         expect(paid.state.core.players['1'].mana).toBe(state.core.players['1'].mana - (optionId === 'pay' ? 3 : 0));
         expect(Boolean(paid.state.core.objects.e1908)).toBe(optionId === 'pay');
@@ -133,8 +133,9 @@ describe('法师作为结界宿主', () => {
             state.core = withArenaObject(state.core, makeArenaObject('wolf', '1', Z.A1, { life: 30 }));
             const hit = runCommand(state, { type: CMD.DECLARE_ATTACK, playerId: '0', payload: target });
             expect(hit.success, hit.error).toBe(true);
-            const roll = hit.events.map(event => event.payload).find(payload => payload && 'diceResults' in payload);
-            expect(roll && 'diceResults' in roll && roll.diceResults).toHaveLength(Math.max(1, state.core.players['0'].baseMeleeDice + 1 + delta));
+            const roll = hit.events.find(event => isMageEvent(event, EVT.ATTACK_DECLARED)
+                || isMageEvent(event, EVT.ARENA_OBJECT_ATTACK_DECLARED));
+            expect(roll?.payload.diceResults).toHaveLength(Math.max(1, state.core.players['0'].baseMeleeDice + 1 + delta));
         }
     });
 

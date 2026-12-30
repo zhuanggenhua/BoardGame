@@ -47,13 +47,20 @@ export async function openBetrayalOnlineRepresentative(page: Page, context: Brow
     await waitForBetrayalPageReady(page);
     const access = { playerId, credentials: credentials[playerId] };
     return {
-        async setCore(core: BetrayalCore, successfulSpeedRoll = false) {
+        async readCore() {
+            return (await getMatchState(matchID, page, access) as MatchState<BetrayalCore>).core;
+        },
+        async setCore(core: BetrayalCore, successfulSpeedRoll: boolean | ((pips: number[]) => boolean) = false) {
             let randomCursor: number | undefined;
             if (successfulSpeedRoll) {
                 await expect.poll(() => seed, { timeout: 15000 }).not.toBe('');
                 for (let cursor = 0; cursor < 1000; cursor++) {
                     const { random } = createTrackedRandom(seed, cursor);
-                    if (rollBetrayalDicePips(random, core.currentExplorer.traits.speed).reduce((sum, pip) => sum + pip, 0) >= 6) {
+                    const count = core.currentExplorer.traits.speed;
+                    const matches = typeof successfulSpeedRoll === 'function'
+                        ? successfulSpeedRoll(rollBetrayalDicePips(random, count + 1))
+                        : rollBetrayalDicePips(random, count).reduce((sum, pip) => sum + pip, 0) >= 6;
+                    if (matches) {
                         randomCursor = cursor;
                         break;
                     }

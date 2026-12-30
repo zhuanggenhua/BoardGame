@@ -31,7 +31,7 @@ const info = (id: string, highlightTarget: string, extra: Partial<TutorialStep> 
 });
 const mapChoice = (id: string, fromStep: string, targets: string[], focusRegion = targets[0]) => choice(id, fromStep, targets, `qidahen-map-region-focus-${focusRegion}`, { position: 'right', highlightFrame: 'none', tooltipAnchorTarget: 'qidahen-map-region-focus-name' });
 const payChoice = (id: string, fromStep: string, targets: string[]) => choice(id, fromStep, targets, 'qidahen-hand-zone', { position: 'top' });
-const moveStep = (id: string) => action(id, 'EXECUTE_WHEEL_MOVE', 'WHEEL_MOVE_EXECUTED', 'qidahen-action-wheel', { moveId: 'move-1-free' }, { position: 'right', highlightFrame: 'none' });
+const moveStep = (id: string) => action(id, 'EXECUTE_WHEEL_MOVE', 'WHEEL_MOVE_EXECUTED', 'qidahen-wheel-move-move-1-free', { moveId: 'move-1-free' }, { position: 'right', tooltipArrow: 'anchor' });
 const maintenance = (id: string, decision: 'maintain' | 'abandon') => choice(id, 'maintenance', [decision], `qidahen-turn-option-${decision}`);
 const repeatedOthers = (id: string, aiActions: TutorialAiAction[], equivalentStepIds: string[], reason: string): TutorialStep => ({
     id, content: '', aiActions, hiddenAutomation: { kind: 'compressed-repeat', equivalentStepIds, reason },
@@ -58,7 +58,7 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         info('frontier-target', 'qidahen-map-region-focus-city-region-7', { position: 'right', highlightFrame: 'none', tooltipAnchorTarget: 'qidahen-map-region-focus-name', tooltipMaxWidth: 260 }),
         moveStep('opening-move'),
         createAnnualFarmTutorialStep(),
-        info('midyear', 'qidahen-wheel-sector-label-wheel-midyear', { position: 'right', tooltipAnchorTarget: 'qidahen-wheel-sector-label-wheel-midyear', highlightFrame: 'none', aiDelayMs: 1000, aiActions: [...emptyTurn('1'), freeMove('2'), response('finish-slot', '2'), response('skip-hand', '2')], autoAdvanceAfterAi: false }),
+        info('midyear', 'qidahen-wheel-sector-label-wheel-midyear', { position: 'right', tooltipAnchorTarget: 'qidahen-action-wheel', highlightFrame: 'none', aiDelayMs: 1000, aiActions: [...emptyTurn('1'), freeMove('2'), response('finish-slot', '2'), response('skip-hand', '2')], autoAdvanceAfterAi: false }),
         action('hand-limit', SYS, 'SYS_INTERACTION_RESOLVED', 'qidahen-hand-zone', { sourceId: 'qidahen:hand-limit-discard' }, {
             position: 'top', allowedTargets: ['hand-1', 'deck-ming-5', 'deck-ming-6', 'deck-ming-7', 'deck-ming-8', 'deck-ming-9'],
         }),
@@ -80,7 +80,7 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         repeatedOthers('opponent-round', [...emptyTurn('1'), ...emptyTurn('2')], ['midyear'], '重复已经观察的对手免费移动及放弃可选行动；本批没有新季节结算，不额外要求阅读轮到谁的播报。'),
         moveStep('diplomacy-move'),
         createAnnualDiplomacyTutorialStep(),
-        info('new-year', 'qidahen-wheel-sector-label-wheel-new-year', { position: 'right', tooltipAnchorTarget: 'qidahen-wheel-sector-label-wheel-new-year', highlightFrame: 'none', aiDelayMs: 1000, aiActions: [freeMove('1'), response('finish-slot', '1')], autoAdvanceAfterAi: false }),
+        info('new-year', 'qidahen-wheel-sector-label-wheel-new-year', { position: 'right', tooltipAnchorTarget: 'qidahen-action-wheel', highlightFrame: 'none', aiDelayMs: 1000, aiActions: [freeMove('1'), response('finish-slot', '1')], autoAdvanceAfterAi: false }),
         maintenance('maintain-shanhai', 'maintain'),
         payChoice('maintenance-first-card', 'maintenance-payment', ['deck-ming-13']),
         payChoice('maintenance-second-card', 'maintenance-payment', ['deck-ming-14']),
@@ -94,7 +94,7 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         }),
         ...createAnnualChronologyOpponentSteps(),
         createAnnualChronologyPaymentStep(),
-        info('new-order', 'qidahen-chronology-zone', { aiActions: [response('mongol-gunchu-ketuji', '1')], autoAdvanceAfterAi: false }),
+        info('new-order', 'qidahen-chronology-zone', { avoidOverlapSelectors: ['[data-testid="qidahen-turn-choice"]'], aiActions: [response('mongol-gunchu-ketuji', '1')], autoAdvanceAfterAi: false }),
         choice('year-character', 'year-characters', ['ming-yang-gao'], 'qidahen-turn-option-ming-yang-gao', {
             tooltipAnchorTarget: 'qidahen-turn-choice',
             tooltipMaxWidth: 290,
@@ -128,10 +128,16 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
             : step.id === 'upgrade-card' ? 'qidahen-hand-guide-deck-ming-4' : undefined;
         const anchored = { ...step, highlightTarget: target, tooltipAnchorTarget: handAnchor ?? step.tooltipAnchorTarget,
             ...(step.highlightTarget === 'qidahen-hand-zone' || step.id === 'upgrade-card'
-                ? { tooltipMaxWidth: step.id === 'upgrade-card' ? 260 : step.id === 'hand-limit' ? 300 : 380, tooltipArrow: 'anchor' as const } : {}),
+                ? { avoidOverlapSelectors: ['[data-testid="qidahen-hand-interaction-tray"]', '[data-testid="qidahen-hand-row"]'], tooltipMaxWidth: step.id === 'upgrade-card' ? 260 : step.id === 'hand-limit' ? 300 : 380, tooltipArrow: 'anchor' as const } : {}),
         };
         const framed = step.highlightTarget === 'qidahen-hand-zone' || step.id === 'finish'
             ? { ...anchored, highlightFrame: 'none' as const } : anchored;
-        return framed;
+        return { ...framed, avoidOverlapSelectors: [
+            '.qh-map-order', '[data-qh-guide]', ...(framed.avoidOverlapSelectors ?? []),
+        ], compactAvoidOverlapSelectors: [
+            '.qh-bar', '.qh-wheel', '.qh-pile', '[data-testid="qidahen-hand-row"]',
+            '[data-testid="fab-menu"]', '[data-testid="debug-toggle"]',
+            ...('compactAvoidOverlapSelectors' in step ? step.compactAvoidOverlapSelectors ?? [] : []),
+        ] };
     }),
 };

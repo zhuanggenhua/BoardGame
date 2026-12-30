@@ -1,3 +1,4 @@
+import { chooseReplacements } from './helpers/recruitSupply';
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { createRespondToPromptCommand, getCurrentInteractionData, getCurrentInteractionSummary } from '../../../engine/testing/interactionTestFacade';
@@ -53,6 +54,7 @@ describe('年度教程开局的合法替代路线', () => {
             }
             if (step.id === 'battle-finish') {
                 expect(state.core.regions.find(region => region.id === 'city-region-7')?.controller).toBe('mongol');
+                expect(step.content).toBe('game-qidahen:tutorial.annual.steps.battle-finish-no-control');
                 battleChecked = true;
             }
             if (step.infoStep) { send(TUTORIAL_COMMANDS.NEXT, { reason: 'manual' }); continue; }
@@ -71,6 +73,7 @@ describe('年度教程开局的合法替代路线', () => {
                     ][handStage++] as [string, string[]];
                 } else throw new Error(`Unexpected opening phase ${frame.step}`);
             }
+            if (step.id === 'training-practice' && state.core.wheelRecruitTrainProgress?.phase === 'replace-recruit') targets = step.recommendedTargets ?? [];
             if (!command) throw new Error(`Missing command: ${step.id}`);
             if (step.id === 'dispatch-source') targets = ['city-region-15'];
             if (step.id === 'dispatch-troops') targets = [
@@ -81,6 +84,12 @@ describe('年度教程开局的合法替代路线', () => {
             if (step.id === 'dispatch-target') targets = ['city-region-7'];
             if (step.id === 'battle-roll' || step.id === 'battle-roll-followup') {
                 if (state.core.handCards.some(card => card.id === 'hand-2')) send('PLAY_TACTIC_CARD', { cardId: 'hand-2' });
+                for (let side = 0; side < 3; side++) {
+                    const stage = state.core.pendingTargetAction?.tacticWindow;
+                    if (!stage || stage.phase === 'done') break;
+                    const seat = state.core.factions[stage.actor].playerId;
+                    send('PLAY_TACTIC_CARD', {cardId:'', decision: stage.phase === 'commit' ? 'pass' : 'reveal'}, seat, seat !== '0');
+                }
                 targets = ['fight'];
             }
             if (step.id === 'occupy') targets = ['occupy'];
@@ -115,6 +124,10 @@ describe('年度教程开局的合法替代路线', () => {
                 } else if (step.id === 'season-chronology-payment') targets = [data.options.find(option => !('disabled' in option && option.disabled))!.id];
                 const response = createRespondToPromptCommand(state, { playerId: prompt.playerId, ...(data.multi ? { optionIds: targets } : { optionId: targets[0] }) });
                 send(response.type, response.payload, response.playerId);
+        if (targets[0] === 'level-2-troops') chooseReplacements(() => state.core, id => {
+                    const next = createRespondToPromptCommand(state, {playerId:'0',optionId:id});
+                    send(next.type,next.payload,next.playerId);
+                });
             } else {
                 let payload: Command['payload'] = {};
                 if (command === 'EXECUTE_WHEEL_MOVE') payload = { moveId: targets[0] ?? 'move-1-free' };

@@ -1,3 +1,5 @@
+import { fieldOptions, prepareFieldOrder } from './fieldOrders';
+import { stageEventSupply } from './eventSupply';
 import {
     resolveQidahenSelectedArmamentUpgradeExecution,
 } from './armamentUpgradeResolution';
@@ -161,6 +163,9 @@ export const executeQidahenSelectedAction = (
         selectedArmamentId,
         spentCardCount,
     } = preparation;
+    const fieldOrder=prepareFieldOrder(state,currentFactionId,selectedEventActionCardDefId ?? selectedHandActionCardDefId);
+    if (fieldOrder && !fieldOptions(state,fieldOrder).options.length) return {...state,
+        lastSeasonSummary: dependencies.buildSeasonSummary(selectedEventActionCardLabel ?? '事件',timestamp,['当前没有合法目标，保留手牌。'])};
     const executionResolution = resolveQidahenSelectedActionExecutionResolution(
         state,
         actionId,
@@ -177,6 +182,10 @@ export const executeQidahenSelectedAction = (
         dependencies,
     );
 
+    if (fieldOrder?.kind === 'cannon') {
+        executionResolution.factions = preparedFactions;
+        executionResolution.lastSeasonSummary = dependencies.buildSeasonSummary('火炮技术',timestamp,['选择研发或建立一支 1 级炮兵。']);
+    }
     const followUp = resolveQidahenSelectedActionFollowUp(
         state,
         currentFactionId,
@@ -194,7 +203,7 @@ export const executeQidahenSelectedAction = (
         executionResolution.lastSeasonSummary,
         dependencies,
     );
-    return dependencies.commitSelectedActionState(state, {
+    const committed = dependencies.commitSelectedActionState({...state,fieldOrder,supplyQueue:executionResolution.supplyQueue}, {
         actionId,
         currentFactionId,
         discardedCardCount,
@@ -210,4 +219,7 @@ export const executeQidahenSelectedAction = (
         spentCardCount,
         timestamp,
     });
+    if (executionResolution.supplyQueue) return { ...committed, supplyQueue: executionResolution.supplyQueue };
+    return actionId === 'play-event-card' && executionResolution.regions !== state.regions
+        ? stageEventSupply(state, committed) : committed;
 };

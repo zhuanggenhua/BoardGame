@@ -1,3 +1,4 @@
+import { applyOpeningRoster } from './setupTroopChoices';
 import type {
     QidahenCore,
     QidahenEvent,
@@ -35,6 +36,7 @@ export const resolveQidahenFactionSelectedEvent = (
         ...selectionState.selections,
         [event.payload.playerId]: event.payload.factionId,
     };
+    const deployments = {...selectionState.deployments, [event.payload.playerId]:event.payload.deployment};
     const allPlayersSelected = state.playerIds.every((playerId) => selections[playerId] != null);
     const selectedFactionName = state.factions[event.payload.factionId].name;
 
@@ -43,7 +45,7 @@ export const resolveQidahenFactionSelectedEvent = (
             ...state,
             factionSelection: {
                 ...selectionState,
-                selections,
+                selections, deployments,
             },
             actionLog: [
                 ...state.actionLog,
@@ -56,6 +58,10 @@ export const resolveQidahenFactionSelectedEvent = (
         };
     }
 
+    for (const id of state.playerIds) {
+        const draft = deployments[id];
+        if (draft) state = applyOpeningRoster(state, selections[id]!, draft);
+    }
     const playerIdsByFaction = buildFactionPlayerIds(state, selections);
     const factions = Object.fromEntries(
         Object.entries(state.factions).map(([factionId, faction]) => [

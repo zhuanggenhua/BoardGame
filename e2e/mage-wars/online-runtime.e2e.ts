@@ -4438,6 +4438,9 @@ async function advanceUntilPhase(
                 if (!isSimultaneousPhase) break;
             }
         }
+        if (!advanced && hostPhase === 'creatureAction' && (phaseActorId === '0' || phaseActorId === '1')) {
+            advanced = await passReadyMageWarsCreatureAction(match, actorPage, phaseActorId);
+        }
         if (!advanced) await match.hostPage.waitForTimeout(250);
     }
 

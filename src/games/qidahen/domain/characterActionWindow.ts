@@ -1,11 +1,12 @@
+import { stageBeile } from './characterConflictState';
+import { getQidahenTrainableTroopPieces } from './wheelRecruitTrain';
+import { stageEventSupply } from './eventSupply';
 import {
     materializeNonSiegedCityActionSourceRegion,
 } from './actionSourceRegionState';
 import { getArmamentLevel } from './armamentStateAccessors';
 import { getNonSiegedCityActionSourceSnapshot } from './actionSourceRegionState';
 import {
-    resolveJinDaisanConflict,
-    resolveJinHuangtaijiConflict,
     resolveMingCharacterConflict,
     resolveNurhaciRemovedByYuanChonghuan,
 } from './characterConflictState';
@@ -31,7 +32,6 @@ import {
     someCompatPieces,
 } from './troopCompat';
 import {
-    trainSpecialTroopsOneStepForFaction,
     trainTroopsOneStepForFactionWithLimit,
 } from './troopTraining';
 import { refreshRuntimeRegionRules } from './runtimeRegionRules';
@@ -40,8 +40,6 @@ import type { QidahenCore, QidahenFactionId } from './types';
 interface QidahenCharacterActionWindowDependencies {
     resolveMingCharacterConflict: typeof resolveMingCharacterConflict;
     resolveNurhaciRemovedByYuanChonghuan: typeof resolveNurhaciRemovedByYuanChonghuan;
-    resolveJinHuangtaijiConflict: typeof resolveJinHuangtaijiConflict;
-    resolveJinDaisanConflict: typeof resolveJinDaisanConflict;
     hasActiveCharacter: (
         state: QidahenCore,
         factionId: QidahenFactionId,
@@ -171,12 +169,22 @@ type QidahenXiongTingbiFreeTrainingResolution = {
     logText: string;
 };
 
+export function freeTrainingTargets(core: QidahenCore) {
+    const selected = resolveQidahenPrimaryRuntimeRegionId(core.selectedRegionId);
+    const regions = core.regions.map(r=>r.isLogicalRegion || r.siegeState ? r : materializeNonSiegedCityActionSourceRegion(r));
+    const sizes = new Map(regions.map(r=>[r.id,r.troops]));
+    return getQidahenTrainableTroopPieces({...core,regions},'ming').sort((a,b)=>
+        Number(b.regionId===selected)-Number(a.regionId===selected)
+        || (sizes.get(b.regionId)??0)-(sizes.get(a.regionId)??0));
+}
+
 const resolveQidahenXiongTingbiFreeTraining = (
     state: QidahenCore,
     dependencies: Pick<
         QidahenCharacterActionWindowDependencies,
         'getActionRuleDisplayRegionName' | 'getArmamentLevel' | 'materializeNonSiegedCityActionSourceRegion' | 'refreshRuntimeRegionRules'
     >,
+    selected: ReadonlySet<string>,
 ): QidahenXiongTingbiFreeTrainingResolution | null => {
     const artilleryMaxLevel = dependencies.getArmamentLevel(state, 'ming', 'artillery-tech');
     const selectedRuntimeRegionId = resolveQidahenPrimaryRuntimeRegionId(state.selectedRegionId);
@@ -213,6 +221,8 @@ const resolveQidahenXiongTingbiFreeTraining = (
             artilleryMaxLevel,
             remainingTroops,
             {
+                selected,
+                genericLimit: [...selected].filter(id=>id.startsWith('generic:field:'+actionTrainingRegion.id+':')).length,
                 upgradedRegularTroopSourceId: `${actionTrainingRegion.id}-xiong-tingbi`,
             },
         );
@@ -249,8 +259,6 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
     dependencies: QidahenCharacterActionWindowDependencies = {
         resolveMingCharacterConflict,
         resolveNurhaciRemovedByYuanChonghuan,
-        resolveJinHuangtaijiConflict,
-        resolveJinDaisanConflict,
         hasActiveCharacter,
         materializeNonSiegedCityActionSourceRegion,
         getArmamentLevel,
@@ -259,8 +267,10 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
         buildGaoDiDispatchSelection: buildGaoDiDispatchSelectionFromRegionSemantics,
         getActionRuleDisplayRegionName,
     },
+    decision?: {leader:'mao'|'xiong';picked:string[]},
 ): { state: QidahenCore; forcedSelectedRegionId: string | null } => {
-    if (state.turnPhase !== 'action-window') {
+    if (state.fieldOrder || state.factionSelection || state.scenarioVote || state.pendingScenarioCharacterChoices.length
+        || state.pendingScenarioArmamentChoices.length || state.turnPhase !== 'action-window') {
         return { state, forcedSelectedRegionId: null };
     }
     const triggerKey = `${state.currentPlayer}:${state.roundNumber}:${Number(state.wheelActionUsed)}:${Number(state.factionActionUsed)}`;
@@ -307,12 +317,15 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
                 const dongjiangRegion = nextState.regions.find((region) => !region.isLogicalRegion && region.id === DONGJIANG_RUNTIME_REGION_ID);
                 if (dongjiangRegion) {
                     const actionDongjiangRegion = dependencies.materializeNonSiegedCityActionSourceRegion(dongjiangRegion);
-                    const trainingResult = trainSpecialTroopsOneStepForFaction(
-                        actionDongjiangRegion,
-                        'ming',
-                        dependencies.getArmamentLevel(nextState, 'ming', 'artillery-tech'),
+                    const targets=freeTrainingTargets(nextState).filter(t=>t.regionId===dongjiangRegion.id);
+                    const trainingResult = trainTroopsOneStepForFactionWithLimit(
+                        actionDongjiangRegion,'ming',dependencies.getArmamentLevel(nextState,'ming','artillery-tech'),targets.length,
+                        {selected:new Set(targets.map(t=>t.id)),genericLimit:targets.filter(t=>t.location==='generic-field').length},
                     );
-                    if (trainingResult.trainedCount > 0) {
+                    if (trainingResult.trainedCount > 0 && decision?.leader !== 'mao') {
+                        return {state:{...nextState,fieldOrder:{actor:'ming',kind:'training',leader:'mao',picked:[]}},forcedSelectedRegionId};
+                    }
+                    if (trainingResult.trainedCount > 0 && decision?.picked.length) {
                         const updatedRegions = dependencies.refreshRuntimeRegionRules(nextState.regions.map((region) => {
                             if (region.isLogicalRegion || region.id !== DONGJIANG_RUNTIME_REGION_ID) {
                                 return region;
@@ -326,6 +339,7 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
                         nextState = {
                             ...nextState,
                             regions: updatedRegions,
+                            trainedTroopPieceIdsThisTurn:[...nextState.trainedTroopPieceIdsThisTurn,...targets.map(t=>t.id)],
                             actionLog: [
                                 {
                                     id: `log-mao-wenlong-training-${triggerKey}`,
@@ -345,11 +359,16 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
 
         if (!handledEffectIds.has('ming-xiong-tingbi')) {
             if (dependencies.hasActiveCharacter(nextState, 'ming', 'ming-xiong-tingbi')) {
-                const trainingResolution = resolveQidahenXiongTingbiFreeTraining(nextState, dependencies);
+                if (decision?.leader !== 'xiong' && freeTrainingTargets(nextState).length) {
+                    return {state:{...nextState,fieldOrder:{actor:'ming',kind:'training',leader:'xiong',picked:[]}},forcedSelectedRegionId};
+                }
+                const trainingResolution = decision?.leader === 'xiong' && decision.picked.length
+                    ? resolveQidahenXiongTingbiFreeTraining(nextState, dependencies, new Set(decision.picked)) : null;
                 if (trainingResolution) {
                     nextState = {
                         ...nextState,
                         regions: trainingResolution.regions,
+                        trainedTroopPieceIdsThisTurn:[...nextState.trainedTroopPieceIdsThisTurn,...(decision?.picked??[])],
                         actionLog: [
                             {
                                 id: `log-xiong-tingbi-training-${triggerKey}`,
@@ -495,46 +514,7 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
             nextState = syncProgress(nextState);
         }
 
-        if (!handledEffectIds.has('jin-huangtaiji-conflict')) {
-            const jinConflictResolution = dependencies.resolveJinHuangtaijiConflict(nextState.factions);
-            if (jinConflictResolution.removedHuangtaiji) {
-                nextState = {
-                    ...nextState,
-                    factions: jinConflictResolution.factions,
-                    actionLog: [
-                        {
-                            id: `log-jin-huangtaiji-conflict-${triggerKey}`,
-                            faction: 'jin' as const,
-                            text: '皇太极与其他后金贝勒同场，被拣弃并直接自游戏中移除。',
-                        },
-                        ...nextState.actionLog,
-                    ].slice(0, 6),
-                };
-            }
-            handledEffectIds.add('jin-huangtaiji-conflict');
-            nextState = syncProgress(nextState);
-        }
-
-        if (!handledEffectIds.has('jin-daisan-conflict')) {
-            const daisanConflictResolution = dependencies.resolveJinDaisanConflict(nextState.factions);
-            if (daisanConflictResolution.removedDaisan) {
-                nextState = {
-                    ...nextState,
-                    factions: daisanConflictResolution.factions,
-                    actionLog: [
-                        {
-                            id: `log-jin-daisan-conflict-${triggerKey}`,
-                            faction: 'jin' as const,
-                            text: '代善与其他后金贝勒同场，被拣弃并回到后金人物牌堆。',
-                        },
-                        ...nextState.actionLog,
-                    ].slice(0, 6),
-                };
-            }
-            handledEffectIds.add('jin-daisan-conflict');
-            nextState = syncProgress(nextState);
-        }
-        return { state: nextState, forcedSelectedRegionId };
+        return { state: stageBeile(nextState), forcedSelectedRegionId };
     }
 
     if (currentFactionId !== 'mongol') {
@@ -612,7 +592,7 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
                     });
                 }), nextState.fortifications);
 
-                nextState = {
+                nextState = stageEventSupply(nextState, {
                     ...nextState,
                     selectedRegionId: nextState.selectedRegionId === targetRegion.id ? targetRegion.id : nextState.selectedRegionId,
                     factions: {
@@ -631,7 +611,7 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
                         },
                         ...nextState.actionLog,
                     ].slice(0, 6),
-                };
+                });
             }
         }
         handledEffectIds.add('mongol-choghtu-taiji');
@@ -645,8 +625,6 @@ export function applyQidahenCharacterActionWindowEffects(
     dependencies: QidahenCharacterActionWindowDependencies = {
         resolveMingCharacterConflict,
         resolveNurhaciRemovedByYuanChonghuan,
-        resolveJinHuangtaijiConflict,
-        resolveJinDaisanConflict,
         hasActiveCharacter,
         materializeNonSiegedCityActionSourceRegion,
         getArmamentLevel,

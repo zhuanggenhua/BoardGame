@@ -1,3 +1,6 @@
+import { QIDAHEN_SUPPLY_SOURCE } from './interactionSources';
+import { fieldOptions } from './fieldOrders';
+import { supplyOptions } from './eventSupply';
 import type { MatchState } from '../../../engine/types';
 import { createQidahenChoiceRequestInteraction } from './choiceRequestInteractionBuilder';
 import { QIDAHEN_COMMANDS } from './commands';
@@ -35,9 +38,9 @@ function buildQidahenHandLimitDiscardInteraction(
         }));
 
     const interaction = createQidahenChoiceRequestInteraction({
-        requestId: `qidahen-hand-limit-discard-${selection.factionId}`,
+        requestId: `qidahen-hand-limit-discard-${selection.factionId}${selection.remainingPlunderPairs ? `-plunder-${selection.remainingPlunderPairs.length}` : ''}`,
         playerId,
-        title: `${selection.factionName}：按手牌上限弃牌`,
+        title: selection.remainingPlunderPairs ? '劫掠 · 选一张保留' : `${selection.factionName}：按手牌上限弃牌`,
         sourceId: QIDAHEN_HAND_LIMIT_DISCARD_INTERACTION_SOURCE_ID,
         candidates: options,
         targetType: 'hand',
@@ -46,7 +49,7 @@ function buildQidahenHandLimitDiscardInteraction(
             max: selection.requiredDiscardCount,
             ordered: true,
         },
-        subtitle: `手牌 ${selection.handCount}/${selection.handLimit} · 需弃 ${selection.requiredDiscardCount} 张`,
+        subtitle: selection.remainingPlunderPairs ? '另一张进入弃牌堆' : `手牌 ${selection.handCount}/${selection.handLimit} · 需弃 ${selection.requiredDiscardCount} 张`,
     }) as QidahenHandLimitDiscardInteraction;
 
     interaction.data.qidahenHandLimitDiscardSelection = {
@@ -73,7 +76,7 @@ function buildQidahenRecruitInteraction(
     }));
 
     const interaction = createQidahenChoiceRequestInteraction({
-        requestId: `qidahen-recruit-${selection.targetRegionId ?? state.core.currentPlayer}`,
+        requestId: `qidahen-recruit-${selection.targetRegionId ?? state.core.currentPlayer}${selection.replacement ? `-return-${selection.replacement.returned.length}` : ''}`,
         playerId: state.core.currentPlayer,
         title: '征召军队：选择建军方式',
         titleKey: 'board.actions.recruit.title',
@@ -267,7 +270,7 @@ function buildQidahenMaShiTradeInteraction(
     }
 
     const options = selection.choices.map((choice) => ({
-        id: String(choice.troopCount),
+        id: choice.returnPieceId ? `return:${choice.returnPieceId}` : String(choice.troopCount),
         label: choice.label,
         value: { troopCount: choice.troopCount },
         displayMode: 'button' as const,
@@ -276,7 +279,7 @@ function buildQidahenMaShiTradeInteraction(
 
     const interaction = createQidahenChoiceRequestInteraction({
         requestId: `qidahen-ma-shi-trade-${selection.targetRegionId ?? state.core.currentPlayer}`,
-        playerId: state.core.currentPlayer,
+        playerId: state.core.factions.ming.playerId,
         title: '马市贸易：选择建兵数量',
         titleKey: 'board.actions.maShiTrade.title',
         sourceId: QIDAHEN_MA_SHI_TRADE_INTERACTION_SOURCE_ID,
@@ -497,7 +500,7 @@ function buildQidahenOpenGateSurrenderInteraction(
             labelKey: 'board.actions.openGateSurrender.options.both',
             value: { choiceId: 'both' },
             displayMode: 'button' as const,
-            description: '先执行第一项，再执行第二项。',
+            description: '先由后金决定弃置人物和部队，再由大明选定派系。',
         },
     ];
     const characterOptions = state.core.factions.jin.characters
@@ -514,14 +517,12 @@ function buildQidahenOpenGateSurrenderInteraction(
         label: choice.label,
         value: { choiceId: choice.id, tokenId: choice.id },
         displayMode: 'button' as const,
-        description: `弃掉${choice.label}。`,
     }));
-    const factionOptions = (['ming', 'mongol', 'jin'] as const).map((factionId) => ({
-        id: factionId,
-        label: state.core.factions[factionId].name,
-        value: { choiceId: factionId },
-        displayMode: 'button' as const,
-        description: `弃掉${state.core.factions[factionId].name}全部在场人物。`,
+    const factionOptions = (['donglin','eunuch'] as const).map(id => ({
+        id, label: id === 'donglin' ? '东林' : '阉党',
+        labelKey: id === 'donglin' ? 'board.actions.openGateSurrender.options.donglin' : 'board.actions.openGateSurrender.options.eunuch',
+        value: { choiceId: id }, displayMode: 'button' as const,
+        description: '弃掉该派全部在场人物。',
     }));
 
     const options = selection.phase === 'choose-effects'
@@ -532,7 +533,7 @@ function buildQidahenOpenGateSurrenderInteraction(
                 ? troopOptions
                 : factionOptions;
     const subtitle = selection.phase === 'choose-effects'
-        ? '第一项、第二项可以择一执行，也可以依次都执行'
+        ? '选择这张事件牌的影响范围'
         : selection.phase === 'jin-characters'
             ? '后金可选择弃掉任意数量的在场人物，也可以一张都不弃'
             : selection.phase === 'jin-troops'
@@ -547,7 +548,7 @@ function buildQidahenOpenGateSurrenderInteraction(
     const interaction = createQidahenChoiceRequestInteraction({
         requestId: `qidahen-open-gate-surrender-${selection.eventCardId}-${selection.phase}`,
         playerId,
-        title: '开门迎降',
+        title: '权斗与政变',
         titleKey: 'board.actions.openGateSurrender.title',
         sourceId: QIDAHEN_OPEN_GATE_SURRENDER_INTERACTION_SOURCE_ID,
         candidates: options,
@@ -564,6 +565,30 @@ function buildQidahenOpenGateSurrenderInteraction(
 }
 
 export const QIDAHEN_TURN_ACTION_RUNTIME_INTERACTION_BUILDERS: readonly QidahenRuntimeInteractionBuilderSpec[] = [
+    {
+        sourceId: QIDAHEN_SUPPLY_SOURCE,
+        buildInteraction: ({core}) => {
+            if (core.fieldOrder) {
+                const {title,options}=fieldOptions(core,core.fieldOrder);
+                return createQidahenChoiceRequestInteraction({
+                    requestId: 'qidahen-order-' + core.fieldOrder.kind + '-' + core.lastSeasonSummary?.id + '-' + core.nextPieceSerial + '-' + (core.fieldOrder.kind==='training' ? core.fieldOrder.leader+core.fieldOrder.picked.length : Number(core.fieldOrder.kind==='take' && core.fieldOrder.second)),
+                    playerId:core.factions[core.fieldOrder.actor].playerId,title,
+                    sourceId: QIDAHEN_SUPPLY_SOURCE,
+                    candidates: options.map(o=>({...o,value:{choiceId:o.id},displayMode:'button' as const})),autoResolveIfSingle:false,
+                });
+            }
+            const head = core.supplyQueue?.[0];
+            if (!head) return null;
+            return createQidahenChoiceRequestInteraction({
+                requestId: 'qidahen-return-' + core.nextPieceSerial + '-' + core.supplyQueue!.length + (head.homeland ? '-place' : head.chooseBanner ? '-raise' : '-return'),
+                playerId: core.factions[head.stack.faction].playerId,
+                title: head.homeland ? '七大恨 · 选择部署地' : head.chooseBanner ? '八旗 · 选择次级部队' : '兵牌用尽 · 选回同类部队',
+                sourceId: QIDAHEN_SUPPLY_SOURCE,
+                candidates: supplyOptions(core).map(o => ({ ...o, value: {choiceId:o.id}, displayMode:'button' as const })),
+                autoResolveIfSingle: false,
+            });
+        },
+    },
     {
         sourceId: QIDAHEN_HAND_LIMIT_DISCARD_INTERACTION_SOURCE_ID,
         buildInteraction: buildQidahenHandLimitDiscardInteraction,

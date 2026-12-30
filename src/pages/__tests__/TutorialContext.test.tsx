@@ -581,6 +581,24 @@ describe('TutorialContext', () => {
         expect(dispatched.filter(type => type === TUTORIAL_COMMANDS.AI_CONSUMED)).toHaveLength(1);
     });
 
+    it('交棒横幅未结束时，下一批 AI 的第一步也必须等待，放行后只走一次', async () => {
+        const manifest = makeSingleRuntimeActionManifest();
+        const dispatched: string[] = [];
+        const { result } = renderHook(() => useTutorial(), { wrapper });
+        act(() => {
+            const generation = result.current.bindDispatch(type => { dispatched.push(type); });
+            result.current.startTutorial(manifest);
+            syncTutorialStep(result.current.syncTutorialState, manifest, 1, 'turn-change');
+            result.current.notifyBoardMounted(generation);
+            result.current.setAiPlaybackPaused(true);
+        });
+        await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+        expect(dispatched).not.toContain('AI_ONLY');
+        act(() => result.current.setAiPlaybackPaused(false));
+        await runNextTutorialTimer();
+        expect(dispatched.filter(type => type === 'AI_ONLY')).toHaveLength(1);
+    });
+
     it('等待慢棋盘同步期间关闭教程会取消旧批次', async () => {
         const manifest = makeExplicitWaitMultiActionManifest();
         const dispatched: string[] = [];

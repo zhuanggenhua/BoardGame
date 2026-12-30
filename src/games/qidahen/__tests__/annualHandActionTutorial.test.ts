@@ -1,3 +1,4 @@
+import { chooseReplacements } from './helpers/recruitSupply';
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { createRespondToPromptCommand, getCurrentInteractionData, getCurrentInteractionSummary, getPromptOptions } from '../../../engine/testing/interactionTestFacade';
@@ -107,7 +108,7 @@ function finishBattle(match: ReturnType<typeof setup>) {
         }
         const current = prompt(match.state);
         const ids = current.options.map(option => option.id);
-        const choice = ['defender-fight', 'fight', 'rear-guard', 'rout', 'occupy'].find(id => ids.includes(id))
+        const choice = ['defender-fight', 'tactic-pass', 'tactic-reveal', 'fight', 'rear-guard', 'rout', 'occupy'].find(id => ids.includes(id))
             ?? ids.find(id => id.startsWith('withdraw:'));
         expect(choice, JSON.stringify({ phase: phase(match.state), prompt: current })).toBeDefined();
         match.choose(choice!);
@@ -272,6 +273,7 @@ describe('外交格中手牌行动正式流程', () => {
         match.send('SELECT_REGION', { regionId: region.id });
         expect(match.state.sys.tutorial.step?.highlightTarget).toBe(`qidahen-map-region-focus-${region.id}`);
         match.choose('level-2-troops');
+        chooseReplacements(() => match.state.core, match.choose);
         expect(match.state.core.regions.find(item => item.id === region.id)!.troops).toBe(before + 6);
         expect(phase(match.state)).toBe('menu');
     });
@@ -317,7 +319,7 @@ describe('外交格中手牌行动正式流程', () => {
         expect(prompt(match.state).summary).toMatchObject({ playerId: '2', sourceId: 'qidahen:pending-target' });
         runTutorialAi(match);
         expect(prompt(match.state).summary).toMatchObject({ playerId: '1', sourceId: 'qidahen:pending-target' });
-        expect(prompt(match.state).options.some(option => option.id === 'fight')).toBe(true);
+        expect(prompt(match.state).options.some(option => option.id === 'tactic-pass')).toBe(true);
         expect(finishBattle(match)).toBeGreaterThan(0);
         expect(phase(match.state)).toBe('menu');
         expect(prompt(match.state).summary.playerId).toBe('0');
@@ -335,7 +337,7 @@ describe('外交格中手牌行动正式流程', () => {
         expect(prompt(match.state).summary).toMatchObject({ playerId: '1', sourceId: 'qidahen:pending-target' });
         runTutorialAi(match);
         expect(prompt(match.state).summary).toMatchObject({ playerId: '0', sourceId: 'qidahen:pending-target' });
-        expect(prompt(match.state).options.some(option => option.id === 'fight')).toBe(true);
+        expect(prompt(match.state).options.some(option => option.id === 'tactic-pass')).toBe(true);
         expect(finishBattle(match)).toBeGreaterThan(0);
         expect(phase(match.state)).toBe('menu');
         expect(prompt(match.state).summary.playerId).toBe('0');

@@ -1,3 +1,4 @@
+import { placementSupply } from '../domain/troopSupply';
 import { describe, expect, it } from 'vitest';
 import { createInitialCore } from '../domain/initialCoreSetup';
 import { resolveQidahenWheelMoveExecuted } from '../domain/wheelMoveExecution';
@@ -14,6 +15,10 @@ describe('正式规则 1.3 第 9、10 页剧本差异', () => {
         const core = createInitialCore(mongol ? ['0','1','2'] : ['0','1'], scenario, true);
         for (const id of ['ming', 'mongol', 'jin'] as const) {
             const count = { ming, mongol, jin }[id];
+            for (const hire of [false,true]) {
+                const { candidates, capacity } = placementSupply(core,id,hire,0);
+                expect(candidates.length, [scenario,id,hire].join('/')).toBeLessThanOrEqual(capacity);
+            }
             expect(core.factions[id].troops).toBe(core.pieces.filter(piece => piece.faction === id).length);
             expect(core.factions[id].handCount).toBe(count);
             expect(core.handCards.filter(c => c.faction === id)).toHaveLength(count);

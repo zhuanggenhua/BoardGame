@@ -1,6 +1,7 @@
+import { isMageEvent } from './helpers/domainFlowHarness';
 import { declineGift } from './helpers/cardScenario';
 import { describe, expect, it } from 'vitest';
-import type { Command, MatchState } from '../../../engine/types';
+import type { MatchState } from '../../../engine/types';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import { reduceEvent } from '../domain/reducer';
@@ -164,7 +165,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         expect(revealed.state.core.objects[decoy!.id]).toBeUndefined();
         expect(revealed.state.core.players['0'].mana).toBe(20);
         const destroyedHidden = reduceEvent(cast.state.core, {
-            type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
+            type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED, timestamp: 1,
             payload: { objectId: decoy!.id, ownerId: '0', sourceAbilityId: 'test.destroy', spellCardId: 1811 },
         });
         expect(destroyedHidden.players['0'].mana).toBe(20);
@@ -350,7 +351,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         });
 
         expect(attack.success).toBe(true);
-        expect(attack.events.some((event) => event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED
+        expect(attack.events.some((event) => isMageEvent(event, MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED)
             && event.payload.pierceModifier === 3)).toBe(true);
         expect(attack.state.core.objects[attacker.id].temporaryTraits?.nextMeleePierceModifier).toBeUndefined();
     });
@@ -571,7 +572,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
                 destructionKind: 'dispel',
             }),
         }));
-        expect(cast.events.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE
+        expect(cast.events.some((event) => isMageEvent(event, MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE)
             && event.payload.targetObjectId === unselectedToxinEnchantment.id)).toBe(false);
         expect(cast.state.core.objects[target.id].statusTokens[STATUS_TOKEN_IDS.ROT]).toBe(1);
         expect(cast.state.core.objects[target.id].statusTokens[STATUS_TOKEN_IDS.WEAK]).toBeUndefined();
@@ -659,7 +660,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         expect(getMageWarsSpellCardFromConfig(3500)?.requiresCodeSupport).toBe(false);
         expect(cast.state.core.players['1'].mana).toBe(0);
         expect(cast.state.core.players['0'].mana).toBe(4 + targetManaBefore);
-        expect(cast.events.some((event) => event.type === MAGE_WARS_EVENTS.MANA_TRANSFERRED
+        expect(cast.events.some((event) => isMageEvent(event, MAGE_WARS_EVENTS.MANA_TRANSFERRED)
             && event.payload.amount === targetManaBefore)).toBe(true);
     });
 
@@ -1079,7 +1080,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
                 interactionId: interaction!.id,
                 optionId: attackOption!.id,
             },
-        } as Command);
+        });
 
         expect(extra.success).toBe(true);
         expect(extra.events).toEqual(expect.arrayContaining([
@@ -1245,7 +1246,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
                 payload: {},
             });
             const manaEvent = channel.events.find((event) => (
-                event.type === MAGE_WARS_EVENTS.MANA_CHANNELED
+                isMageEvent(event, MAGE_WARS_EVENTS.MANA_CHANNELED)
                 && event.payload.playerId === '0'
             ));
 
@@ -1415,7 +1416,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
                 interactionId: interaction.id,
                 optionId: payOption!.id,
             },
-        } as Command);
+        });
         expect(paid.success).toBe(true);
         expect(paid.events).toEqual(expect.arrayContaining([
             expect.objectContaining({

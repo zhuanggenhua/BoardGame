@@ -111,8 +111,9 @@ export const resolveQidahenAtlas05OrdinaryHandCardIdentity = (
 };
 
 export const getQidahenDirectActionIdForHandCard = (
-    card: Pick<QidahenHandCard, 'cardKind' | 'armamentId' | 'cardDefId'>,
+    card: Pick<QidahenHandCard, 'cardKind' | 'armamentId' | 'cardDefId'> & Partial<Pick<QidahenHandCard,'faction'>>,
 ): string | null => {
+    if (card.cardDefId === 'qidahen-atlas05-1633-tribute-edict' && card.faction && card.faction !== 'ming') return null;
     if (card.cardKind === 'armament' && card.armamentId) {
         return 'upgrade-armament';
     }

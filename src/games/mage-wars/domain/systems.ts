@@ -39,7 +39,7 @@ import { resolveMageWarsSpellAttackAfterDefense } from './spellAbilityExecutors'
 import { redirectDestination, redirectsEquipment, resolveMageWarsRedirectCosts } from './redirectCost';
 import { resolveMageWarsAttackManaCost } from './attackManaCost';
 import type { MageWarsArenaObjectAttackManaCostAvailableEvent } from './events';
-import { createMageWarsRevealWindowEvent, type MageWarsRevealWindowContext } from './enchantmentRevealWindow';
+import { createMageWarsRevealWindowEvent, discardOtherMandatory, type MageWarsRevealWindowContext } from './enchantmentRevealWindow';
 import { resolveMageWarsCreatureActionActor } from './creatureAction';
 import {
     getMageWarsPlayerDefenseProfile,
@@ -61,7 +61,6 @@ import {
     resolveMageWarsSpellTargetZoneId,
     resolveMageWarsEnchantmentRevealManaCost,
     resolveMageWarsEquipmentSpellCostReductionSource,
-    resolveMageWarsBasicMeleeDice,
     type MageWarsHiddenResponseCardId,
 } from './spellRules';
 import type { ArenaZoneId } from './ids';
@@ -438,7 +437,7 @@ function resolveAttackAfterDefenseChoice(
             attackerId: value.attackerId,
             defenderId: value.defenderId,
             skipFearHelmet: true,
-            skipPreDefenseEffects: true,
+            afterDefense: true, skipPreDefenseEffects: true,
             allowDefenseOpportunity: false,
             actionCost: 'none',
         });
@@ -475,7 +474,7 @@ function resolveAttackAfterDefenseChoice(
         removeGuardAfterMelee: value.removeGuardAfterMelee,
         isCounterstrike: value.isCounterstrike,
         counterstrikeSourceObjectId: value.counterstrikeSourceObjectId,
-        skipPreDefenseEffects: true,
+        afterDefense: true, skipPreDefenseEffects: true,
     });
 }
 
@@ -506,22 +505,6 @@ function resolveMeleeAfterEvasion(
     }
     return value.removeGuardAfterMelee
         ? createGuardRemoval(state.core, commandType, target, profile.rangeKind, timestamp ?? 0) : undefined;
-}
-
-function discardOtherMandatory(core: MageWarsCore, ids: string[] | undefined, sourceCommandType: string, timestamp: number) {
-    const events: MageWarsEvent[] = [];
-    for (const id of ids ?? []) {
-        const other = core.objects[id];
-        if (!other || other.revealed) continue;
-        events.push({ type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED,
-            payload: { objectId: id, sourceSpellCardId: other.sourceSpellCardId },
-            sourceCommandType, timestamp },
-        { type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED, payload: {
-            objectId: id, ownerId: other.ownerId, sourceAbilityId: 'mw.enchantment.cancelled',
-            spellCardId: other.sourceSpellCardId,
-        }, sourceCommandType, timestamp });
-    }
-    return events;
 }
 
 function resolveMageWarsEnchantmentResponse(
@@ -560,15 +543,16 @@ function resolveMageWarsEnchantmentResponse(
 
     // 规则书第 21 页。已经触发的强制结界不能继续暗置。原法术已被反制或替换后，
     // 其余结界失去原响应对象，按未付费展示处理，不能重复反制或退回施法费。
-    if (choice.action !== 'decline-payment') {
+    // 无力支付的展示选项同样使用 reveal，必须以实际能否结算为准。
+    const cost = resolveMageWarsEnchantmentRevealManaCost(state.core, responseObject);
+    const canPay = cost !== undefined && state.core.players[responseObject.ownerId].mana >= cost;
+    if (choice.action !== 'decline-payment' && canPay) {
         events.push(...discardOtherMandatory(state.core, context.otherMandatory, context.sourceCommandType, timestamp));
     }
     if (context.kind === 'spell-counter') {
         const boundSource = context.boundSourceObjectId ? { boundSourceObjectId: context.boundSourceObjectId } : {};
         if (isMageWarsPayableSpellCounterResponseCardId(context.responseCardId)) {
-            const revealCost = resolveMageWarsEnchantmentRevealManaCost(state.core, responseObject)!;
-            const mana = state.core.players[responseObject.ownerId]?.mana ?? 0;
-            if (choice.action === 'decline-payment' || mana < revealCost) {
+            if (choice.action === 'decline-payment' || !canPay) {
                 const originalPayload = context.originalPayload ?? {
                     spellCardId: context.spellCardId,
                     manaCost: context.manaCost,
@@ -589,11 +573,18 @@ function resolveMageWarsEnchantmentResponse(
                 }));
                 return { state: completeResolutionFrame(state, context.responseId), events };
             }
+            const spell = getMageWarsSpellCardFromConfig(responseObject.sourceSpellCardId);
+            const reduction = spell && resolveMageWarsEquipmentSpellCostReductionSource(state.core, responseObject.ownerId, spell, 'reveal');
+            if (reduction) events.unshift({
+                type: MAGE_WARS_EVENTS.SPELL_COST_REDUCTION_USED,
+                payload: { sourceObjectId: reduction.objectId, sourceAbilityId: reduction.abilityId, roundNumber: state.core.turnNumber },
+                sourceCommandType: context.sourceCommandType, timestamp,
+            });
             events.unshift({
                 type: MAGE_WARS_EVENTS.MANA_SPENT,
                 payload: {
                     playerId: responseObject.ownerId,
-                    amount: revealCost,
+                    amount: cost,
                     sourceAbilityId: `mw.spell.${context.responseCardId}.reveal`,
                     spellCardId: context.responseCardId,
                 },
@@ -964,11 +955,9 @@ function resolveMageWarsEnchantmentResponse(
         };
     }
 
-    const attackRevealCost = resolveMageWarsEnchantmentRevealManaCost(state.core, responseObject);
-    const paidForReversal = choice.action !== 'decline-payment' && attackRevealCost !== undefined
-        && (state.core.players[responseObject.ownerId]?.mana ?? 0) >= attackRevealCost;
+    const paidForReversal = choice.action !== 'decline-payment' && canPay;
     if (paidForReversal && !context.unavoidable) {
-        events.unshift({ type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: responseObject.ownerId, amount: attackRevealCost, sourceAbilityId: 'mw.spell.1904.reveal', spellCardId: 1904 }, sourceCommandType: context.sourceCommandType, timestamp });
+        events.unshift({ type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: responseObject.ownerId, amount: cost, sourceAbilityId: 'mw.spell.1904.reveal', spellCardId: 1904 }, sourceCommandType: context.sourceCommandType, timestamp });
         const spell = getMageWarsSpellCardFromConfig(responseObject.sourceSpellCardId);
         const reduction = spell && resolveMageWarsEquipmentSpellCostReductionSource(state.core, responseObject.ownerId, spell, 'reveal');
         if (reduction) events.unshift({ type: MAGE_WARS_EVENTS.SPELL_COST_REDUCTION_USED, payload: { sourceObjectId: reduction.objectId, sourceAbilityId: reduction.abilityId, roundNumber: state.core.turnNumber }, sourceCommandType: context.sourceCommandType, timestamp });
@@ -1023,16 +1012,13 @@ function resolveMageWarsEnchantmentResponse(
             sourceCommandType: context.sourceCommandType,
             timestamp,
             random,
-            attackerId: reversed ? originalDefenderPlayer!.id : originalAttackerPlayer!.id,
+            attackerId: originalAttackerPlayer!.id,
             defenderId: reversed ? originalAttackerPlayer!.id : originalDefenderPlayer!.id,
             skipFearHelmet: true,
             skipPreDefenseEffects: !declined, dazeChecked: true, skipPreAttackManaCosts: true,
             allowDefenseOpportunity: declined,
             actionCost: 'none',
-            ...(reversed ? {
-                redirectedStrike: true,
-                attackDiceCountOverride: resolveMageWarsBasicMeleeDice(state.core, originalAttackerPlayer!, originalAttackerPlayer!),
-            } : {}),
+            redirectedStrike: reversed,
         })
         : !reversed
             ? resolveMageWarsObjectAttackEvents({
@@ -1057,10 +1043,10 @@ function resolveMageWarsEnchantmentResponse(
                 sourceCommandType: context.sourceCommandType,
                 timestamp,
                 random,
-                ...(originalDefenderObject
-                    ? { attackerObjectId: originalDefenderObject.id }
-                    : { attackerPlayerId: originalDefenderPlayer!.id }),
-                effectSourceObjectId: originalAttackerObject?.id,
+                // FAQ 16。攻击者打自己，原防守者只提供范围起点。
+                attackerObjectId: originalAttackerObject?.id,
+                attackerPlayerId: originalAttackerPlayer?.id,
+                redirectedFrom: originalDefenderObject?.zoneId ?? originalDefenderPlayer?.mageZoneId,
                 redirectedStrike: true,
                 attackProfileId: context.attackProfileId,
                 ...(originalAttackerPlayer ? { targetPlayerId: originalAttackerPlayer.id }
@@ -1074,8 +1060,6 @@ function resolveMageWarsEnchantmentResponse(
                 counterstrikeSourceObjectId: context.counterstrikeSourceObjectId,
                 isCounterstrike: context.isCounterstrike,
                 skipPreDefenseEffects: !declined, dazeChecked: true, skipPreAttackManaCosts: true,
-                attackProfileOverride: originalAttackProfile,
-                ignoreTargetLegality: true,
             });
 
     events.push(...continuation);
@@ -1094,10 +1078,19 @@ function resolveMageWarsEnchantmentResponse(
 
 // FAQ 第 3 页。原地传送同样取消当前行动，不重新选择目标，不退费。
 function cancelAfterIntervention(state: MatchState<MageWarsCore>, context: MageWarsRevealWindowContext,
-    movedId: string): MageWarsEvent[] | undefined {
+    movedId: string, random: RandomFn): MageWarsEvent[] | undefined {
     const c = context.continuation;
+    if (c.kind === 'phase-end' || c.kind === 'activation' || c.kind === 'after-move') return undefined;
     if (c.kind === 'cast' || c.kind === 'spell-ability') {
         const { playerId, payload } = c.command;
+        // 区域攻击中传送离开的本次受击者失效，即便原地传送。保留其余尚未处理的目标。
+        if (c.kind === 'spell-ability' && payload.targetZoneId && context.rolled?.rolledTargetId === movedId
+            && context.rolled.remainingTargets && (payload.casterObjectId ?? playerId) !== movedId) {
+            const remainingTargets = context.rolled.remainingTargets.filter(id => id !== movedId);
+            if (!remainingTargets.length) return [];
+            return resumeRevealWindow(state, { ...context, playerIds: [], objectIds: [], zoneIds: [],
+                rolled: { ...context.rolled, remainingTargets } }, random);
+        }
         const selected = payload.targetObjectId ? state.core.objects[payload.targetObjectId] : undefined;
         if (![payload.casterObjectId ?? playerId, payload.targetPlayerId, payload.targetObjectId,
             selected?.kind === 'equipment' ? selected.anchoredToPlayerId : undefined,
@@ -1129,6 +1122,9 @@ function cancelAfterIntervention(state: MatchState<MageWarsCore>, context: MageW
     }
     events.push({ type: MAGE_WARS_EVENTS.ATTACK_MISSED, ...meta,
         payload: { ...(actor ? { attackerObjectId } : { attackerId }), ...target, sourceAbilityId: 'mw.spell.1812.reveal' } });
+    if (state.core.activeCreatureAction?.strike) {
+        events.push({ type: MAGE_WARS_EVENTS.STRIKE_PROGRESS, payload: {}, ...meta });
+    }
     const removal = createGuardRemoval(state.core, sourceCommandType, target, profile?.rangeKind ?? 'melee', timestamp);
     if (removal) events.push(removal);
     return events;
@@ -1137,6 +1133,11 @@ function cancelAfterIntervention(state: MatchState<MageWarsCore>, context: MageW
 function resumeRevealWindow(state: MatchState<MageWarsCore>, context: MageWarsRevealWindowContext, random: RandomFn): MageWarsEvent[] {
     const nextWindow = createMageWarsRevealWindowEvent(state, context);
     const continuation = context.continuation;
+    if (continuation.kind === 'phase-end' || continuation.kind === 'after-move') return nextWindow ? [nextWindow] : [];
+    if (continuation.kind === 'activation') {
+        if (nextWindow) return [nextWindow];
+        return continuation.command ? executeCommand(state, continuation.command, random) : [];
+    }
     if (!nextWindow && continuation.kind === 'cast') {
         const command = continuation.command;
         const spell = getMageWarsSpellCardFromConfig(command.payload.spellCardId);
@@ -1151,12 +1152,12 @@ function resumeRevealWindow(state: MatchState<MageWarsCore>, context: MageWarsRe
     const events = nextWindow ? [nextWindow]
         : continuation.kind === 'cast' ? executeCommand(state, continuation.command, random, true, continuation.payment)
         : continuation.kind === 'spell-ability' ? executeMageWarsSpellAbility({
-            chainPath: continuation.chainPath, selectedDefense: continuation.selectedDefense, dazeChecked: continuation.dazeChecked, ownerId: continuation.ownerId, cardOwnerId: continuation.cardOwnerId, state, command: continuation.command, random,
+            rolled: context.rolled, chainPath: continuation.chainPath, skipDefense: continuation.skipDefense, selectedDefense: continuation.selectedDefense, dazeChecked: continuation.dazeChecked, ownerId: continuation.ownerId, cardOwnerId: continuation.cardOwnerId, state, command: continuation.command, random,
             spell: getMageWarsSpellCardFromConfig(continuation.command.payload.spellCardId)!,
             timestamp: continuation.timestamp, manaCost: continuation.manaCost, skipEnchantmentRevealWindow: true,
         })
-        : continuation.kind === 'object-attack' ? resolveMageWarsObjectAttackEvents({ ...continuation.params, state, random, skipEnchantmentRevealWindow: true })
-        : resolveMageWarsBasicAttackEvents({ ...continuation.params, state, random, skipEnchantmentRevealWindow: true });
+        : continuation.kind === 'object-attack' ? resolveMageWarsObjectAttackEvents({ ...continuation.params, state, random, rolled: context.rolled, skipEnchantmentRevealWindow: true })
+        : resolveMageWarsBasicAttackEvents({ ...continuation.params, state, random, rolled: context.rolled, skipEnchantmentRevealWindow: true });
     if (!nextWindow && continuation.kind === 'cast' && state.sys.phase === 'creatureAction' && !state.core.activeCreatureAction) {
         const actor = resolveMageWarsCreatureActionActor(state.core, continuation.command, events);
         if (actor) events.unshift({ type: MAGE_WARS_EVENTS.CREATURE_ACTION_STARTED,
@@ -1177,6 +1178,7 @@ export function createMageWarsInteractionSystem(): EngineSystem<MageWarsCore> {
             let changed = false;
             const events: GameEvent[] = [];
 
+            const offeredCurses = new Set<string>();
             for (const event of ctx.events) {
                 if (event.type === MAGE_WARS_EVENTS.COUNTER_ORDER) {
                     const order = event.payload as import('./events').CounterOrder;
@@ -1219,7 +1221,20 @@ export function createMageWarsInteractionSystem(): EngineSystem<MageWarsCore> {
                     continue;
                 }
                 if (event.type === MAGE_WARS_EVENTS.MAGE_GIFT_AVAILABLE) {
-                    const offered = offerMageGift(nextState, event.payload as MageGift, event.timestamp ?? 0);
+                    let gift = event.payload as MageGift;
+                    if (gift.kind === 'curse') {
+                        // 第 35 页。一次结算摧毁多个生物，也只从全部可回收诅咒中选一张。
+                        const {playerId} = gift;
+                        if (offeredCurses.has(playerId)) continue;
+                        offeredCurses.add(playerId);
+                        const cards = ctx.events.flatMap(other => {
+                            if (other.type !== MAGE_WARS_EVENTS.MAGE_GIFT_AVAILABLE) return [];
+                            const offer = other.payload as MageGift;
+                            return offer.kind === 'curse' && offer.playerId === playerId ? offer.cards : [];
+                        });
+                        gift = { ...gift, cards: [...new Set(cards)] };
+                    }
+                    const offered = offerMageGift(nextState, gift, event.timestamp ?? 0);
                     if (offered !== nextState) changed = true;
                     nextState = offered;
                     continue;
@@ -1369,7 +1384,7 @@ export function createMageWarsInteractionSystem(): EngineSystem<MageWarsCore> {
                         nextState = completed;
                         changed = true;
                         const cancelled = context && value.action === 'teleport'
-                            ? cancelAfterIntervention(simulated, context, target?.id ?? targetPlayer!.id) : undefined;
+                            ? cancelAfterIntervention(simulated, context, target?.id ?? targetPlayer!.id, ctx.random) : undefined;
                         events.push(...resolved, ...(cancelled ?? (context ? resumeRevealWindow(simulated, context, ctx.random) : [])));
                         continue;
                     }
@@ -1394,7 +1409,15 @@ export function createMageWarsInteractionSystem(): EngineSystem<MageWarsCore> {
                         }
                         const completed = completeResolutionFrame(nextState, frame.id);
                         const simulated = { ...completed, core: revealEvents.reduce((core, nextEvent) => reduceEvent(core, nextEvent), completed.core) };
-                        const context = { ...window.context, passedObjectIds: [...window.context.passedObjectIds, object.id] };
+                        // 有新的结界生效后，双方先前跳过的选择均可重新考虑。
+                        const context = {
+                            ...window.context,
+                            // 激活时场面改变，行动者可重新决定是否移动，保留当前激活者。
+                            continuation: value.action === 'reveal' && window.context.continuation.kind === 'activation'
+                                ? { ...window.context.continuation, command: undefined } : window.context.continuation,
+                            priorityPlayerId: object.ownerId, promptIndex: (window.context.promptIndex ?? 0) + 1,
+                            passedObjectIds: value.action === 'reveal' ? [] : [...window.context.passedObjectIds, object.id],
+                        };
                         const isInterference = value.action === 'reveal' && object.sourceSpellCardId === 1812;
                         nextState = isInterference ? queueDivineIntervention(completed, object, context) : completed;
                         changed = true;

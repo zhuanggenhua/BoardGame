@@ -64,6 +64,8 @@ import type {
 } from './types';
 import { areAdjacentZones, areMageWarsWallEdgesConnected } from './utils';
 import { validateCommand } from './validate';
+import { resolveMageWarsCastSpeed } from './spellCasting';
+import { hasMageWarsStunStatus } from './spellRules';
 import { getMageWarsPlayerSpellbookCardIds } from './spellbook';
 
 type MageWarsSpellCastTrigger = 'spell:cast';
@@ -350,6 +352,7 @@ function buildMageWarsSpellCastCandidates(args: {
     casterObject?: MageWarsArenaObjectState;
     boundSourceObjectId?: string;
     timestamp?: number;
+    actionChoice?: 'normal' | 'quickSummon';
 }) {
     const buildCandidate = (candidateArgs: {
         targetObject?: MageWarsArenaObjectState;
@@ -420,6 +423,8 @@ function buildMageWarsSpellCastCandidates(args: {
             selectedEnchantmentObjectIds: candidateArgs.selectedEnchantmentObjectIds,
             timestamp: args.timestamp,
         });
+        if (args.actionChoice === 'normal') command.payload.useMageAction = true;
+        if (args.actionChoice === 'quickSummon') command.payload.useQuickSummon = true;
         const validation = validateCommand(args.state, command);
         const targetObjectId = candidateArgs.targetObject?.id;
         const targetPlayerId = candidateArgs.targetPlayer?.id;
@@ -874,7 +879,7 @@ function buildMageWarsSpellCastCandidates(args: {
                         : resolveMageWarsStealEnchantmentManaCost(targetObject) ?? 0;
                     const canAttachToNewTarget = (payload: MageWarsCastSpellCommand['payload']): boolean => (
                         (!isMoveEnchantment || !isMageWarsSameEnchantmentAnchor(targetObject, payload))
-                        && isMageWarsLegalStealEnchantmentNewTarget(args.state.core, targetObject, payload)
+                        && isMageWarsLegalStealEnchantmentNewTarget(args.state.core, targetObject, payload, args.player.id)
                         && resolveMageWarsStealEnchantmentNewTargetZoneId(args.state.core, payload) !== undefined
                     );
                     const newObjectCandidates = targetObjects.flatMap((newTargetObject) => {
@@ -986,6 +991,7 @@ export function buildMageWarsSpellCastOpportunity(args: {
     casterObjectId?: string;
     boundSourceObjectId?: string;
     timestamp?: number;
+    actionChoice?: 'normal' | 'quickSummon';
 }): Opportunity<MageWarsSpellCastChoiceValue> | null {
     const player = args.state.core.players[args.playerId];
     const spell = getMageWarsSpellCardFromConfig(args.spellCardId);
@@ -1058,6 +1064,7 @@ export function buildMageWarsSpellCastOpportunity(args: {
         },
     };
     const candidateContract = buildMageWarsSpellCastCandidates({
+        actionChoice: args.actionChoice,
         state: args.state,
         player,
         spell,
@@ -1098,4 +1105,22 @@ export function buildMageWarsSpellCastOpportunity(args: {
             targetMode,
         },
     });
+}
+
+/** 保留每个目标的唯一选择。两个行动都可用时，由棋盘和 AI 共同枚举施法方式。 */
+export function buildMageWarsSpellCastActions(args: Parameters<typeof buildMageWarsSpellCastOpportunity>[0]) {
+    const primary = buildMageWarsSpellCastOpportunity(args);
+    const mage = args.state.core.players[args.playerId];
+    const spell = getMageWarsSpellCardFromConfig(args.spellCardId);
+    if (!primary || !mage || !spell) return [];
+    const actions = [{ mode: 'default' as 'default' | 'normal' | 'quickSummon', opportunity: primary }];
+    if (args.casterObjectId || args.state.sys.phase !== 'creatureAction' || !mage.quickcastReady
+        || !mage.actionReady || mage.temporaryTraits?.quickActionAfterMoveAvailable
+        || args.state.core.activeCreatureAction?.objectId || hasMageWarsStunStatus(mage)) return actions;
+    const speed = resolveMageWarsCastSpeed(args.state.core, {kind:'mage',playerId:mage.id}, spell, 'creatureAction', true);
+    if (speed.spellActionSpeed !== 'quick') return actions;
+    const mode = speed === spell ? 'normal' : 'quickSummon';
+    const alternate = buildMageWarsSpellCastOpportunity({ ...args, actionChoice: mode });
+    if (alternate?.choice?.candidates.some(c => !c.disabled && !c.stale)) actions.push({mode, opportunity: alternate});
+    return actions;
 }

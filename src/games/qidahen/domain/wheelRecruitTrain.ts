@@ -1,3 +1,6 @@
+import { hasQidahenHorseSymbol } from './populationRules';
+import { buildFactionTroopStack, getQidahenTroopKindLabel } from './troopStacks';
+import { troopStock, returnTroopsToSupply } from './troopSupply';
 import { getQidahenArtilleryTechnologyCount } from './armamentStateAccessors';
 import { discardQidahenHandCards } from './handCardState';
 import { getArmamentLevel } from './armamentStateAccessors';
@@ -200,6 +203,13 @@ export const getQidahenTrainableTroopPieces = (
     return pieces;
 };
 
+function recruitKinds(core:QidahenCore,regionId:string) {
+    const kinds: import('./types').QidahenTroopKind[]=['infantry'];
+    if(hasQidahenHorseSymbol(regionId)) kinds.push('cavalry');
+    if(getQidahenArtilleryTechnologyCount(core,getCurrentFactionId(core))>0) kinds.push('artillery');
+    return kinds;
+}
+
 const getRecruitableRegions = (
     state: QidahenCore,
     factionId: QidahenFactionId,
@@ -245,6 +255,18 @@ export const getQidahenWheelRecruitTrainChoices = (
         return choices;
     }
 
+    if (progress.phase === 'choose-recruit-kind' && progress.recruitDestination) {
+        return recruitKinds(state,progress.recruitDestination).map(troopKind=>({
+            id:'kind:'+troopKind,kind:'recruit-kind',regionId:progress.recruitDestination,troopKind,
+            label:getQidahenTroopKindLabel(troopKind)+(troopKind==='artillery'?' · 1 级':' · 2 级'),
+        }));
+    }
+    if (progress.phase === 'replace-recruit' && progress.recruitKind) {
+        return troopStock(state, factionId, progress.recruitKind, false, 1).candidates.map(piece => ({
+            id: 'replace:' + piece.id, kind: 'replace-recruit', pieceId: piece.id,
+            regionId: piece.regionId, level: piece.level, troopKind: piece.troopKind,
+        }));
+    }
     if (progress.phase === 'choose-recruit-target') {
         return getRecruitableRegions(state, factionId).map((region) => ({
             id: `recruit:${region.id}`,
@@ -508,18 +530,21 @@ const resolveRecruitTarget = (
         return state;
     }
     const actionTargetRegion = materializeNonSiegedCityActionSourceRegion(targetRegion);
+    if (!choice.troopKind) return state;
+    const stack=buildFactionTroopStack(factionId,'wheel-recruit-'+timestamp+'-regular',choice.troopKind,1,choice.troopKind==='artillery'?1:2);
+    const description='建立 1 个等级 '+stack.level+' 正规军'+getQidahenTroopKindLabel(stack.troopKind)+'。';
     const regionWithNewTroop = addSpecialTroopStackToRegion({
         ...actionTargetRegion,
         troops: actionTargetRegion.troops + 1,
-        note: `${actionTargetRegion.name} 执行征兵行动后建立 1 个等级 2 正规军。`,
-    }, buildRegularTroopStack(factionId, `wheel-recruit-${timestamp}`, 1));
+        note: `${actionTargetRegion.name} 执行征兵行动后${description}`,
+    }, stack);
     const nextRegions = refreshRuntimeRegionRules(
         state.regions
             .filter((region) => !region.isLogicalRegion)
             .map((region) => region.id === targetRegion.id ? regionWithNewTroop : region),
         state.fortifications,
     );
-    const line = `${state.factions[factionId].name} 在 ${targetRegion.name} 征兵，建立 1 个等级 2 正规军部队。`;
+    const line = `${state.factions[factionId].name} 在 ${targetRegion.name} 征兵，${description}`;
     return updateQidahenTurnLabel(syncQidahenCorePieceCollections({
         ...state,
         selectedRegionId: targetRegion.id,
@@ -536,6 +561,7 @@ const resolveRecruitTarget = (
         wheelRecruitTrainProgress: {
             ...progress,
             phase: 'choose-action',
+            recruitDestination: undefined, recruitKind:undefined,
             actionsCompleted: progress.actionsCompleted + 1,
             summaryLines: [...progress.summaryLines, line],
         },
@@ -655,8 +681,20 @@ export const resolveQidahenWheelRecruitTrainChoice = (
             },
         });
     }
-    if (choice.kind === 'recruit-target') {
-        return resolveRecruitTarget(state, choice, timestamp);
+    if (choice.kind === 'replace-recruit' && choice.pieceId && progress.recruitDestination) {
+        return resolveRecruitTarget(returnTroopsToSupply(state,[choice.pieceId]),
+            { ...choice, regionId:progress.recruitDestination }, timestamp);
+    }
+    if ((choice.kind === 'recruit-target' || choice.kind==='recruit-kind') && choice.regionId) {
+        const kinds=recruitKinds(state,choice.regionId);
+        if (!choice.troopKind && kinds.length>1) return {...state,wheelRecruitTrainProgress:{...progress,
+            phase:'choose-recruit-kind',recruitDestination:choice.regionId}};
+        const troopKind=choice.troopKind??kinds[0];
+        if (troopStock(state,getCurrentFactionId(state),troopKind,false,1).required) {
+            return { ...state, wheelRecruitTrainProgress: { ...progress, recruitKind:troopKind,
+                phase: 'replace-recruit', recruitDestination: choice.regionId } };
+        }
+        return resolveRecruitTarget(state, {...choice,troopKind}, timestamp);
     }
     if (choice.kind === 'training-target') {
         return resolveTrainingTarget(

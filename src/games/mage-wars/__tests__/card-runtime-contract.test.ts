@@ -1,6 +1,6 @@
 import { getCurrentPrompt as readCurrentMageWarsPrompt } from './helpers/domainFlowHarness';
 import { buildMageWarsAiLegalActions } from '../ai';
-import { buildMageWarsSpellCastOpportunity } from '../domain/spellCastRuntime';
+import { buildMageWarsSpellCastActions } from '../domain/spellCastRuntime';
 import { describe, it, expect } from 'vitest';
 import { getMageWarsSpellCardsFromConfig } from '../data/configPackage';
 import { STATUS_TOKEN_IDS as S, MAGE_IDS as M } from '../domain/ids';
@@ -27,15 +27,30 @@ type Payload = NonNullable<Parameters<typeof cast>[1]>;
 function play(state: State, cost: number, target: Payload) {
     const spellCardId=state.core.players['0'].preparedSpellCardIds[0];
     const bad = {type:C.CAST_SPELL,playerId:'0',payload:{...target,spellCardId,manaCost:cost+1}} as const;
-    expect(validateCommand(state,bad),'错误费用不可执行').toBeTruthy();
+    expect(validateCommand(state,bad),'多付一法力不可执行').toBeTruthy();
+    const exact = {...bad,payload:{...bad.payload,manaCost:cost}};
+    expect(validateCommand(state,{...bad,payload:{...bad.payload,manaCost:cost-1}}),'少付一法力不可执行').toBeTruthy();
+    expect(validateCommand(state,{...exact,playerId:'1'}),'对手不能替自己施法').toBeTruthy();
+    const withoutCard = {...state,core:{...state.core,players:{...state.core.players,
+        '0':{...state.core.players['0'],preparedSpellCardIds:[],preparedSpellSlots:0}}}};
+    expect(validateCommand(withoutCard,exact),'不能重放已不在准备区的牌').toBeTruthy();
     const expected = expect.objectContaining({...target,spellCardId,manaCost:cost});
     const args = {state,playerId:'0',spellCardId};
-    const board = buildMageWarsSpellCastOpportunity(args)?.choice?.candidates ?? [];
+    const board = buildMageWarsSpellCastActions(args).flatMap(action=>action.opportunity.choice?.candidates ?? []);
     const enabled = board.filter(c=>!c.disabled && !c.stale).flatMap(c=>c.commands ?? []);
     expect(enabled.map(c=>c.payload),'棋盘缺少合法目标 '+spellCardId).toContainEqual(expected);
     const actions = buildMageWarsAiLegalActions(args).flatMap(a=>a.commands)
         .filter(c=>c.type===C.CAST_SPELL && (c.payload as Payload)?.spellCardId===spellCardId);
     expect(actions.map(c=>c.payload),'AI 缺少合法目标 '+spellCardId).toContainEqual(expected);
+    for (const candidate of board.filter(c=>c.disabled)) {
+        expect(candidate.disabledReason).toBeTruthy();
+        for (const command of candidate.commands ?? []) {
+            expect(validateCommand(state,{type:C.CAST_SPELL,playerId:args.playerId,payload:command.payload as Payload & typeof bad.payload}),
+                '禁用原因应与服务端一致').toBe(candidate.disabledReason);
+            expect(actions.map(c=>c.payload)).not.toContainEqual(command.payload);
+        }
+    }
+    for (const action of actions) expect(enabled.map(c=>c.payload),'AI 不应额外构造目标').toContainEqual(action.payload);
     for (const command of enabled) {
         expect(validateCommand(state,{type:C.CAST_SPELL,playerId:args.playerId,payload:command.payload as typeof bad.payload}),'候选必须通过服务端校验').toBeFalsy();
         expect(actions.map(c=>c.payload)).toContainEqual(command.payload);

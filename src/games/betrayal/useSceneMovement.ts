@@ -15,8 +15,6 @@ import { resolveBetrayalEntitySceneSprites } from './roomSceneModel';
 import { resolveRoomCenterPoint, type RoomCanvasLayout } from './roomMapModel';
 import { resolveSceneMovementFacts, type SceneMovementFact } from './sceneMovementModel';
 
-// The three ground-floor starting spaces share an open aisle.
-const openHall = new Set(['grand-staircase', 'hallway', 'entrance-hall']);
 type MovementJob = { door?: boolean; stairs?: ReturnType<typeof stairDirection>; sprite: MapSceneSprite; roomId: string; visualId: string; eventType: SceneMovementFact['eventType'] };
 type RoomRevealJob = { sprite: MapSceneSprite };
 const ROOM_REVEAL_DROP_HEIGHT = 16;
@@ -29,8 +27,9 @@ function groupByRoom<T extends { roomId: string }>(objects: readonly T[]): Recor
     return result;
 }
 
-export function useSceneMovement({ core, entries, rollbackRevision, rooms, layout, locale, sprites, onStart, onEnd, onPresented, onApproach, onRoomRevealActivity }: {
+export function useSceneMovement({ core, watchedPlayer, entries, rollbackRevision, rooms, layout, locale, sprites, onStart, onEnd, onPresented, onApproach, onRoomRevealActivity }: {
     core: BetrayalCore;
+    watchedPlayer?: string;
     entries: EventStreamEntry[];
     rollbackRevision: number;
     rooms: readonly BetrayalRoomNode[];
@@ -179,18 +178,18 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
             const laterSameEntity = index < finalIndexByEntity.get(fact.entityId)!;
             const center = resolveRoomCenterPoint(targetRoom, layout);
             const target = laterSameEntity ? { x: center.x - targetSprite.width / 2, y: center.y - targetSprite.height / 2 } : targetSprite;
+            const watched = watchedPlayer != null && fact.entityId === 'player:' + watchedPlayer;
             const sprite: MapSceneSprite = {
                 ...targetSprite, x: target.x, y: target.y,
                 motion: { id: `${rollbackRevision}:${fact.id}`, from: prior ? { x: prior.x, y: prior.y } : { x: target.x, y: target.y },
                     kind: !prior ? 'fade' : fact.kind,
-                    durationMs: reducedMotion ? 0 : stairs ? 1450 : fact.eventType === 'TURN_ENDED' ? 700 : 300,
-                    landingDurationMs: reducedMotion ? 0 : LANDING_FEEDBACK_MS,
+                    durationMs: reducedMotion ? 0 : stairs ? 1450 : watched ? 740 : fact.eventType === 'TURN_ENDED' ? 700 : 300,
+                    landingDurationMs: reducedMotion ? 0 : watched ? 420 : LANDING_FEEDBACK_MS,
                     arcHeight: reducedMotion ? 0 : 16 },
             };
             (additions.get(fact.entityId) ?? (additions.set(fact.entityId, []), additions.get(fact.entityId)!)).push({
                 sprite, stairs,
-                door: !stairs && !!prior && fact.kind === 'hop'
-                    && !(openHall.has(fact.fromRoomId) && openHall.has(fact.toRoomId))
+                door: fact.eventType === 'ROOM_EXPLORED' && !stairs && !!prior && fact.kind === 'hop'
                     && targetRoom.doorways.some(d => d.connectsToRoomId === fact.fromRoomId),
                 roomId: fact.toRoomId,
                 visualId: targetRoom.visualId,
@@ -214,7 +213,7 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
             return next;
         });
         for (const [entityId, roomId] of immediatelyPresented) onPresented?.(roomId, entityId);
-    }, [consumeNew, core, entries, layout, locale, onPresented, reducedMotion, rollbackRevision, rooms, setQueues, setRoomReveals, sprites]);
+    }, [consumeNew, core, watchedPlayer, entries, layout, locale, onPresented, reducedMotion, rollbackRevision, rooms, setQueues, setRoomReveals, sprites]);
 
     React.useLayoutEffect(() => {
         if (!reducedMotion) return;
@@ -342,7 +341,6 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
         motionPhases.add(phase);
         entityPhases.set(motionId, motionPhases);
         emittedPhases.current.set(entityId, entityPhases);
-        if (phase === 'settled' && first.door) AudioManager.play(MANOR_SFX.shut);
         if (phase === 'landing' || (phase === 'settled' && first.stairs && !motionPhases.has('landing'))) {
             const variantIndex = nextFootstepVariantByEntity.current.get(entityId) ?? 0;
             AudioManager.play(entityId.startsWith('monster:') ? MANOR_SFX.monster : selectBetrayalFootstepKey(first.roomId, first.visualId, variantIndex));

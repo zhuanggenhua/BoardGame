@@ -1,6 +1,7 @@
 import { QIDAHEN_RUNTIME_REGION_DEFINITIONS as districts } from './mapGraph';
 import { QIDAHEN_MAP_WIDTH as W, QIDAHEN_MAP_HEIGHT as H } from './mapRegions';
-import occlusions from '../data/printed-map-occlusions.json' with { type: 'json' };
+
+import { provinceBorders } from './printedProvinces';
 
 // 原版图上的三处红边地名只是地标。胜负、首都归属和场景变化由规则层负责。
 const seats = [
@@ -24,62 +25,43 @@ export const citySites = districts.flatMap((region) => {
 });
 export const passSite = citySites.find((site) => site.id === 'city-region-25')!;
 export const buildings = [
+    { id: 'city-region-28-jizhen', name: '遵化', x: 546, y: 580, scale: 0.65, kind: 'fort' as const },
     ...seats.map((site) => ({ ...site, kind: 'seat' as const })),
     // 山海关本身由长城网格的终端关楼表示。
     ...citySites.filter((city) => city.id !== 'city-region-25').map((site) => ({ ...site, kind: 'fort' as const })),
 ];
 
 const numbers = new Map(districts.map((r, i) => [r.id, i + 1]));
+export const districtSlots = numbers.size + 1;
 export const districtNumber = (id?: string | null) => (id ? (numbers.get(id) ?? 0) : 0);
 
 // R 是正式地区索引，G 是到区界的距离，B 是朝鲜点间道路，A 是可单独检视的城镇。
-// 这张表只在原始 mask 改变时生成。所有权、悬停、命令均不重建它。
+// 按原版共边折线计算连续距离。所有权、悬停、命令均不重建它。
 export function districtField(ownership: readonly (string | null)[]) {
     const data = new Uint8Array(W * H * 4);
-    const balin = districtNumber(occlusions.regionId);
     for (let p = 0; p < ownership.length; p++) {
         const id = districtNumber(ownership[p]);
         data[p * 4] = id;
         data[p * 4 + 1] = 255;
     }
-    // 印刷年表、轮盘及计分栏的空洞不属于行政边界。保留原图不可点击范围。
-    const print = new Uint8Array(W * H);
-    for (const rect of occlusions.rectangles)
-        for (let y = rect.top; y <= rect.bottom; y++) print.fill(1, y * W + rect.left - 2, y * W + rect.right + 3);
-    for (let y = 72; y <= 357; y++)
-        for (let x = 100; x <= 385; x++) {
-            if ((x - 242.5) ** 2 + (y - 214.5) ** 2 < 142 ** 2) print[y * W + x] = 1;
-        }
-    for (let y = 1; y < H - 1; y++)
-        for (let x = 1; x < W - 1; x++) {
-            const p = y * W + x,
-                k = p * 4,
-                id = data[k];
-            if (!id) continue;
-            if (x < 12 || x > W - 13 || y < 12 || y > H - 13) continue;
-            if (data[k - 4] === id && data[k + 4] === id && data[k - 4 * W] === id && data[k + 4 * W] === id) continue;
-            if (id === balin && (print[p] || print[p - 1] || print[p + 1] || print[p - W] || print[p + W])) continue;
-            if (y > 826 && x > 172 && x < 444 && (!data[k + 4 * W] || !data[k - 4 * W] || !data[k + 4] || !data[k - 4]))
-                continue;
-            if (y > 839 && x < 450) continue;
-            if (x > 551 && x < 748 && y > 818 && (!data[k + 4 * W] || !data[k - 4 * W] || !data[k + 4] || !data[k - 4]))
-                continue;
-            data[k + 1] = 0;
-        }
-    // 两次扫描求倒角距离，沿原始像素边缘向内晕染。
-    for (const dir of [1, -1]) {
-        const stride = dir * 4,
-            row = stride * W;
-        for (let t = W + 1; t < W * H - W - 1; t++) {
-            const k = (dir === 1 ? t : W * H - t - 1) * 4 + 1;
-            if (!data[k - 1]) continue;
-            data[k] = Math.min(
-                data[k],
-                data[k - stride] + 16,
-                data[k - row] + 16,
-                data[k - row - stride] + 23,
-                data[k - row + stride] + 23,
-            );
+    // 在共边附近按像素中心到线段的距离取样。着色器插值距离，业务命中仍精确到独立地区。
+    for (const line of provinceBorders) {
+        for (let i=2; i<line.length; i+=2) {
+            const x0=line[i-2], y0=line[i-1], x1=line[i], y1=line[i+1];
+            const dx=x1-x0, dy=y1-y0, length2=dx*dx+dy*dy;
+            if (!length2) continue;
+            const endX=Math.min(W,Math.max(x0,x1)+16);
+            const endY=Math.min(H,Math.max(y0,y1)+16);
+            for (let y=Math.max(0,Math.min(y0,y1)-16);y<endY;y++) {
+                for (let x=Math.max(0,Math.min(x0,x1)-16);x<endX;x++) {
+                    const k=(y*W+x)*4;
+                    if (!data[k]) continue;
+                    const u=x+.5-x0, v=y+.5-y0;
+                    const t=Math.max(0,Math.min(1,(dx*u+dy*v)/length2));
+                    const a=u-t*dx,b=v-t*dy;
+                    data[k+1]=Math.min(data[k+1],Math.round(16*Math.sqrt(a*a+b*b)));
+                }
+            }
         }
     }
     for (const r of districts) {

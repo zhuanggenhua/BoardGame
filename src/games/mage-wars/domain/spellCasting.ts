@@ -94,9 +94,11 @@ export function resolveMageWarsCastSpeed(
     if (caster.kind !== 'mage' || spell.spellType !== '生物' || spell.level !== 1
         || !spell.typeLine?.includes('动物')) return spell;
     const mage = core.players[caster.playerId];
-    if (mage?.mageId !== MAGE_IDS.BEASTMASTER_APPRENTICE || mage.quickSummonRound === core.turnNumber
-        || !mage.quickcastReady) return spell;
-    if (phase === 'creatureAction' && mage.actionReady && !core.activeCreatureAction?.objectId && !requestQuickSummon) return spell;
+    if (mage?.mageId !== MAGE_IDS.BEASTMASTER_APPRENTICE || mage.quickSummonRound === core.turnNumber) return spell;
+    // 第 33 页。移动后剩余的快速行动和独立快速施法标记都能用于快速召唤。
+    const afterMove = phase === 'creatureAction' && mage.temporaryTraits?.quickActionAfterMoveAvailable;
+    if (!afterMove && !requestQuickSummon && phase === 'creatureAction'
+        && mage.actionReady && !core.activeCreatureAction?.objectId) return spell;
     return { ...spell, spellActionSpeed: 'quick' };
 }
 

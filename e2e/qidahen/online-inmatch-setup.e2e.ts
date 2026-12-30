@@ -148,19 +148,14 @@ async function joinAsSeat(
 async function waitForFactionSelectEntry(page: Page): Promise<void> {
     await expect(page.getByTestId('qidahen-board')).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId('qidahen-faction-selection-screen')).toBeVisible({ timeout: 30000 });
-    await expect(page.getByTestId('qidahen-faction-selection-title')).toContainText('起始剧本设置卡', { timeout: 15000 });
+    await expect(page.getByTestId('qidahen-faction-selection-title')).toContainText('选择剧本', { timeout: 15000 });
     await expect(page.getByTestId('qidahen-action-wheel')).toHaveCount(0);
-    await expect(page.getByTestId('qidahen-scenario-vote-screen')).toHaveCount(0);
+    await expect(page.getByTestId('qidahen-scenario-vote-screen')).toBeVisible();
 }
 
 async function openScenarioMenu(page: Page): Promise<void> {
     const overlay = page.getByTestId('qidahen-scenario-vote-screen');
-    if (await overlay.isVisible().catch(() => false)) {
-        return;
-    }
-    await page.getByTestId('qidahen-scenario-menu-open').click();
     await expect(overlay).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('qidahen-scenario-vote-title')).toContainText('起始剧本设置卡', { timeout: 15000 });
 }
 
 async function waitForInMatchSetupOverlay(page: Page): Promise<void> {
@@ -234,10 +229,10 @@ async function resolveMingSetup(hostPage: Page): Promise<void> {
     const setupPage = hostPage.getByTestId('qidahen-inmatch-setup-book-page-player');
     const beforeBox = await setupPage.boundingBox();
     await hostPage.getByTestId('qidahen-inmatch-setup-character-option-shanhaiguan-1622:ming:character:0-ming-xiong-tingbi').click();
+    await expect(hostPage.getByTestId('qidahen-inmatch-setup-character-option-shanhaiguan-1622:ming:character:0-ming-xiong-tingbi')).toHaveAttribute('aria-pressed','true');
     await hostPage.getByTestId('qidahen-inmatch-setup-character-confirm-shanhaiguan-1622:ming:character:0').click();
     const completedCharacterGroup = hostPage.getByTestId('qidahen-inmatch-setup-character-shanhaiguan-1622:ming:character:0');
-    await expect(completedCharacterGroup).toBeVisible();
-    await expect(completedCharacterGroup).toHaveAttribute('data-completed', 'true');
+    await expect(completedCharacterGroup).toHaveCount(0);
     const afterBox = await setupPage.boundingBox();
     expect(afterBox?.width).toBe(beforeBox?.width);
     expect(afterBox?.height).toBe(beforeBox?.height);
@@ -329,10 +324,10 @@ test.describe('七大恨联机局内前置选择', () => {
                 waitForFactionSelectEntry(mongolPage),
                 waitForFactionSelectEntry(jinPage),
             ]);
-            await expect(page.getByTestId('qidahen-faction-selection-status')).toContainText('请先确认起始剧本设置卡');
+            await expect(page.getByTestId('qidahen-faction-selection-status')).toContainText('下一步');
             await expect(page.getByTestId('qidahen-faction-selection-confirm')).toHaveCount(0);
-            await expect(page.getByTestId('qidahen-scenario-menu-open')).toBeEnabled();
-            await captureEvidence(page, testInfo, '七大恨-联机局内阵营选择-00-默认三列剧本关闭.png');
+            await expect(page.getByTestId('qidahen-scenario-vote-confirm')).toBeEnabled();
+            await captureEvidence(page, testInfo, '七大恨-联机局内阵营选择-00-默认剧本地图.png');
 
             await Promise.all([
                 openScenarioMenu(page),
@@ -398,6 +393,12 @@ test.describe('七大恨联机局内前置选择', () => {
             await expect(mongolPage.getByTestId('qidahen-inmatch-setup-waiting')).toContainText('后金', { timeout: 15000 });
             await expect(jinPage.getByTestId('qidahen-inmatch-setup-character-shanhaiguan-1622:jin:character:0')).toBeVisible({ timeout: 15000 });
 
+            await expect(page.getByTestId('qidahen-inmatch-setup-overlay')).toHaveAttribute('data-phase','waiting');
+            await expect(page.getByTestId('qidahen-inmatch-setup-book-page-player')).toHaveCount(0);
+            await expect(page.getByTestId('qidahen-inmatch-setup-waiting')).toContainText('后金');
+            await expect(page.getByTestId('qidahen-static-map-scene')).toBeVisible();
+            await expect(page.getByTestId('qidahen-action-wheel')).toHaveCount(0);
+            await captureEvidence(page,testInfo,'七大恨-大明就绪等待后金.png');
             await resolveJinSetup(jinPage);
 
             await Promise.all([

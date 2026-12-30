@@ -1266,6 +1266,7 @@
       }
     },
     "turnIntro": {
+      "opponent": "{{name}}’s turn",
       "title": "Your turn",
       "skip": "Skip turn introduction"
     }

@@ -823,7 +823,7 @@ it('atlas05 已确认事件牌全集都能从手牌本体进入执行事件入�
                     eventCardDefId: identity.cardDefId,
                     ownerFactionId: 'ming',
                 });
-                expect(executed.lastSeasonSummary?.title).toBe('开门迎降');
+                expect(executed.lastSeasonSummary?.title).toBe('权斗与政变');
                 expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('选择只执行第一项、只执行第二项，或依次执行两项');
                 expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('第一项由后金处理人物与部队损失');
                 continue;

@@ -426,7 +426,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
                 label: '后金巴雅喇',
                 side: 'defender',
                 troopKind: 'infantry',
-                levelBonus: 1,
+                levelBonus: 0, defenseBonus: 1,
             }),
         ]));
         const jirinaiDefenseResult = applyPipeline(mingDefenderFieldState, {
@@ -458,31 +458,10 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         expect(chevalDeFriseResult.success).toBe(true);
         expect(chevalDeFriseResult.state.core.handCards.some((card) => card.id === jinChevalDeFriseCardId)).toBe(false);
         expect(chevalDeFriseResult.state.core.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
-        expect(chevalDeFriseResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('拒马：本次野战中取消先于本牌发动的对手箭如雨下');
-        expect(chevalDeFriseResult.state.core.pendingTargetAction?.restriction).toContain('拒马：取消对手先结算/跨阶段修正');
-        expect(chevalDeFriseResult.state.core.pendingTargetAction?.resolutionHint).toContain('拒马取消对手先结算/跨阶段');
+        expect(chevalDeFriseResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('双方骑兵改在步兵阶段投骰');
         expect(chevalDeFriseResult.state.core.pendingTargetAction?.tacticModifiers).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                sourceCardDefId: 'qidahen-atlas05-1636-cheval-de-frise',
-                label: '后金拒马',
-                side: 'defender',
-                troopKind: 'infantry',
-                playedAt: expect.any(Number),
-                cancelEnemyTacticSourceCardDefIds: ['qidahen-atlas05-1615-arrows-like-rain'],
-                cancelEnemyPrioritySourceCardDefIds: [
-                    'qidahen-atlas05-1646-linked-muskets',
-                ],
-            }),
-            expect.objectContaining({
-                sourceCardDefId: 'qidahen-atlas05-1636-cheval-de-frise',
-                label: '后金拒马',
-                side: 'defender',
-                troopKind: 'cavalry',
-                playedAt: expect.any(Number),
-                cancelEnemyTacticSourceCardDefIds: ['qidahen-atlas05-1615-arrows-like-rain'],
-                cancelEnemyPrioritySourceCardDefIds: ['qidahen-atlas05-1639-cavalry-firearm'],
-                cancelEnemyRollAsPhaseSourceCardDefIds: ['qidahen-atlas05-1639-cavalry-firearm'],
-            }),
+            expect.objectContaining({side:'attacker',troopKind:'cavalry',rollAsPhase:'infantry',rollValueBonus:-1}),
+            expect.objectContaining({side:'defender',troopKind:'cavalry',rollAsPhase:'infantry',rollValueBonus:0}),
         ]));
         expect(QidahenDomain.validate({
             ...state,
@@ -591,7 +570,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         expect(result.state.core.discardPileCount).toBe(discardPileCount);
     });
 
-    it('箭如雨下在攻方没有参战步兵时不能打出且不消耗手牌', () => {
+    it('箭如雨下在攻方没有参战骑兵时不能打出且不消耗手牌', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], testRandom);
         const mingCard = core.handCards.find((card) => card.faction === 'ming');
         expect(mingCard).toBeTruthy();
@@ -640,10 +619,10 @@ describe('Qidahen Commands 交互宿主门禁', () => {
                     controlLabel: '大明',
                     troops: 2,
                     specialTroops: [{
-                        id: 'ming-cavalry-only',
-                        label: '大明骑兵',
+                        id: 'ming-infantry-only',
+                        label: '大明步兵',
                         faction: 'ming',
-                        troopKind: 'cavalry',
+                        troopKind: 'infantry',
                         count: 2,
                         level: 2,
                     }],
@@ -784,11 +763,11 @@ describe('Qidahen Commands 交互宿主门禁', () => {
                 || rulesSummary.includes('提前在炮兵阶段');
         });
         expect(phaseOnlyIdentities.map((identity) => identity.displayName)).toEqual(['箭如雨下', '乌真超哈']);
-        const unimplementedPhaseOnlyIdentities = phaseOnlyIdentities.filter((identity) => {
+        const cavalryPhaseIdentities = phaseOnlyIdentities.filter((identity) => {
             const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[identity.cardDefId];
             return rulesSummary.includes('野战骑兵阶段使用');
         });
-        expect(unimplementedPhaseOnlyIdentities.map((identity) => identity.displayName)).toEqual([]);
+        expect(cavalryPhaseIdentities.map((identity) => identity.displayName)).toEqual(['箭如雨下']);
         const cityBlockedIdentities = tacticIdentities.filter((identity) => {
             const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[identity.cardDefId];
             return isCityBlockedSummary(rulesSummary)
@@ -839,15 +818,15 @@ describe('Qidahen Commands 交互宿主门禁', () => {
             expect(validateTactic(fieldState, identity.cardDefId), identity.cardDefId).toEqual({ valid: false, error: 'unknownPaymentCard' });
             expect(validateTactic(cityState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
         }
-        for (const identity of unimplementedPhaseOnlyIdentities) {
-            expect(validateTactic(fieldState, identity.cardDefId), identity.cardDefId).toEqual({ valid: false, error: 'unknownPaymentCard' });
+        for (const identity of cavalryPhaseIdentities) {
+            expect(validateTactic(fieldState, identity.cardDefId), identity.cardDefId).toEqual({ valid: true });
             expect(validateTactic(cityState, identity.cardDefId)).toEqual({ valid: false, error: 'unknownPaymentCard' });
         }
         for (const identity of cityBlockedIdentities.filter((identity) => (
             !defenderOnlyIdentities.includes(identity)
             && !triggerOnlyIdentities.includes(identity)
             && !stateDependentBattleChainIdentities.includes(identity)
-            && !unimplementedPhaseOnlyIdentities.includes(identity)
+            && !cavalryPhaseIdentities.includes(identity)
         ))) {
             expect({
                 card: `${identity.displayName}（${identity.cardDefId}）`,
@@ -874,14 +853,14 @@ describe('Qidahen Commands 交互宿主门禁', () => {
                 sourceCardDefId: 'qidahen-atlas05-1615-arrows-like-rain',
                 label: '箭如雨下',
                 side: 'attacker',
-                troopKind: 'infantry',
+                troopKind: 'cavalry',
                 playedAt: expect.any(Number),
                 priorityRoll: true,
                 cancelEnemyTacticSourceCardDefIds: ['qidahen-atlas05-1636-cheval-de-frise'],
             }),
         ]));
-        expect(arrowsResult.state.core.pendingTargetAction?.restriction).toContain('箭如雨下：攻方步兵先结算');
-        expect(arrowsResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('箭如雨下：本次野战中攻方步兵先结算');
+        expect(arrowsResult.state.core.pendingTargetAction?.restriction).toContain('箭如雨下：攻方骑兵先结算');
+        expect(arrowsResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('箭如雨下：本次野战中攻方骑兵先结算');
 
         const raidGrainState = buildBattleState('field');
         raidGrainState.core.regions = raidGrainState.core.regions.map((region) => {

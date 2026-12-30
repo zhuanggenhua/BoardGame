@@ -1193,11 +1193,11 @@
           {
             "abilityId": "mw.mage.priestess.restore.quick",
             "name": "复原术（快速）",
-            "rulesSource": "规则书第 34-35 页：女祭司可将该能力当作已准备且始终在手的快速法术，距离 1 格内目标生物，支付对应移除费用移除一类状态标记。",
+            "rulesSource": "规则书第 34-35 页：女祭司可将该能力当作已准备且始终在手的快速法术，距离 1 格内目标生物，支付对应移除费用移除一枚状态标记。",
             "actionSpeed": "quick",
             "range": "0-1",
             "targetRule": "生物",
-            "statusTokenScope": "single-status-type"
+            "statusTokenScope": "single-token"
           },
           {
             "abilityId": "mw.mage.priestess.restore.standard",
@@ -1206,7 +1206,7 @@
             "actionSpeed": "standard",
             "range": "0-1",
             "targetRule": "生物",
-            "statusTokenScope": "multiple-status-types"
+            "statusTokenScope": "any-tokens"
           }
         ]
       }

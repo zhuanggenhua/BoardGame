@@ -1,3 +1,4 @@
+import type { MarriageChoice } from './marriageDecision';
 import type { CardPreviewRef } from '../../../core/types';
 import type { Command, GameEvent, PlayerId } from '../../../engine/types';
 import type { QidahenKoreaDeckCard } from './koreaCardState';
@@ -85,6 +86,7 @@ export interface QidahenScenarioVoteState {
 export interface QidahenFactionSelectionState {
     availableFactionIds: QidahenFactionId[];
     selections: Partial<Record<PlayerId, QidahenFactionId>>;
+    deployments?: Partial<Record<PlayerId, Record<string, QidahenTroopKind>>>;
 }
 
 export interface QidahenFactionState {
@@ -231,7 +233,18 @@ export interface QidahenBattleMoraleResult {
     survivingCombatTroops: number;
 }
 
+export interface QidahenDamageChoice {
+    factionId: QidahenFactionId;
+    phase: QidahenBattleRollPhase;
+    remaining: number;
+    candidates: { pieceId: string; troopKind: QidahenTroopKind; level: number; defense: number }[];
+    choices: Record<string, string>;
+    key: string;
+    dice: number[];
+}
+
 export interface QidahenBattleRolls {
+    damageChoice?: QidahenDamageChoice;
     cityBattle: boolean;
     stages: QidahenBattleRollStage[];
     attackerDamage: number;
@@ -365,8 +378,9 @@ export interface QidahenInstigateDefectionChoice {
 }
 
 export interface QidahenInstigateDefectionSelection {
+    following?: QidahenInstigateDefectionSelection;
     cardId: string;
-    cardDefId: 'qidahen-atlas05-1629-instigate-defection-alt';
+    cardDefId: string;
     factionId: QidahenFactionId;
     targetRuntimeRegionId: string;
     targetRegionName: string;
@@ -403,7 +417,9 @@ export interface QidahenWheelMoveChoice {
 
 export interface QidahenWheelRecruitTrainProgress {
     source: 'wheel' | 'khan-edict';
-    phase: 'payment' | 'choose-action' | 'choose-recruit-target' | 'choose-training-target' | 'extra-training-target';
+    recruitDestination?: string;
+    recruitKind?: QidahenTroopKind;
+    phase: 'payment' | 'choose-action' | 'replace-recruit' | 'choose-recruit-kind' | 'choose-recruit-target' | 'choose-training-target' | 'extra-training-target';
     paymentPurpose: 'initial' | 'extra' | null;
     actionsCompleted: number;
     extraTrainingsCompleted: number;
@@ -412,8 +428,9 @@ export interface QidahenWheelRecruitTrainProgress {
 }
 
 export interface QidahenWheelRecruitTrainChoice {
+    label?: string;
     id: string;
-    kind: 'action' | 'finish' | 'extra-training' | 'recruit-target' | 'training-target';
+    kind: 'action' | 'finish' | 'extra-training' | 'recruit-target' | 'recruit-kind' | 'training-target' | 'replace-recruit';
     regionId?: string;
     regionName?: string;
     pieceId?: string;
@@ -427,6 +444,10 @@ export interface QidahenWheelRecruitTrainChoice {
 
 export interface QidahenPendingTargetAction {
     battleReport?: QidahenPublicBattleReport;
+    damageChoice?: QidahenDamageChoice;
+    eidu?: QidahenTroopKind;
+    waterRaid?: boolean;
+    tacticWindow?: { phase: 'commit' | 'reveal' | 'done'; actor: QidahenFactionId };
     battleStep?: 'defender-declaration' | 'tactics' | 'retreat';
     resolvedBattleRolls?: QidahenBattleRolls;
     retreatFactionId?: QidahenFactionId;
@@ -459,6 +480,7 @@ export interface QidahenPendingTargetAction {
     attackBoundaryType: string;
     resolutionHint: string;
     defenderPayCost: number | null;
+    marriageChoice?: MarriageChoice;
     forceCommitments?: QidahenBattleForceCommitment[];
     tacticModifiers?: QidahenBattleTacticModifier[];
     defeatInDetail?: QidahenDefeatInDetailState;
@@ -613,19 +635,21 @@ export interface QidahenDiplomacyResolvedStep {
 }
 
 export interface QidahenRecruitChoice {
-    id: 'level-2-troops' | 'level-4-chuanbing' | 'level-1-artillery';
+    id: 'level-2-troops' | 'level-4-chuanbing' | 'level-1-artillery' | `return:${string}`;
     label: string;
     detail: string;
     troopDelta: number;
 }
 
 export interface QidahenMaShiTradeChoice {
+    returnPieceId?: string;
     troopCount: 1 | 2 | 3;
     label: string;
     detail: string;
 }
 
 export interface QidahenMaShiTradeSelection {
+    replacement?: { returned: string[]; required: number };
     targetRegionId: string | null;
     targetRegionName: string | null;
     displayAnchorRegionId: string | null;
@@ -686,6 +710,7 @@ export interface QidahenDriveTigerConsentSelection {
 }
 
 export interface QidahenRecruitSelection {
+    replacement?: { choice: QidahenRecruitChoice; returned: string[]; required: number };
     targetRegionId: string | null;
     targetRegionName: string | null;
     displayAnchorRegionId: string | null;
@@ -925,6 +950,8 @@ export interface QidahenHandCard {
 }
 
 export interface QidahenHandLimitDiscardSelection {
+    /** Present during plunder. Select the card to keep from the current pair. */
+    remainingPlunderPairs?: string[][];
     factionId: QidahenFactionId;
     factionName: string;
     handLimit: number;
@@ -993,7 +1020,13 @@ export interface QidahenRegionFocusState {
     displayAnchorRegionId: string | null;
 }
 
+export type TacticDecision = 'pass' | 'reveal' | 'conceal';
+export type BattleOrders = Partial<Record<QidahenFactionId, { cardId: string | null; reveal?: boolean }>>;
 export interface QidahenCore {
+    battleOrders?: BattleOrders;
+    fieldOrder?: import('./fieldOrders').FieldOrder;
+    navy?: QidahenFactionId;
+    supplyQueue?: { homeland?: 'base' | 'bonus'; chooseBanner?: boolean; regionId: string; stack: QidahenSpecialTroopStack; originalIds: string[] }[];
     /** 已过滤的接收端视图，不能从剩余的明兵反推暗兵。 */
     isPlayerView?: true;
     playerIds: PlayerId[];
@@ -1195,7 +1228,10 @@ interface ExecuteActionCommand extends Command<'EXECUTE_ACTION'> {
 }
 
 export interface ResolvePendingActionCommand extends Command<'RESOLVE_PENDING_ACTION'> {
-    payload: {
+    payload: MarriageChoice & {
+        casualtyPieceId?: string;
+        passShelter?: string;
+        passDefenseIndex?: number;
         committedTroops?: number;
         selectedPieceIds?: string[];
         retreatLossMode?: QidahenRetreatLossMode;
@@ -1212,6 +1248,7 @@ export interface ResolvePendingActionCommand extends Command<'RESOLVE_PENDING_AC
 
 export interface PlayTacticCardCommand extends Command<'PLAY_TACTIC_CARD'> {
     payload: {
+        decision?: TacticDecision;
         cardId: string;
     };
 }
@@ -1340,6 +1377,7 @@ interface CastScenarioVoteCommand extends Command<'CAST_SCENARIO_VOTE'> {
 
 interface SelectFactionCommand extends Command<'SELECT_FACTION'> {
     payload: {
+        deployment?: Record<string, QidahenTroopKind>;
         factionId: QidahenFactionId;
     };
 }
@@ -1515,7 +1553,9 @@ export interface SelectedActionExecutedEvent extends GameEvent<'SELECTED_ACTION_
 }
 
 export interface PendingActionResolvedEvent extends GameEvent<'PENDING_ACTION_RESOLVED'> {
-    payload: {
+    payload: MarriageChoice & {
+        passShelter?: string;
+        passDefenseIndex?: number;
         playerId: PlayerId;
         pendingTargetAction?: QidahenPendingTargetAction | null;
         committedTroops?: number;
@@ -1536,6 +1576,7 @@ export interface PendingActionResolvedEvent extends GameEvent<'PENDING_ACTION_RE
 
 export interface TacticCardPlayedEvent extends GameEvent<'TACTIC_CARD_PLAYED'> {
     payload: {
+        decision?: TacticDecision;
         playerId: PlayerId;
         cardId: string;
     };
@@ -1699,6 +1740,7 @@ interface ScenarioVoteCastEvent extends GameEvent<'SCENARIO_VOTE_CAST'> {
 
 interface FactionSelectedEvent extends GameEvent<'FACTION_SELECTED'> {
     payload: {
+        deployment?: Record<string, QidahenTroopKind>;
         playerId: PlayerId;
         factionId: QidahenFactionId;
     };

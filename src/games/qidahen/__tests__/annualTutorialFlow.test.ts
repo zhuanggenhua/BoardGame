@@ -1,3 +1,4 @@
+import { chooseReplacements } from './helpers/recruitSupply';
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
@@ -32,6 +33,8 @@ describe('连续年度教程正式管线', () => {
     cases.push(['city-region-15', 'level-2-troops', 'other-train']);
     cases.push(['city-region-15', 'level-2-troops', 'extra-training']);
     cases.push(['city-region-15', 'level-2-troops', 'decline-year']);
+    cases.push(['city-region-15', 'level-2-troops', 'occupy-plunder-1']);
+    cases.push(['city-region-15', 'level-2-troops', 'occupy-plunder-defender-1']);
     it.each(cases)('真实教程管线 %s / %s / %s 完成年中、新年与次年训练', (recruitRegion, recruitChoice, variation) => {
         let state = initial();
         const visited: string[] = [];
@@ -85,8 +88,20 @@ describe('连续年度教程正式管线', () => {
                     const choice = input.choiceFor(regionId)!;
                     const before = state.core.regions.find(region => region.id === regionId)!.troops;
                     const command = { type: 'RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', payload: { choiceId: choice.id }, playerId: '0', timestamp: 100 } as QidahenCommand;
-                    const branch = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
+                    let branch = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems }, state, command, random, players);
                     expect(branch.success, `${regionId} legal recruit`).toBe(true);
+                    if (branch.state.core.wheelRecruitTrainProgress?.phase === 'choose-recruit-kind') {
+                        branch = executePipeline<QidahenCore>({domain:QidahenDomain,systems:engineConfig.systems},branch.state,
+                            {...command,payload:{choiceId:'kind:infantry'}},random,players);
+                        expect(branch.success,`${regionId} infantry choice`).toBe(true);
+                    }
+                    if (branch.state.core.wheelRecruitTrainProgress?.phase === 'replace-recruit') {
+                        const selected = getQidahenWheelRecruitTrainChoices(branch.state.core).find(c=>c.regionId!==regionId)!;
+                        branch = executePipeline<QidahenCore>({ domain: QidahenDomain, systems: engineConfig.systems },branch.state,
+                            {...command,payload:{choiceId:selected.id}},random,players);
+                        expect(branch.success).toBe(true);
+                        expect(branch.state.core.pieces.some(p=>p.id===selected.pieceId)).toBe(false);
+                    }
                     expect(branch.state.core.regions.find(region => region.id === regionId)!.troops, `${regionId} real recruit outcome`).toBe(before + 1);
                     expect(branch.state.sys.tutorial.step?.id, `${regionId} continues the tutorial`).toBe('training-practice');
                     expect(branch.state.core.wheelRecruitTrainProgress?.phase).toBe('choose-action');
@@ -140,10 +155,33 @@ describe('连续年度教程正式管线', () => {
             if (step.id === 'dispatch-target') targets = ['city-region-7'];
             if (step.id === 'battle-roll' || step.id === 'battle-roll-followup') {
                 if (state.core.handCards.some(card => card.id === 'hand-2')) send('PLAY_TACTIC_CARD', { cardId: 'hand-2' });
+                for (let side = 0; side < 3; side++) {
+                    const stage = state.core.pendingTargetAction?.tacticWindow;
+                    if (!stage || stage.phase === 'done') break;
+                    if (stage.phase === 'reveal' && stage.actor === 'ming') {
+                        expect(state.sys.tutorial.step?.content).toContain('battle-reveal');
+                        expect(state.sys.tutorial.step?.allowedTargets).toBeUndefined();
+                    }
+                    const seat = state.core.factions[stage.actor].playerId;
+                    send('PLAY_TACTIC_CARD', {cardId:'', decision: stage.phase === 'commit' ? 'pass' : 'reveal'}, seat, seat !== '0');
+                }
                 targets = ['fight'];
             }
-            if (step.id === 'occupy') targets = ['occupy'];
+            if (step.id === 'occupy') targets = [variation?.startsWith('occupy-plunder') ? variation : 'occupy'];
+            if (state.core.handLimitDiscardSelection?.remainingPlunderPairs) {
+                const [first, keep] = state.core.handLimitDiscardSelection.candidateCardIds;
+                expect(step.allowedTargets).toEqual([first, keep]);
+                const response = createRespondToPromptCommand(state, {playerId: '0', optionIds: [keep]});
+                send(response.type, response.payload, response.playerId);
+                expect(state.core.handCards.some(c=>c.id===keep)).toBe(true);
+                expect(state.core.handCards.some(c=>c.id===first)).toBe(false);
+                expect(state.sys.tutorial.step?.id).toBe('battle-finish');
+                continue;
+            }
             if (step.id === 'player-retreat' || step.id === 'player-retreat-followup') targets = ['rear-guard'];
+            if (step.id === 'training-practice' && state.core.wheelRecruitTrainProgress?.phase === 'replace-recruit') {
+                targets = step.recommendedTargets ?? [];
+            }
             if (step.id === 'training-practice' && !practiceInitial) practiceInitial = structuredClone(state.core);
             if (step.id === 'training-practice' && variation === 'early-finish' && state.core.wheelRecruitTrainProgress?.phase === 'choose-action') targets = ['finish'];
             if (step.id === 'training-practice' && variation === 'recruit-first' && state.core.wheelRecruitTrainProgress?.phase === 'choose-action'
@@ -196,6 +234,10 @@ describe('连续年度教程正式管线', () => {
                     ...(data.multi ? { optionIds: targets } : { optionId: targets[0] }),
                 });
                 send(response.type, response.payload, response.playerId);
+        if (targets[0] === 'level-2-troops') chooseReplacements(() => state.core, id => {
+                    const next = createRespondToPromptCommand(state, {playerId: '0', optionId:id});
+                    send(next.type,next.payload,next.playerId);
+                });
             } else {
                 let payload: Command['payload'] = {};
                 if (command === 'EXECUTE_WHEEL_MOVE') payload = { moveId: targets[0] ?? 'move-1-free' };
@@ -210,7 +252,9 @@ describe('连续年度教程正式管线', () => {
                 expect(choice, `formal training/recruit choice ${targets[0]}`).toBeDefined();
                 if (choice?.kind === 'training-target' && choice.pieceId) {
                     expect(state.core.pieces.find(piece => piece.id === choice.pieceId)?.level).toBe(choice.targetLevel);
-                } else if (choice?.kind === 'recruit-target' && choice.regionId) {
+                } else if ((choice?.kind === 'recruit-target'||choice?.kind === 'recruit-kind') && (state.core.wheelRecruitTrainProgress?.phase === 'replace-recruit'||state.core.wheelRecruitTrainProgress?.phase === 'choose-recruit-kind')) {
+                    expect(state.core.wheelRecruitTrainProgress.recruitDestination).toBe(choice.regionId);
+                } else if ((choice?.kind === 'recruit-target'||choice?.kind === 'recruit-kind') && choice.regionId) {
                     expect(state.core.regions.find(region => region.id === choice.regionId)!.troops)
                         .toBe(beforeInput.regions.find(region => region.id === choice.regionId)!.troops + 1);
                 } else if (choice?.id === 'action:recruit') expect(state.core.wheelRecruitTrainProgress?.phase).toBe('choose-recruit-target');

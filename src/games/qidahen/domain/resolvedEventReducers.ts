@@ -1,3 +1,4 @@
+import { submitOrder } from './sealedTactics';
 import { discardQidahenHandCards } from './handCardState';
 import {
     resolveQidahenGaoDiDispatchChoice,
@@ -15,7 +16,7 @@ import {
     resolveQidahenPendingActionFromPayload,
     resolveQidahenPostBattleInteractionChoice,
 } from './pendingBattleFlow';
-import { pendingBattleHasDefenderArtillery } from './pendingBattleCombatSupport';
+
 import {
     resolveQidahenScenarioChoiceResolvedEvent,
 } from './scenarioChoiceState';
@@ -51,7 +52,7 @@ import {
 } from './infantryCavalryCombinedSelection';
 import {
     buildQidahenInstigateDefectionSelection,
-    QIDAHEN_INSTIGATE_DEFECTION_ALT_CARD_DEF_ID,
+    isDefectionCard,
     resolveQidahenInstigateDefectionSelection,
 } from './instigateDefectionSelection';
 import {
@@ -84,11 +85,6 @@ const MOUNTED_INFANTRY_CARD_DEF_ID = 'qidahen-atlas05-1620-mounted-infantry';
 const CHAIN_CANNON_FORMATION_CARD_DEF_ID = 'qidahen-atlas05-1638-chain-cannon-formation';
 const STEADFAST_DEFENSE_CARD_DEF_ID = 'qidahen-atlas05-1635-steadfast-defense';
 const CHEVAL_DE_FRISE_CARD_DEF_ID = 'qidahen-atlas05-1636-cheval-de-frise';
-const INSTIGATE_DEFECT_ARTILLERY_CARD_DEF_IDS = new Set([
-    'qidahen-atlas05-1604-instigate-defection-insider',
-    'qidahen-atlas05-1611-instigate-defection',
-]);
-
 const resolveQidahenTacticCardPlayedEvent = (
     state: QidahenCore,
     event: Extract<QidahenEvent, { type: 'TACTIC_CARD_PLAYED' }>,
@@ -159,12 +155,13 @@ const resolveQidahenTacticCardPlayedEvent = (
             }
             : state;
     }
-    if (playedCard.cardDefId === QIDAHEN_INSTIGATE_DEFECTION_ALT_CARD_DEF_ID) {
+    if (isDefectionCard(playedCard.cardDefId)) {
         const selection = buildQidahenInstigateDefectionSelection(state, playedCard.id);
         return selection
             ? {
                 ...state,
-                instigateDefectionSelection: selection,
+                instigateDefectionSelection: state.instigateDefectionSelection
+                    ? { ...state.instigateDefectionSelection, following: selection } : selection,
                 lastSeasonSummary: {
                     id: `summary-${event.timestamp}`,
                     title: '策反',
@@ -215,9 +212,6 @@ const resolveQidahenTacticCardPlayedEvent = (
         && pendingTargetAction.battleMode === 'field';
     const isMountedInfantry = playedCard.cardDefId === MOUNTED_INFANTRY_CARD_DEF_ID
         && playedCardSide === 'attacker';
-    const isInstigateDefectArtillery = playedCard.cardDefId != null
-        && INSTIGATE_DEFECT_ARTILLERY_CARD_DEF_IDS.has(playedCard.cardDefId)
-        && pendingBattleHasDefenderArtillery(state, pendingTargetAction);
     const isJirinaiInfantryAttackingMing = playedCard.cardDefId === JIRINAI_INFANTRY_CARD_DEF_ID
         && pendingTargetAction.battleMode === 'field'
         && playedCardSide === 'attacker'
@@ -230,19 +224,19 @@ const resolveQidahenTacticCardPlayedEvent = (
         && pendingTargetAction.battleMode === 'city'
         && playedCardSide === 'defender';
     const isChevalDeFrise = playedCard.cardDefId === CHEVAL_DE_FRISE_CARD_DEF_ID
-        && pendingTargetAction.battleMode === 'field'
-        && playedCardSide === 'defender';
-    if (playedCardSide === 'defender' && !isBayaraDefense && !isJirinaiInfantryDefendingMing && !isSteadfastDefense && !isChevalDeFrise) {
+        && pendingTargetAction.battleMode === 'field';
+    const sideLabel = playedCardSide==='attacker'?'攻方':'守方';
+    if (playedCardSide === 'defender' && !isArrowsLikeRain && !isCavalryCharge && !isBayaraDefense && !isJirinaiInfantryDefendingMing && !isSteadfastDefense && !isChevalDeFrise) {
         return state;
     }
     const tacticEffectLine = isYuanyangZhen
         ? '鸳鸯阵：本次野战中攻方步兵骰子等级 +1。'
         : isArrowsLikeRain
-            ? '箭如雨下：本次野战中攻方步兵先结算，并使对手拒马无效。'
+            ? '箭如雨下：本次野战中' + sideLabel + '骑兵先结算，并使对手拒马无效。'
             : isRaidGrain
                 ? '打草谷：本次骑兵劫掠中劫掠部队不受守方反击伤害。'
                 : isCavalryCharge
-                    ? '骑兵冲锋：本次野战中攻方每个骑兵部队额外掷 2 颗骰。'
+                    ? '骑兵冲锋：本次野战中' + sideLabel + '每个骑兵部队掷骰点数 +2。'
                     : isWarChariotFormation
                         ? '战车阵：本次战斗中攻方步兵防御等级 +1。'
                         : isBayaraAttack
@@ -253,16 +247,14 @@ const resolveQidahenTacticCardPlayedEvent = (
                                      ? '链炮阵：本次野战中攻方承受损伤时炮兵单位先承受；每个炮兵的防御等级为 4，受损炮兵立即移除。'
                                     : isMountedInfantry
                                         ? '骑马步兵：本次战斗中攻方附兵视为步兵，按步兵阶段、等级、防御与战术结算。'
-                                        : isInstigateDefectArtillery
-                                            ? `${playedCard.label}：本次战斗中 1 个敌方炮兵临时改为攻方阵营并立即参战。`
                                         : isJirinaiInfantryAttackingMing
-                                            ? '机里耐步兵：本次野战中进攻明军的攻方每个步兵部队额外掷 1 颗骰。'
+                                            ? '机里耐步兵：本次野战中进攻明军的攻方每个步兵部队掷骰点数 +1。'
                                             : isJirinaiInfantryDefendingMing
                                                 ? '机里耐步兵：本次野战中防守明军步兵先结算。'
                                                 : isSteadfastDefense
                                                     ? '坚守不屈：本次城战中攻城方掷骰结果减半。'
                                                     : isChevalDeFrise
-                                                        ? '拒马：本次野战中取消先于本牌发动的对手箭如雨下，并使骑兵火器和连环火铳等先结算/跨阶段修正失效；同一时点发动时双方均生效。'
+                                                        ? '拒马：双方骑兵改在步兵阶段投骰，敌骑点数 -1。遇箭如雨下无效。'
                                                         : null;
     const tacticLines = [tacticLine, tacticRulesLine, tacticEffectLine].filter((line): line is string => !!line);
     const tacticLogText = tacticLines.join(' ');
@@ -284,8 +276,8 @@ const resolveQidahenTacticCardPlayedEvent = (
                 sourceCardDefId: playedCard.cardDefId ?? null,
                 playedAt: event.timestamp,
                 label: playedCard.label,
-                side: 'attacker' as const,
-                troopKind: 'infantry' as const,
+                side: playedCardSide as 'attacker' | 'defender',
+                troopKind: 'cavalry' as const,
                 levelBonus: 0,
                 priorityRoll: true,
                 cancelEnemyTacticSourceCardDefIds: [CHEVAL_DE_FRISE_CARD_DEF_ID],
@@ -296,10 +288,10 @@ const resolveQidahenTacticCardPlayedEvent = (
                 id: `tactic-${event.timestamp}-${playedCard.id}`,
                 sourceCardDefId: playedCard.cardDefId ?? null,
                 label: playedCard.label,
-                side: 'attacker' as const,
+                side: playedCardSide as 'attacker' | 'defender',
                 troopKind: 'cavalry' as const,
                 levelBonus: 0,
-                diceCountBonus: 2,
+                rollValueBonus: 2,
             }]
             : []),
         ...(isRaidGrain
@@ -331,7 +323,7 @@ const resolveQidahenTacticCardPlayedEvent = (
                 label: playedCard.label,
                 side: 'defender' as const,
                 troopKind,
-                levelBonus: -1,
+                levelBonus: 0, defenseBonus: -1,
             }))
             : []),
         ...(isBayaraDefense
@@ -341,7 +333,7 @@ const resolveQidahenTacticCardPlayedEvent = (
                 label: playedCard.label,
                 side: 'defender' as const,
                 troopKind: 'infantry' as const,
-                levelBonus: 1,
+                levelBonus: 0, defenseBonus: 1,
             }]
             : []),
         ...(isChainCannonFormation
@@ -352,7 +344,6 @@ const resolveQidahenTacticCardPlayedEvent = (
                 side: 'attacker' as const,
                 troopKind: 'artillery' as const,
                 levelBonus: 0,
-                levelOverride: 4,
                 casualtyPriority: 'artillery-first' as const,
             })]
             : []),
@@ -368,17 +359,6 @@ const resolveQidahenTacticCardPlayedEvent = (
                 treatAsTroopKind: 'infantry' as const,
             })]
             : []),
-        ...(isInstigateDefectArtillery
-            ? [({
-                id: `tactic-${event.timestamp}-${playedCard.id}`,
-                sourceCardDefId: playedCard.cardDefId ?? null,
-                label: playedCard.label,
-                side: 'attacker' as const,
-                troopKind: 'artillery' as const,
-                levelBonus: 0,
-                convertEnemyTroopCount: 1,
-            })]
-            : []),
         ...(isJirinaiInfantryAttackingMing
             ? [{
                 id: `tactic-${event.timestamp}-${playedCard.id}`,
@@ -387,7 +367,7 @@ const resolveQidahenTacticCardPlayedEvent = (
                 side: 'attacker' as const,
                 troopKind: 'infantry' as const,
                 levelBonus: 0,
-                diceCountBonus: 1,
+                rollValueBonus: 1,
             }]
             : []),
         ...(isJirinaiInfantryDefendingMing
@@ -413,30 +393,12 @@ const resolveQidahenTacticCardPlayedEvent = (
             }))
             : []),
         ...(isChevalDeFrise
-            ? ([
-                {
-                    troopKind: 'infantry',
-                    cancelEnemyPrioritySourceCardDefIds: [
-                        'qidahen-atlas05-1646-linked-muskets',
-                    ],
-                    cancelEnemyRollAsPhaseSourceCardDefIds: [],
-                },
-                {
-                    troopKind: 'cavalry',
-                    cancelEnemyPrioritySourceCardDefIds: ['qidahen-atlas05-1639-cavalry-firearm'],
-                    cancelEnemyRollAsPhaseSourceCardDefIds: ['qidahen-atlas05-1639-cavalry-firearm'],
-                },
-            ] as const).map((config) => ({
-                id: `tactic-${event.timestamp}-${playedCard.id}-${config.troopKind}`,
-                sourceCardDefId: playedCard.cardDefId ?? null,
-                playedAt: event.timestamp,
-                label: playedCard.label,
-                side: 'defender' as const,
-                troopKind: config.troopKind,
-                levelBonus: 0,
-                cancelEnemyTacticSourceCardDefIds: [ARROWS_LIKE_RAIN_CARD_DEF_ID],
-                cancelEnemyPrioritySourceCardDefIds: config.cancelEnemyPrioritySourceCardDefIds,
-                cancelEnemyRollAsPhaseSourceCardDefIds: config.cancelEnemyRollAsPhaseSourceCardDefIds,
+            ? (['attacker','defender'] as const).map(side => ({
+                id: 'frise-' + event.timestamp + '-' + side,
+                sourceCardDefId: playedCard.cardDefId ?? null, playedAt:event.timestamp,
+                label: playedCard.label, side, troopKind:'cavalry' as const, levelBonus:0,
+                rollValueBonus:side === playedCardSide ? 0 : -1, rollAsPhase:'infantry' as const,
+                rollUnitCount:Number.MAX_SAFE_INTEGER,
             }))
             : []),
     ];
@@ -445,43 +407,41 @@ const resolveQidahenTacticCardPlayedEvent = (
         raidAndAmbushSelection: state.raidAndAmbushSelection?.phase === 'follow-up'
             ? null
             : state.raidAndAmbushSelection,
-        pendingTargetAction: isYuanyangZhen || isArrowsLikeRain || isRaidGrain || isCavalryCharge || isWarChariotFormation || isBayaraAttack || isBayaraDefense || isChainCannonFormation || isMountedInfantry || isInstigateDefectArtillery || isJirinaiInfantryAttackingMing || isJirinaiInfantryDefendingMing || isSteadfastDefense || isChevalDeFrise
+        pendingTargetAction: isYuanyangZhen || isArrowsLikeRain || isRaidGrain || isCavalryCharge || isWarChariotFormation || isBayaraAttack || isBayaraDefense || isChainCannonFormation || isMountedInfantry || isJirinaiInfantryAttackingMing || isJirinaiInfantryDefendingMing || isSteadfastDefense || isChevalDeFrise
             ? {
                 ...pendingTargetAction,
                 tacticModifiers,
                 restriction: [
                     pendingTargetAction.restriction,
                     isYuanyangZhen ? '鸳鸯阵：攻方步兵骰子等级 +1' : null,
-                    isArrowsLikeRain ? '箭如雨下：攻方步兵先结算' : null,
+                    isArrowsLikeRain ? '箭如雨下：' + sideLabel + '骑兵先结算' : null,
                     isRaidGrain ? '打草谷：骑兵劫掠不受反击伤害' : null,
-                    isCavalryCharge ? '骑兵冲锋：攻方骑兵每部队额外掷 2 骰' : null,
+                    isCavalryCharge ? '骑兵冲锋：' + sideLabel + '骑兵每部队掷骰点数 +2' : null,
                     isWarChariotFormation ? '战车阵：攻方步兵防御等级 +1' : null,
                     isBayaraAttack ? '巴雅喇：守方所有部队防御等级 -1' : null,
                     isBayaraDefense ? '巴雅喇：防守方步兵防御等级 +1' : null,
                     isChainCannonFormation ? '链炮阵：攻方炮兵先承伤' : null,
                     isMountedInfantry ? '骑马步兵：攻方附兵按步兵结算' : null,
-                    isInstigateDefectArtillery ? `${playedCard.label}：1 个敌方炮兵临时转为攻方` : null,
-                    isJirinaiInfantryAttackingMing ? '机里耐步兵：攻方步兵每部队额外掷 1 骰' : null,
+                    isJirinaiInfantryAttackingMing ? '机里耐步兵：攻方步兵每部队掷骰点数 +1' : null,
                     isJirinaiInfantryDefendingMing ? '机里耐步兵：防守明军步兵先结算' : null,
                     isSteadfastDefense ? '坚守不屈：攻城方掷骰减半' : null,
-                    isChevalDeFrise ? '拒马：取消对手先结算/跨阶段修正' : null,
+                    isChevalDeFrise ? '拒马：双方骑兵转步兵阶段，敌骑点数 -1' : null,
                 ].filter(Boolean).join(' · '),
                 resolutionHint: [
                     pendingTargetAction.resolutionHint,
                     isYuanyangZhen ? '鸳鸯阵步兵+1' : null,
-                    isArrowsLikeRain ? '箭如雨下步兵先结算' : null,
+                    isArrowsLikeRain ? '箭如雨下骑兵先结算' : null,
                     isRaidGrain ? '打草谷劫掠免伤' : null,
-                    isCavalryCharge ? '骑兵冲锋骑兵+2骰' : null,
+                    isCavalryCharge ? '骑兵冲锋骑兵点数+2' : null,
                     isWarChariotFormation ? '战车阵步兵防御+1' : null,
                     isBayaraAttack ? '巴雅喇守方-1' : null,
                     isBayaraDefense ? '巴雅喇防守步兵+1' : null,
                     isChainCannonFormation ? '链炮阵炮兵先承伤' : null,
                     isMountedInfantry ? '骑马步兵附兵视为步兵' : null,
-                    isInstigateDefectArtillery ? `${playedCard.label}敌方炮兵转攻方` : null,
                     isJirinaiInfantryAttackingMing ? '机里耐步兵步兵+1骰' : null,
                     isJirinaiInfantryDefendingMing ? '机里耐步兵防守明军先结算' : null,
                     isSteadfastDefense ? '坚守不屈攻城方掷骰减半' : null,
-                    isChevalDeFrise ? '拒马取消对手先结算/跨阶段' : null,
+                    isChevalDeFrise ? '拒马令双方骑兵转步兵阶段' : null,
                 ].filter(Boolean).join(' · '),
             }
             : pendingTargetAction,
@@ -501,6 +461,9 @@ const resolveQidahenTacticCardPlayedEvent = (
         ],
     };
 };
+
+export const resolveTacticOrder = (state: QidahenCore, event: Extract<QidahenEvent, {type:'TACTIC_CARD_PLAYED'}>) =>
+    submitOrder(state, event, resolveQidahenTacticCardPlayedEvent);
 
 type QidahenResolvedEventType = QidahenEvent['type'];
 
@@ -663,7 +626,7 @@ const QIDAHEN_RESOLVED_EVENT_REDUCERS = [
     ),
     defineResolvedEventReducer(
         ['TACTIC_CARD_PLAYED'],
-        resolveQidahenTacticCardPlayedEvent,
+        resolveTacticOrder,
     ),
     defineResolvedEventReducer(
         ['BATTLE_RESPONSE_EVENT_CARD_PLAYED'],
@@ -719,7 +682,7 @@ const QIDAHEN_RESOLVED_EVENT_REDUCERS = [
         ['INSTIGATE_DEFECTION_CANCELLED'],
         (state) => ({
             ...state,
-            instigateDefectionSelection: null,
+            instigateDefectionSelection: state.instigateDefectionSelection?.following ?? null,
         }),
     ),
     defineResolvedEventReducer(

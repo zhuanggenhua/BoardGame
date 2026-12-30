@@ -527,8 +527,8 @@ export function resolveBattle(core: QidahenCore, command: Extract<QidahenCommand
     return state;
 }
 
-export function grantPardonFixture(core = mingTurn(), receiver: 'ming' | 'mongol' = 'ming'): QidahenCore {
-    setRegionInfantry(core, 'jinzhou', 'jin', 2, 2);
+export function grantPardonFixture(core = mingTurn(), receiver: 'ming' | 'mongol' | 'jin' = 'ming', source: 'ming' | 'jin' = 'jin'): QidahenCore {
+    setRegionInfantry(core, 'jinzhou', source, 2, 2);
     setRegionInfantry(core, 'city-region-25', receiver, 2);
     setRegionInfantry(core, 'city-region-24', 'ming', 1);
     return syncQidahenCorePieceCollections(core);

@@ -1,3 +1,9 @@
+import { createRequire as artifactRequire } from 'node:module';
+import { fileURLToPath as artifactPath } from 'node:url';
+import { existsSync as artifactInstalled } from 'node:fs';
+if (process.platform === 'win32' && artifactInstalled('D:/codex-home/tools/artifact_entry.cjs')) {
+    artifactRequire(import.meta.url)('D:/codex-home/tools/artifact_entry.cjs')(artifactPath(import.meta.url));
+}
 import { filmCaptions, filmSeconds, scenarioFilm } from "../../../src/games/betrayal/scenarioFilms";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";

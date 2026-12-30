@@ -1539,6 +1539,8 @@ describe('MageWarsBoard FX wiring', () => {
             <SummonRenderer
                 event={event}
                 getCellPosition={getCellPosition}
+                onImpact={vi.fn()}
+                onComplete={vi.fn()}
             />,
         );
 
@@ -3041,6 +3043,21 @@ describe('MageWarsBoard spell cast choices', () => {
 
         expect(dispatch).not.toHaveBeenCalled();
         expect(denialCodes).toContain('insufficientMana');
+    });
+
+    it('兽王能选快速召唤并点击同一区域，提交的命令保留施法方式', () => {
+        const dispatch = vi.fn();
+        const { container } = renderBoardWithProviders(<MageWarsBoard
+            {...boardProps(createSummonZoneChoiceCore(), '0', { phase: 'creatureAction' })} dispatch={dispatch} />);
+        fireEvent.click(container.querySelector('[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="2906"]')!);
+        const quick = document.querySelector('[data-choice-id="cast-quickSummon"]')!;
+        expect(quick.getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(quick);
+        expect(quick.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByTestId('mage-wars-arena-zone-a3'));
+        expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, expect.objectContaining({
+            targetZoneId: 'a3', spellCardId: 2906, useQuickSummon: true,
+        }));
     });
 
     it('marks creature summon targets as explicit zone targets for whole-zone highlighting', async () => {

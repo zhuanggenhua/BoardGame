@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { HudPortal, UI_Z_INDEX } from '../../../core';
+
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import type { QidahenPostBattleSelection } from '../domain/types';
 import { QIDAHEN_FACTION_MARKER_ASSET } from './factionSelectionCopy';
@@ -24,7 +24,7 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
         setMode(null);
         setChoiceId(null);
         setDetails(false);
-    }, [selection]);
+    }, [selection.actionId,selection.sourceRegionId,selection.targetRuntimeRegionId,selection.battleReport?.battleId]);
     const report = selection.battleReport;
     const rolls = selection.battleRolls ?? report?.rolls;
     const choice = selection.choices.find((item) => item.id === choiceId);
@@ -53,13 +53,12 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
     const relief = selection.targetKind === 'siege-attacker';
 
     return (
-        <HudPortal>
             <section
                 data-testid="qidahen-post-battle-selection"
                 data-tutorial-id="qidahen-post-battle-selection"
                 aria-labelledby="qidahen-result-title"
                 className="qh-command-sheet qh-aftermath"
-                style={{ zIndex: UI_Z_INDEX.overlay }}
+
             >
                 <header
                     data-testid="qidahen-post-battle-result-header"
@@ -184,9 +183,7 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                     </div>
                 ) : (
                     <div className="qh-resolutions" data-testid={`qidahen-post-battle-mode-options-${mode}`}>
-                        <small data-testid="qidahen-post-battle-scroll-hint" hidden={options.length < 3}>
-                            {t('board.actions.postBattle.scrollHint')}
-                        </small>
+                        <h3>{modeLabels[mode]}</h3>
                         <div className="qh-resolution-list" data-testid="qidahen-post-battle-choice-list">
                             {options.map((item) => (
                                 <button
@@ -200,10 +197,11 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                                     onClick={() => setChoiceId(item.id)}
                                 >
                                     <strong>{item.label}</strong>
-                                    <small>{item.detail}</small>
+                                    {choiceId===item.id && <span aria-hidden="true"> ✓</span>}
                                 </button>
                             ))}
                         </div>
+                        <p className="qh-consequence" aria-live="polite">{choice?.detail ?? descriptions[mode]}</p>
                         <footer>
                             <button
                                 type="button"
@@ -221,12 +219,12 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                                 onClick={() => choice && onResolve(choice.id)}
                                 className="qh-commit"
                             >
-                                {t('board.actions.postBattle.confirm')}
+                                {choice ? '确认'+modeLabels[mode] : t('board.actions.postBattle.confirm')}
                             </button>
                         </footer>
                     </div>
                 )}
             </section>
-        </HudPortal>
+
     );
 }

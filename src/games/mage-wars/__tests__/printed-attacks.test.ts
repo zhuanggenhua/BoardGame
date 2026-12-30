@@ -1,5 +1,7 @@
 import { it, expect } from 'vitest';
 import { MAGE_WARS_COMMANDS as C } from '../domain';
+import { buildMageWarsAiLegalActions } from '../ai';
+import { buildEquipmentAttackTargetsBySource } from '../ui/targetSelectionReadModel';
 import { fixedRandom, runCommand } from './helpers/domainFlowHarness';
 import { place, prepared } from './helpers/cardScenario';
 
@@ -19,10 +21,15 @@ function attack(id:number, index:number, target=2819, owner='1', armor=0) {
     place(s,'victim',target,owner,{life:30,armor,zoneId:ranged?'b3':'a3'});
     s.core.players[owner].mana=9;
     const payload={attackProfileId:'attack-'+index,targetObjectId:'victim'};
-    const r=runCommand(s,id<3700
-        ? {type:C.DECLARE_OBJECT_ATTACK,playerId:'0',payload:{...payload,attackerObjectId:'actor'}}
-        : {type:C.DECLARE_EQUIPMENT_ATTACK,playerId:'0',payload:{...payload,equipmentObjectId:'actor'}},
-    {...fixedRandom,d:sides=>sides===12?12:3});
+    const command=id<3700
+        ? {type:C.DECLARE_OBJECT_ATTACK,playerId:'0',payload:{...payload,attackerObjectId:'actor'}} as const
+        : {type:C.DECLARE_EQUIPMENT_ATTACK,playerId:'0',payload:{...payload,equipmentObjectId:'actor'}} as const;
+    if (owner==='1') {
+        const actions=buildMageWarsAiLegalActions({state:s,playerId:'0'}).flatMap(a=>a.commands);
+        expect(actions).toContainEqual(expect.objectContaining({type:command.type,payload:command.payload}));
+        if (id>=3700) expect(buildEquipmentAttackTargetsBySource(s,'0').get('actor')?.objects.get('victim')).toEqual(command.payload);
+    }
+    const r=runCommand(s,command,{...fixedRandom,d:sides=>sides===12?12:3});
     expect(r.success,r.error).toBe(true);
     return r.state.core;
 }

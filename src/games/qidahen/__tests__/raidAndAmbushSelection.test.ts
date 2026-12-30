@@ -369,7 +369,7 @@ describe('七大恨偷袭与伏击', () => {
                 sourceCardDefId: 'qidahen-atlas05-1602-bayara',
                 side: 'defender',
                 troopKind: 'infantry',
-                levelBonus: 1,
+                levelBonus: 0, defenseBonus: 1,
             }),
         ]));
     });

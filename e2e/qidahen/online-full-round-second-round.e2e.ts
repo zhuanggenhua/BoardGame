@@ -1,3 +1,4 @@
+import { getMatchState, patchMatchState } from '../helpers/state-injection';
 import { performWheelStep, finishTurn } from './onlineTurnSteps';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -14,7 +15,9 @@ import {
     seedMatchCredentials,
 } from '../helpers/common';
 import { QIDAHEN_IN_MATCH_SCENARIO_VOTE_FIELD } from '../../src/games/qidahen/roomSetup';
+import { QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID } from '../../src/games/qidahen/domain/interactionSources';
 import { getQidahenWheelRecruitTrainChoices } from '../../src/games/qidahen/domain/wheelRecruitTrain';
+import { getQidahenRecruitTrainMapInput } from '../../src/games/qidahen/ui/recruitTrainMapInput';
 import type { QidahenCore } from '../../src/games/qidahen/domain/types';
 import { QIDAHEN_RUNTIME_REGION_BY_ID } from '../../src/games/qidahen/ui/mapGraph';
 import { QIDAHEN_MAP_HEIGHT, QIDAHEN_MAP_WIDTH } from '../../src/games/qidahen/ui/mapRegions';
@@ -139,9 +142,6 @@ async function waitForScenarioVoteScreen(page: Page): Promise<void> {
     await expect(page.getByTestId('qidahen-faction-selection-screen')).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId('qidahen-action-wheel')).toHaveCount(0);
     const overlay = page.getByTestId('qidahen-scenario-vote-screen');
-    if (!(await overlay.isVisible().catch(() => false))) {
-        await page.getByTestId('qidahen-scenario-menu-open').click();
-    }
     await expect(overlay).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('qidahen-scenario-vote-option-dingmao-rebellion-1627')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('qidahen-scenario-vote-option-dingmao-rebellion-1627')).toBeDisabled({ timeout: 15000 });
@@ -274,7 +274,9 @@ async function selectVisibleRaidRegion(page: Page, field: 'lockedSourceRegionId'
     const overlay = page.getByTestId('qidahen-map-region-mask-overlay');
     await expect(overlay).toHaveAttribute('data-qidahen-candidate-region-ids', /.+/, { timeout: 15000 });
     const candidateIds = (await overlay.getAttribute('data-qidahen-candidate-region-ids'))!.split('|');
-    const candidates = await Promise.all(candidateIds.map(async id => ({
+    const orderedIds = process.env.PW_QIDAHEN_SEALED === 'true' && field === 'currentTargetRegionId'
+        ? candidateIds.filter(id => ['city-region-21','city-region-26'].includes(id)) : candidateIds;
+    const candidates = await Promise.all(orderedIds.map(async id => ({
         id, ...await campaignPoint(page, id),
     })));
     const target = await page.evaluate(items => items.find(({ x, y }) => (
@@ -288,30 +290,82 @@ async function selectVisibleRaidRegion(page: Page, field: 'lockedSourceRegionId'
     return target!.id;
 }
 
+async function exerciseSealedCards(matchId: string, attacker: Page, opponents: Page[], info: TestInfo) {
+    const state = await getMatchState(matchId,attacker);
+    const core = state.core as QidahenCore;
+    const pending = core.pendingTargetAction!;
+    expect(pending.battleStep).toBe('defender-declaration');
+    const defenderFaction = pending.defenderFactionId;
+    if (defenderFaction === 'neutral') throw new Error('双暗置用例必须由玩家防守');
+    const defender = opponents[Number(core.factions[defenderFaction].playerId) - 1];
+    const cards = core.handCards.map(c=>({...c}));
+    for (const faction of ['ming',defenderFaction] as const) {
+        const card = cards.find(c=>c.faction===faction);
+        if (!card) throw new Error(faction + '没有可替换手牌');
+        const attack = faction === 'ming';
+        Object.assign(card, {id:'sealed-'+faction, status:'payable', cardKind:'tactic', armamentId:null,
+            label:attack?'骑兵冲锋':'拒马', rulesSummary:attack?'野战时才能使用，每个骑兵部队掷骰点数 +2。':'野战防守',
+            cardDefId:attack?'qidahen-atlas05-1618-cavalry-charge':'qidahen-atlas05-1636-cheval-de-frise',
+            previewRef:{type:'atlas',atlasId:'qidahen:atlas05-ordinary-hand-preview',index:attack?18:36}});
+    }
+    await patchMatchState(matchId,{core:{handCards:cards},sys:{matchId,turnOrder:core.playerIds,
+        currentPlayerIndex:core.playerIds.indexOf(core.currentPlayer)}},attacker);
+    await defender.getByTestId('qidahen-resolve-pending-action-defender-fight').click();
+    const seal = async (seat:Page,faction:string) => {
+        await expect(seat.getByTestId('qidahen-tactic-order')).toBeVisible();
+        await seat.getByTestId('qidahen-hand-card-sealed-'+faction).click();
+        await seat.getByTestId('qidahen-confirm-tactic-card').click();
+        await expect(seat.getByTestId('qidahen-tactic-order')).toContainText('己方暗牌');
+    };
+    await seal(defender,defenderFaction);
+    await expect(attacker.getByTestId('qidahen-hand-card-sealed-'+defenderFaction)).toHaveCount(0);
+    await seal(attacker,'ming');
+    await captureEvidence(attacker,info,'七大恨-双方暗置.png');
+    await attacker.getByTestId('qidahen-resolve-pending-action-tactic-reveal').click();
+    await expect(attacker.getByTestId('qidahen-tactic-order')).toContainText('等待对方决定');
+    await defender.getByTestId('qidahen-resolve-pending-action-tactic-conceal').click();
+    await expect(attacker.getByTestId('qidahen-tactic-order')).toHaveCount(0);
+}
+
 async function resolvePendingBattleByDefault(page: Page, opponents: Page[]): Promise<void> {
+    await logHostPendingState(page, 'before-resolve-battle');
+    // 应战、暗置、选兵、承伤与撤退是不同席位的连续请求，不能以按钮已出现代替部署完成。
     await expect.poll(async () => {
-        if (await page.getByTestId('qidahen-resolve-pending-action').isVisible().catch(() => false)) return true;
-        for (const opponent of opponents) {
-            if (await opponent.getByTestId('qidahen-resolve-pending-action-defender-fight').isVisible().catch(() => false)) return true;
+        if (!await page.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().core.pendingTargetAction)) return true;
+        for (const seat of [page, ...opponents]) {
+            const current = await seat.evaluate(() => {
+                const state = (window as any).__BG_TEST_HARNESS__.state.get();
+                return { pending: state.core.pendingTargetAction, request: state.sys.interaction?.current, revision: state.sys.revision };
+            });
+            if (!current.pending || current.request?.data?.sourceId !== QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID) continue;
+            const options = current.request.data.options.map((option: { id: string }) => option.id) as string[];
+            const choiceId = ['defender-fight', 'tactic-pass', 'tactic-conceal', 'fight', 'rear-guard']
+                .find(id => options.includes(id)) ?? options.find(id => id.startsWith('absorb-'));
+            expect(choiceId, `战斗请求应有可由默认流程操作的选项：${options.join(', ')}`).toBeTruthy();
+            const button = seat.getByTestId(choiceId === 'fight' || choiceId === 'rear-guard'
+                ? 'qidahen-resolve-pending-action' : `qidahen-resolve-pending-action-${choiceId}`);
+            console.log('[QIDAHEN_BATTLE_REQUEST]', JSON.stringify({ step: current.pending.battleStep, choiceId, actor: current.request.playerId }));
+            // 掷骰与损伤演出完成后才显示下一请求；沿用战斗分支用例的演出预算。
+            await expect(button).toBeVisible({ timeout: 40000 });
+            if (choiceId === 'fight' && !(await button.isEnabled())) {
+                const troop = seat.locator('[data-testid^="qidahen-map-token-"][data-pending-committed-selectable="true"]').first();
+                await expect(troop).toBeVisible({ timeout: 15000 });
+                await troop.click({ timeout: 15000 });
+                await expect(troop).toHaveAttribute('data-pending-committed-selected', 'true', { timeout: 15000 });
+            }
+            await expect(button).toBeEnabled({ timeout: 15000 });
+            console.log('[QIDAHEN_BATTLE_CHOICE]', JSON.stringify({ step: current.pending.battleStep, choiceId, actor: current.request.playerId }));
+            await button.click({ timeout: 15000 });
+            await expect.poll(() => seat.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().sys.revision), { timeout: 15000 })
+                .not.toBe(current.revision);
+            const revision = await seat.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().sys.revision) as number;
+            await expect.poll(async () => (await Promise.all([page, ...opponents].map(viewer => viewer.evaluate(() =>
+                (window as any).__BG_TEST_HARNESS__.state.get().sys.revision)))).every(value => value >= revision), { timeout: 15000 })
+                .toBe(true);
+            return false;
         }
         return false;
-    }, { timeout: 15000, message: '等待守方应战或进攻方战斗确认' }).toBe(true);
-    for (const opponent of opponents) {
-        const defend = opponent.getByTestId('qidahen-resolve-pending-action-defender-fight');
-        if (await defend.isVisible().catch(() => false) && await defend.isEnabled()) {
-            await defend.click({ timeout: 15000 });
-            break;
-        }
-    }
-    const troop = page.locator('[data-testid^="qidahen-map-token-"][data-pending-committed-selectable="true"]').first();
-    if (await troop.isVisible().catch(() => false)) {
-        await troop.click({ timeout: 15000 });
-        await expect(troop).toHaveAttribute('data-pending-committed-selected', 'true', { timeout: 15000 });
-    }
-    await logHostPendingState(page, 'before-click-rear-guard');
-    const rearGuard = page.getByTestId('qidahen-resolve-pending-action');
-    await expect(rearGuard).toBeEnabled({ timeout: 15000 });
-    await rearGuard.click({ timeout: 15000 });
+    }, { timeout: 120000, message: '三席通过正式战斗请求完成部署、承伤和撤退' }).toBe(true);
     await expect(page.getByTestId('qidahen-raid-intent')).toHaveCount(0, { timeout: 15000 });
 }
 
@@ -368,13 +422,30 @@ async function performKhanEdictTurn(page: Page): Promise<void> {
     const core = await page.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().core) as QidahenCore;
     const target = getQidahenWheelRecruitTrainChoices(core).find(choice => choice.kind === 'recruit-target' && choice.regionId);
     expect(target?.regionId, '征兵应有合法本土目标').toBeTruthy();
-    const region = QIDAHEN_RUNTIME_REGION_BY_ID.get(target!.regionId!);
-    expect(region?.center, '征兵地点应有地图坐标').toBeTruthy();
-    const canvas = page.getByTestId('qidahen-map-hitmap-canvas');
-    const box = await canvas.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.click(box!.x + box!.width * region!.center!.x / QIDAHEN_MAP_WIDTH,
-        box!.y + box!.height * region!.center!.y / QIDAHEN_MAP_HEIGHT);
+    const point = await campaignPoint(page,target!.regionId!);
+    await page.mouse.click(point.x,point.y);
+    const kind = page.getByTestId('qidahen-wheel-recruit-train-choice-kind%3Acavalry');
+    await expect(kind).toBeVisible({timeout:15000});
+    await kind.click();
+    await expect.poll(() => page.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().core.wheelRecruitTrainProgress?.phase), {timeout:15000})
+        .toMatch(/^(choose-action|replace-recruit)$/);
+    const recruitState = await page.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().core) as QidahenCore;
+    if (recruitState.wheelRecruitTrainProgress?.phase === 'replace-recruit') {
+        const candidates = getQidahenRecruitTrainMapInput(recruitState).tokenIds;
+        let tokenId: string | undefined;
+        for (const candidate of candidates) {
+            if (await page.getByTestId(`qidahen-map-token-${candidate}`).isVisible()) {
+                tokenId = candidate;
+                break;
+            }
+        }
+        expect(tokenId, '库存耗尽时应能在地图上选择一枚合法兵牌返还').toBeTruthy();
+        await page.getByTestId(`qidahen-map-token-${tokenId!}`).click();
+        const expanded = page.getByTestId('qidahen-army-region-magnify');
+        await expect(expanded.or(page.getByTestId('qidahen-wheel-recruit-train-choice-finish'))).toBeVisible({timeout:15000});
+        if (await expanded.isVisible()) await expanded.getByTestId(`qidahen-map-token-${tokenId!}`).click();
+    }
+    await expect.poll(()=>page.evaluate(()=>(window as any).__BG_TEST_HARNESS__.state.get().core.wheelRecruitTrainProgress?.actionsCompleted)).toBe(1);
     await page.getByTestId('qidahen-wheel-recruit-train-choice-finish').click();
     await finishTurn(page);
 }
@@ -434,7 +505,8 @@ async function logHostPendingState(page: Page, label: string): Promise<void> {
 
 test.describe('七大恨联机完整首轮到第二回合开始', () => {
     test('真实联机 match 从房主局内选择剧本走到第二回合开始', async ({ browser }, testInfo) => {
-        test.setTimeout(300000);
+        // 三席入场、完整首轮及第二轮战斗共用总预算；每步的响应时限保持独立。
+        test.setTimeout(600000);
         const baseURL = testInfo.project.use.baseURL as string | undefined;
         const host = await createQidahenPlayerContext(browser, baseURL, '__qidahen_full_round_host__');
         const mongol = await createQidahenPlayerContext(browser, baseURL, '__qidahen_full_round_mongol__');
@@ -550,10 +622,20 @@ test.describe('七大恨联机完整首轮到第二回合开始', () => {
             await paySelectedAction(host.page, 1);
             await expect(host.page.getByTestId('qidahen-raid-intent')).toBeVisible({ timeout: 15000 });
             await captureEvidence(host.page, testInfo, '七大恨-完整首轮-08-第2轮大明-弃牌后进入攻打待结算.png');
+            if (process.env.PW_QIDAHEN_SEALED === 'true') {
+                await exerciseSealedCards(matchId,host.page,[mongol.page,jin.page],testInfo);
+                const result = (await getMatchState(matchId, host.page)).core as QidahenCore;
+                expect(result.pendingTargetAction?.tacticWindow?.phase).toBe('done');
+                expect(result.pendingTargetAction?.tacticModifiers?.some(m=>m.label==='骑兵冲锋')).toBe(true);
+                expect(result.pendingTargetAction?.tacticModifiers?.some(m=>m.label==='拒马')).toBe(false);
+                await assertNoFatalFrontendErrors(diagnostics);
+                return;
+            }
             await resolvePendingBattleByDefault(host.page, [mongol.page, jin.page]);
             const postBattleSelection = host.page.getByTestId('qidahen-post-battle-selection');
-            const postBattleVisible = await postBattleSelection.isVisible().catch(() => false);
+            const postBattleVisible = await host.page.evaluate(() => Boolean((window as any).__BG_TEST_HARNESS__.state.get().core.postBattleSelection));
             if (postBattleVisible) {
+                await expect(postBattleSelection).toBeVisible({ timeout: 40000 });
                 await captureEvidence(host.page, testInfo, '七大恨-完整首轮-09-第2轮大明-点击断后后进入战后处理.png');
                 const targetId = await host.page.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().core.postBattleSelection.targetRuntimeRegionId);
                 await resolvePostBattleByDefault(host.page);

@@ -1,3 +1,4 @@
+import { damageBarrierOn, conflictsWithBarrier } from './equipment';
 import type { PlayerId } from '../../../engine/types';
 import type {
     MageWarsConfigAttackProfile,
@@ -943,6 +944,8 @@ export function resolveMageWarsEnchantmentRevealManaCost(
 ): number | undefined {
     const spell = getMageWarsSpellCardFromConfig(object.sourceSpellCardId);
     if (!spell || object.kind !== 'enchantment') return undefined;
+    const hostId = object.anchoredToPlayerId ?? object.anchoredToObjectId;
+    if (!object.revealed && conflictsWithBarrier(core, hostId, object.sourceSpellCardId)) return undefined;
     const split = resolveMageWarsEnchantmentCosts(spell);
     if (!split) return undefined;
     const magebind = object.anchoredToPlayerId !== undefined ? spell.semantics?.magebind ?? 0 : 0;
@@ -1799,49 +1802,12 @@ export function resolveMageWarsDamageBarrierSource(
     attackerId: string,
     targetObjectId?: string,
 ): MageWarsDamageBarrierSource | undefined {
-    if (targetObjectId) {
-        return resolveMageWarsVisibleEnchantmentsAttachedToObject(core, targetObjectId)
-            .map((enchantment) => {
-                const damageBarrier = getMageWarsCombatTraitsFromConfig(enchantment.sourceSpellCardId)?.damageBarrier;
-                if (!damageBarrier) return undefined;
-
-                const alreadyTriggered = damageBarrier.oncePerAttackerPerRound
-                    && enchantment.damageBarrierRoundNumber === core.turnNumber
-                    && (enchantment.damageBarrierAttackerIdsThisRound ?? []).includes(attackerId);
-                if (alreadyTriggered) return undefined;
-
-                return {
-                    ...damageBarrier,
-                    objectId: enchantment.id,
-                    sourceSpellCardId: enchantment.sourceSpellCardId,
-                };
-            })
-            .find((source): source is MageWarsDamageBarrierSource => Boolean(source));
-    }
-
-    return Object.values(core.objects)
-        .filter((equipment) => (
-            equipment.kind === 'equipment'
-            && equipment.anchoredToPlayerId === targetPlayerId
-            && equipment.combatTraitsSource === 'config'
-            && isMageWarsEquipmentAttachedToMage(core, equipment)
-        ))
-        .map((equipment) => {
-            const damageBarrier = getMageWarsCombatTraitsFromConfig(equipment.sourceSpellCardId)?.damageBarrier;
-            if (!damageBarrier) return undefined;
-
-            const alreadyTriggered = damageBarrier.oncePerAttackerPerRound
-                && equipment.damageBarrierRoundNumber === core.turnNumber
-                && (equipment.damageBarrierAttackerIdsThisRound ?? []).includes(attackerId);
-            if (alreadyTriggered) return undefined;
-
-            return {
-                ...damageBarrier,
-                objectId: equipment.id,
-                sourceSpellCardId: equipment.sourceSpellCardId,
-            };
-        })
-        .find((source): source is MageWarsDamageBarrierSource => Boolean(source));
+    const source = damageBarrierOn(core, targetObjectId ?? targetPlayerId);
+    if (!source) return undefined;
+    const trait = getMageWarsCombatTraitsFromConfig(source.sourceSpellCardId)?.damageBarrier;
+    if (!trait || (trait.oncePerAttackerPerRound && source.damageBarrierRoundNumber === core.turnNumber
+        && source.damageBarrierAttackerIdsThisRound?.includes(attackerId))) return undefined;
+    return { ...trait, objectId: source.id, sourceSpellCardId: source.sourceSpellCardId };
 }
 
 export function resolveMageWarsArenaObjectActiveTraitText(
@@ -2438,34 +2404,23 @@ export function isMageWarsLegalStealEnchantmentNewTarget(
     core: MageWarsCore,
     object: MageWarsArenaObjectState,
     payload: MageWarsStealEnchantmentTargetPayload,
+    controller: PlayerId,
 ): boolean {
-    const sourceSpell = getMageWarsSpellCardFromConfig(object.sourceSpellCardId);
-    const sourceTargetRule = sourceSpell?.targetRule ?? '';
-
-    if (payload.newTargetZoneId !== undefined) {
-        return sourceTargetRule.includes('区域')
-            && getArenaZone(core, payload.newTargetZoneId) !== undefined;
+    const spell = getMageWarsSpellCardFromConfig(object.sourceSpellCardId);
+    if (!spell || object.id === payload.newTargetObjectId) return false;
+    const target = {
+        targetObjectId: payload.newTargetObjectId, targetPlayerId: payload.newTargetPlayerId,
+        targetZoneId: payload.newTargetZoneId,
+    };
+    // 转移和窃取必须满足原牌的目标限制，包括陷阱、诱饵和法力融合。
+    if (spell.spellCardId === 1811) return isMageWarsLegalHiddenEnchantmentTarget(core, spell, target);
+    if (spell.targetRule?.includes('区域')) {
+        return isMageWarsLegalVisibleAreaEnchantmentTarget(core, spell, target, controller);
     }
-
-    if (payload.newTargetPlayerId !== undefined) {
-        return core.players[payload.newTargetPlayerId] !== undefined
-            && sourceTargetRule.includes('生物')
-            && !sourceTargetRule.includes('非法师');
-    }
-
-    if (payload.newTargetObjectId !== undefined) {
-        const targetObject = core.objects[payload.newTargetObjectId];
-        if (!targetObject || sourceTargetRule.includes('区域')) return false;
-        if (sourceTargetRule.includes('非法师生物')) return targetObject.kind === 'creature';
-        if (sourceTargetRule.includes('活体生物')) {
-            return targetObject.kind === 'creature' && isMageWarsLivingArenaObject(targetObject);
-        }
-        if (sourceTargetRule.includes('实体生物')) return isMageWarsCorporealCreatureArenaObject(targetObject);
-        if (sourceTargetRule.includes('生物')) return targetObject.kind === 'creature';
-        if (sourceTargetRule.includes('魔物')) return targetObject.kind === 'conjuration';
-    }
-
-    return false;
+    const hostId = target.targetPlayerId ?? target.targetObjectId;
+    if (object.revealed && conflictsWithBarrier(core, hostId, object.sourceSpellCardId)
+        && hostId && damageBarrierOn(core, hostId)?.id !== object.id) return false;
+    return isMageWarsLegalVisibleEnchantmentTarget(core, spell, target);
 }
 
 export function isMageWarsLegalVisibleEnchantmentTarget(
@@ -2525,17 +2480,18 @@ export function isMageWarsLegalVisibleAreaEnchantmentTarget(
     core: MageWarsCore,
     spell: Pick<MageWarsConfigSpellCard, 'spellCardId' | 'targetRule'>,
     payload: MageWarsSpellTargetPayload,
+    controller: PlayerId,
 ): boolean {
     if (payload.targetPlayerId || payload.targetObjectId || !payload.targetZoneId) return false;
     const zone = getArenaZone(core, payload.targetZoneId);
     if (!zone || spell.targetRule?.includes('区域') !== true) return false;
     if (!isMageWarsTeleportTrapSpell(spell) && spell.spellCardId !== 1823) return true;
 
-    if (Object.values(core.players).some((player) => player.id !== core.currentPlayerId && player.mageZoneId === zone.id)) return false;
+    if (Object.values(core.players).some((player) => player.id !== controller && player.mageZoneId === zone.id)) return false;
 
     return !zone.objectIds.some((objectId) => {
         const object = core.objects[objectId];
-        return object?.kind === 'creature' && object.ownerId !== core.currentPlayerId;
+        return object?.kind === 'creature' && object.ownerId !== controller;
     });
 }
 

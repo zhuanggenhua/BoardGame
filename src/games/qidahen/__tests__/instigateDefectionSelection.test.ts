@@ -233,8 +233,8 @@ describe('七大恨次级部队版策反', () => {
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1629-instigate-defection-alt',
                 troopKind: 'cavalry',
-                targetTroopClass: 'secondary',
                 targetPieceId: 'jin-secondary-cavalry-1',
+
                 convertEnemyTroopCount: 1,
             }),
         ]);

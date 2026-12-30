@@ -14,7 +14,7 @@ import type {
 type QidahenPendingActionResolution = Pick<
     QidahenCore,
     'regions' | 'factions' | 'drawPileCount' | 'discardPileCount' | 'handCards'
-> & Partial<Pick<QidahenCore, 'koreaDiscardPile' | 'koreaDiscardCount'>> & {
+> & Partial<Pick<QidahenCore, 'koreaDiscardPile' | 'koreaDiscardCount' | 'handLimitDiscardSelection'>> & {
     logText: string;
     selectedRegionId: string;
     postBattleSelection: QidahenPostBattleSelection | null;
@@ -103,7 +103,8 @@ const buildPostBattleDecisionSummary = (
     if (targetRegion?.note) {
         lines.push(targetRegion.note);
     }
-    return buildSeasonSummary(selection.title, timestamp, lines);
+    // 处置完成后仍需用战报中的进攻目标判断控制权，撤回地不能替代进攻目标。
+    return { ...buildSeasonSummary(selection.title, timestamp, lines), battleReport: selection.battleReport };
 };
 
 export const applyPendingActionResolutionToBattleFlowState = (
@@ -134,7 +135,8 @@ export const applyPendingActionResolutionToBattleFlowState = (
             currentTargetRegionId: resolvedSelectedRegionId,
             displayAnchorRegionId: resolvedExplicitRegionId,
         }),
-        turnPhase: resolution.pendingTargetAction
+        handLimitDiscardSelection: resolution.handLimitDiscardSelection ?? null,
+        turnPhase: resolution.handLimitDiscardSelection ? 'hand-limit-discard' : resolution.pendingTargetAction
             ? 'resolve-pending'
             : resolution.postBattleSelection
                 ? 'post-battle-decision'
@@ -145,7 +147,9 @@ export const applyPendingActionResolutionToBattleFlowState = (
         diplomacyProgress: null,
         wheelDispatchProgress: null,
         pendingTargetAction: resolution.pendingTargetAction,
-        postBattleSelection: resolution.postBattleSelection,
+        postBattleSelection: resolution.postBattleSelection && pendingTargetAction.battleReport
+            ? { ...resolution.postBattleSelection, battleReport: pendingTargetAction.battleReport }
+            : resolution.postBattleSelection,
         regions: resolution.regions,
         factions: resolution.factions,
         drawPileCount: resolution.drawPileCount,
@@ -153,7 +157,9 @@ export const applyPendingActionResolutionToBattleFlowState = (
         handCards: resolution.handCards,
         koreaDiscardPile: resolution.koreaDiscardPile ?? state.koreaDiscardPile,
         koreaDiscardCount: resolution.koreaDiscardCount ?? state.koreaDiscardCount,
-        lastSeasonSummary,
+        lastSeasonSummary: pendingTargetAction.battleReport && !resolution.pendingTargetAction && !resolution.postBattleSelection
+            ? { ...lastSeasonSummary, battleReport: pendingTargetAction.battleReport }
+            : lastSeasonSummary,
         actionLog: [
             {
                 id: `log-${timestamp}`,
@@ -193,7 +199,8 @@ export const applyPostBattleDecisionResolutionToBattleFlowState = (
             currentTargetRegionId: resolution.selectedRegionId,
             displayAnchorRegionId: state.explicitRegionId ?? resolution.selectedRegionId,
         }),
-        turnPhase: 'action-window',
+        handLimitDiscardSelection: resolution.handLimitDiscardSelection ?? null,
+        turnPhase: resolution.handLimitDiscardSelection ? 'hand-limit-discard' : 'action-window',
         recruitSelection: null,
         maShiTradeSelection: null,
         khanEdictSelection: null,

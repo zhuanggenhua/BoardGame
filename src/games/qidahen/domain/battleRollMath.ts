@@ -1,7 +1,8 @@
+import { getPassReserve } from './passDefense';
 import { hasQidahenHorseSymbol } from './populationRules';
 import { getQidahenArtilleryTechnologyCount } from './armamentStateAccessors';
 import type { RandomFn } from '../../../engine/types';
-import { applyQidahenBattleDamage, consumeQidahenBattleRollTotal } from './battleMorale';
+import { consumeQidahenBattleRollTotal } from './battleMorale';
 import { getNonSiegedCityActionSourceSnapshot } from './actionSourceRegionState';
 import { getQidahenTroopDieSides } from './attackRules';
 import { getArmamentLevel } from './armamentStateAccessors';
@@ -31,6 +32,7 @@ import type {
     QidahenBattleTacticModifier,
     QidahenBattleRoll,
     QidahenBattleRollPhase,
+    QidahenDamageChoice,
     QidahenBattleRolls,
     QidahenCore,
     QidahenFactionId,
@@ -54,6 +56,7 @@ type QidahenCombatUnit = {
 type QidahenBattleUnitSide = 'attacker' | 'defender';
 
 type QidahenStructuredBattleRollOptions = {
+    casualtyPieceId?: string;
     defenderSortieBattle: boolean;
     defenderHoldCity: boolean;
     defenderCavalryEvasion: boolean;
@@ -70,6 +73,8 @@ const isTacticModifierActive = (
     modifier: QidahenBattleTacticModifier,
 ): boolean => {
     const sourceCardDefId = modifier.sourceCardDefId;
+    if (sourceCardDefId === 'qidahen-atlas05-1636-cheval-de-frise'
+        && pendingTargetAction.tacticModifiers?.some(m => m.sourceCardDefId === 'qidahen-atlas05-1615-arrows-like-rain')) return false;
     if (!sourceCardDefId) {
         return true;
     }
@@ -139,7 +144,6 @@ const getBattleRollCharacterBonus = (
         && unit.factionId === 'ming'
         && unit.troopKind === 'artillery'
         && hasActiveCharacter(state, 'ming', 'ming-sun-yuanhua')
-        && hasActiveCharacter(state, 'ming', 'ming-yuan-chonghuan')
     ) {
         return 2;
     }
@@ -158,6 +162,7 @@ const getEffectiveCombatUnitLevel = (
         unit.structured
         && unit.factionId === 'jin'
         && unit.troopKind === 'infantry'
+        && unit.troopClass === 'regular'
         && hasActiveCharacter(state, 'jin', 'jin-nurhaci')
     ) {
         nextLevel = clampTroopLevel(nextLevel + 1);
@@ -391,16 +396,22 @@ const applyTacticUnitTransfers = (
             continue;
         }
         const transferCount = modifier.convertEnemyTroopCount ?? 0;
-        if (transferCount <= 0 || modifier.side !== 'attacker') {
+        if (transferCount <= 0) {
             continue;
         }
         const transferResult = splitBattleUnitsByTransferredCount(
-            nextDefenderUnits,
+            modifier.side === 'attacker' ? nextDefenderUnits : nextAttackerUnits,
             modifier.troopKind,
             transferCount,
             modifier.targetTroopClass,
             modifier.targetPieceId,
         );
+        if (modifier.side === 'defender' && pendingTargetAction.defenderFactionId !== 'neutral') {
+            const factionId = pendingTargetAction.defenderFactionId;
+            nextAttackerUnits = transferResult.remainingUnits;
+            nextDefenderUnits = [...nextDefenderUnits,...transferResult.transferredUnits.map(unit=>({...unit,factionId}))];
+            continue;
+        }
         nextDefenderUnits = transferResult.remainingUnits;
         nextAttackerUnits = [
             ...nextAttackerUnits,
@@ -432,7 +443,7 @@ const applyTacticUnitKindOverrides = (
         : unit;
 });
 
-const buildCommittedBattleUnits = (
+export const buildCommittedBattleUnits = (
     sourceRegion: Pick<QidahenCore['regions'][number], 'controller' | 'troops' | 'specialTroops'>,
     committedTroops: number,
     maxNonArtilleryTroops: number,
@@ -461,7 +472,7 @@ const buildCommittedBattleUnits = (
     return takeBattleUnits(units, maxNonArtilleryTroops);
 };
 
-const buildCommittedBattleUnitsFromForceCommitments = (
+export const buildCommittedBattleUnitsFromForceCommitments = (
     state: QidahenCore,
     pendingTargetAction: QidahenPendingTargetAction,
     maxNonArtilleryTroops: number,
@@ -548,8 +559,10 @@ const rollCombatUnit = (
                 && (!modifier.targetPieceId || unit.pieceIds.includes(modifier.targetPieceId))
                 && (!modifier.targetTokenId || !!modifier.targetPieceId || unit.appliedTacticModifierIds?.includes(modifier.id)))
             .reduce((sum, modifier) => sum + (modifier.rollValueBonus ?? 0), 0);
-        const characterBonus = getBattleRollCharacterBonus(state, unit);
-        const armoredValue = raw + armamentBonus + characterBonus + tacticValueBonus;
+        const infantryTactic = unit.factionId === 'jin' && unit.troopKind === 'infantry' && hasActiveCharacter(state,'jin','jin-yanguli')
+            && pendingTargetAction.tacticModifiers?.some(m=>m.side===side && m.label.includes('步兵') && isTacticModifierActive(pendingTargetAction,m));
+        const characterBonus = getBattleRollCharacterBonus(state, unit) + (infantryTactic ? 1 : 0);
+        const armoredValue = Math.max(0,raw + armamentBonus + characterBonus + tacticValueBonus);
         const adjustedValue = cityBattle && phase === 'melee' && unit.troopKind === 'cavalry'
             ? Math.max(0, armoredValue - 1)
             : armoredValue;
@@ -582,8 +595,20 @@ const battlePhaseLabelById: Record<QidahenBattleRollPhase, string> = {
     melee: '骑步',
 };
 
+export function eiduKinds(state:QidahenCore,p:QidahenPendingTargetAction) {
+    if ((p.attackerFactionId!=='jin' && p.defenderFactionId!=='jin') || !hasActiveCharacter(state,'jin','jin-eidu')) return [];
+    const source = getPendingActionSourceForceSnapshot(state,p);
+    const target = state.regions.find(r=>r.id===p.targetRuntimeRegionId);
+    if(!source || !target)return [];
+    const a=p.forceCommitments?.length?buildCommittedBattleUnitsFromForceCommitments(state,p,p.battleWidth)
+        :buildCommittedBattleUnits(source,p.committedTroops,p.battleWidth,p.movementProfileId);
+    const d=takeBattleUnits(buildCombatUnits(getPendingActionDefenderForceSnapshot(target,p,p.battleMode??'field')),p.battleWidth);
+    return (['artillery','cavalry','infantry'] as const).filter(k=>(p.battleMode!=='city'||k==='artillery')
+        && a.some(u=>u.troopKind===k) && d.some(u=>u.troopKind===k));
+}
+
 const getEiduPriorityPhase = (
-    state: QidahenCore,
+    state: QidahenCore, pending: QidahenPendingTargetAction,
     attackerUnits: QidahenCombatUnit[],
     defenderUnits: QidahenCombatUnit[],
     cityBattle: boolean,
@@ -605,20 +630,10 @@ const getEiduPriorityPhase = (
         ? ['artillery']
         : ['artillery', 'cavalry', 'infantry'];
 
-    const bestCandidate = candidatePhases
-        .map((phase) => {
-            const ownPower = ownUnits
-                .filter((unit) => unit.troopKind === phase)
-                .reduce((sum, unit) => sum + unit.level * unit.count, 0);
-            const enemyPower = enemyUnits
-                .filter((unit) => unit.troopKind === phase)
-                .reduce((sum, unit) => sum + unit.level * unit.count, 0);
-            return { phase, ownPower, enemyPower };
-        })
-        .filter((candidate) => candidate.ownPower > 0 && candidate.enemyPower > 0)
-        .sort((left, right) => (
-            (right.ownPower * 100 + right.enemyPower) - (left.ownPower * 100 + left.enemyPower)
-        ))[0];
+    const candidates = candidatePhases.filter(phase=>ownUnits.some(u=>u.troopKind===phase)
+        && enemyUnits.some(u=>u.troopKind===phase));
+    const phase = pending.eidu ?? (candidates.length===1?candidates[0]:undefined);
+    const bestCandidate = phase && candidates.includes(phase) ? {phase} : null;
 
     if (!bestCandidate) {
         return null;
@@ -632,6 +647,7 @@ const getEiduPriorityPhase = (
 };
 
 const getTacticPriorityPhase = (
+    side: QidahenBattleUnitSide,
     pendingTargetAction: QidahenPendingTargetAction,
     attackerUnits: QidahenCombatUnit[],
     defenderUnits: QidahenCombatUnit[],
@@ -647,6 +663,7 @@ const getTacticPriorityPhase = (
     const priorityModifier = (pendingTargetAction.tacticModifiers ?? [])
         .find((modifier) => (
             isTacticModifierActive(pendingTargetAction, modifier)
+            && modifier.side === side
             && modifier.priorityRoll
             && !(pendingTargetAction.tacticModifiers ?? []).some((cancellingModifier) => (
                 isTacticModifierActive(pendingTargetAction, cancellingModifier)
@@ -871,16 +888,43 @@ const buildBattleStageUnits = (
     return [...nativeUnits, ...rollAsUnits];
 };
 
-const getRollTotalDamage = (
+interface DamageCursor {
+    choices: Record<string, string>;
+    dice: number[];
+    next?: QidahenDamageChoice;
+}
+
+const resolveHits = (
     state: QidahenCore, pending: QidahenPendingTargetAction, units: QidahenCombatUnit[], total: number, side: QidahenBattleUnitSide,
-): number => consumeQidahenBattleRollTotal(units, total, unit => {
+    phase: QidahenBattleRollPhase, cursor: DamageCursor,
+) => {
+    const defenseOf = (unit: QidahenCombatUnit) => {
     const armor = unit.troopKind === 'infantry' ? getArmamentLevel(state, unit.factionId, 'infantry-armor')
         : unit.troopKind === 'cavalry' ? getArmamentLevel(state, unit.factionId, 'cavalry-armor') : 0;
     const tacticDefense = (pending.tacticModifiers ?? []).filter(modifier => isTacticModifierActive(pending, modifier)
         && modifier.side === side && modifier.troopKind === unit.troopKind)
         .reduce((sum, modifier) => sum + (modifier.defenseBonus ?? 0), 0);
     return unit.troopKind === 'artillery' ? 4 : Math.max(1, 3 + armor + tacticDefense);
-}, pending.tacticModifiers?.some(modifier => modifier.side === side && modifier.casualtyPriority === 'artillery-first')).damage;
+    };
+    return consumeQidahenBattleRollTotal(units, total, defenseOf,
+        pending.tacticModifiers?.some(modifier => modifier.side === side && modifier.casualtyPriority === 'artillery-first'),
+        (tied, remaining, point) => {
+            const factionId = side === 'attacker' ? pending.attackerFactionId : pending.defenderFactionId;
+            const key = [phase, side, point].join(':');
+            const picked = tied.find(unit => unit.pieceIds[0] && unit.pieceIds[0] === cursor.choices[key]);
+            if (picked) return picked;
+            // 完全等价的同堆兵不打断掷骰。不同兵种、兵源、战术目标必须交还受损者。
+            const variants = new Set(tied.map(u => [u.troopKind, u.troopClass, u.factionId, u.appliedTacticModifierIds,
+                pending.forceCommitments?.find(f => f.selectedSpecialPieceIds?.includes(u.pieceIds[0]))?.sourceRegionId,
+                pending.tacticModifiers?.some(m => m.targetPieceId === u.pieceIds[0])].join('/')));
+            if (!cursor.next && pending.battleStep === 'tactics' && factionId !== 'neutral'
+                && variants.size > 1 && tied.every(u => u.pieceIds[0])) {
+                cursor.next = { key, factionId, phase, remaining, choices: cursor.choices, dice: [...cursor.dice],
+                    candidates: tied.map(u => ({pieceId:u.pieceIds[0], troopKind:u.troopKind, level:u.level, defense:defenseOf(u)})) };
+            }
+            return tied[0];
+        });
+};
 
 const rollBattleStage = (
     random: RandomFn,
@@ -890,31 +934,31 @@ const rollBattleStage = (
     attackerUnits: QidahenCombatUnit[],
     defenderUnits: QidahenCombatUnit[],
     cityBattle: boolean,
+    cursor: DamageCursor,
     battlePriority: { phase: QidahenBattleRollPhase; side: QidahenBattleUnitSide; note: string } | null,
 ) => {
     const stageAttackerUnits = buildBattleStageUnits(pendingTargetAction, takeBattleUnits(attackerUnits, pendingTargetAction.battleWidth), phase, 'attacker', cityBattle);
     const stageDefenderUnits = buildBattleStageUnits(pendingTargetAction, takeBattleUnits(defenderUnits, pendingTargetAction.battleWidth), phase, 'defender', cityBattle);
+    // 蓟镇火炮只参加炮击，不占关内名额，也不承受关内战损。
+    const reserve = cityBattle && phase === 'artillery' ? getPassReserve(state, pendingTargetAction) : null;
+    const support = reserve ? buildStructuredCombatUnitsFromStacks(reserve.specialTroops.filter(s => s.troopKind === 'artillery')) : [];
+    stageDefenderUnits.push(...support);
     let attackerRolls: QidahenBattleRoll[] = [];
     let defenderRolls: QidahenBattleRoll[] = [];
 
     if (battlePriority?.phase === phase) {
         if (battlePriority.side === 'attacker') {
             attackerRolls = stageAttackerUnits.flatMap((unit) => rollCombatUnit(random, state, pendingTargetAction, unit, phase, cityBattle, 'attacker'));
-            const damagedDefenderUnits = applyQidahenBattleDamage(
-                defenderUnits,
-                getRollTotalDamage(state, pendingTargetAction, defenderUnits, attackerRolls.reduce((sum, roll) => sum + roll.value, 0), 'defender'),
-            ).filter((unit) => unit.level > 0);
+            const damagedDefenderUnits = resolveHits(state, pendingTargetAction, defenderUnits,
+                attackerRolls.reduce((sum, roll) => sum + roll.value, 0), 'defender', phase, cursor).units.filter((unit) => unit.level > 0);
             const preventedDefenderUnits = buildBattleStageUnits(pendingTargetAction, takeBattleUnits(damagedDefenderUnits, pendingTargetAction.battleWidth), phase, 'defender', cityBattle);
-            defenderRolls = preventedDefenderUnits.flatMap((unit) => rollCombatUnit(random, state, pendingTargetAction, unit, phase, cityBattle, 'defender'));
+            if (!cursor.next) defenderRolls = [...preventedDefenderUnits, ...support].flatMap((unit) => rollCombatUnit(random, state, pendingTargetAction, unit, phase, cityBattle, 'defender'));
         } else {
             defenderRolls = stageDefenderUnits.flatMap((unit) => rollCombatUnit(random, state, pendingTargetAction, unit, phase, cityBattle, 'defender'));
-            const damagedAttackerUnits = applyQidahenBattleDamage(
-                attackerUnits,
-                getRollTotalDamage(state, pendingTargetAction, attackerUnits, defenderRolls.reduce((sum, roll) => sum + roll.value, 0), 'attacker'),
-                pendingTargetAction.tacticModifiers?.some((modifier) => modifier.side === 'attacker' && modifier.casualtyPriority === 'artillery-first'),
-            ).filter((unit) => unit.level > 0);
+            const damagedAttackerUnits = resolveHits(state, pendingTargetAction, attackerUnits,
+                defenderRolls.reduce((sum, roll) => sum + roll.value, 0), 'attacker', phase, cursor).units.filter((unit) => unit.level > 0);
             const preventedAttackerUnits = buildBattleStageUnits(pendingTargetAction, takeBattleUnits(damagedAttackerUnits, pendingTargetAction.battleWidth), phase, 'attacker', cityBattle);
-            attackerRolls = preventedAttackerUnits.flatMap((unit) => rollCombatUnit(random, state, pendingTargetAction, unit, phase, cityBattle, 'attacker'));
+            if (!cursor.next) attackerRolls = preventedAttackerUnits.flatMap((unit) => rollCombatUnit(random, state, pendingTargetAction, unit, phase, cityBattle, 'attacker'));
         }
     } else {
         attackerRolls = stageAttackerUnits
@@ -924,6 +968,8 @@ const rollBattleStage = (
     }
     const attackerTotal = attackerRolls.reduce((sum, roll) => sum + roll.value, 0);
     const defenderTotal = defenderRolls.reduce((sum, roll) => sum + roll.value, 0);
+    const hitDefenders = resolveHits(state, pendingTargetAction, defenderUnits, attackerTotal, 'defender', phase, cursor);
+    const hitAttackers = resolveHits(state, pendingTargetAction, attackerUnits, defenderTotal, 'attacker', phase, cursor);
 
     return {
         phase,
@@ -931,13 +977,14 @@ const rollBattleStage = (
         defenderRolls,
         attackerTotal,
         defenderTotal,
-        attackerDamage: getRollTotalDamage(state, pendingTargetAction, defenderUnits, attackerTotal, 'defender'),
-        defenderDamage: getRollTotalDamage(state, pendingTargetAction, attackerUnits, defenderTotal, 'attacker'),
+        hitDefenders, hitAttackers,
+        attackerDamage: hitDefenders.damage,
+        defenderDamage: hitAttackers.damage,
         priorityNote: battlePriority?.phase === phase ? battlePriority.note : null,
     };
 };
 
-const buildBattleRollSummary = (stages: ReturnType<typeof rollBattleStage>[], cityBattle: boolean): string => {
+const buildBattleRollSummary = (stages: QidahenBattleRolls['stages'], cityBattle: boolean): string => {
     const stageTexts = stages.map((stage) => (
         `${battlePhaseLabelById[stage.phase]}${stage.priorityNote ? `(${stage.priorityNote})` : ''} 攻${formatBattleRolls(stage.attackerRolls)}=${stage.attackerTotal}/守${formatBattleRolls(stage.defenderRolls)}=${stage.defenderTotal}`
     ));
@@ -1031,22 +1078,35 @@ export const createQidahenStructuredBattleRolls = (
     const phases: QidahenBattleRollPhase[] = cityBattle
         ? ['artillery', 'melee']
         : ['artillery', 'cavalry', 'infantry'];
-    const battlePriority = getTacticPriorityPhase(pendingTargetAction, attackerUnits, defenderUnits, cityBattle)
-        ?? getArmamentPriorityPhase(state, pendingTargetAction, attackerUnits, defenderUnits, cityBattle)
-        ?? getEiduPriorityPhase(state, attackerUnits, defenderUnits, cityBattle);
-    const stages: Array<ReturnType<typeof rollBattleStage> & QidahenBattleRolls['stages'][number]> = [];
+    const priorities = [
+        getTacticPriorityPhase('attacker',pendingTargetAction,attackerUnits,defenderUnits,cityBattle),
+        getTacticPriorityPhase('defender',pendingTargetAction,attackerUnits,defenderUnits,cityBattle),
+        getArmamentPriorityPhase(state, pendingTargetAction, attackerUnits, defenderUnits, cityBattle),
+        getEiduPriorityPhase(state, pendingTargetAction, attackerUnits, defenderUnits, cityBattle),
+    ];
+    const previousChoice = pendingTargetAction.damageChoice;
+    const cursor: DamageCursor = { choices: {...previousChoice?.choices}, dice: [] };
+    if (previousChoice && options.casualtyPieceId) cursor.choices[previousChoice.key] = options.casualtyPieceId;
+    const replay: RandomFn = { ...random, d: sides => {
+        const value = previousChoice?.dice[cursor.dice.length] ?? random.d(sides);
+        cursor.dice.push(value);
+        return value;
+    } };
+    const stages: QidahenBattleRolls['stages'] = [];
     for (const phase of phases) {
         const livingAttackers = attackerUnits.filter((unit) => unit.level > 0);
         const livingDefenders = defenderUnits.filter((unit) => unit.level > 0);
         if (!livingAttackers.some((unit) => unit.troopKind !== 'artillery')
             || !livingDefenders.some((unit) => unit.troopKind !== 'artillery')) break;
-        const stage = rollBattleStage(random, state, pendingTargetAction, phase, livingAttackers, livingDefenders, cityBattle, battlePriority);
+        const priority = priorities.find(p=>p?.phase===phase);
+        const battlePriority = priority && !priorities.some(p=>p?.phase===phase && p.side!==priority.side)
+            ? priority : null;
+        const { hitAttackers, hitDefenders, ...stage } = rollBattleStage(replay, state, pendingTargetAction,
+            phase, livingAttackers, livingDefenders, cityBattle, cursor, battlePriority);
+        if (cursor.next) break;
         const previous = [...attackerUnits, ...defenderUnits];
-        attackerUnits = applyQidahenBattleDamage(
-            attackerUnits, stage.defenderDamage,
-            pendingTargetAction.tacticModifiers?.some((modifier) => modifier.side === 'attacker' && modifier.casualtyPriority === 'artillery-first'),
-        );
-        defenderUnits = applyQidahenBattleDamage(defenderUnits, stage.attackerDamage);
+        attackerUnits = attackerUnits.map(u => u.level > 0 ? hitAttackers.units.shift()! : u);
+        defenderUnits = defenderUnits.map(u => u.level > 0 ? hitDefenders.units.shift()! : u);
         if (stage.attackerRolls.length || stage.defenderRolls.length) {
             const losses = Object.fromEntries([...attackerUnits, ...defenderUnits].flatMap((unit, i) =>
                 unit.pieceIds[0] && unit.level < previous[i].level ? [[unit.pieceIds[0], unit.level]] : []));
@@ -1056,19 +1116,26 @@ export const createQidahenStructuredBattleRolls = (
     const attackerDamage = stages.reduce((sum, stage) => sum + stage.attackerDamage, 0);
     const defenderDamage = stages.reduce((sum, stage) => sum + stage.defenderDamage, 0);
 
+    const originalSide = (own: QidahenCombatUnit[], base: QidahenCombatUnit[]) => {
+        const ids = new Set(base.flatMap(u=>u.pieceIds));
+        return own.filter(u=>!u.pieceIds.length).concat([...attackerUnits,...defenderUnits].filter(u=>ids.has(u.pieceIds[0])));
+    };
+    const originalAttack = originalSide(attackerUnits,baseAttackerUnits);
+    const originalDefense = originalSide(defenderUnits,baseDefenderUnits);
     return {
+        ...(cursor.next ? { damageChoice: cursor.next } : {}),
         cityBattle,
         stages,
         attackerDamage,
         defenderDamage,
         attackerMorale: {
-            remainingLevels: Object.fromEntries(attackerUnits.flatMap((unit) => unit.pieceIds.map((id) => [id, unit.level]))),
-            destroyedTroops: attackerUnits.filter((unit) => unit.level <= 0).length,
+            remainingLevels: Object.fromEntries(originalAttack.flatMap((unit) => unit.pieceIds.map((id) => [id, unit.level]))),
+            destroyedTroops: originalAttack.filter((unit) => unit.level <= 0).length,
             survivingCombatTroops: attackerUnits.filter((unit) => unit.level > 0 && unit.troopKind !== 'artillery').length,
         },
         defenderMorale: {
-            remainingLevels: Object.fromEntries(defenderUnits.flatMap((unit) => unit.pieceIds.map((id) => [id, unit.level]))),
-            destroyedTroops: defenderUnits.filter((unit) => unit.level <= 0).length,
+            remainingLevels: Object.fromEntries(originalDefense.flatMap((unit) => unit.pieceIds.map((id) => [id, unit.level]))),
+            destroyedTroops: originalDefense.filter((unit) => unit.level <= 0).length,
             survivingCombatTroops: defenderUnits.filter((unit) => unit.level > 0 && unit.troopKind !== 'artillery').length,
         },
         summary: buildBattleRollSummary(stages, cityBattle),

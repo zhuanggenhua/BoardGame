@@ -1,7 +1,17 @@
 #!/usr/bin/env node
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync as writeRaw } from 'node:fs';
+import { createRequire as budgetRequire } from 'node:module';
+
+const capacityFile = 'D:/codex-home/tools/artifact_capacity.cjs';
+const charge = process.platform === 'win32' && existsSync(capacityFile)
+    ? budgetRequire(import.meta.url)(capacityFile).chargeOutput() : null;
+let hasOutputLease = false;
+function writeFileSync(file, data, encoding) {
+    charge?.(file, Buffer.byteLength(data, encoding), hasOutputLease);
+    writeRaw(file, data, encoding);
+}
 import { createServer } from 'node:net';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -488,8 +498,10 @@ const captureScreenshot = async (adbPath, serial, filePath) => {
                 reject(new Error(`抓取截图失败: ${stderr}`.trim()));
                 return;
             }
-            writeFileSync(filePath, Buffer.concat(chunks));
-            resolve();
+            try {
+                writeFileSync(filePath, Buffer.concat(chunks));
+                resolve();
+            } catch (error) { reject(error); }
         });
     });
 };
@@ -498,14 +510,15 @@ const dumpUiHierarchy = async (adbPath, serial, outputDir) => {
     const remotePath = '/sdcard/android-compat-smoke-ui.xml';
     const localPath = path.join(outputDir, 'window_dump.xml');
     await runAdbAllowFailure(adbPath, serial, ['shell', 'uiautomator', 'dump', remotePath]);
-    const pulled = await runAdbAllowFailure(adbPath, serial, ['pull', remotePath, localPath]);
+    const pulled = await runAdbAllowFailure(adbPath, serial, ['exec-out', 'cat', remotePath]);
     await runAdbAllowFailure(adbPath, serial, ['shell', 'rm', remotePath]);
 
-    if (pulled.stderr && !readSafe(localPath)) {
+    if (!pulled.stdout || pulled.stderr) {
         return '';
     }
 
-    return readSafe(localPath);
+    writeFileSync(localPath, pulled.stdout, 'utf8');
+    return pulled.stdout;
 };
 
 const dismissImmersiveClingIfPresent = async (adbPath, serial, outputDir) => {
@@ -824,6 +837,7 @@ const driveRouteInWebView = async (adbPath, serial, appId, route, outputDir, wai
             screenshot: existsSync(cdpScreenshotPath) ? path.relative(rootDir, cdpScreenshotPath) : '',
         };
     } catch (error) {
+        if (error?.code === 'ARTIFACT_LIMIT') throw error;
         return {
             attempted: true,
             succeeded: false,
@@ -959,6 +973,7 @@ const main = async () => {
             const { startExistingOutputs } = await import('../infra/pw-retention.mjs');
             artifactSession = startExistingOutputs({roots:[outputDir],keep:process.env.PW_KEEP_ARTIFACTS==='true'});
         }
+        hasOutputLease = Boolean(artifactSession);
         ensureDirectory(outputDir);
 
         const resolvedTarget = await resolveCompatDeviceTarget({
@@ -1101,5 +1116,5 @@ const main = async () => {
 
 main().catch(async (error) => {
     console.error(`[android-compat-smoke] ${error instanceof Error ? error.message : String(error)}`);
-    process.exit(1);
+    process.exit(error?.code === 'ARTIFACT_LIMIT' ? 122 : 1);
 });

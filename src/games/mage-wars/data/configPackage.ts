@@ -67,7 +67,7 @@ export interface MageWarsConfigSpellbookEntry {
 
 export type MageWarsSpellActionSpeed = 'quick' | 'standard';
 export type MageWarsMageAbilityActionSpeed = 'quick' | 'standard';
-export type MageWarsMageAbilityStatusTokenScope = 'single-status-type' | 'multiple-status-types';
+export type MageWarsMageAbilityStatusTokenScope = 'single-token' | 'any-tokens';
 export type MageWarsStatusTokenRemovalCostRule = 'fixed' | 'target-creature-level' | 'none';
 export type MageWarsConfigSpellSemanticsAbilityKind = 'visible-object-enchantment' | 'visible-area-enchantment' | 'visible-area-conjuration' | 'creature-aura' | 'hidden-response-enchantment' | 'hidden-enchantment';
 export type MageWarsConfigSpellResponseKind = 'quick-spell-counter' | 'target-spell-counter' | 'target-spell-redirect' | 'attack-reversal';
@@ -1190,7 +1190,7 @@ function readMageAbilityActionSpeed(value: unknown, context: string): MageWarsMa
 }
 
 function readMageAbilityStatusTokenScope(value: unknown, context: string): MageWarsMageAbilityStatusTokenScope {
-    if (value === 'single-status-type' || value === 'multiple-status-types') return value;
+    if (value === 'single-token' || value === 'any-tokens') return value;
     throw new Error(`invalid Mage Wars mage ability status token scope at ${context}`);
 }
 

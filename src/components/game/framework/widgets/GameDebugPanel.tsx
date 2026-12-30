@@ -22,6 +22,7 @@ import {
     resolveSeatControllersFromSearchParams,
 } from '../../../../engine/ai';
 import { useRuntimeViewport } from '../../../../hooks/ui/useRuntimeViewport';
+import { MOBILE_MAX_VIEWPORT_WIDTH } from '../../../../shared/mobileSupport';
 import type { GameManifestAiSupport } from '../../../../shared/gameManifest.types';
 
 const DEBUG_BUTTON_SIZE = 48;
@@ -102,9 +103,12 @@ export const GameDebugPanel: React.FC<DebugPanelProps> = ({
     // 获取默认位置（右下角偏上）
     const getDefaultPosition = useCallback(() => {
         const maxLeft = Math.max(EDGE_PADDING, viewportWidth - DEBUG_BUTTON_SIZE - EDGE_PADDING);
-        const defaultTop = Math.max(EDGE_PADDING, viewportHeight * 0.65); // 65% 高度位置
+        const mobileCampaign = gameId === 'qidahen' && viewportWidth <= MOBILE_MAX_VIEWPORT_WIDTH && viewportWidth > viewportHeight;
+        const defaultTop = mobileCampaign ? Math.max(164, viewportHeight * 0.44)
+            : gameId === 'qidahen' && viewportWidth >= 1024 && viewportHeight > 600
+                ? 232 : Math.max(EDGE_PADDING, viewportHeight * 0.65);
         return { left: maxLeft, top: defaultTop };
-    }, [viewportHeight, viewportWidth]);
+    }, [gameId, viewportHeight, viewportWidth]);
 
     // 加载保存的位置
     useEffect(() => {

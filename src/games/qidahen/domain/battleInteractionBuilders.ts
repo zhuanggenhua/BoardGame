@@ -127,7 +127,7 @@ function buildQidahenPendingTargetInteraction(
     }));
 
     const interaction = createQidahenChoiceRequestInteraction({
-        requestId: `qidahen-pending-target-${pendingTargetAction.actionId}-${pendingTargetAction.targetRuntimeRegionId}-${pendingTargetAction.battleStep ?? 'tactics'}`,
+        requestId: `qidahen-pending-target-${pendingTargetAction.actionId}-${pendingTargetAction.targetRuntimeRegionId}-${pendingTargetAction.battleStep ?? 'tactics'}${pendingTargetAction.tacticWindow ? '-' + pendingTargetAction.tacticWindow.phase + '-' + pendingTargetAction.tacticWindow.actor : ''}${pendingTargetAction.damageChoice ? '-' + pendingTargetAction.damageChoice.key : ''}`,
         playerId: state.core.factions[getQidahenPendingBattleActingFaction(pendingTargetAction)]?.playerId ?? state.core.currentPlayer,
         title: `${pendingTargetAction.title} · ${pendingTargetAction.targetRegionName}`,
         sourceId: QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID,

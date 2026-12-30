@@ -344,17 +344,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         }).toBe(false);
         await snapshot('07-房主席等待第二席行动', page);
         await snapshot('08-第二席接过回合', second.page);
-        const notes = second.page.getByTestId('betrayal-settlements');
-        await expect(notes).toBeVisible();
-        if (await notes.getAttribute('data-folded') === 'true') await notes.locator('button').first().click();
-        const pinned = await notes.getAttribute('data-current');
-        await expect.poll(async () => Number(await notes.getAttribute('data-count'))).toBeGreaterThan(1);
-        if (filming) await second.page.waitForTimeout(1500);
-        await expect(notes).toHaveAttribute('data-current', pinned!);
-        await second.page.getByTestId('betrayal-settlement-next').click();
-        await expect(notes).not.toHaveAttribute('data-current', pinned!);
-        if (filming) await second.page.waitForTimeout(1400);
-        await notes.locator('button').first().click();
+        await expect(second.page.getByTestId('betrayal-settlements')).toHaveCount(0);
         expect((await read()).core.currentPlayer).toBe('1');
 
         const go = async (player: typeof host, roomId: string) => {

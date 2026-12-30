@@ -9,6 +9,7 @@ export type RegionMaskOverlayToneKey =
     | 'source'
     | 'dispatch'
     | 'candidate'
+    | 'attack'
     | 'tutorialSource'
     | 'tutorialCandidate'
     | 'tutorialPrimary'
@@ -59,14 +60,14 @@ export const REGION_MASK_OVERLAY_TONES: Record<RegionMaskOverlayToneKey, RegionM
         innerStrokeRadius: 1,
     },
     selected: {
-        fill: [232, 172, 42, 92],
-        stroke: [255, 221, 112, 255],
+        fill: [234, 255, 255, 33],
+        stroke: [245, 255, 255, 255],
         innerStrokeRadius: 1,
-        outerFill: [232, 172, 42, 44],
+        outerFill: [107, 192, 205, 44],
         outerFillRadius: 3,
-        outerStroke: [255, 221, 112, 236],
+        outerStroke: [245, 255, 255, 236],
         outerStrokeRadius: 4,
-        outerGlow: [232, 172, 42, 74],
+        outerGlow: [107, 192, 205, 74],
         outerGlowRadius: 7,
     },
     source: {
@@ -100,9 +101,14 @@ export const REGION_MASK_OVERLAY_TONES: Record<RegionMaskOverlayToneKey, RegionM
         outerGlow: [255, 209, 108, 132],
         outerGlowRadius: 11,
     },
+    attack: {
+        fill: [201, 60, 22, 88],
+        stroke: [255, 145, 92, 255],
+        innerStrokeRadius: 1,
+    },
     candidate: {
-        fill: [46, 166, 82, 60],
-        stroke: [109, 235, 145, 255],
+        fill: [74, 157, 135, 39],
+        stroke: [139, 255, 203, 255],
         innerStrokeRadius: 1,
     },
     tutorialCandidate: {

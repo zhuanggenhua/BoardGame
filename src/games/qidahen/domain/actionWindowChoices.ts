@@ -1,3 +1,5 @@
+import { stageEventSupply } from './eventSupply';
+import { placementSupply, returnTroopsToSupply } from './troopSupply';
 import { buildPaymentState, syncFactionActionWindow } from './factionActionWindow';
 import { getCurrentFactionId } from './factionTurnAccessors';
 import { resolveQidahenGrantPardonExecution } from './grantPardonExecution';
@@ -148,10 +150,27 @@ export const resolveQidahenRecruitInteractionChoice = (
         return state;
     }
     const currentFactionId = getCurrentFactionId(state);
-    const choice = selection.choices.find((item) => item.id === choiceId);
-    if (!choice) {
-        return state;
+    const picked = selection.choices.find(item => item.id === choiceId);
+    if (!picked) return state;
+    const choice = selection.replacement?.choice ?? picked;
+    const ordinary = placementSupply(state,currentFactionId,false,choice.troopDelta);
+    const { candidates, capacity } = choice.id === 'level-2-troops' ? ordinary : {
+        candidates: state.pieces.filter(p => p.faction === currentFactionId && p.troopClass !== 'auxiliary'
+            && (choice.id === 'level-4-chuanbing' ? p.label.includes('川兵') : p.troopKind === 'artillery')),
+        capacity: choice.id === 'level-4-chuanbing' ? 4 : 10,
+    };
+    const required = Math.max(0, candidates.length + choice.troopDelta - capacity);
+    const returned = selection.replacement ? [...selection.replacement.returned, picked.id.slice('return:'.length)] : [];
+    if (returned.length < required) {
+        return { ...state, recruitSelection: {
+            ...selection, replacement: { choice, required, returned },
+            choices: candidates.filter(p => !returned.includes(p.id)).map(p => ({
+                id: `return:${p.id}` as const, label: state.regions.find(r => r.id===p.regionId)?.name ?? p.regionId,
+                detail: p.label + ' · ' + p.level + '级', troopDelta:0,
+            })),
+        } };
     }
+    if (returned.length) state = returnTroopsToSupply(state,returned);
     const isChuanbing = choice.id === 'level-4-chuanbing';
     const isArtillery = choice.id === 'level-1-artillery';
     const grantedTroops = choice.troopDelta;
@@ -215,7 +234,7 @@ export const resolveQidahenRecruitInteractionChoice = (
             ...state.factions,
             [currentFactionId]: {
                 ...state.factions[currentFactionId],
-                troops: state.factions[currentFactionId].troops + grantedTroops,
+                troops: state.factions[currentFactionId].troops + grantedTroops - returned.length,
             },
         },
         lastSeasonSummary: { ...dependencies.buildSeasonSummary('征召军队', timestamp, summaryLines), privateArmyDetailsFor: currentFactionId },
@@ -498,6 +517,7 @@ export const resolveQidahenMaShiTradeInteractionChoice = (
         getActionRuleDisplayRegionName,
         resolveGrantPardonExecution: resolveQidahenGrantPardonExecution,
     },
+    optionId?: string | null,
 ): QidahenCore => {
     const selection = getQidahenInteractionSelectionStateForCore(
         interactionSelection,
@@ -508,6 +528,22 @@ export const resolveQidahenMaShiTradeInteractionChoice = (
         return state;
     }
     const currentFactionId = getCurrentFactionId(state);
+    const picked = selection.choices.find(choice => choice.troopCount === troopCount
+        && (!choice.returnPieceId || optionId === `return:${choice.returnPieceId}`));
+    if (!picked) return state;
+    const { candidates, required } = placementSupply(state, 'ming', false, troopCount);
+    const returned = picked.returnPieceId ? [...(selection.replacement?.returned ?? []), picked.returnPieceId] : [];
+    if (returned.length < required) {
+        return { ...state, maShiTradeSelection: {
+            ...selection, replacement: { returned, required },
+            choices: candidates.filter(p => !returned.includes(p.id)).map(p => ({
+                troopCount, returnPieceId: p.id,
+                label: state.regions.find(r => r.id === p.regionId)?.name ?? p.regionId,
+                detail: `${p.label} · ${p.level}级`,
+            })),
+        } };
+    }
+    if (returned.length) state = returnTroopsToSupply(state, returned);
     const drawCards = Math.max(0, Math.min(dependencies.getFactionDrawPileCount(state, currentFactionId), troopCount * 2));
     const drawResult = dependencies.drawFromFactionPile(state.factions, currentFactionId, drawCards);
     const nextRuntimeRegions = state.regions
@@ -540,7 +576,7 @@ export const resolveQidahenMaShiTradeInteractionChoice = (
             ...drawResult.factions,
             ming: {
                 ...drawResult.factions.ming,
-                troops: state.factions.ming.troops + troopCount,
+                troops: state.factions.ming.troops + troopCount - returned.length,
             },
             mongol: {
                 ...drawResult.factions.mongol,
@@ -966,5 +1002,5 @@ export const resolveQidahenDiplomacyInteractionChoice = (
             ...state.actionLog,
         ].slice(0, 6),
     });
-    return dependencies.advanceTurnIfReady(syncFactionActionWindow(resolvedState, currentFactionId), timestamp);
+    return dependencies.advanceTurnIfReady(syncFactionActionWindow(stageEventSupply(state, resolvedState), currentFactionId), timestamp);
 };

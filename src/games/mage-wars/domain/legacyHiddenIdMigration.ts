@@ -38,7 +38,7 @@ export function migrateMageWarsLegacyHiddenIds(state: MatchState<MageWarsCore>):
         let result = value;
         for (const [oldId, nextId] of orderedReplacements) {
             const escapedId = oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            result = result.replace(new RegExp(`${escapedId}(?![A-Za-z0-9_-])`, 'g'), nextId);
+            result = result.replace(new RegExp(`${escapedId}(?![A-Za-z0-9_])`, 'g'), nextId);
         }
         return result;
     };

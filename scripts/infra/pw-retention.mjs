@@ -4,6 +4,11 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import { createRequire } from 'node:module'
+const capacityHost = 'D:/codex-home/tools/artifact_capacity.cjs'
+const capacity = process.platform === 'win32' && fs.existsSync(capacityHost)
+    ? createRequire(import.meta.url)(capacityHost) : null
+
 const DAY = 86400000;
 const session = /^e2e-\d{13}-[a-z0-9]{6}$/;
 const disposable = /^(?:trace\.zip|video\.webm|test-(?:failed|finished)-\d+\.(?:png|jpe?g)|error-context\.md|\.last-run\.json)$/;
@@ -117,14 +122,16 @@ function onClose(dir, allowed) {
 }
 
 // Only fresh, private workspaces. Never adopt arbitrary user-supplied paths.
-export function startTaskArtifacts({ keep = false } = {}) {
+export function startTaskArtifacts({ keep = false, ownerPid = process.pid } = {}) {
     const parent = path.resolve('test-results/task-artifacts');
     fs.mkdirSync(parent, { recursive: true });
     if (!ordinary(parent)) throw new Error('Unsafe task output directory: ' + parent);
     sweep(parent, Date.now(), taskFile);
     const dir = path.join(parent, 'e2e-' + Date.now() + '-' + randomBytes(3).toString('hex'));
+    capacity?.('start', dir, ownerPid);
     fs.mkdirSync(dir);
     return { dir, finish(code) {
+        if (keep || !fs.existsSync(dir) || !ordinary(dir) || !fs.readdirSync(dir).length) capacity?.('finish', dir);
         if (!fs.existsSync(dir) || !ordinary(dir)) return;
         if (!fs.readdirSync(dir).length) fs.rmdirSync(dir);
         else if (!keep) finishTaskArtifacts(dir, code);
@@ -134,6 +141,7 @@ export function startTaskArtifacts({ keep = false } = {}) {
 export function finishTaskArtifacts(directory,code) {
     const dir=path.resolve(directory),parent=path.resolve('test-results/task-artifacts');
     if(path.dirname(dir)!==parent||!session.test(path.basename(dir))||!ordinary(dir))throw new Error('不是本项目独占任务目录');
+    capacity?.('finish', dir);
     onClose(dir,taskFile)(code);
 }
 
@@ -291,7 +299,10 @@ export function startExistingOutputs({roots=[],keep=false}={}) {
         ||roots.slice(0,index).some(prior=>overlappingRoots(path.resolve(prior),path.resolve(value))))) {
         throw new Error('必须指定本轮尚未创建的独占输出目录');
     }
-    if(keep)return {finish(){}};
+    if(keep){
+        capacity?.('start',roots[0]);
+        return {finish(){capacity?.('finish',roots[0]);}};
+    }
     sweepExistingOutputs();
     const registry=path.resolve('test-results/output-retention');
     fs.mkdirSync(registry,{recursive:true});
@@ -303,6 +314,7 @@ export function startExistingOutputs({roots=[],keep=false}={}) {
             throw new Error('输出目录与活动任务重叠，必须使用独占目录');
         }
     }
+    capacity?.('start',roots[0]);
     const records=roots.map(value=>{
         const root=path.resolve(value);
         const marker=path.join(registry,'external-'+Date.now()+'-'+randomBytes(3).toString('hex')+'.json');
@@ -315,6 +327,7 @@ export function startExistingOutputs({roots=[],keep=false}={}) {
         return {root,marker};
     });
     return {finish(code){
+        capacity?.('finish',roots[0]);
         for(const {root,marker} of records){
             const rows=outputRows(root).map(([rel])=>[rel,...fingerprint(path.join(root,rel))]);
             fs.writeFileSync(marker,JSON.stringify({root,ownership:'exclusive-directory-v1',status:'closed',closed:Date.now(),success:code===0,rows}));

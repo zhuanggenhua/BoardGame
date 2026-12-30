@@ -1,3 +1,4 @@
+import { resolveQidahenHandLimitDiscardInteractionChoice } from '../domain/handLimitDiscard';
 import { resolveBattle } from './helpers/paymentSelectionHarness';
 import { mingTurn } from './helpers/paymentSelectionHarness';
 import { describe, expect, it } from 'vitest';
@@ -2023,11 +2024,17 @@ it('结构化攻方骑兵可在旱灾区域按真实人口劫掠并按存活骑�
             return region;
         });
 
-        const resolved = resolveBattle(core, {
+        let resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { attackerCavalryPlunder: true },
         });
+        for (let pair = 0; pair < 2; pair++) {
+            const offered = resolved.handLimitDiscardSelection!.candidateCardIds;
+            expect(offered).toHaveLength(2);
+            resolved = resolveQidahenHandLimitDiscardInteractionChoice(resolved, [offered[1]], pair);
+            expect(resolved.factions.ming.discardPile.at(-1)?.id).toBe(offered[0]);
+        }
 
         expect(resolved.turnPhase).toBe('action-window');
         expect(resolved.postBattleSelection).toBeNull();
@@ -2149,11 +2156,17 @@ it('打草谷战斗劫掠层底座会让骑兵劫掠不受守方反击伤害', (
             return region;
         });
 
-        const resolved = resolveBattle(core, {
+        let resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { attackerCavalryPlunder: true },
         });
+        for (let pair = 0; pair < 3; pair++) {
+            const offered = resolved.handLimitDiscardSelection!.candidateCardIds;
+            expect(offered).toHaveLength(2);
+            resolved = resolveQidahenHandLimitDiscardInteractionChoice(resolved, [offered[1]], pair);
+            expect(resolved.factions.ming.discardPile.at(-1)?.id).toBe(offered[0]);
+        }
 
         expect(resolved.regions.find((region) => region.id === 'city-region-14')).toMatchObject({
             population: 0,

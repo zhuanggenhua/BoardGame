@@ -76,7 +76,14 @@ describe('七大恨征兵训练交互', () => {
         expect(target).toBeTruthy();
         expect(recruitTargets.every((choice) => choice.kind === 'recruit-target')).toBe(true);
 
-        const recruited = resolveChoice(choosingRecruit, target!.id);
+        const selecting = resolveChoice(choosingRecruit, target!.id);
+        expect(selecting.wheelRecruitTrainProgress?.phase).toBe('choose-recruit-kind');
+        expect(getQidahenWheelRecruitTrainChoices(selecting).map(c=>c.id)).toEqual(['kind:infantry','kind:artillery']);
+        const cannon = resolveChoice(selecting,'kind:artillery');
+        expect(cannon.regions.find(r=>r.id===target!.regionId)?.specialTroops).toContainEqual(expect.objectContaining({
+            troopKind:'artillery',level:1,troopClass:'regular',
+        }));
+        const recruited = resolveChoice(selecting,'kind:infantry');
         const region = recruited.regions.find((candidate) => candidate.id === 'city-region-19-liaoxi');
         expect(recruited.wheelRecruitTrainProgress).toMatchObject({ phase: 'choose-action', actionsCompleted: 1 });
         expect(region?.troops).toBe((pending.regions.find((candidate) => candidate.id === 'city-region-19-liaoxi')?.troops ?? 0) + 1);

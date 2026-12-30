@@ -1,3 +1,5 @@
+import { QIDAHEN_RUNTIME_REGION_BY_ID } from '../ui/mapGraph';
+import { replaceEventPiece, supplyOptions } from '../domain/eventSupply';
 import { mingTurn, grantPardonFixture, clearRuntimeBattleFixture } from './helpers/paymentSelectionHarness';
 import { describe, expect, it } from 'vitest';
 import { getQidahenDriveTigerConsentSelectionForCore, getQidahenEventCharacterTargetSelectionForCore, getQidahenEventOpponentHandChoiceSelectionForCore, QidahenDomain } from '../domain';
@@ -601,15 +603,15 @@ it('后金打出人参貂皮会指定对手，并由该对手选择给出手牌'
         expect(resolved.actionLog[0]?.text).toContain('事件牌进入大明弃牌堆');
     });
 
-it('后金打出封贡敕书会额外弃 1 张手牌，再指定对手并由该对手选择赐印招安或驱虎吞狼', () => {
+it('大明打出封贡敕书会额外弃 1 张手牌，再指定对手并由该对手选择赐印招安或驱虎吞狼', () => {
         const core = clearRuntimeBattleFixture(QidahenDomain.setup(['0', '1', '2'], random));
-        const [sourceCard, paymentCard] = factionHandCards(core, 'jin');
+        const [sourceCard, paymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1633-tribute-edict'
         ];
         const mappedCore: QidahenCore = {
             ...core,
-            currentPlayer: '2',
+            currentPlayer: '0',
             handCards: core.handCards.map((card) => (
                 card.id === sourceCard.id
                     ? {
@@ -626,19 +628,19 @@ it('后金打出封贡敕书会额外弃 1 张手牌，再指定对手并由该�
 
         const previewed = apply(mappedCore, {
             type: QIDAHEN_COMMANDS.CONFIRM_PREVIEW_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
         expect(previewed.payment.required).toBe(2);
 
         const paid = apply(previewed, {
             type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
-            playerId: '2',
+            playerId: '0',
             payload: { cardId: paymentCard.id },
         });
         const executed = apply(paid, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: {},
         });
 
@@ -649,33 +651,33 @@ it('后金打出封贡敕书会额外弃 1 张手牌，再指定对手并由该�
             title: '封贡敕书',
             eventCardId: sourceCard.id,
             eventCardDefId: 'qidahen-atlas05-1633-tribute-edict',
-            ownerFactionId: 'jin',
+            ownerFactionId: 'ming',
             paymentCardIds: [sourceCard.id, paymentCard.id],
         });
-        expect(opponentSelection?.choices.map((choice) => choice.id)).toEqual(['ming', 'mongol']);
+        expect(opponentSelection?.choices.map((choice) => choice.id)).toEqual(['mongol', 'jin']);
         expect(executed.handCards.some((card) => card.id === sourceCard.id)).toBe(true);
         expect(executed.discardPileCount).toBe(core.discardPileCount);
-        expect(executed.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount);
+        expect(executed.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount);
         expect(executed.lastSeasonSummary?.title).toBe('封贡敕书');
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('由该对手选择执行赐印招安或驱虎吞狼');
 
         const waitingActionChoice = apply(executed, {
             type: QIDAHEN_COMMANDS.RESOLVE_EVENT_OPPONENT_HAND_CHOICE,
-            playerId: '2',
-            payload: { choiceId: 'ming' },
+            playerId: '0',
+            payload: { choiceId: 'jin' },
         });
         const actionSelection = getQidahenEventOpponentHandChoiceSelectionForCore(waitingActionChoice);
         expect(waitingActionChoice.turnPhase).toBe('event-opponent-hand-choice');
         expect(actionSelection).toMatchObject({
             source: 'tribute-edict-action',
-            targetFactionId: 'ming',
-            targetFactionName: '大明',
+            targetFactionId: 'jin',
+            targetFactionName: '后金',
         });
         expect(actionSelection?.choices.map((choice) => choice.id)).toEqual(['grant-pardon', 'drive-tiger']);
 
         const resolved = apply(waitingActionChoice, {
             type: QIDAHEN_COMMANDS.RESOLVE_EVENT_OPPONENT_HAND_CHOICE,
-            playerId: '0',
+            playerId: '2',
             payload: { choiceId: 'drive-tiger' },
         });
 
@@ -683,24 +685,24 @@ it('后金打出封贡敕书会额外弃 1 张手牌，再指定对手并由该�
         expect(getQidahenEventOpponentHandChoiceSelectionForCore(resolved)).toBeNull();
         expect(resolved.handCards.some((card) => card.id === sourceCard.id)).toBe(false);
         expect(resolved.handCards.some((card) => card.id === paymentCard.id)).toBe(false);
-        expect(resolved.factions.jin.handCount).toBe(core.factions.jin.handCount - 2);
+        expect(resolved.factions.ming.handCount).toBe(core.factions.ming.handCount - 2);
         expect(resolved.discardPileCount).toBe(core.discardPileCount + 2);
-        expect(resolved.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
         expect(resolved.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount + 1);
+        expect(resolved.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
         expect(resolved.lastSeasonSummary?.title).toBe('封贡敕书');
-        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('大明选择执行驱虎吞狼');
-        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('封贡敕书使用后进入大明弃牌堆');
+        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('后金选择执行驱虎吞狼');
+        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('封贡敕书使用后进入后金弃牌堆');
         expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('额外弃 1 张手牌作为费用');
-        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('当前没有可由大明指挥的对手调度进攻来源');
-        expect(resolved.actionLog[0]?.text).toContain('后金 执行事件「封贡敕书」');
-        expect(resolved.actionLog[0]?.text).toContain('事件牌进入大明弃牌堆');
+        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('当前没有可由后金指挥的对手调度进攻来源');
+        expect(resolved.actionLog[0]?.text).toContain('大明 执行事件「封贡敕书」');
+        expect(resolved.actionLog[0]?.text).toContain('事件牌进入后金弃牌堆');
     });
 
-it('封贡敕书指定大明执行驱虎吞狼时，会进入既有驱虎吞狼同意链', () => {
-        const baseCore = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2);
+it('封贡敕书指定后金执行驱虎吞狼时，会进入既有驱虎吞狼同意链', () => {
+        const baseCore = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'ming', 2, 2);
         const core: QidahenCore = {
             ...baseCore,
-            currentPlayer: '2',
+            currentPlayer: '0',
             selectedRegionId: 'jinzhou',
             explicitRegionId: 'jinzhou',
             regionFocusState: {
@@ -711,13 +713,13 @@ it('封贡敕书指定大明执行驱虎吞狼时，会进入既有驱虎吞狼�
                 displayAnchorRegionId: 'jinzhou',
             },
         };
-        const [sourceCard, paymentCard] = factionHandCards(core, 'jin');
+        const [sourceCard, paymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1633-tribute-edict'
         ];
         const mappedCore: QidahenCore = {
             ...core,
-            currentPlayer: '2',
+            currentPlayer: '0',
             handCards: core.handCards.map((card) => (
                 card.id === sourceCard.id
                     ? {
@@ -734,56 +736,56 @@ it('封贡敕书指定大明执行驱虎吞狼时，会进入既有驱虎吞狼�
 
         const previewed = apply(mappedCore, {
             type: QIDAHEN_COMMANDS.CONFIRM_PREVIEW_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
         const paid = apply(previewed, {
             type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
-            playerId: '2',
+            playerId: '0',
             payload: { cardId: paymentCard.id },
         });
         const executed = apply(paid, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: {},
         });
         const waitingActionChoice = apply(executed, {
             type: QIDAHEN_COMMANDS.RESOLVE_EVENT_OPPONENT_HAND_CHOICE,
-            playerId: '2',
-            payload: { choiceId: 'ming' },
+            playerId: '0',
+            payload: { choiceId: 'jin' },
         });
         const consenting = apply(waitingActionChoice, {
             type: QIDAHEN_COMMANDS.RESOLVE_EVENT_OPPONENT_HAND_CHOICE,
-            playerId: '0',
+            playerId: '2',
             payload: { choiceId: 'drive-tiger' },
         });
 
         expect(consenting.turnPhase).toBe('drive-tiger-consent');
         expect(getQidahenEventOpponentHandChoiceSelectionForCore(consenting)).toBeNull();
         expect(getDriveTigerConsentSelection(consenting)).toMatchObject({
-            commanderFactionId: 'ming',
-            targetFactionId: 'jin',
-            targetFactionName: '后金',
+            commanderFactionId: 'jin',
+            targetFactionId: 'ming',
+            targetFactionName: '大明',
         });
         expect(getDriveTigerConsentSelection(consenting)?.dispatchSelection).toMatchObject({
-            attackerFactionId: 'jin',
+            attackerFactionId: 'ming',
             sourceRegionId: 'jinzhou',
             sourceActionId: 'drive-tiger',
         });
         expect(consenting.handCards.some((card) => card.id === sourceCard.id)).toBe(false);
         expect(consenting.handCards.some((card) => card.id === paymentCard.id)).toBe(false);
-        expect(consenting.factions.jin.handCount).toBe(core.factions.jin.handCount - 2);
-        expect(consenting.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
+        expect(consenting.factions.ming.handCount).toBe(core.factions.ming.handCount - 2);
         expect(consenting.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount + 1);
+        expect(consenting.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
         expect(consenting.lastSeasonSummary?.title).toBe('封贡敕书');
-        expect(consenting.lastSeasonSummary?.lines.join(' ')).toContain('等待后金决定是否接受大明指挥');
+        expect(consenting.lastSeasonSummary?.lines.join(' ')).toContain('等待大明决定是否接受后金指挥');
     });
 
-it('封贡敕书指定大明执行赐印招安时，会先进入目标选择并免费结算所选目标', () => {
-        const baseCore = grantPardonFixture(QidahenDomain.setup(['0', '1', '2'], random));
+it('封贡敕书指定后金执行赐印招安时，会先进入目标选择并免费结算所选目标', () => {
+        const baseCore = grantPardonFixture(QidahenDomain.setup(['0', '1', '2'], random), 'jin','ming');
         const core: QidahenCore = {
             ...baseCore,
-            currentPlayer: '2',
+            currentPlayer: '0',
             selectedRegionId: 'jinzhou',
             explicitRegionId: 'jinzhou',
             regionFocusState: {
@@ -794,7 +796,7 @@ it('封贡敕书指定大明执行赐印招安时，会先进入目标选择并�
                 displayAnchorRegionId: 'jinzhou',
             },
         };
-        const [sourceCard, paymentCard] = factionHandCards(core, 'jin');
+        const [sourceCard, paymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1633-tribute-edict'
         ];
@@ -816,33 +818,33 @@ it('封贡敕书指定大明执行赐印招安时，会先进入目标选择并�
 
         const previewed = apply(mappedCore, {
             type: QIDAHEN_COMMANDS.CONFIRM_PREVIEW_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
         const paid = apply(previewed, {
             type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
-            playerId: '2',
+            playerId: '0',
             payload: { cardId: paymentCard.id },
         });
         const executed = apply(paid, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: {},
         });
         const waitingActionChoice = apply(executed, {
             type: QIDAHEN_COMMANDS.RESOLVE_EVENT_OPPONENT_HAND_CHOICE,
-            playerId: '2',
-            payload: { choiceId: 'ming' },
+            playerId: '0',
+            payload: { choiceId: 'jin' },
         });
         const choosingGrantPardonTarget = apply(waitingActionChoice, {
             type: QIDAHEN_COMMANDS.RESOLVE_EVENT_OPPONENT_HAND_CHOICE,
-            playerId: '0',
+            playerId: '2',
             payload: { choiceId: 'grant-pardon' },
         });
 
         expect(choosingGrantPardonTarget.turnPhase).toBe('grant-pardon-choice');
         expect(getQidahenEventOpponentHandChoiceSelectionForCore(choosingGrantPardonTarget)).toBeNull();
-        expect(choosingGrantPardonTarget.currentPlayer).toBe('0');
+        expect(choosingGrantPardonTarget.currentPlayer).toBe('2');
         expect(choosingGrantPardonTarget.payment).toMatchObject({
             required: 0,
             selected: 0,
@@ -865,30 +867,30 @@ it('封贡敕书指定大明执行赐印招安时，会先进入目标选择并�
         expect(resolved.grantPardonSelection).toBeNull();
         expect(resolved.handCards.some((card) => card.id === sourceCard.id)).toBe(false);
         expect(resolved.handCards.some((card) => card.id === paymentCard.id)).toBe(false);
-        expect(resolved.factions.jin.handCount).toBe(core.factions.jin.handCount - 2);
+        expect(resolved.factions.ming.handCount).toBe(core.factions.ming.handCount - 2);
         expect(resolved.discardPileCount).toBe(core.discardPileCount + 2);
-        expect(resolved.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
         expect(resolved.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount + 1);
+        expect(resolved.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
         expect(resolved.regions.find((region) => region.id === 'jinzhou')).toMatchObject({
-            controller: 'jin',
+            controller: 'ming',
             troops: 1,
         });
         expect(resolved.regions.find((region) => region.id === 'city-region-25')).toMatchObject({
-            controller: 'ming',
+            controller: 'jin',
             troops: 3,
         });
         expect(resolved.selectedRegionId).toBe('city-region-25');
         expect(resolved.lastSeasonSummary?.title).toBe('封贡敕书');
-        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('大明选择执行赐印招安');
+        expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('后金选择执行赐印招安');
         expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('锦州部队 2→1');
         expect(resolved.lastSeasonSummary?.lines.join(' ')).toContain('山海关部队 2→3');
     });
 
 it('封贡敕书指定蒙古执行赐印招安时，会进入目标选择并把部队转为蒙古部队', () => {
-        const baseCore = grantPardonFixture(QidahenDomain.setup(['0', '1', '2'], random), 'mongol');
+        const baseCore = grantPardonFixture(QidahenDomain.setup(['0', '1', '2'], random), 'mongol','ming');
         const core: QidahenCore = {
             ...baseCore,
-            currentPlayer: '2',
+            currentPlayer: '0',
             selectedRegionId: 'jinzhou',
             explicitRegionId: 'jinzhou',
             regionFocusState: {
@@ -908,13 +910,13 @@ it('封贡敕书指定蒙古执行赐印招安时，会进入目标选择并把�
                     : region
             )),
         };
-        const [sourceCard, paymentCard] = factionHandCards(core, 'jin');
+        const [sourceCard, paymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1633-tribute-edict'
         ];
         const mappedCore: QidahenCore = {
             ...core,
-            currentPlayer: '2',
+            currentPlayer: '0',
             handCards: core.handCards.map((card) => (
                 card.id === sourceCard.id
                     ? {
@@ -931,22 +933,22 @@ it('封贡敕书指定蒙古执行赐印招安时，会进入目标选择并把�
 
         const previewed = apply(mappedCore, {
             type: QIDAHEN_COMMANDS.CONFIRM_PREVIEW_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
         const paid = apply(previewed, {
             type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
-            playerId: '2',
+            playerId: '0',
             payload: { cardId: paymentCard.id },
         });
         const executed = apply(paid, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: {},
         });
         const waitingActionChoice = apply(executed, {
             type: QIDAHEN_COMMANDS.RESOLVE_EVENT_OPPONENT_HAND_CHOICE,
-            playerId: '2',
+            playerId: '0',
             payload: { choiceId: 'mongol' },
         });
         const resolved = apply(waitingActionChoice, {
@@ -977,14 +979,14 @@ it('封贡敕书指定蒙古执行赐印招安时，会进入目标选择并把�
         expect(granted.grantPardonSelection).toBeNull();
         expect(granted.handCards.some((card) => card.id === sourceCard.id)).toBe(false);
         expect(granted.handCards.some((card) => card.id === paymentCard.id)).toBe(false);
-        expect(granted.factions.jin.handCount).toBe(core.factions.jin.handCount - 2);
+        expect(granted.factions.ming.handCount).toBe(core.factions.ming.handCount - 2);
         expect(granted.discardPileCount).toBe(core.discardPileCount + 2);
-        expect(granted.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
+        expect(granted.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount + 1);
         expect(granted.factions.mongol.discardPileCount).toBe(core.factions.mongol.discardPileCount + 1);
-        expect(granted.factions.jin.troops).toBe(core.factions.jin.troops - 1);
+        expect(granted.factions.ming.troops).toBe(core.factions.ming.troops - 1);
         expect(granted.factions.mongol.troops).toBe(core.factions.mongol.troops + 1);
         expect(granted.regions.find((region) => region.id === 'jinzhou')).toMatchObject({
-            controller: 'jin',
+            controller: 'ming',
             troops: 1,
         });
         expect(granted.regions.find((region) => region.id === 'city-region-25')).toMatchObject({
@@ -993,14 +995,14 @@ it('封贡敕书指定蒙古执行赐印招安时，会进入目标选择并把�
         });
         expect(granted.lastSeasonSummary?.title).toBe('封贡敕书');
         expect(granted.lastSeasonSummary?.lines.join(' ')).toContain('蒙古选择执行赐印招安');
-        expect(granted.lastSeasonSummary?.lines.join(' ')).toContain('后金步兵归蒙古');
+        expect(granted.lastSeasonSummary?.lines.join(' ')).toContain('大明步兵归蒙古');
     });
 
 it('封贡敕书指定蒙古执行驱虎吞狼时，会由蒙古指挥并进入既有同意链', () => {
-        const baseCore = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'jin', 2, 2);
+        const baseCore = setRegionCavalry(QidahenDomain.setup(['0', '1', '2'], random), 'jinzhou', 'ming', 2, 2);
         const core: QidahenCore = {
             ...baseCore,
-            currentPlayer: '2',
+            currentPlayer: '0',
             selectedRegionId: 'jinzhou',
             explicitRegionId: 'jinzhou',
             regionFocusState: {
@@ -1011,7 +1013,7 @@ it('封贡敕书指定蒙古执行驱虎吞狼时，会由蒙古指挥并进入�
                 displayAnchorRegionId: 'jinzhou',
             },
         };
-        const [sourceCard, paymentCard] = factionHandCards(core, 'jin');
+        const [sourceCard, paymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1633-tribute-edict'
         ];
@@ -1033,22 +1035,22 @@ it('封贡敕书指定蒙古执行驱虎吞狼时，会由蒙古指挥并进入�
 
         const previewed = apply(mappedCore, {
             type: QIDAHEN_COMMANDS.CONFIRM_PREVIEW_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
         const paid = apply(previewed, {
             type: QIDAHEN_COMMANDS.SELECT_PAYMENT_CARD,
-            playerId: '2',
+            playerId: '0',
             payload: { cardId: paymentCard.id },
         });
         const executed = apply(paid, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
-            playerId: '2',
+            playerId: '0',
             payload: {},
         });
         const waitingActionChoice = apply(executed, {
             type: QIDAHEN_COMMANDS.RESOLVE_EVENT_OPPONENT_HAND_CHOICE,
-            playerId: '2',
+            playerId: '0',
             payload: { choiceId: 'mongol' },
         });
         const consenting = apply(waitingActionChoice, {
@@ -1061,21 +1063,21 @@ it('封贡敕书指定蒙古执行驱虎吞狼时，会由蒙古指挥并进入�
         expect(consenting.currentPlayer).toBe('1');
         expect(getQidahenDriveTigerConsentSelectionForCore(consenting)).toMatchObject({
             commanderFactionId: 'mongol',
-            targetFactionId: 'jin',
-            targetFactionName: '后金',
+            targetFactionId: 'ming',
+            targetFactionName: '大明',
         });
-        expect(consenting.lastSeasonSummary?.lines.join(' ')).toContain('等待后金决定是否接受蒙古指挥');
+        expect(consenting.lastSeasonSummary?.lines.join(' ')).toContain('等待大明决定是否接受蒙古指挥');
 
         const targeting = apply(consenting, {
             type: QIDAHEN_COMMANDS.RESOLVE_DRIVE_TIGER_CONSENT,
-            playerId: '2',
+            playerId: '0',
             payload: { choiceId: 'accept' },
         });
 
         expect(targeting.turnPhase).toBe('dispatch-targeting');
         expect(getQidahenDriveTigerConsentSelectionForCore(targeting)).toBeNull();
         expect(targeting.currentPlayer).toBe('1');
-        expect(targeting.lastSeasonSummary?.lines.join(' ')).toContain('后金 同意接受蒙古指挥');
+        expect(targeting.lastSeasonSummary?.lines.join(' ')).toContain('大明 同意接受蒙古指挥');
         expect(targeting.lastSeasonSummary?.lines.join(' ')).toContain('由蒙古指挥其执行进攻');
     });
 
@@ -1124,6 +1126,25 @@ it('蒙古打出人参貂皮会按牌面无效果处理并进入当前势力弃�
         expect(eventLog?.text).toContain('蒙古使用人参貂皮无效果');
     });
 
+function deploySevenGrievances(core: QidahenCore) {
+    let returned = 0;
+    let executed = core;
+    for (let i=0;i<30 && executed.supplyQueue?.length;i++) {
+        const head = executed.supplyQueue[0];
+        const options = supplyOptions(executed);
+        if (head.homeland || head.chooseBanner) {
+            const id = head.homeland ? core.selectedRegionId : 'infantry';
+            expect(options.map(o=>o.id)).toContain(id);
+            executed = replaceEventPiece(executed,id);
+        } else {
+            const rear = options.find(o=>executed.pieces.find(p=>p.id===o.id)?.regionId!==head.regionId)!;
+            executed=replaceEventPiece(executed,rear.id);
+            returned++;
+        }
+    }
+    expect(executed.supplyQueue).toBeUndefined();
+    return {executed,returned};
+}
 it('后金从手牌打出七大恨会在当前后金本土建立 2 个 3 级步兵', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         const [sourceCard] = factionHandCards(core, 'jin');
@@ -1154,11 +1175,11 @@ it('后金从手牌打出七大恨会在当前后金本土建立 2 个 3 级步�
             playerId: '2',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
-        const executed = apply(previewed, {
+        const {executed,returned} = deploySevenGrievances(apply(previewed, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '2',
             payload: {},
-        });
+        }));
         const nextRegion = executed.regions.find((region) => region.id === 'city-region-13')!;
 
         expect(nextRegion.troops).toBe(baseRegion.troops + 2);
@@ -1176,15 +1197,15 @@ it('后金从手牌打出七大恨会在当前后金本土建立 2 个 3 级步�
             && piece.sourceStackId === 'jin-seven-grievances-regular-infantry-lv3'
             && piece.location === 'field'
         ))).toHaveLength(2);
-        expect(executed.factions.jin.troops).toBe(core.factions.jin.troops + 2);
+        expect(executed.factions.jin.troops).toBe(core.factions.jin.troops + 2 - returned);
         expect(executed.discardPileCount).toBe(core.discardPileCount);
         expect(executed.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount);
         expect(executed.lastSeasonSummary?.title).toBe('执行事件');
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('打出事件牌：七大恨');
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('结算效果：在 建州 建立 2 个 3 级后金步兵。');
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('逐支选择后金本土');
         expect(executed.lastSeasonSummary?.lines.join(' ')).not.toContain('其它完整事件效果仍待逐张实现');
         expect(executed.actionLog[0]?.text).toContain('执行事件「七大恨」');
-        expect(executed.actionLog[0]?.text).toContain('在 建州 建立 2 个 3 级后金步兵');
+        expect(executed.actionLog[0]?.text).toContain('逐支选择后金本土');
     });
 
 it('后金已打出三旗时，七大恨会按每张八旗多建 1 个 3 级步兵', () => {
@@ -1240,11 +1261,11 @@ it('后金已打出三旗时，七大恨会按每张八旗多建 1 个 3 级步�
             playerId: '2',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
-        const executed = apply(previewed, {
+        const {executed,returned} = deploySevenGrievances(apply(previewed, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '2',
             payload: {},
-        });
+        }));
         const nextRegion = executed.regions.find((region) => region.id === 'city-region-13')!;
 
         expect(nextRegion.troops).toBe(baseRegion.troops + 5);
@@ -1262,11 +1283,11 @@ it('后金已打出三旗时，七大恨会按每张八旗多建 1 个 3 级步�
             && piece.sourceStackId === 'jin-seven-grievances-regular-infantry-lv3'
             && piece.location === 'field'
         ))).toHaveLength(5);
-        expect(executed.factions.jin.troops).toBe(core.factions.jin.troops + 5);
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('已生效 3 张八旗事件');
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('建立 5 个 3 级后金步兵');
+        expect(executed.factions.jin.troops).toBe(core.factions.jin.troops + 5 - returned);
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('八旗可额外建立 3 支');
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('逐支选择后金本土');
         expect(executed.actionLog[0]?.text).toContain('执行事件「七大恨」');
-        expect(executed.actionLog[0]?.text).toContain('建立 5 个 3 级后金步兵');
+        expect(executed.actionLog[0]?.text).toContain('逐支选择后金本土');
     });
 
 it('七大恨只计算后金持有的八旗持续事件，不计算他势力八旗、无关事件或军备等级', () => {
@@ -1335,11 +1356,11 @@ it('七大恨只计算后金持有的八旗持续事件，不计算他势力八�
             playerId: '2',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
-        const executed = apply(previewed, {
+        const {executed,returned} = deploySevenGrievances(apply(previewed, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '2',
             payload: {},
-        });
+        }));
         const nextRegion = executed.regions.find((region) => region.id === 'city-region-13')!;
 
         expect(nextRegion.troops).toBe(baseRegion.troops + 3);
@@ -1357,9 +1378,9 @@ it('七大恨只计算后金持有的八旗持续事件，不计算他势力八�
             && piece.sourceStackId === 'jin-seven-grievances-regular-infantry-lv3'
             && piece.location === 'field'
         ))).toHaveLength(3);
-        expect(executed.factions.jin.troops).toBe(core.factions.jin.troops + 3);
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('已生效 1 张八旗事件');
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('建立 3 个 3 级后金步兵');
+        expect(executed.factions.jin.troops).toBe(core.factions.jin.troops + 3 - returned);
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('八旗可额外建立 1 支');
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('逐支选择后金本土');
     });
 
 it('后金已打出汉八旗时，七大恨可在后金控制的汉人区域建兵', () => {
@@ -1421,11 +1442,11 @@ it('后金已打出汉八旗时，七大恨可在后金控制的汉人区域建�
             playerId: '2',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
-        const executed = apply(previewed, {
+        const {executed,returned} = deploySevenGrievances(apply(previewed, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '2',
             payload: {},
-        });
+        }));
         const nextRegion = executed.regions.find((region) => region.id === 'city-region-19-liaoxi')!;
 
         expect(getEffectiveHomelandController(mappedCore, 'city-region-19-liaoxi')).toBe('jin');
@@ -1444,9 +1465,9 @@ it('后金已打出汉八旗时，七大恨可在后金控制的汉人区域建�
             && piece.sourceStackId === 'jin-seven-grievances-regular-infantry-lv3'
             && piece.location === 'field'
         ))).toHaveLength(3);
-        expect(executed.factions.jin.troops).toBe(core.factions.jin.troops + 3);
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('已生效 1 张八旗事件');
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('在 辽西 建立 3 个 3 级后金步兵');
+        expect(executed.factions.jin.troops).toBe(core.factions.jin.troops + 3 - returned);
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('八旗可额外建立 1 支');
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('逐支选择后金本土');
     });
 
 it('七大恨不会仅因汉八旗生效就在非后金控制汉人区域建兵', () => {
@@ -1516,7 +1537,7 @@ it('七大恨不会仅因汉八旗生效就在非后金控制汉人区域建兵'
             && piece.location === 'field'
         ))).toHaveLength(0);
         expect(executed.factions.jin.troops).toBe(core.factions.jin.troops);
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('当前选中区域不是后金本土，本次未建立部队');
+        expect(supplyOptions(executed).map(o=>o.id)).not.toContain('city-region-19-liaoxi');
     });
 
 it('蒙古打出七大恨会按牌面无效果处理并移出游戏，不建立部队也不进弃牌堆', () => {
@@ -1606,6 +1627,7 @@ it('后金从手牌打出成立汉八旗会在已控制汉人区域建立 2 级�
         const baseRegion = mappedCore.regions.find((region) => region.id === 'city-region-19-liaoxi')!;
         const baseJinzhou = mappedCore.regions.find((region) => region.id === 'jinzhou')!;
         const controlledHanRegions = mappedCore.regions.filter((region) => (
+            QIDAHEN_RUNTIME_REGION_BY_ID.get(region.id)?.mapRole !== 'city' &&
             !region.isLogicalRegion
             && region.controller === 'jin'
             && isQidahenHanRuntimeRegionId(region.id)
@@ -1616,11 +1638,11 @@ it('后金从手牌打出成立汉八旗会在已控制汉人区域建立 2 级�
             playerId: '2',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
-        const executed = apply(previewed, {
+        const {executed} = deploySevenGrievances(apply(previewed, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '2',
             payload: {},
-        });
+        }));
         const nextRegion = executed.regions.find((region) => region.id === 'city-region-19-liaoxi')!;
         const nextJinzhou = executed.regions.find((region) => region.id === 'jinzhou')!;
 
@@ -1643,18 +1665,8 @@ it('后金从手牌打出成立汉八旗会在已控制汉人区域建立 2 级�
             && piece.originalFaction === 'jin'
             && piece.location === 'field'
         ))).toHaveLength(1);
-        expect(nextJinzhou.troops).toBe(baseJinzhou.troops + 1);
-        expect(nextJinzhou.specialTroops).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                id: 'jin-han-banners-jinzhou-secondary-infantry-lv2',
-                faction: 'jin',
-                originalFaction: 'jin',
-                troopClass: 'secondary',
-                troopKind: 'infantry',
-                count: 1,
-                level: 2,
-            }),
-        ]));
+        expect(nextJinzhou.troops).toBe(baseJinzhou.troops);
+        expect(nextJinzhou.specialTroops).toEqual(baseJinzhou.specialTroops);
         expect(executed.factions.jin.troops).toBe(mappedCore.factions.jin.troops + controlledHanRegions.length);
         expect(executed.factions.jin.armaments.find((armament) => armament.id === 'han-banners')?.level).toBe(1);
         expect(getEffectiveHomelandController(executed, 'city-region-19-liaoxi')).toBe('jin');
@@ -1662,7 +1674,7 @@ it('后金从手牌打出成立汉八旗会在已控制汉人区域建立 2 级�
         expect(executed.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount);
         expect(executed.lastSeasonSummary?.title).toBe('执行事件');
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('打出事件牌：成立汉八旗');
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain(`结算效果：后金控制 ${controlledHanRegions.length} 个汉人区域，建立 ${controlledHanRegions.length} 个 2 级后金次级步兵。`);
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain(`结算效果：后金控制 ${controlledHanRegions.length} 个汉人区域，每地可建立一支 2 级次级部队。`);
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('持续事件：此牌未进入弃牌堆');
         expect(executed.actionLog[0]?.text).toContain('执行事件「成立汉八旗」');
         expect(executed.actionLog[0]?.text).toContain('打出为持续事件，不进入弃牌堆');
@@ -1701,6 +1713,7 @@ it('后金从手牌打出成立满八旗会在已控制女真人区域建立 2 �
             )),
         };
         const controlledJurchenRegions = mappedCore.regions.filter((region) => (
+            QIDAHEN_RUNTIME_REGION_BY_ID.get(region.id)?.mapRole !== 'city' &&
             !region.isLogicalRegion
             && region.controller === 'jin'
             && isQidahenJurchenRuntimeRegionId(region.id)
@@ -1712,11 +1725,11 @@ it('后金从手牌打出成立满八旗会在已控制女真人区域建立 2 �
             playerId: '2',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
-        const executed = apply(previewed, {
+        const {executed} = deploySevenGrievances(apply(previewed, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '2',
             payload: {},
-        });
+        }));
         const nextTargetRegion = executed.regions.find((region) => region.id === 'city-region-4')!;
 
         expect(nextTargetRegion.troops).toBe(baseTargetRegion.troops + 1);
@@ -1736,7 +1749,7 @@ it('后金从手牌打出成立满八旗会在已控制女真人区域建立 2 �
         expect(getEffectiveHomelandController(executed, 'city-region-4')).toBe('jin');
         expect(executed.discardPileCount).toBe(core.discardPileCount);
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('打出事件牌：成立满八旗');
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain(`结算效果：后金控制 ${controlledJurchenRegions.length} 个女真人区域，建立 ${controlledJurchenRegions.length} 个 2 级后金次级步兵。`);
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain(`结算效果：后金控制 ${controlledJurchenRegions.length} 个女真人区域，每地可建立一支 2 级次级部队。`);
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('持续事件：此牌未进入弃牌堆');
     });
 
@@ -1773,6 +1786,7 @@ it('后金从手牌打出成立蒙八旗会在已控制蒙古人区域建立 2 �
             )),
         };
         const controlledMongolRegions = mappedCore.regions.filter((region) => (
+            QIDAHEN_RUNTIME_REGION_BY_ID.get(region.id)?.mapRole !== 'city' &&
             !region.isLogicalRegion
             && region.controller === 'jin'
             && isQidahenMongolRuntimeRegionId(region.id)
@@ -1786,11 +1800,11 @@ it('后金从手牌打出成立蒙八旗会在已控制蒙古人区域建立 2 �
             playerId: '2',
             payload: { actionId: 'play-event-card', sourceHandCardId: sourceCard.id },
         });
-        const executed = apply(previewed, {
+        const {executed} = deploySevenGrievances(apply(previewed, {
             type: QIDAHEN_COMMANDS.EXECUTE_SELECTED_ACTION,
             playerId: '2',
             payload: {},
-        });
+        }));
         const nextTargetRegion = executed.regions.find((region) => region.id === 'city-region-3')!;
         const nextChaharRegion = executed.regions.find((region) => region.id === 'city-region-14')!;
 
@@ -1814,7 +1828,7 @@ it('后金从手牌打出成立蒙八旗会在已控制蒙古人区域建立 2 �
         expect(nextChaharRegion.specialTroops.some((stack) => stack.id.includes('mongol-banners'))).toBe(false);
         expect(executed.discardPileCount).toBe(core.discardPileCount);
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('打出事件牌：成立蒙八旗');
-        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain(`结算效果：后金控制 ${controlledMongolRegions.length} 个蒙古人区域，建立 ${controlledMongolRegions.length} 个 2 级后金次级步兵。`);
+        expect(executed.lastSeasonSummary?.lines.join(' ')).toContain(`结算效果：后金控制 ${controlledMongolRegions.length} 个蒙古人区域，每地可建立一支 2 级次级部队。`);
         expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('持续事件：此牌未进入弃牌堆');
     });
 
@@ -2144,7 +2158,7 @@ it.each([
             wheelPositionLabel: '新年',
         },
     ] as const)(
-        '$cardName在轮盘行动标记位于$wheelPositionLabel时不能使用并保留手牌',
+        '$cardName在轮盘行动标记位于$wheelPositionLabel时仅新年禁用并保留手牌',
         ({ cardDefId, cardName, targetRegionId, wheelPosition, wheelPositionLabel }) => {
             const core = QidahenDomain.setup(['0', '1', '2'], random);
             const [sourceCard] = factionHandCards(core, 'jin');
@@ -2180,13 +2194,18 @@ it.each([
             });
             const targetRegion = executed.regions.find((region) => region.id === targetRegionId)!;
 
+            if (wheelPosition==='wheel-midyear') {
+                expect(executed.handCards.some(card=>card.id===sourceCard.id)).toBe(false);
+                expect(targetRegion.eventMarkers.some(m=>m.kind==='drought')).toBe(true);
+                return;
+            }
             expect(executed.handCards.some((card) => card.id === sourceCard.id)).toBe(true);
             expect(targetRegion.eventMarkers.some((marker) => marker.kind === 'drought')).toBe(false);
             expect(executed.mapTokens.some((token) => token.id === `drought-marker-${targetRegionId}`)).toBe(false);
             expect(executed.discardPileCount).toBe(core.discardPileCount);
             expect(executed.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount);
             expect(executed.lastSeasonSummary?.title).toBe('执行事件');
-            expect(executed.lastSeasonSummary?.lines.join(' ')).toContain(`${cardName}不能在轮盘行动标记进入下半年后使用。`);
+            expect(executed.lastSeasonSummary?.lines.join(' ')).toContain(`${cardName}不能在轮盘行动标记位于新年时使用。`);
             expect(executed.lastSeasonSummary?.lines.join(' ')).toContain('本次未消耗手牌，也未结算事件效果。');
             expect(executed.actionLog[0]?.text).toContain(`尝试执行事件「${cardName}」`);
             expect(executed.actionLog[0]?.text).toContain(`轮盘行动标记在${wheelPositionLabel}位置`);
@@ -2364,7 +2383,7 @@ it('东北大军不会在非女真人区域放置甲喇标记', () => {
         expect(executed.discardPileCount).toBe(core.discardPileCount);
     });
 
-it('东北大军在轮盘行动标记走到新年时不能使用并保留手牌', () => {
+it('东北大军在轮盘行动标记走到新年时仅新年禁用并保留手牌', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         const [sourceCard] = factionHandCards(core, 'jin');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[

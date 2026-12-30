@@ -1,3 +1,4 @@
+import { placementSupply } from './troopSupply';
 import type { ChoiceRequestCandidate } from '../../../engine/ChoiceRequest';
 import { hasRemainingFactionAction, computeQidahenSelectedPaymentValue, getQidahenHandCardPaymentValue, wouldRepeatLastFactionAction } from './factionActionWindow';
 import { hasActiveCharacter } from './characterPresenceAccessors';
@@ -37,6 +38,14 @@ const option = (id: string, label: string, value: QidahenTurnResolutionFact): Ch
 
 export function buildQidahenTurnChoice(core: QidahenCore, data: QidahenTurnResolutionData): QidahenTurnChoice | null {
     const factionId = data.factionId;
+    const routes = data.dispatchPlan?.routes ?? [];
+    const reserved = new Set(routes.flatMap(r => r.pieceIds));
+    const remaining = (getQidahenCharacterCommittedTroopLimit(core, factionId, 'wheel-dispatch') ?? 6) - reserved.size;
+    const availableTargets = (source:string) => getQidahenDispatchTargetCandidatesForSource(core, factionId, source)
+        .filter(t => !routes.some(r=>r.regionId===t.regionId)
+            && (!reserved.size || getQidahenDispatchSourcePieces(core,factionId,source).some(p=> !reserved.has(p.id)
+                && getQidahenDispatchDraftTargets(core,factionId,source,[p.id]).some(dest=>dest.regionId===t.regionId))));
+    const sourcesLeft = () => getQidahenDispatchSourceRegionIds(core,factionId).filter(id=> !reserved.size || availableTargets(id).length);
     const cards = (owner: QidahenFactionId) => core.handCards.filter(card => card.faction === owner && card.status !== 'disabled');
     const button = (title: string, candidates: ChoiceRequestCandidate<QidahenTurnResolutionFact>[], owner = factionId): QidahenTurnChoice => ({ title, candidates, factionId: owner,
         resolve: ids => candidates.find(candidate => candidate.id === ids[0])!.value! });
@@ -82,32 +91,64 @@ export function buildQidahenTurnChoice(core: QidahenCore, data: QidahenTurnResol
             ]);
         }
         case 'reclaim-targets': return regions('选择开垦区域（最多5处）', reclaimTargets(), ids => ({ kind: 'reclaim', regionIds: ids }), 0, 5);
-        case 'farm-target': return regions('选择军屯区域', getQidahenFarmTargets(core, factionId), ids => ({ kind: 'military-farm', regionId: ids[0] }));
+        case 'farm-target': case 'hire-target': case 'replace-troops': {
+            const hire = data.step === 'hire-target' || (data.step === 'replace-troops' && data.action === 'hire');
+            const troops = hire && data.hireExecutions === 0 ? 2 : 1;
+            const { candidates, required } = placementSupply(core, factionId, hire, troops);
+            const place = (regionId: string, returned?: string[]): QidahenTurnResolutionFact => hire
+                ? { kind:'hire', regionId, troops, returned } : { kind:'military-farm', regionId, returned };
+            if (data.step === 'replace-troops') return {
+                title: `兵牌不足 · 选回 ${required} 枚${hire ? '雇佣兵' : '正规军'}重新建立`,
+                factionId, min: required, max: required,
+                candidates: candidates.map(p => ({ id:p.id, value:p.id,
+                    label: [core.regions.find(r=>r.id===p.regionId)?.name,p.label,p.level+'级'].join(' · ') })),
+                resolve: ids => place(data.targetRegionId!, ids),
+            };
+            return regions(hire ? '选择雇佣军建立区域' : '选择军屯区域',
+                hire ? getQidahenHireTargets(core, factionId) : getQidahenFarmTargets(core, factionId),
+                ids => required ? { kind:'placement-target', regionId:ids[0] } : place(ids[0]));
+        }
         case 'diplomacy-targets': return button(`外交（还可影响${3 - data.diplomacyRegionIds.length}处）`, [
             ...getQidahenWheelDiplomacyTargets(core, factionId).filter(region => !data.diplomacyRegionIds.includes(region.id)).map(region => option(region.id, region.name, { kind: 'diplomacy', regionIds: [region.id] })),
             option('finish-diplomacy', '结束外交', { kind: 'finish-diplomacy' }),
         ]);
         case 'hire-payment': return cardChoices('弃1张手牌雇佣部队', factionId, ids => ({ kind: 'pay-hire', cardIds: ids }));
-        case 'hire-target': return regions('选择雇佣军建立区域', getQidahenHireTargets(core, factionId), ids => ({ kind: 'hire', regionId: ids[0], troops: data.hireExecutions === 0 ? 2 : 1 }));
         case 'dispatch-payment': return cardChoices('弃1张手牌，指挥至多6支部队', factionId, ids => ({ kind: 'pay-dispatch', cardIds: ids }));
+        case 'dispatch-order': {
+            const name = (id:string) => core.regions.find(r=>r.id===id)?.name;
+            const moving = routes.some(route=>route.friendly);
+            const locked = data.dispatchPlan?.locked;
+            const actions = routes.filter(route=>route.friendly===moving).map(route =>
+                option('resolve:'+route.regionId, (moving?'调动 ':'进攻 ')+name(route.sourceRegionId)+' → '+name(route.regionId)+' · '+route.pieceIds.length,
+                    {kind:'dispatch',sourceRegionId:route.sourceRegionId,regionId:route.regionId,pieceIds:route.pieceIds}));
+            if (!locked && remaining > 0 && sourcesLeft().length) actions.push(option('add-route','再派一路 · 可用 '+remaining+' 支',{kind:'add-route'}));
+            if (!locked) actions.push(option('cancel-plan','重新布置',{kind:'cancel-plan'}));
+            return button(moving?'先完成友军调动':'选择先结算的战场',actions);
+        }
         case 'dispatch-source': {
-            const sources = new Set(getQidahenDispatchSourceRegionIds(core, factionId));
+            const sources = new Set(sourcesLeft());
             return regions('选择出兵来源', core.regions.filter(region => sources.has(region.id)), ids => ({ kind: 'select-dispatch-source', regionId: ids[0] }));
         }
         case 'dispatch-troops': return {
-            title: '选择出动部队', factionId, min: 1, max: getQidahenCharacterCommittedTroopLimit(core, factionId, 'wheel-dispatch') ?? 6,
+            title: '选择出动部队', factionId, min: 1, max: remaining,
             candidates: [
                 ...getQidahenDispatchSourcePieces(core, factionId, data.sourceRegionId!).map(piece => ({ id: piece.id, label: `${piece.label} · 等级${piece.level}`, value: piece.id,
-                    disabled: !getQidahenDispatchDraftTargets(core, factionId, data.sourceRegionId!, [piece.id]).some(target => target.regionId === data.targetRegionId) })),
+                    disabled: reserved.has(piece.id) || !getQidahenDispatchDraftTargets(core, factionId, data.sourceRegionId!, [piece.id]).some(target => target.regionId === data.targetRegionId) })),
                 option('back', '更换目的地', { kind: 'cancel-selection' }),
             ],
-            resolve: ids => ids[0] === 'back' ? { kind: 'cancel-selection' } : { kind: 'dispatch', sourceRegionId: data.sourceRegionId!, regionId: data.targetRegionId!, pieceIds: ids },
+            resolve: ids => {
+                if (ids[0] === 'back') return {kind:'cancel-selection'};
+                const route = {sourceRegionId:data.sourceRegionId!, regionId:data.targetRegionId!, pieceIds:ids};
+                return data.dispatchPlan ? {kind:'plan-route', ...route, friendly:getQidahenDispatchDraftTargets(core,factionId,route.sourceRegionId,ids)
+                    .find(t=>t.regionId===route.regionId)!.friendly} : {kind:'dispatch',...route};
+            },
         };
         case 'dispatch-target': {
-            const targets = getQidahenDispatchTargetCandidatesForSource(core, factionId, data.sourceRegionId!);
+            const targets = availableTargets(data.sourceRegionId!);
             return button('选择目标', [
                 ...targets.map(target => option(target.regionId, `${core.regions.find(region => region.id === target.regionId)!.name} · ${target.friendly ? '友方调度' : `${target.boundaryLabel} · 宽度${target.battleWidth}`}${target.unitCap != null ? ` · 总限${target.unitCap}` : ''}${target.cavalryOnly ? ' · 仅骑兵' : ''}`,
                     { kind: 'select-dispatch-target', regionId: target.regionId })),
+                ...(!data.dispatchPlan ? [option('split-dispatch', '分路调度', {kind:'split-dispatch'})] : []),
                 option('back', '更换出兵地区', { kind: 'cancel-selection' }),
             ]);
         }
@@ -159,6 +200,14 @@ export function buildQidahenTurnChoice(core: QidahenCore, data: QidahenTurnResol
             const task = data.judgementTasks[data.judgementIndex];
             const character = task && core.factions[task.factionId].characters.find(item => item.id === task.characterId && item.inPlay);
             if (!task || !character) return null;
+            if (data.pendingRuling) {
+                const {rawRoll,roll}=data.pendingRuling;
+                const conflict=task.characterId==='jin-amin' && roll===3;
+                const title=character.name+' · '+roll+' 点'+(conflict?'同时命中两项':'原牌未明确结果')+' · 请按同桌约定裁定';
+                const reroll=option('reroll','重新掷骰',{kind:'judgement',task,rawRoll:0,outcome:'none'});
+                const accept=(outcome:'ming'|'down'|'none',label:string)=>option(outcome,label,{kind:'judgement',task,rawRoll,roll,outcome});
+                return button(title, conflict ? [accept('ming','叛逃至大明'),accept('down','下野')] : [accept('none','无效果'),reroll],task.factionId);
+            }
             return button(`${character.name} · 人物判定`, [option('roll', `投掷d${character.number}`, { kind: 'judgement', task, rawRoll: 0, outcome: 'none' })], task.factionId);
         }
         case 'income-bonus': {

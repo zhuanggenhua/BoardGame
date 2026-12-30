@@ -1,5 +1,8 @@
 {
-  "releaseUi": { "defenderMark": "D", "troopLevel": "{{troop}} Lv. {{level}}" },
+  "releaseUi": {
+    "defenderMark": "D",
+    "troopLevel": "{{troop}} Lv. {{level}}"
+  },
   "title": "Seven Hatreds",
   "description": "An asymmetric three-faction historical strategy game about card resources, action wheel tempo, area control, and multi-step battles for political dominance in Northeast Asia.",
   "players": "3 Players",
@@ -179,7 +182,9 @@
       "regionTroopChange": "{{regionName}} troops: {{before}} → {{after}}",
       "grantPardonSourceSelected": "Source selected",
       "inspectHint": "Click to view region details",
-      "unitLevel": "Level {{level}}"
+      "unitLevel": "Level {{level}}",
+      "cameraDragHint": "{{title}} · Hold the right mouse button and drag to rotate and tilt",
+      "dispatchSource": "Dispatch"
     },
     "wheel": {
       "aria": "Qidahen action wheel",
@@ -224,7 +229,8 @@
           "name": "New Year",
           "detail": "You must stop here. Resolve Joseon tribute, fortification upkeep, attrition, and reveal the next year card."
         }
-      }
+      },
+      "chooseDrawOpponent": "Choose an opponent to draw from"
     },
     "wheelRecruitTrain": {
       "recruitAction": "Recruit",
@@ -261,6 +267,7 @@
       "extraPaymentStatus": "Discard 1 extra hand card to add 1 training action.",
       "paymentStatus": "Discard 1 hand card to perform up to 4 Recruit or Train actions.",
       "recruitTargetTitle": "Choose a recruitment region",
+      "replaceTargetTitle": "Select a unit to redeploy",
       "trainingTargetTitle": "Choose a unit to train"
     },
     "korea": {
@@ -285,11 +292,13 @@
         "skipFollowUp": "Do not add tactic"
       },
       "openGateSurrender": {
-        "title": "Open the Gate and Surrender",
+        "title": "Power Struggle and Coup",
         "options": {
-          "jinEffect": "Resolve only the first effect",
-          "mingEffect": "Resolve only the second effect",
-          "both": "Resolve both effects"
+          "jinEffect": "Weaken the Later Jin",
+          "mingEffect": "Purge one Ming faction",
+          "both": "Resolve both effects",
+          "donglin": "Donglin faction",
+          "eunuch": "Eunuch faction"
         }
       },
       "mapDirectClick": "Map target",
@@ -380,7 +389,8 @@
       "maShiTrade": {
         "title": "Horse market trade",
         "summary": "Choose how many troops to build",
-        "mapFirstHint": "Click the map region to build troops in first, then choose how many troops to build."
+        "mapFirstHint": "Click the map region to build troops in first, then choose how many troops to build.",
+        "returnInfantry": "Ming infantry returned {{count}}/{{required}}"
       },
       "khanEdict": {
         "title": "Khan's edict",
@@ -391,7 +401,8 @@
         "sourceSummary": "Resolve diplomacy and hire",
         "resolvedSummary": "Diplomacy used {{resolved}}/{{total}} times · {{remaining}} remaining",
         "targetSummary": "Diplomacy target · {{targetHint}}",
-        "stepSummary": "Diplomacy {{index}} · {{summary}}"
+        "stepSummary": "Diplomacy {{index}} · {{summary}}",
+        "targetProgress": "Diplomacy target · {{target}}　Remaining {{remaining}} / {{max}}"
       },
       "driveTiger": {
         "title": "Drive Tiger",
@@ -416,7 +427,27 @@
         "chooseTroops": "Not selected",
         "battleWidthTitle": "Battle width",
         "selectSourceTroops": "Choose troops on the map in {{region}}.",
-        "tacticLevelBonus": "{{troop}} die level {{bonus}}"
+        "tacticLevelBonus": "{{troop}} die level {{bonus}}",
+        "sealedTactics": "Seal tactics",
+        "revealTogether": "Reveal together",
+        "waitDecision": "Waiting for the opponent",
+        "selectTactic": "Select a tactic card from your hand",
+        "resolveTactics": "Resolve together after both sides decide. Unrevealed cards are discarded after battle.",
+        "selectDamage": "Select units to take damage",
+        "waitDamage": "Waiting for the opponent to assign losses",
+        "waitDefender": "Waiting for the defender",
+        "noPayment": "No payment required",
+        "surrenderUnit": "Not enough cards: choose one unit to surrender; remove the others.",
+        "sealCard": "Seal this card",
+        "ownSealedCard": "Your sealed card · {{card}}",
+        "damagePhase": {
+          "artillery": "Artillery",
+          "cavalry": "Cavalry",
+          "infantry": "Infantry",
+          "melee": "Melee"
+        },
+        "remainingDamage": " · {{count}} damage remaining",
+        "paymentProgress": "Select cards to pay · {{count}}/{{cost}}"
       },
       "postBattle": {
         "modeOccupy": "Occupy",
@@ -441,34 +472,17 @@
       "returnToWheel": "Return to wheel actions"
     },
     "setup": {
-      "eyebrow": "In-match setup",
-      "title": "Finish scenario character, armament, and faction setup first",
-      "description": "Finish your faction setup items inside the match, then proceed to the live board.",
-      "characterLabel": "Characters",
-      "pickCount": "Pick {{count}} item(s) to apply",
-      "pickCountAuto": "Pick {{count}} item(s) to apply",
-      "selectedCount": "Selected {{selected}} / {{count}}",
-      "selectedSeal": "Selected",
-      "confirmCharacter": "Pick characters",
-      "characterConfirmed": "Character choices confirmed",
-      "readyToConfirm": "All choices selected; ready to confirm",
-      "remainingChoices": "Choose {{count}} more item(s)",
-      "characterButtonConfirmed": "Characters confirmed",
-      "armamentLabel": "Armaments",
-      "armamentEligible": "Generic armament card · {{factionName}} may choose it in this scenario",
-      "confirmArmament": "Pick armaments",
-      "armamentConfirmed": "Armament choices confirmed",
-      "armamentButtonConfirmed": "Armaments confirmed",
-      "waiting": "Waiting for other players to finish the setup items for their factions.",
-      "noPrivateChoice": "This faction has no setup items to choose. Waiting for other players.",
-      "playerPage": "Characters and armaments",
-      "tablePage": "Seat status",
-      "noWaiting": "This seat has no pending setup items from other players.",
-      "privateOnly": "Only items available to your faction are shown; other players' private options stay hidden.",
+      "confirmCharacter": "Confirm",
+      "confirmArmament": "Confirm",
       "missingOfficialCardArt": "Missing official card art",
-      "currentSeat": "This seat",
-      "pendingItems": "{{count}} item(s) pending",
-      "completed": "Complete"
+      "ready": "{{name}} ready",
+      "waiting": "Waiting to start",
+      "preparing": "Prepare",
+      "character": "Officers",
+      "armament": "Arms",
+      "chooseCharacter": "Choosing officers",
+      "chooseArmament": "Choosing arms",
+      "count": "{{selected}} / {{count}}"
     },
     "scenarioVote": {
       "eyebrow": "In-match scenario selection",
@@ -574,7 +588,77 @@
       "selectHand": "Choose from your hand",
       "confirm": "Confirm",
       "selectedCards": "{{cards}} cards selected",
-      "selectedUnit": "{{regionName}} · {{label}} level {{level}}"
+      "selectedUnit": "{{regionName}} · {{label}} level {{level}}",
+      "clear": "Clear selection",
+      "splitDispatch": "Split dispatch",
+      "friendlyDispatch": "Friendly dispatch",
+      "dispatchWidth": "{{boundary}} · Width {{width}} (artillery uses no width)",
+      "raidTarget": "{{army}} · Choose a raid target",
+      "factionActions": "Faction actions",
+      "diplomacy": "Send envoys",
+      "mercenaryLosses": "Remove {{count}} mercenary units",
+      "chooseDiplomacyRegion": "Choose a region on the map or in the list",
+      "noDiplomacyRegions": "No eligible regions remain",
+      "militaryFarm": "Military farming",
+      "hire": "Hire",
+      "reclaim": "Reclaim",
+      "skip": "Skip",
+      "sendEnvoys": "Send envoys"
+    },
+    "fieldDecision": {
+      "collapseCard": "Collapse original card",
+      "inspectCard": "Inspect original card",
+      "collapse": "Collapse",
+      "originalCard": "Original card",
+      "skipSelection": "Continue without selecting",
+      "confirm": "Confirm"
+    },
+    "playback": {
+      "label": "Opponent action playback",
+      "order": "Action order this round",
+      "follow": "Follow camera",
+      "free": "Free camera",
+      "pause": "Pause",
+      "resume": "Resume",
+      "takeOver": "Take over now",
+      "skip": "Skip"
+    },
+    "opening": {
+      "spacedTitle": "SEVEN HATREDS",
+      "chooseScenario": "Choose a scenario",
+      "chooseFaction": "Choose your faction",
+      "returnToMap": "Return to map",
+      "inspectScenario": "Inspect original scenario card",
+      "notParticipating": "Not participating",
+      "ownConfirmed": "You confirmed",
+      "collapseRoster": "Collapse deployment",
+      "adjustRoster": "Adjust opening deployment　›",
+      "mercenary": "Mercenary",
+      "regular": "Regular",
+      "rosterHint": "Fixed troop types cannot change. New artillery is level 1.",
+      "nextFaction": "Next　Choose a faction",
+      "resetRoster": "Restore preset",
+      "finishRoster": "Finish deployment",
+      "confirmScenario": "Confirm scenario",
+      "confirmFaction": "Confirm faction",
+      "inspectOriginal": "View original card",
+      "playerCount": "{{count}} players",
+      "confirmedCount": "Confirmed {{count}} / {{total}}",
+      "unavailableScenario": "Unavailable for this {{count}}-player room",
+      "playerConfirmed": "{{name}} confirmed",
+      "seat": "Seat {{number}}",
+      "troopCount": "{{count}} units",
+      "startHand": "Starting hand {{count}}",
+      "rosterTitle": "Opening deployment",
+      "level": "Lv. {{level}}",
+      "fixed": "Fixed",
+      "collapseOriginal": "Collapse original card",
+      "clickToCollapse": "Click to collapse",
+      "chronicles": {
+        "post-sarhu-1619": "After the four-pronged Ming offensive failed at Sarhu, Later Jin advanced into Liaodong while Mongol tribes competed north of the Great Wall.",
+        "shanhaiguan-1622": "Liaoyang and Shenyang have fallen. Ming retreats to the Guan-Ning line as Later Jin holds Liaodong and Mongol tribes contest the western front. Shanhaiguan guards the capital.",
+        "dingmao-rebellion-1627": "Later Jin marches into Joseon. The Mongols withdraw, and Ming faces Later Jin across the sea. Three Joseon regions will decide the campaign."
+      }
     }
   },
   "battle": {
@@ -586,7 +670,19 @@
       "cavalryPlunderAttacker": "Cavalry plunder own deck",
       "cavalryPlunderDefender": "Cavalry plunder defender deck",
       "defenderSortie": "Defender sortie",
-      "defenderHoldCity": "Defender holds city"
+      "defenderHoldCity": "Defender holds city",
+      "tacticPass": "Play no tactic card",
+      "tacticReveal": "Reveal and resolve",
+      "tacticConceal": "Keep concealed · Discard after battle",
+      "marriagePay": "Pay cards",
+      "marriageFree": "No payment",
+      "marriageYield": "Transfer control",
+      "marriageConvert": "Surrender {{unit}} · Lv. {{level}}",
+      "absorb": {
+        "infantry": "Infantry Lv. {{level}} · Defense {{defense}}",
+        "cavalry": "Cavalry Lv. {{level}} · Defense {{defense}}",
+        "artillery": "Artillery Lv. {{level}} · Defense {{defense}}"
+      }
     }
   },
   "tutorial": {
@@ -631,35 +727,44 @@
         "farm-menu-after-reclaim": "Reclamation is complete. You may still use Military Farming on this space to draw 2 cards and build one regular troop, or end the wheel action.",
         "farm-menu-finish": "After the wheel action you may discard cards for at most one faction hand action per turn; the same faction action cannot be repeated on consecutive turns. Ming can recruit six level-two troops or two level-four Sichuan infantry for one card. Choose Recruit Troops to reinforce Liaobei.",
         "farm-menu-hand-action": "After the wheel action you may discard cards for at most one faction hand action per turn; the same faction action cannot be repeated on consecutive turns. Ming can recruit six level-two troops or two level-four Sichuan infantry for one card. Choose Recruit Troops to reinforce Liaobei.",
-        "dispatch-source-dynamic": "First select the departure region: choose Liaobei. The chosen destination determines the boundary width and which troop types can reach it.",
+        "dispatch-source-dynamic": "The departure region determines your reach. Liaobei borders Yehe across the river.",
         "dispatch-troops-dynamic": "The route is Liaobei to Yehe across a river, width two. At most two infantry or cavalry may cross; artillery uses no width and does not count toward the surviving combat-troop comparison. Artillery fires first and takes no damage. Select two level-two infantry and one artillery, then confirm the attack.",
-        "dispatch-target-dynamic": "Choose a destination. Friendly territory permits movement without battle; entering enemy or neutral territory starts a battle. The boundary determines battle width: attacking a city or the convex side of the Great Wall permits one infantry or cavalry; mountains, rivers or sea permit two (sea also limits the total to two); plains or exiting the wall permit three. Multiple boundaries may be added; artillery does not use width. Choose Yehe for a river crossing with width two.",
+        "dispatch-target-dynamic": "A river crossing allows two infantry or cavalry units in total. Artillery uses no frontage.",
         "defender-response-dynamic": "First reveal the forces. An eligible defender may evade: a city can shelter two troops and two population, while cavalry may retreat to an adjacent friendly region without defeat. The Mongol cavalry fights; its Cavalry Armour means four damage are needed for one hit on cavalry instead of the usual three.",
         "battle-roll-dynamic": "In the tactics phase each side may play at most one tactic card per battle, revealed simultaneously, or discard a card face down. Then resolve artillery, cavalry and infantry in order, with simultaneous rolls within each phase. Every 3 points inflict one hit on the highest-level infantry or cavalry; artillery takes no hits. The side with more surviving infantry and cavalry wins, with ties favouring the defender. Play Mandarin Duck Formation, a field-battle tactic that raises our infantry die one step, then start the battle.",
+        "plunder-keep": "Keep one card from each pair. The other goes to the discard pile.",
+        "battle-reveal": "Reveal your face-down tactic?\nOnly a revealed card takes effect. A concealed card stays secret and is discarded after battle.",
+        "battle-wait": "Waiting for the other side to decide. Both choices stay secret until then.",
+        "hire-menu": "Hire troops for Datong. Discard a card to place two level 2 mercenaries. Repeat hires this stop give only one.",
+        "diplomacy-done": "End the wheel action to conserve cards for New Year. Another hire gives just one unit.",
+        "diplomacy-continue": "Your decision has taken effect. Choose another region or finish diplomacy. You can affect up to three regions.",
+        "claim-payment": "Choose and confirm one card at a time. Cards already committed cannot be paid again.",
         "battle-roll-no-tactic": "No tactic is needed or played now. Combat resolves Artillery → Cavalry → Infantry; every 3 damage lowers a highest-level infantry or cavalry troop by 1 level. Compare surviving infantry and cavalry afterward; the defender wins ties. Start combat.",
         "opponent-retreat-dynamic": "The loser of a field battle must retreat to an adjacent friendly region and choose a penalty: Rear Guard removes one highest-level troop; Rout deals one damage to every survivor. Place a defeat marker on the lowest-numbered character in play, affecting its post-year check. The opponent chose Rear Guard.",
         "player-retreat": "We lost the field battle. Choose Rear Guard to remove one highest-level troop and preserve the others, or Rout to lower all survivors by one level. Place a defeat marker on our character and retreat to an adjacent friendly controlled region.",
         "post-battle-dynamic": "Review the committed forces, losses, survivors and dice in the battle report. Occupy to take control and leave survivors; after enemy attackers withdraw or are destroyed, population may be plundered for cards: draw two and keep one from your own deck, or draw one from the occupied player’s deck per population. Withdraw instead to retain troops in friendly territory without changing control. Occupy Yehe.",
         "training-practice-action": "You have four recruit or train actions. Only recruiting counts toward this year’s new-troop objective; training improves existing troops and each troop can train only once this turn. Train the Yehe force first, then use one action to recruit in Liaodong.",
         "training-practice-complete": "The four basic recruit / train actions are spent. You may discard one additional card for each extra training action without limit, but cannot recruit extra troops this way. Preserve cards for winter and battle, finish recruiting and training, then end the turn.",
-        "training-practice-finish": "The four basic recruit / train actions are spent. You may discard one additional card for each extra training action without limit, but cannot recruit extra troops this way. Preserve cards for winter and battle, finish recruiting and training, then end the turn.",
-        "training-practice-recruit": "One action remains. This year’s chronology card counts newly established troops, not training existing troops. Select Recruit and establish one level 2 regular in the dark homeland region Liaodong to reinforce it and score toward the objective.",
+        "training-recruit-kind": "One action remains. This year’s chronology card counts newly established troops, not training existing troops. Select Recruit and establish one level 2 regular in the dark homeland region Liaodong to reinforce it and score toward the objective.",
+        "training-replace": "No blocks of this type remain. Pick a highlighted regular unit to withdraw and rebuild at the chosen destination. Open a stack to select an individual unit.",
+        "training-practice-finish": "All four actions are spent. Finish recruiting and training. Each spare card can pay for one extra training action.",
+        "training-practice-recruit": "Select Liaodong. Newly raised units count towards this year’s objective. Training does not.",
         "training-practice-payment": "Discard 1 card for each extra training. Choose a card and confirm.",
-        "training-fallback": "Choose a unit to train.",
+        "training-fallback": "Pick a unit to train.\nGold marks the suggested unit. Each unit can train once this turn.",
         "training-move-recovery": "Move 3 spaces to Recruitment & Training (opponents draw 2 cards each) to reinforce with your replenished hand.",
         "farm-hand-menu-dynamic": "The wheel action is done. You may take 1 faction/hand action or end your turn.",
-        "farm-target-dynamic": "Ming regular troops can only be established in dark home regions, not occupied or vassal regions, and are limited by the faction’s available pieces. Choose Liaobei to put the troop on the front line.",
-        "reclaim-target-dynamic": "The number beside the person icon is population; Korea has none. Liaodong has 3 population and 3 troops. Raising population to 4 grants one extra Midyear card and supports one more troop. Select Liaodong (up to 5 regions may be selected), then confirm.",
+        "farm-target-dynamic": "Regulars must be raised on home soil. Station them on the frontier to march straight into action next time.",
+        "reclaim-target-dynamic": "Each reclaimed region gains 1 population. Raising Liaodong from 3 to 4 gives one extra card at Midyear.",
         "hand-raid-rule": "Discard 1 card and attack; redeployment is not permitted.",
         "hand-recruit-rule": "Faction actions require discarding a card first. Silver has no combat or special effect and pays card costs; each ordinary card counts as 1. Use the magnifier to inspect effects. Select Silver to keep your tactics and armaments.",
         "hand-grant-rule": "Discard 3 cards and designate an opponent. They choose one of their troops adjacent to a Ming-controlled region, move it into that region and transfer it to Ming.",
         "hand-drive-rule": "Discard 3 cards and designate an opponent to draw 6 cards. With their consent, Ming directs up to 6 of their units to redeploy or attack.",
         "hand-recruit-region": "As with Military Farming, regular troops recruited this way can only be placed in homeland regions. Select Liaobei to assemble them at the front.",
         "hand-recruit-choice": "Troop level determines its die: levels one through four use d6, d8, d10 and d12. Each hit lowers infantry or cavalry by one level; at zero it is removed, with the owner choosing among equal-level troops. Choose six level-two infantry to absorb losses and fight across the river.",
-        "diplomacy-target-dynamic": "A friendly marker does not grant control or supply, but permits that faction to move through. A vassal is controlled by its faction and supplies its troops. Remove Mongolia’s friendly marker from Outer Khalkha to cut its western route, then finish diplomacy.",
+        "diplomacy-target-dynamic": "Ending friendship cuts off passage. Only vassalage grants control and supply.",
         "hire-payment-dynamic": "Select one ordinary card you do not need to pay the hiring cost.",
-        "hire-target-first-dynamic": "Select Datong to deploy the two level 2 mercenaries directly to the western frontier.",
-        "hire-target-extra-dynamic": "Each additional hire places 1 Lv2 mercenary in any controlled region. Choose a region.",
+        "hire-target-first-dynamic": "These two level 2 mercenaries can garrison the western frontier.",
+        "hire-target-extra-dynamic": "Each extra level 2 mercenary can be stationed in any region you control.",
         "diplomacy-target": "A friendly marker does not grant control or supply, but permits that faction to move through. A vassal is controlled by its faction and supplies its troops. Remove Mongolia’s friendly marker from Outer Khalkha to cut its western route, then finish diplomacy.",
         "diplomacy-finish": "Mongol friendship in Outer Khalkha has been removed, securing the western route. End diplomacy and prepare to use Hiring on the same space to reinforce Datong.",
         "hire-action": "Mercenaries can be raised in any controlled region and Ming mercenaries may receive local supply in non-Han regions, unlike Ming regulars. The first hire costs one card and creates two level-two troops. Choose Hire.",
@@ -688,11 +793,11 @@
         "training-payment": "Pay for Recruitment / Training with a Korean card; it returns to the Korean discard pile at the upper right, not your own. Select it and confirm to enter the four basic actions.",
         "training-target": "Artillery Technology raised the artillery training cap to level 2. Select Train and upgrade the level 1 artillery in Yehe to level 2: it rolls a d8 and benefits from the technology bonus.",
         "training-second-target": "Select Train again and upgrade Yehe’s level 2 infantry to level 3 (d10), then upgrade the cavalry in Liaobei by one level to strengthen the front.",
-        "training-recruit-kind": "One action remains. This year’s chronology card counts newly established troops, not training existing troops. Select Recruit and establish one level 2 regular in the dark homeland region Liaodong to reinforce it and score toward the objective.",
         "training-recruit-target": "One action remains. This year’s chronology card counts newly established troops, not training existing troops. Select Recruit and establish one level 2 regular in the dark homeland region Liaodong to reinforce it and score toward the objective.",
         "training-finish": "The four basic recruit / train actions are spent. You may discard one additional card for each extra training action without limit, but cannot recruit extra troops this way. Preserve cards for winter and battle, finish recruiting and training, then end the turn.",
         "finish": "The core rules and annual cycle are complete. Win by obtaining three chronology cards, including the Hanseong victory point when applicable; controlling sixteen non-Korean regions at New Year; or capturing an enemy capital. Leave the tutorial and take command.",
-        "battle-finish": "Yehe is now controlled by Ming, adding one region to this year’s net gain. Finish the wheel action and skip the optional hand action.",
+        "battle-finish-no-control": "The target remains outside your control. End the wheel action to continue.",
+        "battle-finish": "The battle is over. End the wheel action to continue.",
         "abandon-ningyuan": "Ningyuan costs two cards to maintain. An intact city can shelter two troops and two population and force a city battle; when ruined it has no city effect and cannot be repaired after Liaoxi falls. Preserve cards for supply and the chronology card, and abandon maintenance.",
         "abandon-outer-wall": "The outer wall costs six cards to maintain. Attacks from its convex side are limited to one infantry or cavalry; when ruined the width becomes three. Preserve cards for the chronology card and abandon maintenance.",
         "upkeep-hanseong": "Korean regions have no population and cannot be plundered; each troop requires one discarded card or must be removed. Korean cards go to the Korean discard pile. After Ming has once lost its initial control, whoever controls Hanseong at New Year gains an additional chronology-card victory point. Pay to retain the garrison.",

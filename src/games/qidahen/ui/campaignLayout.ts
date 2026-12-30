@@ -18,15 +18,18 @@ import { citySites, printedSeats } from './campaignAtlas';
 
 const towns = [...printedSeats, ...citySites].map(({ x, y, scale }) => [x, y, scale]);
 
+import { provinceArea } from './printedProvinces';
+
 // 以原版图的实际地块面积分级。城镇从属于地区，不占据地块名称的层级。
 function rank(region: (typeof QIDAHEN_RUNTIME_REGION_DEFINITIONS)[number]) {
     if (region.mapRole === 'city') return 3;
     if (region.mapRole === 'point') return 2;
-    return region.pixelCount >= 26000 ? 0 : region.pixelCount >= 13500 ? 1 : 2;
+    const area = provinceArea(region.id);
+    return area >= 26000 ? 0 : area >= 13500 ? 1 : 2;
 }
 
 const gazetteer = [...QIDAHEN_RUNTIME_REGION_DEFINITIONS].sort(
-    (a, b) => rank(a) - rank(b) || a.pixelCount - b.pixelCount,
+    (a, b) => rank(a) - rank(b) || provinceArea(a.id) - provinceArea(b.id),
 );
 
 // 正交相机平移时所有投影的位移一致，不需要重做碰撞排布。
@@ -121,10 +124,10 @@ export function campaignLayout(
 ) {
     const zoom = W / lens.width;
     const political = view === 'control';
-    const full = political || zoom >= 1.72;
-    const detail = (id: string) => (political && zoom >= 1.32) || priority.has(id);
+    const full = zoom >= (political ? 1.4 : 1.68);
+    const detail = (id: string) => zoom >= 2.25 || priority.has(id) || selected === id;
     // 多目标下令保留候选人口。远景用色块标归属，只给已选目标展开印章。
-    const showSeal = (id: string) => detail(id) && (zoom >= 1.32 || priority.size === 1 || id === selected);
+    const showSeal = (id: string) => id === selected || (!political && (zoom >= 2.8 || priority.has(id)));
     const tokens = source
         .filter((t) => t.type !== 'control' || !t.regionId || showSeal(t.regionId))
         .map((t) => {
@@ -173,7 +176,8 @@ export function campaignLayout(
         const badges = tokens.filter((t) => t.type !== 'army' && t.regionId === region.id);
         const pop = populations.find((p) => p.regionId === region.id);
         const font = (active ? (region.mapRole === 'city' ? 13 : 16) : [18, 15.5, 13.5, 11.8][tier]) * scale;
-        const nameW = region.name.length * font * 1.13 + 4 * scale;
+        const name = region.id === 'city-region-28-jizhen' && (zoom >= 1.3 || active) ? '蓟镇·遵化' : region.name;
+        const nameW = name.length * font * 1.13 + 4 * scale;
         const w = nameW + badges.length * 16 * scale + (pop ? 34 * scale : 0),
             h = Math.max(font * 1.33, (pop ? 24 : 16) * scale);
         let best = { ...origin, score: Infinity };
@@ -209,7 +213,7 @@ export function campaignLayout(
         }
         labels.push({
             id: region.id,
-            name: region.name,
+            name,
             role: region.mapRole,
             parentId: region.parentRegionId,
             tier,

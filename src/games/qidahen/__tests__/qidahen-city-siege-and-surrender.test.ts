@@ -1,5 +1,10 @@
+import { getPassChoices, hasCityDefense } from '../domain/passDefense';
+import { createQidahenStructuredBattleRolls } from '../domain/battleRollMath';
 import { battlefield,dispatch,dispatchStart,fight,siegeBoard,source,target } from './helpers/dispatchPipeline';
-import { choose,ids } from './helpers/turnPipeline';
+import { applyPipeline } from './helpers/paymentSelectionHarness';
+import { createRespondToPromptCommand } from '../../../engine/testing/interactionTestFacade';
+import { syncQidahenRuntimeInteractionState } from '../domain/runtimeInteractions';
+import { choose,ids,start } from './helpers/turnPipeline';
 import { buildRegularTroopStack } from '../domain/troopStacks';
 import { buildArtilleryTroopStack } from '../domain/troopStacks';
 import { resolveBattle } from './helpers/paymentSelectionHarness';
@@ -31,11 +36,48 @@ it('明确选择己方被围城作为突袭解围目标', () => {
             targetRuntimeRegionId: 'city-region-25', targetKind: 'siege-attacker',
         });
     });
+it('从辽西攻山海关，守方指定蓟镇两枚兵入关，留在蓟镇的炮只参加炮击', () => {
+    const core = QidahenDomain.setup(['0','1','2'], random);
+    const at = (id: string) => core.regions.find(r => r.id === id)!;
+    const district = at('city-region-28-jizhen');
+    const gate = at('city-region-25');
+    const source = at('city-region-19-liaoxi');
+    Object.assign(district, { controller:'ming', troops:4, cityState:null, specialTroops:[
+        buildRegularTroopStack('ming','first',1,1), buildRegularTroopStack('ming','chosen',2,3),
+        buildArtilleryTroopStack('ming','support',1,2),
+    ] });
+    Object.assign(source,{controller:'jin', troops:2, specialTroops:[buildRegularTroopStack('jin','attack',2,3)]});
+    Object.assign(gate,{controller:'ming', troops:0, specialTroops:[], cityState:null});
+    core.currentPlayer = '2';
+    const pending = core.pendingTargetAction = {
+        actionId:'raid', battleMode:'city', battleStep:'defender-declaration', title:'山海关',
+        attackerFactionId:'jin', sourceRegionId:source.id, sourceRegionName:source.name,
+        targetRegionId:gate.id, targetRegionName:gate.name, targetRuntimeRegionId:gate.id,
+        defenderFactionId:'ming', defenderLabel:'大明', restriction:'', battleWidth:3, boundaryUnitCap:null,
+        sourceAvailableTroops:2, committedTroops:2, attackPressure:3, attackBoundaryType:'plain',
+        resolutionHint:'', defenderPayCost:null,
+    };
+    const passDefenseIndex = getPassChoices(core,pending).findIndex(pair => pair.every(p => p.level === 3));
+    expect(passDefenseIndex).toBeGreaterThan(0);
+    const after = apply(core, {type:'RESOLVE_PENDING_ACTION', playerId:'0', payload:{passDefenseIndex}});
+    expect(after.regions.find(r=>r.id===district.id)?.troops).toBe(2);
+    expect(after.regions.find(r=>r.id===gate.id)?.specialTroops).toMatchObject([{level:3,count:2}]);
+    const rolls = createQidahenStructuredBattleRolls(after,after.pendingTargetAction!,random,{
+        defenderSortieBattle:false,defenderHoldCity:false,defenderCavalryEvasion:false,attackerCavalryPlunder:false,
+    })!;
+    expect(rolls.stages.find(s=>s.phase==='artillery')?.defenderRolls).toHaveLength(1);
+    expect(Object.keys(rolls.defenderMorale.remainingLevels)).toHaveLength(2);
+    for (const [site,id] of [['shanhaiguan',gate.id],['ningyuan','city-region-24'],['jinzhou','jinzhou']]) {
+        core.fortifications.find(f=>f.id===site)!.ruined=true;
+        expect(hasCityDefense(core,id)).toBe(false);
+    }
+    expect(getPassChoices(core,pending)).toEqual([]);
+});
 it('城市目标被攻击前会提供守城宣告入口，进入城战后不再重复提供', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         const pendingTargetAction = {
             actionId: 'raid' as const,
-            title: '山海关 守城宣告', battleStep:'defender-declaration' as const,
+            title: '山海关 守城宣告', battleStep:'defender-declaration' as const, battleMode:'city' as const,
             attackerFactionId: 'ming' as const,
             sourceRegionId: 'city-region-24',
             sourceRegionName: '宁远',
@@ -58,6 +100,9 @@ it('城市目标被攻击前会提供守城宣告入口，进入城战后不再�
         expect(buildPendingTargetChoiceOptions(core, pendingTargetAction).map((option) => option.id)).toEqual(
             expect.arrayContaining(['defender-hold-city', 'defender-sortie']),
         );
+        expect(buildPendingTargetChoiceOptions(core, {
+            ...pendingTargetAction, targetKind: 'siege-attacker',
+        }).map(option => option.id)).not.toContain('defender-hold-city');
         expect(buildPendingTargetChoiceOptions(core, {
             ...pendingTargetAction, battleStep:'tactics' as const,
             battleMode: 'city' as const,
@@ -1499,7 +1544,15 @@ function marriage(targetId:string, count:number, city = false, ruined = false, s
         core.fortifications.find(f=>f.id==='shanhaiguan')!.ruined=ruined;
         const pending=apply(core,{type:'EXECUTE_ACTION',playerId:core.currentPlayer,payload:{actionId:'marriage-subjugation'}});
         expect(pending.pendingTargetAction?.actionId).toBe('marriage-subjugation');
-        const result=resolveBattle(pending,{type:'RESOLVE_PENDING_ACTION',playerId:core.currentPlayer,payload:{}});
+        const defender = siege ? 'mongol' : 'ming';
+        const options = buildPendingTargetChoiceOptions(pending, pending.pendingTargetAction);
+        const choice = options.at(-1)!.value;
+        const hand = pending.handCards.filter(c => c.faction === defender);
+        const payment = hand.slice(-(pending.pendingTargetAction!.defenderPayCost ?? 0)).map(c => c.id);
+        const payload = choice.choiceId === 'marriage-pay' ? { marriageCardIds: payment } : { marriagePieceId: choice.marriagePieceId };
+        const result=resolveBattle(pending,{type:'RESOLVE_PENDING_ACTION',playerId:core.factions[defender].playerId,payload});
+        if (choice.choiceId === 'marriage-pay') expect(result.handCards.filter(c => payment.includes(c.id))).toHaveLength(0);
+        else expect(result.pieces.some(p => p.id === choice.marriagePieceId && p.faction === 'jin')).toBe(true);
         expect(result.pendingTargetAction).toBeNull();
         expect(result.currentPlayer).toBe(core.currentPlayer);
         expect(result.lastSeasonSummary?.title).toBe('联姻诱降');
@@ -1508,6 +1561,21 @@ function marriage(targetId:string, count:number, city = false, ruined = false, s
     it.each([['city-region-19-liaoxi',false,4],['liao-xi',false,4],['city-region-19-liaoxi',true,8]] as const)('辽西 %s 山海关破败=%s 时按实际豁免计费',(id,ruined,cost)=>{
         const {pending}=marriage(id,4,false,ruined);
         expect(pending.pendingTargetAction).toMatchObject({targetRuntimeRegionId:'city-region-19-liaoxi',targetRegionName:'辽西',defenderPayCost:cost});
+    });
+    it('联姻响应只接受守方选的足额、不同、己方手牌，并保留原有第一张', () => {
+        const {pending} = marriage('jinzhou',1);
+        const state = syncQidahenRuntimeInteractionState(start(pending));
+        const hand = pending.handCards.filter(c => c.faction === 'ming').map(c => c.id);
+        const submit = (playerId:string, marriageCardIds:string[]) => applyPipeline(state,
+            createRespondToPromptCommand(state,{playerId,optionId:'marriage-pay',mergedValue:{marriageCardIds}}));
+        expect(submit('2',hand.slice(-2)).success).toBe(false);
+        expect(submit('0',[hand[1],hand[1]]).success).toBe(false);
+        expect(submit('0',[hand[1]]).success).toBe(false);
+        expect(submit('0',[hand[1],pending.handCards.find(c=>c.faction==='jin')!.id]).success).toBe(false);
+        const paid = submit('0',hand.slice(-2));
+        expect(paid.success).toBe(true);
+        expect(paid.state.core.pendingTargetAction).toBeNull();
+        expect(paid.state.core.handCards.filter(c=>c.faction==='ming').map(c=>c.id)).toEqual(hand.slice(0,-2));
     });
     it.each([true,false])('守军支付真实手牌，原防区和城内部队不变，城内=%s',city=>{
         const {core,pending,result,after}=marriage('jinzhou',1,city);

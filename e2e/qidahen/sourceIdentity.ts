@@ -83,7 +83,7 @@ export function trackQidahenSourceIdentity(page: Page, testSourcePath: string, a
             for (const path of ['vite.config.ts', 'postcss.config.js', 'src/fonts.css', 'package-lock.json']) {
                 if (existsSync(path) && !files.has(path)) files.set(path, hash(readFileSync(path)));
             }
-            viteServerPromise = import('vite').then(({ createServer }) => createServer({ server: { middlewareMode: true, watch: { ignored: ['**/*'] } }, cacheDir: `.tmp/vite-source-identity-${process.pid}`, logLevel: 'error' }));
+            viteServerPromise = import('vite').then(({ createServer }) => createServer({ server: { middlewareMode: true, watch: { ignored: ['**/*'] } }, cacheDir: 'node_modules/.vite-qidahen-source-identity', logLevel: 'error' }));
         }
         const viteServer = await viteServerPromise;
         const transformed = await viteServer.transformRequest(`/${file}`);

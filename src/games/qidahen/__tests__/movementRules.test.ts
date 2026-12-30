@@ -176,7 +176,7 @@ describe('七大恨移动规则 helper', () => {
             stopsOnEntry: false,
         });
         expect(reachable.find((item) => item.regionId === 'city-region-27')).toMatchObject({
-            totalTravelCost: 2,
+            totalTravelCost: 3, // 宁远经山海关、蓟镇进入保定
         });
     });
 

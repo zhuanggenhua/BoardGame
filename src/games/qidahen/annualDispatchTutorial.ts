@@ -12,6 +12,9 @@ import type { QidahenCore, QidahenPendingTargetAction } from './domain/types';
 
 const RESPONSE = 'SYS_INTERACTION_RESPOND';
 const TEXT = 'game-qidahen:tutorial.annual.steps.';
+const BATTLE_HUD = [
+    '.qh-dispatch', '.qh-orders[data-aftermath]', '[data-qidahen-tutorial-recommended="true"][data-qidahen-map-piece-id]',
+];
 
 /** 正式战术可能带有后续选择，仍由游戏交互本身确定合法输入。 */
 const BATTLE_COMMANDS = [RESPONSE, 'SELECT_REGION', 'PLAY_TACTIC_CARD', 'PLAY_BATTLE_RESPONSE_EVENT_CARD',
@@ -61,7 +64,7 @@ export function validateAnnualDispatchTutorialStep(state: MatchState<QidahenCore
         case 'battle-roll':
         case 'battle-roll-followup':
             return Boolean(pending && (pending.battleStep === 'tactics' || pending.battleStep == null)
-                && actingPlayer(state, pending) === playerId);
+                && (current || actingPlayer(state, pending) === playerId));
         case 'opponent-retreat':
         case 'opponent-retreat-followup':
             return current || Boolean(pending?.battleStep === 'retreat' && actingPlayer(state, pending) !== playerId);
@@ -97,6 +100,7 @@ export function createAnnualBattleTutorialSteps(): TutorialStepSnapshot[] {
             highlightTarget: 'qidahen-raid-intent', position: 'left', allowedCommands: [RESPONSE] },
         { id: 'occupy', content: `${TEXT}post-battle-dynamic`, requireAction: true, hideActionHint: true,
             highlightTarget: 'qidahen-post-battle-selection', position: 'left', tooltipMaxWidth: 270, compactTooltipWidth: 260,
+            compactAvoidOverlapSelectors: BATTLE_HUD,
             allowedCommands: [RESPONSE, 'SELECT_REGION'] },
     ];
 }
@@ -122,28 +126,61 @@ export function resolveAnnualDispatchTutorialStep(state: MatchState<QidahenCore>
             return { ...step, content: `${TEXT}dispatch-troops-dynamic`, allowedTargets: undefined, recommendedTargets: piece ? [piece.id] : undefined,
                 highlightTarget: QIDAHEN_DISPATCH_ROSTER_ID, highlightFrame: 'none', position: 'top', tooltipArrow: 'anchor',
                 tooltipAnchorTarget: QIDAHEN_DISPATCH_QUANTITY_ANCHOR_ID, tooltipMaxWidth: 240,
+                compactAvoidOverlapSelectors: [...(step.compactAvoidOverlapSelectors ?? []), ...BATTLE_HUD],
                 ...(step.id === 'dispatch-target' ? { advanceOnEvents: undefined } : {}) };
         }
         const regionId = candidates.find(candidate => candidate.id === 'city-region-7')?.id
             ?? candidates.find(candidate => candidate.id !== 'back')?.id;
         return { ...step, content: `${TEXT}dispatch-target-dynamic`, allowedTargets: undefined,
+            avoidOverlapSelectors: [...(step.avoidOverlapSelectors ?? []), '.qh-dispatch', '.qh-bar'],
             highlightTarget: regionId ? `qidahen-map-region-focus-${regionId}` : undefined,
             tooltipAnchorTarget: regionId ? 'qidahen-map-region-focus-name' : undefined };
     }
 
     const pending = pendingBattle(state);
+    const loot = state.core.handLimitDiscardSelection;
+    if (step.id === 'battle-finish' && loot?.remainingPlunderPairs) {
+        return {...step, content: TEXT + 'plunder-keep', highlightTarget: 'qidahen-hand-zone',
+            tooltipAnchorTarget: 'qidahen-hand-zone', position: 'top', highlightFrame: 'none',
+            avoidOverlapSelectors: ['[data-testid="qidahen-hand-interaction-tray"]', '[data-testid="qidahen-hand-row"]'],
+            allowedTargets: loot.candidateCardIds };
+    }
+    if (step.id === 'battle-finish') {
+        const report = state.core.lastSeasonSummary?.battleReport;
+        const target = report && state.core.regions.find(region => region.id === report.targetRuntimeRegionId);
+        if (report && target && target.controller !== report.attackerFactionId) {
+            return { ...step, content: TEXT + 'battle-finish-no-control' };
+        }
+    }
     if (step.id === 'defender-response') return { ...step,
         aiActions: pending?.battleStep === 'defender-declaration' ? opponentResponse(state, pending, ['defender-fight']) : undefined };
     if (step.id === 'opponent-retreat' || step.id === 'opponent-retreat-followup') return { ...step,
         aiActions: pending?.battleStep === 'retreat' ? opponentResponse(state, pending, ['rear-guard', 'rout']) : undefined };
     if ((step.id === 'battle-roll' || step.id === 'battle-roll-followup') && pending) {
-        const playableTactic = state.core.handCards.find(card => card.faction === pending.attackerFactionId && card.cardKind === 'tactic'
+        if (pending.tacticWindow?.phase === 'reveal') {
+            const human = actingPlayer(state,pending) === state.core.factions.ming.playerId;
+            return { ...step, content: TEXT + (human ? 'battle-reveal' : 'battle-wait'),
+                highlightTarget: human ? 'qidahen-resolve-pending-action-tactic-reveal' : 'qidahen-raid-intent',
+                tooltipAnchorTarget: 'qidahen-raid-intent', allowedTargets: undefined,
+                ...(!human ? { aiActions: opponentResponse(state,pending,['tactic-reveal']),
+                    aiBatchId: 'defender-reveal-' + step.id, autoAdvanceAfterAi:false } : {}) };
+        }
+        if (pending.tacticWindow?.phase === 'commit' && actingPlayer(state,pending)!==state.core.factions.ming.playerId) {
+            return {...step,content: TEXT+'battle-wait',aiActions:opponentResponse(state,pending,['tactic-pass']),autoAdvanceAfterAi:false,
+                aiBatchId:'defender-tactics-'+step.id,allowedTargets:undefined};
+        }
+        const playableTactic = (!pending.tacticWindow || pending.tacticWindow.phase === 'commit') && state.core.handCards.find(card => card.faction === pending.attackerFactionId && card.cardKind === 'tactic'
             && card.status !== 'disabled' && isQidahenTacticCardPlayableForPendingBattle(state.core, card, pending, 'attacker'));
         return { ...step, content: `${TEXT}${playableTactic ? 'battle-roll-dynamic' : 'battle-roll-no-tactic'}`,
             ...(playableTactic ? { highlightTarget: `qidahen-hand-card-${playableTactic.id}`,
                 tooltipAnchorTarget: `qidahen-hand-guide-${playableTactic.id}`, tooltipArrow: 'anchor' as const, position: 'top' as const } : {}),
             allowedTargets: undefined, allowedCommands: BATTLE_COMMANDS };
     }
-    if (step.id === 'player-retreat' || step.id === 'player-retreat-followup' || step.id === 'occupy') return { ...step, allowedTargets: undefined };
+    if (step.id === 'occupy') {
+        const target = postBattle(state)?.targetRuntimeRegionId;
+        return { ...step, allowedTargets: undefined,
+            avoidOverlapSelectors: [...(step.avoidOverlapSelectors ?? []), ...(target ? [`[data-qh-label="${target}"]`] : [])] };
+    }
+    if (step.id === 'player-retreat' || step.id === 'player-retreat-followup') return { ...step, allowedTargets: undefined };
     return step;
 }

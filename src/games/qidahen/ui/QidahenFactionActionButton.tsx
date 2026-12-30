@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QidahenActionChoice } from '../domain/types';
-import { UI_STYLE, UI_SURFACE } from './qidahenTheme';
+import { Swords, Users, ScrollText, Flag, Layers } from 'lucide-react';
 import { QidahenHoverTip, QidahenHoverTipBody } from './QidahenHoverTip';
 
 export const ActionButton: React.FC<{
@@ -15,18 +15,7 @@ export const ActionButton: React.FC<{
     const { t } = useTranslation('game-qidahen');
     const [tipOpen, setTipOpen] = React.useState(false);
     const [tipAnchor, setTipAnchor] = React.useState<Element | null>(null);
-    const borderColor = engaged ? '#dfba7a' : focused ? '#c5a060' : 'rgba(197,160,96,0.34)';
-    const background = engaged
-        ? UI_SURFACE.cinnabarStitchActive
-        : focused
-            ? UI_SURFACE.commandRailBtnFocused
-            : '#1a120e';
-    const textColor = engaged ? '#f5ebd2' : focused ? '#dfba7a' : '#f5ebd2';
-    const glowShadow = engaged
-        ? '0 0 15px rgba(185,59,42,0.65), inset 0 1px 0 rgba(255,236,196,0.18)'
-        : focused
-            ? '0 0 0 1px rgba(197,160,96,0.28), 0 4px 12px rgba(0,0,0,0.45)'
-            : '0 4px 10px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,236,196,0.04)';
+    const Icon = action.id==='raid' ? Swords : action.id==='recruit' ? Users : action.id==='grant-pardon' ? ScrollText : Flag;
     const showTip = (target: Element) => {
         setTipAnchor(target);
         setTipOpen(true);
@@ -40,29 +29,23 @@ export const ActionButton: React.FC<{
                 data-testid={`qidahen-action-${action.id}`}
                 data-tutorial-id={`qidahen-action-${action.id}`}
                 data-qidahen-tutorial-recommended={recommended ? 'true' : undefined}
-                title={action.detail}
+                aria-pressed={engaged || focused}
                 disabled={disabled}
-                className="qidahen-faction-action group relative inline-flex h-[48px] min-w-[144px] w-full items-center justify-start gap-2 overflow-visible rounded-[5px] border px-3.5 text-left text-[14px] font-bold tracking-[0.06em] transition-all duration-150 hover:border-[#dfba7a] hover:bg-[#281b13] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c5a060]/60 disabled:cursor-not-allowed disabled:opacity-45"
+                className="qidahen-faction-action qh-command"
                 onClick={onClick}
                 onMouseEnter={(event) => showTip(event.currentTarget)}
                 onMouseLeave={hideTip}
                 onFocus={(event) => showTip(event.currentTarget)}
                 onBlur={hideTip}
-                style={{
-                    borderColor,
-                    background,
-                    color: textColor,
-                    boxShadow: glowShadow,
-                    outline: recommended && !engaged ? '2px solid #f5ebd2' : undefined,
-                    outlineOffset: 3,
-                }}
             >
-                <span className="min-w-0 whitespace-nowrap group-hover:text-[#dfba7a]">{action.label}</span>
+                <Icon size={21} aria-hidden="true"/>
+                <span>{action.label}</span>
+                {action.cost>0 && <small aria-label={t('board.actions.tooltipCost',{cost:action.cost})}><Layers size={15}/>{action.cost}</small>}
             </button>
             <QidahenHoverTip
                 open={tipOpen && !disabled}
                 anchor={tipAnchor}
-                placement="left"
+                placement="right"
                 testId={`qidahen-action-tooltip-${action.id}`}
             >
                 <QidahenHoverTipBody

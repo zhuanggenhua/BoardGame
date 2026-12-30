@@ -10,6 +10,7 @@ import {
     createResolutionFrameSystem,
 } from '../../engine';
 import type { ActionLogEntry, Command, GameEvent, MatchState } from '../../engine/types';
+import type { LocalRuntimeControlResolver } from '../../engine/transport/followCurrentTurnPlayer';
 import { isManualSetupSelectionEnabledForSeat, registerGameAiRuntime } from '../../engine/ai';
 import { createGameEngine } from '../../engine/adapter';
 import { qidahenAiRuntime } from './ai';
@@ -17,12 +18,16 @@ import { QIDAHEN_AUDIO_CONFIG } from './audio.config';
 import { QidahenDomain } from './domain';
 import type { QidahenCore } from './domain';
 import { QIDAHEN_COMMANDS } from './domain/commands';
-import { createQidahenInteractionSystem } from './domain/interactionSystem';
+import { createQidahenInteractionSystem, createQidahenResponseValidationSystem } from './domain/interactionSystem';
 import { createQidahenTurnResolutionSystem } from './domain/turnResolutionSystem';
 import { QIDAHEN_TURN_RESOLUTION_CHOICE } from './domain/turnResolutionTypes';
 import {
     getInteractionSourceId,
     QIDAHEN_GRANT_PARDON_INTERACTION_SOURCE_ID,
+    QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID,
+    QIDAHEN_FEIGNED_RETREAT_INTERACTION_SOURCE_ID,
+    QIDAHEN_RAID_AND_AMBUSH_INTERACTION_SOURCE_ID,
+    QIDAHEN_POST_BATTLE_INTERACTION_SOURCE_ID,
 } from './domain/interactionSources';
 import { QIDAHEN_MAX_PLAYERS, QIDAHEN_MIN_PLAYERS } from './roomSetup';
 
@@ -33,11 +38,18 @@ const findFactionPlayerId = (core: QidahenCore, factionId?: string): string | un
     return core.factions[factionId as keyof QidahenCore['factions']]?.playerId;
 };
 
-const resolveQidahenLocalRuntimeControlledPlayerId = (args: {
-    state: MatchState<unknown>;
-    fallbackPlayerId: string | null;
-}): string | null => {
+const battlePrompts = new Set<string>([
+    QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID, QIDAHEN_FEIGNED_RETREAT_INTERACTION_SOURCE_ID,
+    QIDAHEN_RAID_AND_AMBUSH_INTERACTION_SOURCE_ID, QIDAHEN_POST_BATTLE_INTERACTION_SOURCE_ID,
+]);
+
+const resolveQidahenLocalRuntimeControlledPlayerId: LocalRuntimeControlResolver = args => {
     const interaction = args.state.sys?.interaction?.current;
+    // 热座战斗中的守城、暗置和战损决定属于响应方。教程和电脑席不切换人类视角。
+    if (interaction && battlePrompts.has(getInteractionSourceId(interaction) ?? '')
+        && !args.state.sys.tutorial?.active && args.seatControllers?.[interaction.playerId]?.type === 'human') {
+        return interaction.playerId;
+    }
     return interaction && (getInteractionSourceId(interaction) === QIDAHEN_GRANT_PARDON_INTERACTION_SOURCE_ID || (interaction.data as { sourceId?: string }).sourceId === QIDAHEN_TURN_RESOLUTION_CHOICE)
         ? interaction.playerId
         : args.fallbackPlayerId;
@@ -284,6 +296,7 @@ const systems: import('../../engine/systems/types').EngineSystem<QidahenCore>[] 
     createInteractionSystem(),
     createTutorialSystem(),
     createEventStreamSystem(),
+    createQidahenResponseValidationSystem(),
     createSimpleChoiceSystem(),
     createQidahenInteractionSystem(),
     createQidahenTurnResolutionSystem(),

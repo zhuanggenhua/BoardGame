@@ -195,9 +195,7 @@ export interface NativeGamePackageInstallStateSnapshot {
 
 let nativePluginLoader: NativeGamePackagePlugin | null | undefined;
 const nativeGamePackagePlugin = registerPlugin<NativeGamePackagePlugin>('GamePackage');
-const resolvedAssetsBaseUrl = resolveAssetsBaseUrlFromEnv(
-    (import.meta as { env?: Record<string, string | boolean | undefined> }).env ?? {},
-);
+const resolvedAssetsBaseUrl = resolveAssetsBaseUrlFromEnv(import.meta.env);
 
 const buildBaseState = (manifest: ResolvedGamePackageManifest): StoredGamePackageState => ({
     gameId: manifest.gameId,

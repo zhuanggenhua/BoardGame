@@ -1,3 +1,4 @@
+import { createMageWarsRevealWindowEvent } from './enchantmentRevealWindow';
 import { resumeUpkeep } from './flowHooks';
 import { collectMageGifts } from './standardMageChoices';
 import type { DomainCore, PlayerId, RandomFn } from '../../../engine/types';
@@ -158,6 +159,22 @@ export const MageWarsDomain: DomainCore<MageWarsCore, MageWarsCommand, MageWarsE
 
     validate: validateCommand,
     execute: (state, command, random) => {
+        // 可选展示发生在激活后。隐藏移动意图，双方均跳过时才沿用原选择。
+        if (state.sys.phase === 'creatureAction' && !state.core.activeCreatureAction
+            && (command.type === MAGE_WARS_COMMANDS.MOVE_MAGE || command.type === MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT)) {
+            const playerId = command.playerId;
+            const objectId = command.type === MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT ? command.payload.objectId : undefined;
+            const meta = { timestamp: command.timestamp ?? 0, sourceCommandType: MAGE_WARS_EVENTS.CREATURE_ACTION_STARTED };
+            const window = createMageWarsRevealWindowEvent(state, {
+                continuation: { kind: 'activation', command, ...meta }, passedObjectIds: [],
+                objectIds: objectId ? [objectId] : [], playerIds: objectId ? [] : [playerId],
+                zoneIds: [objectId ? state.core.objects[objectId].zoneId : state.core.players[playerId].mageZoneId],
+            });
+            if (window) return [{
+                type: MAGE_WARS_EVENTS.CREATURE_ACTION_STARTED, ...meta,
+                payload: { playerId, objectId, deferredStatusTokenCounts: {} },
+            }, window];
+        }
         const events = executeCommand(state, command, random);
         if (state.sys.phase !== 'creatureAction') return events;
         // 战斗怒火看宣告的下一次近战，闪避和未造成伤害仍算一次。
@@ -204,6 +221,16 @@ export const MageWarsDomain: DomainCore<MageWarsCore, MageWarsCommand, MageWarsE
         if (traps) return [{ ...source, type:MAGE_WARS_EVENTS.TRAP_SELECTED,
             payload:{ ...traps,selected:traps.sources[0] } }];
         if (state.core.pendingUpkeep) return resumeUpkeep(state.core, command.type, source.timestamp, random);
+        // 移动途中的墙与进区陷阱先结算，使用最终落点开启行动后的展示窗口。
+        if (state.core.activeCreatureAction?.moving) {
+            const {playerId, objectId} = state.core.activeCreatureAction;
+            const zone = objectId ? state.core.objects[objectId]?.zoneId : state.core.players[playerId].mageZoneId;
+            const window = zone && !state.core.players[playerId].defeated && createMageWarsRevealWindowEvent(state, {
+                continuation: { kind: 'after-move', ...source }, passedObjectIds: [],
+                objectIds: objectId ? [objectId] : [], playerIds: objectId ? [] : [playerId], zoneIds: [zone],
+            });
+            return [{type: MAGE_WARS_EVENTS.MOVE_COMPLETED, payload: {playerId, objectId}, ...source}, ...(window ? [window] : [])];
+        }
         const strike = state.core.activeCreatureAction?.strike;
         if (strike) return resumeStrikes(state, strike, source.sourceCommandType, source.timestamp, random);
         if (sweep) return [{ type:MAGE_WARS_EVENTS.SWEEP_AVAILABLE, payload:sweep, ...source }];

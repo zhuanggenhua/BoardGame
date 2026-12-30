@@ -20,12 +20,12 @@ function selectedIds(payload: { optionId?: string; optionIds?: string[] }): stri
 }
 
 function buildFactEvent(state: MatchState<QidahenCore>, frame: QidahenTurnResolutionFrame, fact: QidahenTurnResolutionFact, random: RandomFn, timestamp: number): QidahenTurnResolutionAppliedEvent {
-    if (fact.kind === 'judgement') {
+    if (fact.kind === 'judgement' && !fact.rawRoll) {
         const task = fact.task;
         const character = state.core.factions[task.factionId].characters.find(item => item.id === task.characterId)!;
         if (character.number === 'X') throw new Error('An X character cannot enter a dice judgement');
         const rawRoll = random.d(character.number);
-        fact = { ...fact, rawRoll, outcome: getQidahenCharacterJudgementOutcome(state.core, fact.task, rawRoll).outcome };
+        fact = { ...fact, rawRoll, ...getQidahenCharacterJudgementOutcome(state.core, fact.task, rawRoll) };
     }
     return { type: 'TURN_RESOLUTION_APPLIED', timestamp, payload: { frameId: frame.id, factionId: frame.metadata.qidahenTurn.factionId, fromStep: frame.metadata.qidahenTurn.step, factKind: fact.kind, fact } };
 }

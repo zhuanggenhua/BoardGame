@@ -14,7 +14,7 @@ function arenaObject(patch: Partial<MageWarsArenaObjectState> = {}): MageWarsAre
         sourceSpellCardId: 3710,
         sourceObjectId: 'staff-1',
         name: 'Beast Staff',
-        zoneId: 'zone-a',
+        zoneId: 'a1',
         life: 0,
         damage: 0,
         armor: 0,

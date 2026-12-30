@@ -1,3 +1,4 @@
+import { isQidahenKoreaRuntimeRegionId } from './regionConfig';
 import { getQidahenBoundaryTypeMeta } from '../ui/mapGraph';
 import type { QidahenPassageBoundaryType } from '../ui/mapGraph';
 import {
@@ -164,7 +165,8 @@ export const getQidahenDirectedPassageRule = (
         battleWidth,
         ruleNote: meta.note,
         unitCap: meta.unitCap,
-        usable: !usesCoast || (factionId === 'ming' && cityWaterRouteEnabled),
+        usable: !usesCoast || (factionId === 'ming' && cityWaterRouteEnabled)
+            || (state.navy === factionId && (isQidahenKoreaRuntimeRegionId(fromRegion.id) || isQidahenKoreaRuntimeRegionId(toRuntimeId))),
         usesCoast,
     };
 };

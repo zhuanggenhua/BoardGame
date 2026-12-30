@@ -18,7 +18,7 @@ it.each(['burn','regenerate'])('规则书第9页 独角兽先选 %s，选择前�
     expect(readCurrentMageWarsPrompt(r.state)?.playerId).toBe('1');
     expect(getPromptOptions(r.state).map(o=>o.id)).toEqual(expect.arrayContaining(['regenerate/unicorn/','burn/unicorn/']));
     const saved=JSON.parse(JSON.stringify(r.state));
-    const payload={interactionId:readCurrentMageWarsPrompt(saved).id,optionId:first+'/unicorn/'};
+    const payload={interactionId:readCurrentMageWarsPrompt(saved)!.id,optionId:first+'/unicorn/'};
     const choose=(playerId:string)=>runCommand(saved,{type:INTERACTION_COMMANDS.RESPOND,playerId,payload},random);
     expect(choose('0').success).toBe(false);
     expect(rolls).toBe(0);

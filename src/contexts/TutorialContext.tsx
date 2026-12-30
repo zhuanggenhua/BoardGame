@@ -55,6 +55,7 @@ interface TutorialContextType {
     isPendingAnimation: boolean;
     /** AI 命令正在自动执行中（ref，同步可读，此期间命令失败不应提示用户） */
     isAiExecuting: boolean;
+    setAiPlaybackPaused: (paused: boolean) => void;
     isAiExecutingRef: React.MutableRefObject<boolean>;
     /** Board 组件已挂载并完成 useTutorialBridge 注册（区别于 TutorialDispatchBridge 的提前注册） */
     isBoardMounted: boolean;
@@ -150,6 +151,10 @@ export const TutorialProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const latestTutorialStepIdRef = useRef<string | null>(null);
     const latestTutorialStepIndexRef = useRef(-1);
     const boardSyncVersionRef = useRef(0);
+    const playbackPaused = useRef(false);
+    const setAiPlaybackPaused = useCallback((paused: boolean) => {
+        playbackPaused.current = paused;
+    }, []);
     const toast = useToast();
     const toastRef = useRef(toast);
     useEffect(() => {
@@ -473,6 +478,11 @@ export const TutorialProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                     // 后续运行中同一步的批量 AI actions 只让出微任务，不要求教程步骤签名变化；
                     // 有些正式状态变化只改变游戏状态，不改变教程步骤，但下一条 AI 动作仍应继续执行。
                     for (let i = 0; i < aiActions.length; i++) {
+                        // A hand-off can still be on screen when the next batch starts.
+                        while (playbackPaused.current) {
+                            if (aiExecutionGenerationRef.current !== executionGeneration) return;
+                            await new Promise<void>(resolve => window.setTimeout(resolve, 32));
+                        }
                         if (aiExecutionGenerationRef.current !== executionGeneration) return;
                         const action = aiActions[i] as TutorialAiAction;
                         const actionPayload: Record<string, unknown> = {
@@ -494,7 +504,7 @@ export const TutorialProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                                         resolve(false);
                                         return;
                                     }
-                                    if (boardSyncVersionRef.current > beforeBoardSyncVersion) {
+                                    if (boardSyncVersionRef.current > beforeBoardSyncVersion && !playbackPaused.current) {
                                         resolve(true);
                                         return;
                                     }
@@ -556,8 +566,9 @@ export const TutorialProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             syncTutorialState,
             notifyBoardMounted,
             notifyBoardUnmounted,
+            setAiPlaybackPaused,
         };
-    }, [tutorial, isAiExecuting, isBoardMounted, activeSessionScope, activateTutorialSession, bindDispatch, unbindDispatch, closeTutorial, consumeAi, animationComplete, nextStep, previousStep, startTutorial, syncTutorialState, notifyBoardMounted, notifyBoardUnmounted]);
+    }, [tutorial, isAiExecuting, isBoardMounted, activeSessionScope, activateTutorialSession, bindDispatch, unbindDispatch, closeTutorial, consumeAi, animationComplete, nextStep, previousStep, startTutorial, syncTutorialState, notifyBoardMounted, notifyBoardUnmounted, setAiPlaybackPaused]);
 
     return (
         <TutorialContext.Provider value={value}>

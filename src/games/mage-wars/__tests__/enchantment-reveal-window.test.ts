@@ -166,7 +166,15 @@ describe('enchantment attack reveal window', () => {
         expect(reveal.success, reveal.error).toBe(true);
         expect(reveal.state.core.objects[bear.id].revealed).toBe(false);
         expect(reveal.state.core.objects[rhino.id].revealed).toBe(true);
-        expect(reveal.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED);
+        expect(reveal.events.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED);
+        const again = getCurrentPrompt(reveal.state)!;
+        expect(again.playerId).toBe('0');
+        expect(again.id).not.toBe(first.id);
+        const finish = runCommand(reveal.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0',
+            payload: { interactionId: again.id, optionId: 'pass' } });
+        expect(finish.success, finish.error).toBe(true);
+        expect(finish.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED);
+        expect(finish.state.core.objects[defender.id].damage).toBe(0);
     });
 
     it('pays for a hidden spell before the reveal window, protects identity and pays only once', () => {
