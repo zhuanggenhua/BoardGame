@@ -168,18 +168,6 @@
     place-items: center;
     color: #e4c17e;
 }
-.qh-lens .qh-compass {
-    width: 52px;
-    padding: 0;
-    touch-action: none;
-    user-select: none;
-    cursor: grab;
-}
-.qh-compass:enabled:active {
-    cursor: grabbing;
-    color: #ffe1a1;
-}
-.qh-compass svg { pointer-events: none; }
 .qh-lens .qh-view {
     position: relative;
     padding-inline: 17px;

@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CampaignView } from './CampaignMap';
 
-import { RotateCcw, RotateCw } from 'lucide-react';
+import { RotateCcw, RotateCw, Mountain } from 'lucide-react';
 import { initialOrbit, type Orbit } from './campaignTerrain';
 import { QIDAHEN_OPTION_B_GEOMETRY } from './hudOptionBLayout';
 
@@ -49,15 +49,13 @@ export function useCampaignOrbit() {
 }
 
 export const MapViewportControls: React.FC<{
-    compassRef: React.RefObject<HTMLButtonElement | null>;
-    yaw: number;
     view: CampaignView;
     onView?: (view: CampaignView) => void;
     disabled?: boolean;
     onTurn?: (command: CameraCommand) => void;
     zoom?: number;
     onReset: () => void;
-}> = ({ compassRef, yaw, view, onView, onReset, onTurn, disabled = false, zoom = 1 }) => {
+}> = ({ view, onView, onReset, onTurn, disabled = false, zoom = 1 }) => {
     const { t } = useTranslation('game-qidahen');
     return (
         <div
@@ -71,7 +69,7 @@ export const MapViewportControls: React.FC<{
         >
             {onTurn &&
                 (['left', 'tilt', 'right'] as const).map((direction) => {
-                    const Icon = direction === 'left' ? RotateCcw : RotateCw;
+                    const Icon = { left: RotateCcw, right: RotateCw, tilt: Mountain }[direction];
                     const title = { left: t('board.map.camera_left'), right: t('board.map.camera_right'), tilt: t('board.map.camera_tilt') }[direction];
                     return (
                         <button
@@ -82,20 +80,9 @@ export const MapViewportControls: React.FC<{
                             onClick={() => onTurn(direction)}
                             aria-label={title}
                             title={t('board.map.cameraDragHint', { title })}
-                            ref={direction === 'tilt' ? compassRef : undefined}
-                            className={direction === 'tilt' ? 'qh-camera qh-compass' : 'qh-camera'}
+                            className="qh-camera"
                         >
-                            {direction === 'tilt' ? (
-                                <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
-                                    <circle cx="24" cy="24" r="21" fill="#0d2020" stroke="currentColor" />
-                                    <g style={{transformOrigin:'center', transform:'rotate(var(--preview-yaw, '+yaw+'rad))'}}>
-                                        <path d="M5 24h38M12 12l24 24M12 36l24-24" stroke="currentColor" opacity=".55"/>
-                                        <path d="M24 4L31 26L24 23L17 26Z" fill="#cf4330" stroke="#f7ce89"/>
-                                        <path d="M24 44L17 26L24 23L31 26Z" fill="#f5dfac"/>
-                                        <circle cx="24" cy="24" r="3" fill="#382316" stroke="#fbe1ad"/>
-                                    </g>
-                                </svg>
-                            ) : <Icon size={19} />}
+                            <Icon size={19} />
                         </button>
                     );
                 })}

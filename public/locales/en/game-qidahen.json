@@ -168,7 +168,7 @@
       "control": "Realms",
       "camera_left": "Rotate left",
       "camera_right": "Rotate right",
-      "camera_tilt": "Drag compass to rotate and tilt, click to change elevation",
+      "camera_tilt": "Change elevation",
       "webglUnavailable": "3D unavailable · Printed map",
       "mainMapAlt": "Qidahen main map",
       "mainMapLoadError": "Failed to load the Qidahen map",
@@ -191,7 +191,7 @@
       "grantPardonSourceSelected": "Source selected",
       "inspectHint": "Click to view region details",
       "unitLevel": "Level {{level}}",
-      "cameraDragHint": "{{title}} · Shift + left drag, middle drag or right drag to rotate and tilt",
+      "cameraDragHint": "{{title}} · Right-drag on the map to rotate horizontally and tilt vertically",
       "dispatchSource": "Dispatch"
     },
     "wheel": {

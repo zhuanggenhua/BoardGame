@@ -534,32 +534,30 @@ test.describe('七大恨主页首回合黄金链', () => {
         await captureEvidence(page,testInfo,'七大恨-自由旋转.png');
         await page.getByTestId('qidahen-map-zoom-reset').click();
         await expect(field).toHaveAttribute('data-yaw','0');
-        for (const button of ['middle', 'left'] as const) {
-            if (button === 'left') await page.keyboard.down('Shift');
-            try { await dragSample(button); }
-            finally { if (button === 'left') await page.keyboard.up('Shift'); }
-            await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(190*2*Math.PI/1920,1);
-            expect(await layer.getAttribute('data-map-selected')).toBe(selected);
-            await page.getByTestId('qidahen-map-zoom-reset').click();
-            await expect(field).toHaveAttribute('data-yaw','0');
-        }
-        await page.evaluate(() => { document.documentElement.dataset.stealRight = 'armed'; });
-        await dragSample('right');
-        await expect(page.locator('html')).toHaveAttribute('data-steal-right','intercepted');
-        await expect(field).toHaveAttribute('data-yaw','0');
-        const compass = page.getByTestId('qidahen-orbit-tilt');
-        const box = await compass.boundingBox();
-        if (!box) throw new Error('罗盘不可见');
-        const x = box.x + box.width / 2, y = box.y + box.height / 2;
-        const originalTilt = Number(await field.getAttribute('data-tilt'));
-        await page.mouse.move(x,y);
-        await page.mouse.down();
-        await page.mouse.move(x - 160,y + 60,{ steps: 12 });
-        await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(-Math.PI/2,1);
-        await page.mouse.up();
-        await expect.poll(async()=>Number(await field.getAttribute('data-tilt'))).toBeCloseTo(originalTilt + .25,1);
+        await dragSample('middle');
+        await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(190*2*Math.PI/1920,1);
         expect(await layer.getAttribute('data-map-selected')).toBe(selected);
-        console.log('compass-evidence',await captureEvidence(page,testInfo,'七大恨-左拖罗盘.png'));
+        await page.getByTestId('qidahen-map-zoom-reset').click();
+        await expect(field).toHaveAttribute('data-yaw','0');
+
+        await page.evaluate(() => { document.documentElement.dataset.stealRight = 'armed'; });
+        await page.mouse.move(980,545);
+        await page.mouse.down({button:'right'});
+        await expect(page.locator('html')).toHaveAttribute('data-steal-right','intercepted');
+        await page.mouse.move(790,732,{steps:16});
+        const yaw = () => field.getAttribute('data-yaw').then(Number);
+        await expect.poll(yaw).toBeCloseTo(-190*2*Math.PI/1920,2);
+        await expect.poll(async()=>Number(await field.getAttribute('data-tilt'))).toBeGreaterThan(.6);
+        await page.mouse.up({button:'right'});
+        await expect.poll(yaw).toBeCloseTo(-190*2*Math.PI/1920,2);
+        // 无空闲移动，原地再次按下并反向右拖，检查松手提交与连续旋转。
+        await page.mouse.down({button:'right'});
+        await page.mouse.move(885,732,{steps:8});
+        await page.mouse.up({button:'right'});
+        await page.mouse.move(990,580);
+        await expect.poll(yaw).toBeCloseTo(-95*2*Math.PI/1920,2);
+        expect(await layer.getAttribute('data-map-selected')).toBe(selected);
+        console.log('orbit-evidence',await captureEvidence(page,testInfo,'七大恨-右拖地图.png'));
         await page.evaluate(() => { delete document.documentElement.dataset.stealRight; });
         await page.getByTestId('qidahen-map-zoom-reset').click();
         await expect(field).toHaveAttribute('data-yaw','0');

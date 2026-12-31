@@ -168,7 +168,7 @@
       "control": "势力",
       "camera_left": "左转镜头",
       "camera_right": "右转镜头",
-      "camera_tilt": "拖动罗盘旋转和俯仰，点按切换俯视角度",
+      "camera_tilt": "切换俯视角度",
       "webglUnavailable": "三维渲染不可用，已显示原版图",
       "mainMapAlt": "七大恨主地图",
       "mainMapLoadError": "七大恨地图加载失败",
@@ -191,7 +191,7 @@
       "grantPardonSourceSelected": "已选来源",
       "inspectHint": "点击查看地点详情",
       "unitLevel": "等级 {{level}}",
-      "cameraDragHint": "{{title}} · Shift + 左键、中键或右键拖动可旋转和俯仰",
+      "cameraDragHint": "{{title}} · 在地图上按住右键拖动，左右旋转，上下俯仰",
       "dispatchSource": "出兵"
     },
     "wheel": {
