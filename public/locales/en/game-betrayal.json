@@ -10,6 +10,8 @@
     "resume": "Resume",
     "pause": "Pause",
     "seek": "Prologue position",
+    "filmFailed": "Film could not load",
+    "filmRetry": "Try again",
     "transcript": "Read full prologue",
     "pickRoom": "Choose room",
     "traitThenRoom": "Choose a trait, then a room",

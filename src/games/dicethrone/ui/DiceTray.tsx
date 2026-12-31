@@ -477,6 +477,7 @@ export const DiceActions = ({
     isRolling,
     setIsRolling,
     diceInteraction,
+    confirmButtonRef,
 }: {
     rollCount: number;
     rollLimit: number;
@@ -490,6 +491,7 @@ export const DiceActions = ({
     isRolling: boolean;
     setIsRolling: (isRolling: boolean) => void;
     diceInteraction: DiceInteractionContract | undefined;
+    confirmButtonRef?: React.Ref<HTMLButtonElement>;
 }) => {
     const { t } = useTranslation('game-dicethrone');
     const actionTokens = DESKTOP_DICE_ACTION_TOKENS;
@@ -643,6 +645,7 @@ export const DiceActions = ({
             )}
 
             <GameButton
+                ref={confirmButtonRef}
                 onClick={handleConfirmClick}
                 disabled={rightDisabled}
                 variant={rightVariant}

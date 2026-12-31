@@ -10,6 +10,8 @@
     "resume": "继续播放",
     "pause": "暂停",
     "seek": "序章进度",
+    "filmFailed": "影片加载失败",
+    "filmRetry": "重新加载",
     "transcript": "阅读完整序章",
     "pickRoom": "选择房间",
     "traitThenRoom": "先选属性，再选房间",

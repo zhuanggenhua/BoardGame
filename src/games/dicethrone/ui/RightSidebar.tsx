@@ -201,12 +201,19 @@ export const RightSidebar = ({
             label: t('dice.bonusRollOwner', { owner: ownerName }),
         };
     }, [dice, isBonusDiceSettlement, t]);
+    const confirmButtonRef = React.useRef<HTMLButtonElement>(null);
     const interactionHint = diceInteraction?.kind === 'bonusSettlement'
         && canRerollBonusDice && onRerollBonusDice && bonusRerollCostAmount === 0
         ? { key: 'bonusDie.selectToRerollFree', surface: 'dice-tray' as const }
         : diceInteraction?.kind !== 'bonusSettlement' && diceInteraction?.hint.surface === 'dice-tray'
             ? diceInteraction.hint
             : undefined;
+    // “完成”位于可放大的面板上方，复用动作栏的确认权限和防连击逻辑。
+    const isDoneHint = interactionHint?.key === 'interaction.hint_done';
+    const canSubmitHint = isDoneHint && showDiceActions && diceInteraction?.kind === 'multistep'
+        && diceInteraction.actions.right.kind === 'confirmInteraction';
+    const Hint = canSubmitHint ? 'button' : 'div';
+
     return (
         <div
             className="absolute top-0 flex flex-col items-center pointer-events-none"
@@ -226,8 +233,13 @@ export const RightSidebar = ({
                             data-anchor="dice-tray"
                             data-placement="tray-left-center"
                         >
-                            <div
-                                className="flex min-w-0 items-start border border-amber-500/50 bg-amber-950/95 shadow-lg shadow-amber-900/40 backdrop-blur-sm whitespace-normal"
+                            <Hint
+                                {...(canSubmitHint && {
+                                    type: 'button' as const,
+                                    disabled: !diceInteraction.controller.canConfirm,
+                                    onClick: () => confirmButtonRef.current?.click(),
+                                })}
+                                className={`flex min-w-0 items-start border border-amber-500/50 bg-amber-950/95 shadow-lg shadow-amber-900/40 backdrop-blur-sm whitespace-normal ${isDoneHint ? 'pointer-events-auto' : ''} ${canSubmitHint ? 'cursor-pointer enabled:hover:brightness-125 disabled:opacity-60' : ''}`}
                                 style={hintBubbleStyle}
                                 data-testid="dice-interaction-hint"
                             >
@@ -239,7 +251,7 @@ export const RightSidebar = ({
                                 >
                                     {t(interactionHint.key, interactionHint.params)}
                                 </span>
-                            </div>
+                            </Hint>
                         </div>
                     )}
                     {hasModifierBadgeRow ? (
@@ -307,6 +319,7 @@ export const RightSidebar = ({
                 {showDiceActions && (
                     <div className="pointer-events-auto">
                     <DiceActions
+                        confirmButtonRef={confirmButtonRef}
                         rollCount={rollCount}
                         rollLimit={rollLimit}
                         rollConfirmed={rollConfirmed}

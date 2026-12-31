@@ -2,6 +2,9 @@ import { STALE_LAZY_MODULE_MARKER } from './lazyModuleExport';
 
 export const STALE_CHUNK_RELOAD_KEY = 'bg_stale_chunk_reload_guard';
 
+// 动态导入在模块链接阶段也会失败，此时还未执行组件的导出检查。
+const missingChunkExport = /^The requested module ['"](?:\.{1,2}\/|\/|https?:\/\/)[^'"\s?#]*-[\w-]{8}\.js['"] does not provide an export named ['"][^'"]+['"]$/i;
+
 export const isStaleChunkError = (value: unknown): boolean => {
     const message = value instanceof Error
         ? `${value.name}: ${value.message}`
@@ -9,7 +12,8 @@ export const isStaleChunkError = (value: unknown): boolean => {
     const stack = value instanceof Error ? value.stack ?? '' : '';
 
     const normalized = `${message}\n${stack}`.toLowerCase();
-    return normalized.includes(STALE_LAZY_MODULE_MARKER)
+    return missingChunkExport.test(value instanceof Error ? value.message : message)
+        || normalized.includes(STALE_LAZY_MODULE_MARKER)
         || normalized.includes('failed to fetch dynamically imported module')
         || normalized.includes('error loading dynamically imported module')
         || normalized.includes('outdated optimize dep')

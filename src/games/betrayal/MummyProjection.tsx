@@ -22,14 +22,34 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   const resumeAfterReading = React.useRef(false);
   const [index, show] = React.useState(0);
   const [reading, read] = React.useState(false);
-  const [reduced, reduce] = React.useState(() =>
+  const [stage, setStage] = React.useState<"loading" | "ready" | "started" | "failed">("loading");
+  const [paused, pause] = React.useState(() =>
     window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
-  const [failed, fail] = React.useState(false);
-  const [paused, pause] = React.useState(false);
+  const failed = stage === "failed";
+  const started = stage === "started";
   const [ended, finish] = React.useState(false);
   const [muted, mute] = React.useState(AudioManager.muted);
-  const full = reading || reduced || failed;
-  const controls = useFilmControls(full || paused || ended);
+  const controls = useFilmControls(reading || paused || ended || !started);
+  const poster = scenarioArt(dossierId, film === "waking");
+  function checkBuffer(video: HTMLVideoElement) {
+    if (stage !== "loading" || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || !video.videoWidth) return;
+    // A decoded frame alone is not enough on a slow connection.
+    const ranges = video.buffered;
+    for (let i = 0; i < ranges.length; i++) {
+      if (ranges.start(i) <= video.currentTime + 0.05 &&
+          ranges.end(i) >= Math.min(video.duration - 0.05, video.currentTime + 2)) {
+        setStage("ready");
+        return;
+      }
+    }
+  }
+  function retry() {
+    setStage("loading");
+    pause(false);
+    finish(false);
+    show(0);
+    screen.current!.load();
+  }
   const transcriptText = film === "sand-fall" ? captions.map(c => c.line).join(" ") : text;
   const cue = captions[index] ?? captions[0]!;
   function sync(video: HTMLVideoElement) {
@@ -58,23 +78,40 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   }
   React.useEffect(() => {
     const video = screen.current!;
-    if (!reduced) void play(video);
-    const suspend = () => { if (document.hidden) video.pause(); };
+    if (stage !== "loading") return;
+    checkBuffer(video);
+    // Some mobile browsers suspend preload before a canplaythrough event.
+    const timeout = window.setTimeout(() => setStage(current => current === "loading" ? "failed" : current), 30000);
+    return () => window.clearTimeout(timeout);
+  }, [stage]);
+  React.useEffect(() => {
+    if (stage === "ready" && !paused && !reading && !document.hidden) void play(screen.current!);
+  }, [stage, paused, reading]);
+  React.useEffect(() => {
+    const video = screen.current!;
+    const suspend = () => {
+      if (document.hidden) {
+        video.pause();
+        pause(true);
+      }
+    };
     document.addEventListener("visibilitychange", suspend);
     return () => {
       document.removeEventListener("visibilitychange", suspend);
       video.pause();
     };
-  }, [reduced]);
+  }, []);
   React.useLayoutEffect(() => {
-    if (!full) sync(screen.current!);
-  }, [full, captions]);
+    if (started && !reading) sync(screen.current!);
+  }, [started, reading, captions]);
   function toggle() {
     const video = screen.current!;
-    if (reduced || ended) {
+    if (!started) {
+      pause(!paused);
+      return;
+    }
+    if (ended) {
       video.currentTime = 0;
-      reduce(false);
-      read(false);
     } else if (!video.paused) {
       video.pause();
       sync(video);
@@ -93,41 +130,49 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   return (
     <div {...controls} className="crypt-film waking" data-testid={testId} data-film={film} data-cinematic-narration={variant}
       data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
-      data-relic={film === "waking" ? "scarab" : dossierId} data-reading={full} data-vow={!full && cue.vow}>
-      <video ref={screen} playsInline preload={reduced ? "none" : "auto"} aria-hidden="true"
-        poster={scenarioArt(dossierId, film === "waking")} src={getDirectAssetPath("betrayal/films/mix2/" + film + ".mp4")}
+      data-relic={film === "waking" ? "scarab" : dossierId} data-reading={reading} data-film-stage={stage} data-vow={started && !reading && cue.vow}>
+      <video ref={screen} playsInline preload="auto" aria-hidden="true"
+        poster={poster} src={getDirectAssetPath("betrayal/films/mix2/" + film + ".mp4")}
+        onLoadedData={e => checkBuffer(e.currentTarget)} onProgress={e => checkBuffer(e.currentTarget)}
+        onCanPlay={e => checkBuffer(e.currentTarget)} onCanPlayThrough={e => checkBuffer(e.currentTarget)}
+        onPlaying={() => setStage("started")}
         onPlay={() => pause(false)} onPause={e => { pause(true); sync(e.currentTarget); }}
         onTimeUpdate={e => { sync(e.currentTarget); onPlaybackProgress?.(e.currentTarget.currentTime); }} onSeeking={e => sync(e.currentTarget)}
         onVolumeChange={e => mute(e.currentTarget.muted)}
-        onEnded={e => sync(e.currentTarget)} onError={() => fail(true)} />
+        onEnded={e => sync(e.currentTarget)} onError={() => setStage("failed")} />
+      {!started && <img className="waking-poster" src={poster} alt="" />}
+      {!reading && failed && <div className="waking-retry" role="alert">
+        {t("study.filmFailed")}
+        <button type="button" onClick={retry} data-testid="betrayal-film-retry">{t("study.filmRetry")}</button>
+      </div>}
       <div className="crypt-rule"><i/><b>{label}</b></div>
-      {ended && !full && <div className="waking-title">
+      {ended && !reading && <div className="waking-title">
         <i aria-hidden="true" />
         {t(`board.haunts.${dossierId}.title`)}
       </div>}
-      <div className="crypt-lines">
-        {!full && <span className="sr-only">{transcriptText}</span>}
-        <p aria-hidden={!full} key={full ? "reading" : index} className="betrayal-cinematic-narration__line">
-          {full ? transcriptText : cue.line}
+      {(started || reading) && <div className="crypt-lines">
+        {!reading && <span className="sr-only">{transcriptText}</span>}
+        <p aria-hidden={!reading} key={reading ? "reading" : index} className="betrayal-cinematic-narration__line">
+          {reading ? transcriptText : cue.line}
         </p>
-      </div>
+      </div>}
       <div className="crypt-control">
-        {!failed && <>
+        {!failed && stage !== "loading" && <>
           {!reading && <button type="button" onClick={toggle} data-testid="betrayal-prologue-play"
-            aria-label={t(ended || reduced ? "study.replay" : paused ? "study.resume" : "study.pause")}>
-            {ended || reduced ? <RotateCcw/> : paused ? <Play/> : <Pause/>}
+            aria-label={t(ended ? "study.replay" : paused ? "study.resume" : "study.pause")}>
+            {ended ? <RotateCcw/> : paused ? <Play/> : <Pause/>}
           </button>}
-          {!full && <>
+          {!reading && <>
             <button type="button" aria-label={t(muted ? "study.soundOn" : "study.soundOff")}
               disabled={AudioManager.muted} onClick={() => {
                 const video = screen.current!;
                 video.muted = !video.muted;
               }}>{muted ? <VolumeX/> : <Volume2/>}</button>
           </>}
-          {!reduced && <button type="button" data-testid="betrayal-prologue-transcript"
-            aria-label={t(reading ? "study.resume" : "study.transcript")} aria-pressed={reading}
-            onClick={transcript}>{reading ? <X/> : <BookOpen/>}</button>}
         </>}
+          <button type="button" data-testid="betrayal-prologue-transcript"
+            aria-label={t(reading ? "study.resume" : "study.transcript")} aria-pressed={reading}
+            onClick={transcript}>{reading ? <X/> : <BookOpen/>}</button>
       </div>
       <div className="crypt-enter">{actionSlot}</div>
     </div>

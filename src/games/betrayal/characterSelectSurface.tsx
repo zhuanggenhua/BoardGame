@@ -194,6 +194,13 @@ export function CharacterSelectScreen({
         : proposedScenarioIsPlayable
           ? t("board.characterSelect.startScenario")
           : t("board.characterSelect.cannotStartPendingScenario");
+  // Confirmation applies to the server's current card. Wait for the selected proposal
+  // to be reflected by the room before allowing a second click to confirm it.
+  const [pendingProposal, setPendingProposal] = React.useState<BetrayalScenarioCardId | null>(null);
+  const awaitingProposal = pendingProposal !== null && pendingProposal !== core.proposedScenarioCardId;
+  React.useEffect(() => {
+    if (!awaitingProposal) setPendingProposal(null);
+  }, [awaitingProposal]);
   const [scenarioSelectionOpen, setScenarioSelectionOpen] =
     React.useState(false);
   const [scenarioDetailsOpen, setScenarioDetailsOpen] = React.useState(false);
@@ -292,6 +299,7 @@ export function CharacterSelectScreen({
 
   const handleScenarioCardPropose = React.useCallback(
     (candidateId: BetrayalScenarioCardId) => {
+      setPendingProposal(candidateId);
       onProposeScenarioCard(candidateId);
       setScenarioDetailsOpen(false);
       setScenarioReaderBookSpreadIndex(0);
@@ -304,6 +312,7 @@ export function CharacterSelectScreen({
   const handleScenarioDialogClose = React.useCallback(
     (event?: React.SyntheticEvent) => {
       event?.stopPropagation();
+      setPendingProposal(null);
       window.setTimeout(() => {
         setScenarioSelectionOpen(false);
         setScenarioDetailsOpen(false);
@@ -742,7 +751,7 @@ export function CharacterSelectScreen({
                         data-testid={`betrayal-scenario-option-${candidate.id}`}
                         data-scenario-card-status={candidate.implementationStatus}
                         aria-pressed={isProposed}
-                        onClick={() => { if (!isProposed) handleScenarioCardPropose(candidate.id); }}>
+                        onClick={() => { if (!isProposed) handleScenarioCardPropose(candidate.id); else setPendingProposal(null); }}>
                         <span>{t("board.characterSelect.scenarioHauntNumber", { number: candidate.hauntNumber })}</span>
                         <strong>{formatScenarioCardTitle(candidate, effectiveLocale)}</strong>
                         <span className="case-synopsis">{formatScenarioCardSummary(candidate, effectiveLocale)}</span>
@@ -774,7 +783,7 @@ export function CharacterSelectScreen({
                   <button
                     type="button"
                     data-testid="betrayal-scenario-select-current"
-                    disabled={(quickStart && selectionTaken) || (!quickStart && !isReady) || !proposedScenarioIsPlayable || Boolean(entry)}
+                    disabled={awaitingProposal || (quickStart && selectionTaken) || (!quickStart && !isReady) || !proposedScenarioIsPlayable || Boolean(entry)}
                     onClick={(event) => {
                       event.stopPropagation();
                       if (quickStart) enter();

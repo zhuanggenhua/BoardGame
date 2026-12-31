@@ -179,6 +179,11 @@ async function enterQidahenBoard(page: Page): Promise<void> {
     await expect(watch.locator('div').first()).toHaveText(stepText);
     await watch.getByRole('button',{name:'2×'}).click();
     await expect(watch).toHaveAttribute('data-speed','2');
+    // 在进军画面出现时立即暂停，避免等服务端轮询结束再追已经消失的按钮。
+    await watch.getByRole('button',{name:'1×'}).click();
+    await expect(watch).toHaveAttribute('data-speed','1');
+    await watch.filter({hasText:'出兵'}).getByRole('button',{name:'暂停'}).click({timeout:90000});
+    await expect(watch).toHaveAttribute('data-speed','0');
     let latestDefenderAuthority: Record<string, unknown> | null = null;
     let defendedRegionId: string | undefined;
     const humanDefenderFight = page.getByTestId('qidahen-resolve-pending-action-defender-fight');
@@ -208,9 +213,8 @@ async function enterQidahenBoard(page: Page): Promise<void> {
         .catch((error) => {
             throw new Error(`${error instanceof Error ? error.message : String(error)}\n守方权威状态：${JSON.stringify(latestDefenderAuthority)}`);
         });
-    if(await watch.isVisible()){
+    {
         await expect(watch).toContainText('出兵',{timeout:10000});
-        await watch.getByRole('button',{name:'暂停'}).click({timeout:2000});
         await expect(watch).toHaveAttribute('data-speed','0');
         await captureEvidence(page,test.info(),'七大恨-跟随进军.png');
         await page.getByTestId('qidahen-watch-skip').click({timeout:3000});

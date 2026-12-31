@@ -8,6 +8,17 @@ import {
 import { requireLazyModuleExport } from '../lazyModuleExport';
 
 describe('staleChunkReloadGuard', () => {
+    it('仅对带构建指纹的 JS 依赖缺失命名导出启用版本恢复', () => {
+        const missing = (path: string, name = 'G') =>
+            new SyntaxError(`The requested module '${path}' does not provide an export named '${name}'`);
+        expect(isStaleChunkError(missing('./gamepad-2-DnQwQmcG.js'))).toBe(true);
+        expect(isStaleChunkError(missing('./log-out-DEM-Qyrm.js', 'L'))).toBe(true);
+        expect(isStaleChunkError(missing('/assets/ui-ABcd_0-1.js'))).toBe(true);
+        expect(isStaleChunkError(missing('./icon.js'))).toBe(false);
+        expect(isStaleChunkError(missing('/src/icons.tsx'))).toBe(false);
+        expect(isStaleChunkError(missing('react'))).toBe(false);
+    });
+
     it('detects known stale chunk error signatures', () => {
         expect(isStaleChunkError(new Error('Failed to fetch dynamically imported module'))).toBe(true);
         expect(isStaleChunkError(new Error('error loading dynamically imported module: https://easyboardgame.top/assets/cursor-BonIRdwH.js'))).toBe(true);
