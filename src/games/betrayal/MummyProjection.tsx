@@ -31,7 +31,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   const [muted, mute] = React.useState(AudioManager.muted);
   const controls = useFilmControls(reading || paused || ended || !started);
   const poster = scenarioArt(dossierId, film === "waking");
-  function checkBuffer(video: HTMLVideoElement) {
+  const checkBuffer = React.useCallback((video: HTMLVideoElement) => {
     if (stage !== "loading" || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || !video.videoWidth) return;
     // A decoded frame alone is not enough on a slow connection.
     const ranges = video.buffered;
@@ -42,7 +42,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
         return;
       }
     }
-  }
+  }, [stage]);
   function retry() {
     setStage("loading");
     pause(false);
@@ -52,7 +52,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   }
   const transcriptText = film === "sand-fall" ? captions.map(c => c.line).join(" ") : text;
   const cue = captions[index] ?? captions[0]!;
-  function sync(video: HTMLVideoElement) {
+  const sync = React.useCallback((video: HTMLVideoElement) => {
     const total = video.duration || filmSeconds(film);
     const position = video.ended ? 1 : Math.min(1, video.currentTime / total);
     const next = captions.findIndex(c => c.at > video.currentTime);
@@ -60,7 +60,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     finish(position >= 1);
     video.volume = AudioManager.masterVolume * AudioManager.sfxVolume;
     if (AudioManager.muted && !video.muted) video.muted = true;
-  }
+  }, [captions, film]);
   async function play(video: HTMLVideoElement) {
     video.volume = AudioManager.masterVolume * AudioManager.sfxVolume;
     if (AudioManager.muted) video.muted = true;
@@ -83,7 +83,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     // Some mobile browsers suspend preload before a canplaythrough event.
     const timeout = window.setTimeout(() => setStage(current => current === "loading" ? "failed" : current), 30000);
     return () => window.clearTimeout(timeout);
-  }, [stage]);
+  }, [stage, checkBuffer]);
   React.useEffect(() => {
     if (stage === "ready" && !paused && !reading && !document.hidden) void play(screen.current!);
   }, [stage, paused, reading]);
@@ -103,7 +103,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   }, []);
   React.useLayoutEffect(() => {
     if (started && !reading) sync(screen.current!);
-  }, [started, reading, captions]);
+  }, [started, reading, sync]);
   function toggle() {
     const video = screen.current!;
     if (!started) {
