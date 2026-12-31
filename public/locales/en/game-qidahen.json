@@ -168,7 +168,7 @@
       "control": "Realms",
       "camera_left": "Rotate left",
       "camera_right": "Rotate right",
-      "camera_tilt": "Change elevation",
+      "camera_tilt": "Drag compass to rotate and tilt, click to change elevation",
       "webglUnavailable": "3D unavailable · Printed map",
       "mainMapAlt": "Qidahen main map",
       "mainMapLoadError": "Failed to load the Qidahen map",

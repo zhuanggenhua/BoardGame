@@ -97,6 +97,12 @@ async function chooseOpening(page: Page) {
         return core.scenarioVote ?? null;
     }, { timeout: 15000, message: '等待剧本确认到达服务端后再操作阵营' }).toBeNull();
     const factionScreen = page.getByTestId('qidahen-faction-selection-screen');
+    // 大明没有待选项时，准备界面只持续到 AI 完成。三项必须在同一帧成立。
+    const checkPreparation = async () => {
+        const setup = page.locator('body:has([data-testid="qidahen-static-map-scene"]:visible):not(:has([data-testid="qidahen-action-wheel"])) [data-testid="qidahen-inmatch-setup-overlay"]');
+        await expect(setup).toBeVisible({timeout:15000});
+        await captureEvidence(page,test.info(),'七大恨-萨尔浒开局准备.png');
+    };
     if (await factionScreen.isVisible().catch(() => false)) {
         for (const id of ['mongol', 'jin', 'ming']) {
             const option = page.getByTestId('qidahen-faction-option-' + id);
@@ -121,7 +127,10 @@ async function chooseOpening(page: Page) {
         await captureEvidence(page,test.info(),'七大恨-起始布兵.png');
         await roster.getByText('恢复预设').click();
         await roster.getByText('完成布兵').click();
-        await page.getByTestId('qidahen-faction-selection-confirm').click();
+        await Promise.all([
+            checkPreparation(),
+            page.getByTestId('qidahen-faction-selection-confirm').click(),
+        ]);
         let latestAuthority: Record<string, unknown> | null = null;
         await expect.poll(async () => {
             const state = await getMatchState(matchId, page);
@@ -144,11 +153,9 @@ async function chooseOpening(page: Page) {
             .catch((error) => {
                 throw new Error(`${error instanceof Error ? error.message : String(error)}\n权威房间状态：${JSON.stringify(latestAuthority)}`);
             });
+    } else {
+        await checkPreparation();
     }
-    await expect(page.getByTestId('qidahen-inmatch-setup-overlay')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('qidahen-static-map-scene')).toBeVisible();
-    await expect(page.getByTestId('qidahen-action-wheel')).toHaveCount(0);
-    await captureEvidence(page,test.info(),'七大恨-萨尔浒开局准备.png');
     await completeHostQidahenSetup(page, 'character');
     await completeHostQidahenSetup(page, 'armament');
     await expect(page.getByTestId('qidahen-inmatch-setup-overlay')).toHaveCount(0, { timeout: 30000 });
@@ -393,6 +400,18 @@ test.describe('七大恨主页首回合黄金链', () => {
     });
 
     test('从主页创建七大恨房间后可完成首个基础回合', async ({ page }, testInfo) => {
+        await page.addInitScript(() => {
+            // An earlier window listener can take every right-button event.
+            for (const type of ['pointerdown','pointermove','pointerup','mousedown','mousemove','mouseup','contextmenu','auxclick'] as const) {
+                window.addEventListener(type, event => {
+                    const probe = document.documentElement?.dataset;
+                    if (!probe?.stealRight || (event.button !== 2 && !(event.buttons & 2))) return;
+                    if (type === 'pointerdown') probe.stealRight = 'intercepted';
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }, true);
+            }
+        });
         const gpuErrors:string[]=[];
         page.on('pageerror',error=>{if(error.stack?.includes('qidahen'))gpuErrors.push(error.stack)});
         page.on('console',msg=>{if(/WebGL.*INVALID_|GL_INVALID|Shader Error|七大恨 TTS 牌面读取失败|七大恨棋子渲染失败/.test(msg.text())){gpuErrors.push(msg.text()); console.error(msg.text())}});
@@ -520,6 +539,26 @@ test.describe('七大恨主页首回合黄金链', () => {
             await page.getByTestId('qidahen-map-zoom-reset').click();
             await expect(field).toHaveAttribute('data-yaw','0');
         }
+        await page.evaluate(() => { document.documentElement.dataset.stealRight = 'armed'; });
+        await dragSample('right');
+        await expect(page.locator('html')).toHaveAttribute('data-steal-right','intercepted');
+        await expect(field).toHaveAttribute('data-yaw','0');
+        const compass = page.getByTestId('qidahen-orbit-tilt');
+        const box = await compass.boundingBox();
+        if (!box) throw new Error('罗盘不可见');
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        const originalTilt = Number(await field.getAttribute('data-tilt'));
+        await page.mouse.move(x,y);
+        await page.mouse.down();
+        await page.mouse.move(x - 160,y + 60,{ steps: 12 });
+        await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(-Math.PI/2,1);
+        await page.mouse.up();
+        await expect.poll(async()=>Number(await field.getAttribute('data-tilt'))).toBeCloseTo(originalTilt + .25,1);
+        expect(await layer.getAttribute('data-map-selected')).toBe(selected);
+        console.log('compass-evidence',await captureEvidence(page,testInfo,'七大恨-左拖罗盘.png'));
+        await page.evaluate(() => { delete document.documentElement.dataset.stealRight; });
+        await page.getByTestId('qidahen-map-zoom-reset').click();
+        await expect(field).toHaveAttribute('data-yaw','0');
         const hand = page.locator('.qh-hand .qidahen-hand-card').first();
         await hand.hover();
         const frame = hand.locator('[data-card-atlas-frame]').first();

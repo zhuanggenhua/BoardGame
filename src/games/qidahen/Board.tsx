@@ -1240,6 +1240,7 @@ const MapSceneLayer: React.FC<{
     mapPlaybackLocked?: boolean;
     watchingOrder?: boolean;
     orderClock?: import('./ui/opponentPlayback').OrderClock;
+    compassRef: React.RefObject<HTMLButtonElement | null>;
     dragOrbit: (next: Orbit) => void;
     engagement?: Engagement;
     wheelDispatchSelection: QidahenWheelDispatchSelection | null;
@@ -1282,7 +1283,7 @@ const MapSceneLayer: React.FC<{
     onViewportChange: (viewport: QidahenMapViewport) => void;
     locale?: string;
     onSelectRegion: (regionId: string, tokenId?: string) => void;
-}> = ({ core, perspectiveFactionId, mapHitTestingDisabled = false, mapPlaybackLocked = false, watchingOrder, orderClock, dragOrbit, engagement, wheelDispatchSelection, grantPardonSelection, grantPardonMapChoices, internalDispatchSelection, pendingTargetAction, pendingCommittedTroops, onSelectPendingCommittedTroops, onTogglePincerAdvanceTroop, onResolveInstigateDefection, onResolveWuzhenChaoha, tutorialStepId, tutorialHighlightsResultFeedback, tutorialGuideTargetRegionId, tutorialRegionFocus, tutorialMapTokenFocusId = null, hasHandPaymentOption, mapSelectionCandidateIds, diplomacyRegionIds = [], contextRegionIds = [], maintenanceFortificationId = null, readyArmies = [], turnDispatchSourceRegionId = null, choosingDispatchSource = false, battleProtectedRegionIds: battleProtectedRegionIdsProp, turnSelectablePieceIds: turnSelectablePieceIdsProp, turnSelectableTokenIds: turnSelectableTokenIdsProp, turnUnitLevels, turnSelectedPieceIds: turnSelectedPieceIdsProp, turnSelectedRegionId = null, turnSelectedRegionIds: selectedRegions, turnSelectedTokenIds = [], tutorialRecommendedPieceIds: tutorialRecommendedPieceIdsProp, onMapFocusBoundsChange, compactRegionTip, campaignView, orbit, viewport, onViewportChange, locale, onSelectRegion }) => {
+}> = ({ core, perspectiveFactionId, mapHitTestingDisabled = false, mapPlaybackLocked = false, watchingOrder, orderClock, compassRef, dragOrbit, engagement, wheelDispatchSelection, grantPardonSelection, grantPardonMapChoices, internalDispatchSelection, pendingTargetAction, pendingCommittedTroops, onSelectPendingCommittedTroops, onTogglePincerAdvanceTroop, onResolveInstigateDefection, onResolveWuzhenChaoha, tutorialStepId, tutorialHighlightsResultFeedback, tutorialGuideTargetRegionId, tutorialRegionFocus, tutorialMapTokenFocusId = null, hasHandPaymentOption, mapSelectionCandidateIds, diplomacyRegionIds = [], contextRegionIds = [], maintenanceFortificationId = null, readyArmies = [], turnDispatchSourceRegionId = null, choosingDispatchSource = false, battleProtectedRegionIds: battleProtectedRegionIdsProp, turnSelectablePieceIds: turnSelectablePieceIdsProp, turnSelectableTokenIds: turnSelectableTokenIdsProp, turnUnitLevels, turnSelectedPieceIds: turnSelectedPieceIdsProp, turnSelectedRegionId = null, turnSelectedRegionIds: selectedRegions, turnSelectedTokenIds = [], tutorialRecommendedPieceIds: tutorialRecommendedPieceIdsProp, onMapFocusBoundsChange, compactRegionTip, campaignView, orbit, viewport, onViewportChange, locale, onSelectRegion }) => {
     const { t } = useTranslation('game-qidahen');
     const { t: tCommon } = useTranslation('common');
     const battleProtectedRegionIds = useStableMapIds(battleProtectedRegionIdsProp);
@@ -1968,7 +1969,7 @@ const MapSceneLayer: React.FC<{
         };
     }, []);
 
-    const dragOrigin = React.useRef<{pointer:number;mask:number;x:number;y:number;orbit:Orbit;width:number;height:number;next?:Orbit}|null>(null);
+    const dragOrigin = React.useRef<{pointer:number;mask:number;compass:boolean;x:number;y:number;orbit:Orbit;width:number;height:number;next?:Orbit}|null>(null);
     const handlePointerUp = React.useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
         if (event.button !== 0 || dragOrigin.current) return;
         const regionId = getRegionFromPointer(event);
@@ -2662,6 +2663,7 @@ const MapSceneLayer: React.FC<{
                     );
     };
 
+    const suppressCompassClick = React.useRef(false);
     const orbitSurface = React.useRef<HTMLDivElement>(null);
     // 在 document 手势脚本之前接管地图拖动。浏览器原生手势仍由站点例外控制。
     React.useLayoutEffect(() => {
@@ -2669,6 +2671,7 @@ const MapSceneLayer: React.FC<{
         const cancelOrbit = () => {
             if (!dragOrigin.current) return;
             dragOrigin.current = null;
+            compassRef.current?.style.removeProperty('--preview-yaw');
             if (orbitFrame.current != null) cancelAnimationFrame(orbitFrame.current);
             orbitFrame.current = undefined;
             if (routeLayer.current) routeLayer.current.style.transform = '';
@@ -2681,8 +2684,11 @@ const MapSceneLayer: React.FC<{
         const controller = new AbortController();
         const options = { capture: true, signal: controller.signal };
         const onPointerDownCapture = (event: PointerEvent) => {
-            if (mapPlaybackLocked || dragOrigin.current || !event.composedPath().includes(surface)) return;
-            const mask = event.button === 2 ? 2 : event.button === 1 ? 4
+            const button = compassRef.current;
+            const compass = !!button && !button.disabled && event.button === 0 && event.composedPath().includes(button);
+            if (dragOrigin.current || (!compass && !event.composedPath().includes(surface))) return;
+            if (compass) suppressCompassClick.current = false;
+            const mask = compass ? 1 : event.button === 2 ? 2 : event.button === 1 ? 4
                 : event.button === 0 && event.shiftKey ? 1 : 0;
             if (!mask) return;
             event.stopImmediatePropagation();
@@ -2690,8 +2696,8 @@ const MapSceneLayer: React.FC<{
             setHoveredRegionId(null);
             regionTipHoverLockRef.current=false;
             const {width,height}=surface.getBoundingClientRect();
-            dragOrigin.current={width,height,mask,pointer:event.pointerId,x:event.clientX,y:event.clientY,orbit};
-            surface.setPointerCapture(event.pointerId);
+            dragOrigin.current={width,height,mask,compass,pointer:event.pointerId,x:event.clientX,y:event.clientY,orbit};
+            (compass ? button : surface).setPointerCapture(event.pointerId);
         };
         const onPointerMoveCapture = (event: PointerEvent) => {
             const start=dragOrigin.current;
@@ -2699,14 +2705,19 @@ const MapSceneLayer: React.FC<{
             event.stopImmediatePropagation();
             if(!(event.buttons & start.mask) || mapPlaybackLocked){cancelOrbit();return;}
             if(!start.next && Math.hypot(event.clientX-start.x,event.clientY-start.y)<5)return;
+            // 罗盘在屏幕边缘，短距离拖动即可调节视角。
+            if (start.compass) suppressCompassClick.current = true;
+            const dx = event.clientX - start.x;
+            const dy = event.clientY - start.y;
             start.next={
-                yaw:start.orbit.yaw+(event.clientX-start.x)*2*Math.PI/start.width,
-                tilt:clampNumber(start.orbit.tilt+(event.clientY-start.y)*1.6/start.height,.08,1.08),
+                yaw:start.orbit.yaw + dx * 2 * Math.PI / (start.compass ? 640 : start.width),
+                tilt:clampNumber(start.orbit.tilt + dy / (start.compass ? (dy < 0 ? 28 : 240) : start.height / 1.6),.08,1.08),
             };
             if(orbitFrame.current==null) orbitFrame.current=requestAnimationFrame(()=>{
                 orbitFrame.current=undefined;
                 if(!start.next || dragOrigin.current!==start)return;
                 const nextLens={...lens,...start.next};
+                compassRef.current?.style.setProperty('--preview-yaw', start.next.yaw + 'rad');
                 motion.current?.(nextLens);
                 const route=routeLayer.current;
                 if(route && orderFrom && orderTo && orderTarget && turnDispatchSourceRegionId){
@@ -2726,6 +2737,7 @@ const MapSceneLayer: React.FC<{
             const start=dragOrigin.current;
             if(start?.pointer!==event.pointerId)return;
             dragOrigin.current=null;
+            compassRef.current?.style.removeProperty('--preview-yaw');
             if(orbitFrame.current!=null) cancelAnimationFrame(orbitFrame.current);
             orbitFrame.current=undefined;
             if(routeLayer.current)routeLayer.current.style.transform='';
@@ -2749,6 +2761,12 @@ const MapSceneLayer: React.FC<{
             if (event.type === 'contextmenu') event.stopPropagation();
             else event.stopImmediatePropagation();
         };
+        compassRef.current?.addEventListener('click', event => {
+            if (event.detail && suppressCompassClick.current) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }, options);
         window.addEventListener('pointerdown', onPointerDownCapture, options);
         window.addEventListener('pointermove', onPointerMoveCapture, options);
         window.addEventListener('pointerup', onPointerUp, options);
@@ -5176,6 +5194,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
         gaoDiDiscardPending,
     });
     const [detailInspectTarget, setDetailInspectTarget] = React.useState<QidahenInspectTarget | null>(null);
+    const compassRef = React.useRef<HTMLButtonElement>(null);
     const { orbit: userOrbit, turnCamera, dragCamera } = useCampaignOrbit();
     const [campaignView, setCampaignView] = React.useState<CampaignView>('control');
     const [mapViewport, setMapViewport] = React.useState<QidahenMapViewport>(DEFAULT_QIDAHEN_MAP_VIEWPORT);
@@ -6186,6 +6205,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 battleProtectedRegionIds={battleRegionIds}
                 mapPlaybackLocked={battlePresentation.active}
                 watchingOrder={!!watching} orderClock={playback.clock}
+                compassRef={compassRef}
                 dragOrbit={next=>{
                     if(watching && playback.follow) updateManualMapViewport(mapViewport);
                     dragCamera(next);
@@ -6388,6 +6408,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                     {eventDecision && <FieldOrderButtons decision={eventDecision} core={core} />}
                     <div inert={automatedTurn} style={{ display: arena ? 'none' : 'contents' }}>
             <MapViewportControls
+                compassRef={compassRef} yaw={orbit.yaw}
                 view={campaignView} onView={QIDAHEN_PIXI_MAP_PILOT_ENABLED ? undefined : setCampaignView}
                 disabled={battlePresentation.active}
                 zoom={mapViewport.zoom}
