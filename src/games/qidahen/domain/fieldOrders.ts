@@ -1,3 +1,4 @@
+import { assaultRoutes, pairedRoutes, launchAssault } from './navalAssault';
 import { contestedBeile, discardBeile, resolveBeile } from './characterConflictState';
 import { applyQidahenCharacterActionWindowEffectsWithFocus, freeTrainingTargets } from './characterActionWindow';
 import { hasQidahenHorseSymbol } from './populationRules';
@@ -17,7 +18,7 @@ export type FieldOrder = {actor:F} & (
     {kind:'beile'} | {kind:'beile-ruling';keep:string;characterId:string;roll:number;rawRoll:number} |
     {kind:'training';leader:'mao'|'xiong';picked:string[]} | {kind:'cannon';cardId:string} | {kind:'return'} | {kind:'take';target:F;second:boolean}
     | {kind:'revolt'} | {kind:'retreat';owner:F;place:string} | {kind:'hire';place:string}
-    | {kind:'navy'} | {kind:'priority';kinds:QidahenTroopKind[]});
+    | {kind:'navy'} | {kind:'water-force';target:string} | {kind:'land-force';target:string;waterId:string} | {kind:'priority';kinds:QidahenTroopKind[]});
 const lands=(core:QidahenCore)=>core.regions.filter(r=>!r.isLogicalRegion);
 function sailing(core:QidahenCore,actor:F) {
     return lands(core).filter(r=>r.controller===actor && r.troops>0).flatMap(r=>
@@ -50,7 +51,18 @@ export function fieldOptions(core:QidahenCore,order:FieldOrder) {
                 ...targets.map(t=>({id:t.id,label:t.regionName+' · '+t.label+' '+t.level+' → '+t.targetLevel+'级'}))]};
         }
         case 'priority':return {title:'额亦都 · 选择先掷兵种',options:order.kinds.map(id=>({id,label:getQidahenTroopKindLabel(id)}))};
-        case 'navy':return {title:'朝鲜水师 · 选择出兵地',options:sailing(core,actor).map(({id,label})=>({id,label}))};
+        case 'navy': {
+            const sources=sailing(core,actor);
+            return {title:'朝鲜水师 · 选择出兵地',options:[...sources.map(({id,label})=>({id,label})),...pairedRoutes(assaultRoutes(core,sources))]};
+        }
+        case 'water-force':
+        case 'land-force': {
+            const routes=assaultRoutes(core,sailing(core,actor));
+            const waterId=order.kind==='land-force'?order.waterId:undefined;
+            const target=core.regions.find(r=>r.id===order.target)!.name;
+            return {title:target+' · 选择'+(waterId?'陆路':'水路')+'攻城部队',
+                options:[...pairedRoutes(routes,order.target,waterId),{id:'back',label:'重新选择'}]};
+        }
         case 'cannon':return {title:'火炮技术 · 选择用途',options:[{id:'tech',label:'研发火炮技术'},...lands(core)
             .filter(r=>r.controller===actor && !r.siegeState && !isQidahenCityRuntimeRegion(r.id) && getEffectiveHomelandController(core,r.id)===actor)
             .map(r=>({id:r.id,label:r.name+' · 建 1 级炮'}))]};
@@ -101,7 +113,14 @@ export function resolveFieldOrder(core:QidahenCore,id:string,time:number,dice?:{
             return syncQidahenCorePieceCollections({...state,selectedRegionId:forcedSelectedRegionId??state.selectedRegionId});
         }
         case 'priority':return core.pendingTargetAction ? {...next,pendingTargetAction:{...core.pendingTargetAction,eidu:id as QidahenTroopKind}}:next;
+        case 'water-force':
+        case 'land-force': {
+            if(id==='back')return {...next,fieldOrder:{kind:'navy',actor}};
+            if(order.kind==='water-force')return {...next,fieldOrder:{kind:'land-force',target:order.target,actor,waterId:id}};
+            return launchAssault(next,assaultRoutes(core,sailing(core,actor)),order.target,order.waterId,id,time);
+        }
         case 'navy':{
+            if(id.startsWith('assault:'))return {...next,fieldOrder:{kind:'water-force',target:id.slice('assault:'.length),actor}};
             const pick=sailing(core,actor).find(o=>o.id===id)!.selection;
             return {...next,navy:actor,turnPhase:'dispatch-targeting',selectedRegionId:pick.sourceRegionId,wheelDispatchProgress:pick};
         }

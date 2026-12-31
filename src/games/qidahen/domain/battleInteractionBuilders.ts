@@ -116,7 +116,7 @@ function buildQidahenPendingTargetInteraction(
     if (state.core.raidAndAmbushSelection || state.core.feignedRetreatSelection) {
         return null;
     }
-    const pendingTargetAction = getQidahenPendingTargetActionForCore(state.core, state.sys.interaction?.current);
+    const pendingTargetAction = getQidahenPendingTargetActionForCore(state.core, state.core.pendingTargetAction?.defeatInDetail ? null : state.sys.interaction?.current);
     if (!pendingTargetAction) {
         return null;
     }
@@ -127,7 +127,7 @@ function buildQidahenPendingTargetInteraction(
     }));
 
     const interaction = createQidahenChoiceRequestInteraction({
-        requestId: `qidahen-pending-target-${pendingTargetAction.actionId}-${pendingTargetAction.targetRuntimeRegionId}-${pendingTargetAction.battleStep ?? 'tactics'}${pendingTargetAction.tacticWindow ? '-' + pendingTargetAction.tacticWindow.phase + '-' + pendingTargetAction.tacticWindow.actor : ''}${pendingTargetAction.damageChoice ? '-' + pendingTargetAction.damageChoice.key : ''}`,
+        requestId: `qidahen-pending-target-${pendingTargetAction.actionId}-${pendingTargetAction.targetRuntimeRegionId}-${pendingTargetAction.battleStep ?? 'tactics'}${pendingTargetAction.defeatInDetail ? '-order-' + pendingTargetAction.defeatInDetail.phase + '-' + pendingTargetAction.defeatInDetail.remainingSourceRegionIds.join('-') + '-' + pendingTargetAction.sourceRegionId : ''}${pendingTargetAction.tacticWindow ? '-' + pendingTargetAction.tacticWindow.phase + '-' + pendingTargetAction.tacticWindow.actor : ''}${pendingTargetAction.damageChoice ? '-' + pendingTargetAction.damageChoice.key : ''}`,
         playerId: state.core.factions[getQidahenPendingBattleActingFaction(pendingTargetAction)]?.playerId ?? state.core.currentPlayer,
         title: `${pendingTargetAction.title} · ${pendingTargetAction.targetRegionName}`,
         sourceId: QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID,

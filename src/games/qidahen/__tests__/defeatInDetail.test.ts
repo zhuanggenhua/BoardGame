@@ -247,6 +247,11 @@ describe('七大恨各个击破', () => {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: {},
+        })).toEqual({valid:false,error:'notCurrentPlayer'});
+        expect(QidahenDomain.validate(stateOf(selecting), {
+            type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
+            playerId: '2',
+            payload: {},
         })).toEqual({
             valid: false,
             error: 'unknownAction',

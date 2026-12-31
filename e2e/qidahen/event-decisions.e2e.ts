@@ -6,10 +6,11 @@ import { assertNoFatalFrontendErrors } from '../helpers/common';
 import { buildQidahenActionWindowEntryState } from '../../src/games/qidahen/domain/actionWindowEntryState';
 import { syncQidahenRuntimeInteractionState } from '../../src/games/qidahen/domain/runtimeInteractions';
 import { buildInitialCardPiles } from '../../src/games/qidahen/domain/handCardState';
-import { buildRegularTroopStack } from '../../src/games/qidahen/domain/troopStacks';
+import { buildFactionTroopStack, buildRegularTroopStack } from '../../src/games/qidahen/domain/troopStacks';
 import { syncQidahenCorePieceCollections } from '../../src/games/qidahen/domain/coreDerivedState';
 import { getQidahenDirectedPassageRule } from '../../src/games/qidahen/domain/movement';
 import { getQidahenEffectiveVpByFaction } from '../../src/games/qidahen/domain/victoryResolution';
+import { buildPendingTargetAction } from '../../src/games/qidahen/domain/pendingTargetActionBuilder';
 import { campaignPoint } from './raidTestHelpers';
 import { buildInitialQidahenKoreaPile, drawQidahenKoreaCards } from '../../src/games/qidahen/domain/koreaCardState';
 import { isQidahenHanRuntimeRegionId, isQidahenMongolRuntimeRegionId, isQidahenJurchenRuntimeRegionId } from '../../src/games/qidahen/domain/regionEthnicity';
@@ -21,7 +22,7 @@ const cases = [
     ['mongol',1614,'attack',0],['ming',1633,'edict',1,'pardon'],
     ['jin',1605,'supply',0],['jin',1606,'supply',0],['jin',1607,'supply',0],['jin',1609,'supply',0],
     ['jin',1703,'order',0,'skip'],['jin',1703,'order',0,'take'],['jin',1700,'order',0],
-    ['ming',1700,'order',0,'anchor'],['jin',1701,'order',0],['mongol',1625,'jade',0],
+    ['ming',1700,'order',0,'anchor'],['jin',1701,'order',0],['jin',1701,'order',0,'sea'],['jin',1701,'order',0,'joint'],['mongol',1625,'jade',0],
     ['mongol',1621,'coup',0,'both'], ['mongol',1623,'council',0,'return'],
     ['jin',1608,'map',0,'new'],['mongol',1613,'map',0,'new'],
     ['ming',1637,'map',0], ['jin',1608,'map',0], ['mongol',1613,'map',0], ['ming',1631,'map',0],
@@ -64,6 +65,16 @@ for (const touch of [false,true]) test('七大恨 · 事件牌支付与跨席应
                 const sites=num===1614?[['city-region-21','mongol',3],['city-region-1','ming',2]] as const
                     :[['jinzhou','ming',2],['city-region-25','jin',2],['city-region-24','ming',1]] as const;
                 for(const [id,f,n] of sites)Object.assign(core.regions.find(r=>r.id===id)!,{controller:f,controlLabel:core.factions[f].name,troops:n,specialTroops:[buildRegularTroopStack(f,id,n)]});
+                Object.assign(core,syncQidahenCorePieceCollections(core));
+            }
+            if(branch==='sea'){
+                for(const [id,f] of [['city-region-29','jin'],['city-region-18','ming']] as const)
+                    Object.assign(core.regions.find(r=>r.id===id)!,{controller:f,controlLabel:core.factions[f].name,troops:1,specialTroops:[buildFactionTroopStack(f,id,'cavalry',1)]});
+                Object.assign(core,syncQidahenCorePieceCollections(core));
+            }
+            if(branch==='joint'){
+                for(const id of ['city-region-29','city-region-28-jizhen'])Object.assign(core.regions.find(r=>r.id===id)!,
+                    {controller:'jin',controlLabel:'后金',troops:2,specialTroops:[buildRegularTroopStack('jin',id,2)]});
                 Object.assign(core,syncQidahenCorePieceCollections(core));
             }
             if(branch==='anchor'){
@@ -193,8 +204,20 @@ for (const touch of [false,true]) test('七大恨 · 事件牌支付与跨席应
             const read=async()=>(await room.read()).core;
             if(num===1614){
                 await expect.poll(async()=>(await read()).pendingTargetAction).toMatchObject({attackBoundaryType:'plain',targetRuntimeRegionId:'city-region-1'});
-                expect(getQidahenDirectedPassageRule(await read(),'city-region-21','city-region-1','mongol').boundaryType).toBe('wall-convex');
-                await snap(p,'翻山越岭攻城');
+                expect(getQidahenDirectedPassageRule(await read(),'city-region-21','city-region-1','mongol')?.boundaryType).toBe('wall-convex');
+                await snap(p,'翻山越岭越墙');
+                const next=await read();
+                Object.assign(next,buildQidahenActionWindowEntryState(side,{selectedRegionId:'city-region-1'}),{
+                    currentPlayer:owner.playerId,explicitRegionId:'city-region-1',selectedActionId:'raid',confirmedActionId:'raid',pendingTargetAction:null,
+                });
+                next.regionFocusState.lockedSourceRegionId='city-region-21';
+                const ordinary=buildPendingTargetAction(next,side,'raid',next.regions.find(r=>r.id==='city-region-1'),'city-region-1');
+                expect(ordinary).toMatchObject({sourceRegionId:'city-region-21',attackBoundaryType:'wall-convex',battleWidth:1});
+                Object.assign(next,{pendingTargetAction:ordinary,confirmedActionId:null,turnPhase:'resolve-pending',factionActionUsed:true});
+                await room.inject(syncQidahenRuntimeInteractionState({...base,core:next}),0);
+                await awaitTurn(pageFor('ming'),ui(pageFor('ming'),'resolve-pending-action-defender-fight'));
+                await expect(ui(pageFor('ming'),'raid-intent')).toContainText('长城');
+                await snap(pageFor('ming'),'1614普通越墙对照');
                 return;
             }
             if(scene==='jade'){
@@ -271,6 +294,51 @@ for (const touch of [false,true]) test('七大恨 · 事件牌支付与跨席应
                     await pick('infantry',branch==='anchor'?'无路建兵':'雇佣兵');
                     await expect.poll(async()=>(await read()).regions.find(r=>r.id===area)).toMatchObject({controller:side,diplomacyMarkerSide:'vassal',troops:1,specialTroops:expect.arrayContaining([expect.objectContaining({level:2,troopKind:'infantry'})])});
                     if(branch==='anchor')await snap(p,'1700船锚结算');
+                }else if(branch==='sea'){
+                    await pick('city-region-29dispatch-cavalry','水师骑兵');
+                    const destination='city-region-18';
+                    await expect.poll(async()=>(await read()).wheelDispatchProgress?.candidates.map(c=>c.targetRuntimeRegionId)).toContain(destination);
+                    await snap(p,'1701水路候选');
+                    await clickLand(p,destination);
+                    await expect.poll(async()=>(await read()).pendingTargetAction).toMatchObject({waterRaid:true,targetRuntimeRegionId:destination});
+                    const defender=pageFor('ming');
+                    await awaitTurn(defender,ui(defender,'resolve-pending-action-defender-fight'));
+                    expect((await read()).regions.find(r=>r.id==='xian-xing')?.controller).toBe('ming');
+                    await expect(ui(defender,'resolve-pending-action-cavalry-evasion:xian-xing')).toHaveCount(0);
+                    await snap(defender,'1701不能水路避战');
+                    await press(ui(defender,'resolve-pending-action-defender-fight'));
+                    await expect.poll(async()=>(await read()).pendingTargetAction?.tacticWindow?.phase).toBe('commit');
+                    for(let i=0;i<2;i++){
+                        const w=(await read()).pendingTargetAction?.tacticWindow;
+                        if(w?.phase!=='commit')break;
+                        const actor=pageFor(w.actor);
+                        await awaitTurn(actor,ui(actor,'resolve-pending-action-tactic-pass'));
+                        await press(ui(actor,'resolve-pending-action-tactic-pass'));
+                        await expect.poll(async()=>(await read()).pendingTargetAction?.tacticWindow).not.toEqual(w);
+                    }
+                    await awaitTurn(p,ui(p,'resolve-pending-action'));
+                    await expect(ui(p,'resolve-pending-action-cavalry-plunder')).toHaveCount(0);
+                    await snap(p,'1701不能劫掠');
+                }else if(branch==='joint'){
+                    await pick('assault:city-region-22','合攻东江');
+                    await pick('back','改选');
+                    await pick('assault:city-region-22','重新合攻');
+                    const chooseArmy=async(name:string)=>{
+                        const option=options.filter({hasText:name}).first();
+                        const id=(await option.getAttribute('data-testid',{timeout:6000}))!.slice('qidahen-event-option-'.length);
+                        await pick(id,name+'选兵');
+                        return id;
+                    };
+                    const water=await chooseArmy('汉城');
+                    const land=await chooseArmy('蓟镇');
+                    await expect.poll(async()=>(await read()).pendingTargetAction).toMatchObject({
+                        battleWidth:2,waterRaid:true,committedTroops:2,forceCommitments:[
+                            {committedTroops:1,selectedSpecialPieceIds:[water]},{committedTroops:1,selectedSpecialPieceIds:[land]}]});
+                    const defender=pageFor('ming');
+                    await awaitTurn(defender,ui(defender,'resolve-pending-action-defender-hold-city'));
+                    await press(ui(defender,'resolve-pending-action-defender-hold-city'));
+                    await expect.poll(async()=>(await read()).pendingTargetAction).toMatchObject({battleMode:'city',battleWidth:2});
+                    await snap(defender,'1701城战');
                 }else if(num===1701){
                     const source=await optionId();
                     await pick(source,'水师出发');

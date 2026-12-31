@@ -114,3 +114,26 @@ it('火炮技术大明不另选，后金可以改建炮兵',()=>{
     expect(options[0].id).toBe('tech');
     expect(options.length).toBeGreaterThan(1);
 });
+
+it('朝鲜水师：汉城水路与蓟镇陆路分别选择一支合攻东江，不能用一支重复出兵',()=>{
+    const core=setup();
+    for(const id of ['city-region-29','city-region-28-jizhen'])
+        Object.assign(core.regions.find(r=>r.id===id)!,{controller:'jin',troops:2,specialTroops:[buildRegularTroopStack('jin',id,2)]});
+    core.currentPlayer=core.factions.jin.playerId;
+    core.fieldOrder={kind:'navy',actor:'jin'};
+    const water=resolveFieldOrder(core,'assault:city-region-22',1);
+    expect(water.fieldOrder?.kind).toBe('water-force');
+    const piece=fieldOptions(water,water.fieldOrder!).options[0].id;
+    expect(resolveFieldOrder(water,'back',2).fieldOrder?.kind).toBe('navy');
+    const land=resolveFieldOrder(water,piece,3);
+    expect(land.fieldOrder?.kind).toBe('land-force');
+    expect(resolveFieldOrder(land,piece,4)).toBe(land);
+    const other=fieldOptions(land,land.fieldOrder!).options.find(o=>o.label.includes('蓟镇'))!;
+    const end=resolveFieldOrder(land,other.id,5);
+    expect(end.fieldOrder).toBeUndefined();
+    expect(end.navy).toBeUndefined();
+    expect(end.pendingTargetAction).toMatchObject({battleWidth:2,committedTroops:2,waterRaid:true,forceCommitments:[
+        {sourceRegionId:'city-region-29',selectedSpecialPieceIds:[piece],committedTroops:1},
+        {sourceRegionId:'city-region-28-jizhen',selectedSpecialPieceIds:[other.id],committedTroops:1},
+    ]});
+});

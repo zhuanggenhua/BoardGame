@@ -15,6 +15,7 @@ import type {
 } from './types';
 
 export const getQidahenPendingBattleActingFaction = (pending: QidahenPendingTargetAction): QidahenFactionId => (
+    pending.defeatInDetail?.phase === 'select-order' && pending.defenderFactionId !== 'neutral' ? pending.defenderFactionId :
     pending.damageChoice ? pending.damageChoice.factionId :
     pending.tacticWindow && pending.tacticWindow.phase !== 'done' ? pending.tacticWindow.actor :
     (pending.actionId === 'marriage-subjugation' || pending.battleStep === 'defender-declaration') && pending.defenderFactionId !== 'neutral'

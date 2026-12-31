@@ -183,7 +183,10 @@ for(const touch of [false,true]) test('三方联机 · 暗置翻开与兵种 · 
     const read=async()=>(await room.read()).core;
     const failures:string[]=[];
     try {
-        for(const [num,role,city] of [[1640,'attacker',false],[1640,'defender',false],[1620,'attacker',false],[1620,'defender',true],[1650,'attacker',false],[1660,'defender',false],[1601,'defender',false]] as const){
+        const battles = [[1640,'attacker',false],[1640,'defender',false],[1620,'attacker',false],[1620,'defender',true],[1650,'attacker',false],[1660,'defender',false],[1601,'defender',false]] as const;
+        const selected=battles.filter(([num])=>!process.env.QH_BATTLES || process.env.QH_BATTLES.split(',').includes(String(num)));
+        expect(selected.length).toBeGreaterThan(0);
+        for(const [num,role,city] of selected){
             const name=num+(role==='attacker'?'攻':'守')+(city?'城战':'野战');
             try {
                 const core=structuredClone(room.opening);
@@ -241,6 +244,7 @@ for(const touch of [false,true]) test('三方联机 · 暗置翻开与兵种 · 
                 if(num===1601){
                     await press(ui('hand-card-'+card.id));
                     await expect.poll(async()=>(await read()).pendingTargetAction?.defeatInDetail?.phase).toBe('select-order');
+                    expect((await room.read()).sys.interaction?.current?.playerId).toBe(core.factions.jin.playerId);
                     await expect(ui('raid-intent')).toBeHidden();
                     await expect(ui('map-region-mask-overlay')).toHaveAttribute('data-qidahen-candidate-region-ids',/city-region-28(?:[|]|$)/);
                     await snap('选择次序');
