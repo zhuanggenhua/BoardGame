@@ -16,7 +16,7 @@ import { resolveRoomCenterPoint, type RoomCanvasLayout } from './roomMapModel';
 import { resolveSceneMovementFacts, type SceneMovementFact } from './sceneMovementModel';
 
 type MovementJob = { door?: boolean; stairs?: ReturnType<typeof stairDirection>; sprite: MapSceneSprite; roomId: string; visualId: string; eventType: SceneMovementFact['eventType'] };
-type RoomRevealJob = { sprite: MapSceneSprite };
+type RoomRevealJob = { door?: boolean; sprite: MapSceneSprite };
 const ROOM_REVEAL_DROP_HEIGHT = 16;
 // A brief readable landing beat, separate from the 300ms travel hop.
 const LANDING_FEEDBACK_MS = 200;
@@ -190,13 +190,20 @@ export function useSceneMovement({ core, watchedPlayer, entries, rollbackRevisio
             (additions.get(fact.entityId) ?? (additions.set(fact.entityId, []), additions.get(fact.entityId)!)).push({
                 sprite, stairs,
                 door: fact.eventType === 'ROOM_EXPLORED' && !stairs && !!prior && fact.kind === 'hop'
-                    && targetRoom.doorways.some(d => d.connectsToRoomId === fact.fromRoomId),
+                    && before.core.rooms.find(room => room.id === fact.toRoomId)?.state !== 'discovered',
                 roomId: fact.toRoomId,
                 visualId: targetRoom.visualId,
                 eventType: fact.eventType,
             });
             previousSprites.set(fact.entityId, sprite);
         });
+        // The door and tile landing describe the same discovery, even when completion order changes.
+        for (const jobs of additions.values()) {
+            for (const job of jobs) {
+                const reveal = roomRevealAdditions.get(job.roomId);
+                if (job.door && reveal) reveal.door = true;
+            }
+        }
         if (additions.size || immediatelyPresented.size) setQueues(current => {
             const next = new Map(current);
             for (const entityId of immediatelyPresented.keys()) {
@@ -306,7 +313,7 @@ export function useSceneMovement({ core, watchedPlayer, entries, rollbackRevisio
         const roomReveal = roomRevealsRef.current.get(entityId);
         if (roomReveal) {
             if (roomReveal.sprite.motion?.id !== motionId) return;
-            AudioManager.play(MANOR_SFX.place);
+            if (!roomReveal.door) AudioManager.play(MANOR_SFX.place);
             setRoomReveals(current => {
                 if (current.get(entityId)?.sprite.motion?.id !== motionId) return current;
                 const next = new Map(current);

@@ -10,6 +10,7 @@ import { syncQidahenRuntimeInteractionState } from '../../src/games/qidahen/doma
 import { openBattleRoom } from './battleRoom';
 
 type State = MatchState<QidahenCore>;
+if (process.platform==='win32') test.use({launchOptions:{args:['--enable-gpu','--use-angle=d3d11']}});
 test('七大恨 · 外交、特殊事件及地图选择共用真实响应',async ({browser, baseURL}, info)=>{
     test.setTimeout(160000);
     const room = await openBattleRoom(browser, baseURL);
@@ -41,6 +42,7 @@ test('七大恨 · 外交、特殊事件及地图选择共用真实响应',async
         await page.screenshot({path,animations:'disabled'});
     };
     await set(base);
+    await page.bringToFront();
     await ui('player-ming').click();
     await ui('inspect-armament-artillery-tech').click();
     await expect(ui('inspect-original')).toBeVisible();
@@ -91,9 +93,17 @@ test('七大恨 · 外交、特殊事件及地图选择共用真实响应',async
     await ui('wheel-move-target-move-1-free').click();
     await expect(ui('turn-option-diplomacy')).toBeVisible();
     await ui('hand-card-'+event.id).click({timeout:10000});
+    await expect(ui('action-payment-confirm')).toHaveText('打出事件');
+    await capture('蒙古打出权斗与政变');
     await ui('action-payment-confirm').click({timeout:10000});
     await expect(ui('special-event')).toContainText('权斗与政变');
-    const gateChoice = (await read()).core.openGateSurrenderSelection!;
+    const illustration = ui('special-event').locator('[data-scene="coup"]');
+    await expect(illustration).toBeVisible();
+    await expect(illustration).toHaveCSS('background-image', /event-scenes/);
+    const resolved = (await read()).core;
+    expect(resolved.openGateSurrenderSelection?.eventCardId).toBe(event.id);
+    expect(resolved.factions.mongol.discardPile.some(c=>c.id===event.id)).toBe(false);
+    const gateChoice = resolved.openGateSurrenderSelection!;
     expect(gateChoice.ownerFactionId).toBe('mongol');
     await expect(ui('event-confirm')).toBeDisabled();
     await ui('event-option-jin-effect').click();
@@ -112,6 +122,26 @@ test('七大恨 · 外交、特殊事件及地图选择共用真实响应',async
     await ui('event-confirm').click();
     await expect(ui('event-option-both')).toHaveCount(0);
 
+    // 延续同一场对局，直到后金、大明各自完成选择。手牌区收起不代表已结算。
+    const responder=(side:'jin'|'ming')=>room.players.find(p=>p.id===gate.core.factions[side].playerId)!.page;
+    const leaders=gate.core.factions.jin.characters.filter(c=>c.inPlay&&!c.removedFromGame);
+    if(leaders.length){
+        await responder('jin').bringToFront();
+        for(const leader of leaders)await responder('jin').getByTestId('qidahen-event-option-'+leader.id).click({timeout:15000});
+        await responder('jin').getByTestId('qidahen-event-confirm').click();
+    }
+    const mingPage=responder('ming');
+    await mingPage.bringToFront();
+    await mingPage.getByTestId('qidahen-event-option-donglin').click({timeout:20000});
+    await mingPage.getByTestId('qidahen-event-confirm').click();
+    await expect.poll(async()=>(await read()).core.openGateSurrenderSelection).toBeNull();
+    const settled=(await read()).core;
+    expect(settled.handCards.some(c=>c.id===event.id)).toBe(false);
+    expect(settled.factions.mongol.discardPile.some(c=>c.id===event.id)).toBe(false);
+    expect(settled.factions.mongol.handCount).toBe(gate.core.factions.mongol.handCount-1);
+    expect(settled.factions.jin.characters.filter(c=>c.inPlay&&!c.removedFromGame)).toHaveLength(0);
+
+    await page.bringToFront();
     const jin = structuredClone(base);
     [jin.core.factions.jin.playerId,jin.core.factions.ming.playerId] = [base.core.factions.ming.playerId,base.core.factions.jin.playerId];
     Object.assign(jin.core,buildQidahenActionWindowEntryState('jin',{selectedRegionId:'city-region-2'}));
@@ -171,6 +201,9 @@ test('七大恨 · 外交、特殊事件及地图选择共用真实响应',async
     const reclaim = structuredClone(base);
     reclaim.core.actionWheelPosition='wheel-new-year';
     await set(reclaim);
+    // 等新局面真正投到该席位，防止点击上一个后金局面的同名轮盘格。
+    await expect(ui('wheel-current-marker')).toHaveAttribute('data-wheel-current-position','wheel-new-year');
+    await expect(ui('wheel-move-target-move-1-free')).toHaveAttribute('aria-label',/开垦军屯/);
     await ui('wheel-move-target-move-1-free').click();
     await ui('turn-option-reclaim').click({timeout:10000});
     await expect(ui('turn-confirm')).toHaveText('跳过');

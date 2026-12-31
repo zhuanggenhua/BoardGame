@@ -41,8 +41,9 @@
 [data-manor-options] button:is(:hover,:focus-visible){border-color:#f2cd80}
 [data-manor-options] button[aria-pressed=true],[data-manor-options] [data-active=true]{background:#ecd09a;color:#241b0f;border-color:#fff1bf}
 [data-testid=betrayal-room-floor-switcher]{border:1px solid #aa8952;border-radius:2px;background:#181912f2;box-shadow:0 6px 16px #0008}
-[data-testid=betrayal-room-floor-switcher]>div{background:linear-gradient(#dfc496,#b39161);color:#261c0f;font:bold 16px/1.2 SimSun,serif;box-shadow:none!important}
-[data-testid=betrayal-room-floor-switcher] button{height:36px}
+[data-testid=betrayal-room-floor-switcher]>div{background:transparent;color:#efd6a5;min-height:30px;font:bold 14px/1.2 SimSun,serif;box-shadow:none!important}
+[data-testid=betrayal-room-floor-switcher] button{height:32px}
+[data-testid=betrayal-room-floor-switcher] button:disabled{display:none}
 [data-testid=betrayal-room-floor-switcher] button:enabled:hover{background:#544125}
 [data-testid=betrayal-event-choice-all-trait-check]{font-variant-numeric:tabular-nums;border-block:1px solid #b89153;background:#141510;padding:10px}
 [data-testid=betrayal-event-target-instruction],[data-testid=betrayal-damage-allocation-brooch]{border:0;border-left:3px solid #b79555;border-radius:0;background:linear-gradient(90deg,#413624,#1b1d15);padding:10px 16px}

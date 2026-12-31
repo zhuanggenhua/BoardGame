@@ -16,6 +16,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   label: string; text: string; actionSlot: React.ReactNode; testId: string;
 }) {
   const { t } = useTranslation("game-betrayal");
+  React.useEffect(() => AudioManager.scopeBgmMix(() => 0), []);
   const captions = React.useMemo(() => filmCaptions(film, text), [film, text]);
   const screen = React.useRef<HTMLVideoElement>(null);
   const resumeAfterReading = React.useRef(false);
@@ -29,6 +30,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   const [muted, mute] = React.useState(AudioManager.muted);
   const full = reading || reduced || failed;
   const controls = useFilmControls(full || paused || ended);
+  const transcriptText = film === "sand-fall" ? captions.map(c => c.line).join(" ") : text;
   const cue = captions[index] ?? captions[0]!;
   function sync(video: HTMLVideoElement) {
     const total = video.duration || filmSeconds(film);
@@ -93,7 +95,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
       data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
       data-relic={film === "waking" ? "scarab" : dossierId} data-reading={full} data-vow={!full && cue.vow}>
       <video ref={screen} playsInline preload={reduced ? "none" : "auto"} aria-hidden="true"
-        poster={scenarioArt(dossierId, film === "waking")} src={getDirectAssetPath("betrayal/films/" + film + ".mp4")}
+        poster={scenarioArt(dossierId, film === "waking")} src={getDirectAssetPath("betrayal/films/mix2/" + film + ".mp4")}
         onPlay={() => pause(false)} onPause={e => { pause(true); sync(e.currentTarget); }}
         onTimeUpdate={e => { sync(e.currentTarget); onPlaybackProgress?.(e.currentTarget.currentTime); }} onSeeking={e => sync(e.currentTarget)}
         onVolumeChange={e => mute(e.currentTarget.muted)}
@@ -104,9 +106,9 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
         {t(`board.haunts.${dossierId}.title`)}
       </div>}
       <div className="crypt-lines">
-        {!full && <span className="sr-only">{text}</span>}
+        {!full && <span className="sr-only">{transcriptText}</span>}
         <p aria-hidden={!full} key={full ? "reading" : index} className="betrayal-cinematic-narration__line">
-          {full ? text : cue.line}
+          {full ? transcriptText : cue.line}
         </p>
       </div>
       <div className="crypt-control">

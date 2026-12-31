@@ -18,8 +18,9 @@ export const QidahenTopBar: React.FC<{
     factionTones: Record<QidahenFactionId, QidahenFactionTone>;
     yearOpening?: boolean;
     replayActor?: QidahenFactionId;
+    playback?: ReturnType<typeof import('./opponentPlayback').useOpponentPlayback>;
     onInspectFaction: (factionId: QidahenFactionId) => void;
-}> = ({ core, factionTones, replayActor, yearOpening = false, onInspectFaction }) => {
+}> = ({ core, factionTones, playback, replayActor, yearOpening = false, onInspectFaction }) => {
     const { t } = useTranslation('game-qidahen');
 
     return (
@@ -36,6 +37,7 @@ export const QidahenTopBar: React.FC<{
             <div className="qh-realms">
                 {(['ming', 'mongol', 'jin'] as const).map((id) => {
                     const faction = core.factions[id];
+                    const change=playback?.frame?.hands?.[id]??0;
                     const current = replayActor ? replayActor === id : yearOpening
                         ? core.currentFactionOrder[0] === id
                         : core.currentPlayer === faction.playerId;
@@ -71,6 +73,12 @@ export const QidahenTopBar: React.FC<{
                                     {t(!replayActor && yearOpening ? 'board.player.yearFirst' : 'board.player.current')}
                                 </span>
                             )}
+                            {!!change && <span key={faction.handCount} className="qh-hand-transfer" aria-hidden="true">
+                                {Array.from({length:Math.min(5,Math.abs(change))},(_,i)=>
+                                    <OptimizedImage key={i} src={'qidahen/cards/backs/'+id+'-deck-back'} alt="" placeholder={false}
+                                        className="qh-deal" style={{animationName:change>0?'qh-take-card':'qh-spend-card',
+                                            animationDelay:i*.12+'s',animationPlayState:playback?.speed?'running':'paused'}}/>)}
+                            </span>}
                             <span className="qh-stat">
                                 {t('board.player.cards')}
                                 <b key={faction.handCount}>{faction.handCount}<small>/{faction.handLimit}</small></b>

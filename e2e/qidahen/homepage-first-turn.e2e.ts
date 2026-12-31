@@ -14,10 +14,13 @@ import {
     waitForFrontendAssets,
     waitForHomeGameList,
 } from '../helpers/common';
+import type { QidahenCore } from '../../src/games/qidahen/domain/types';
+import type { MatchState } from '../../src/engine/types';
+import {appendFileSync} from 'node:fs';
 import { getMatchState } from '../helpers/state-injection';
 import { campaignPoint } from './raidTestHelpers';
 import { getQidahenWheelDestination } from '../../src/games/qidahen/domain/wheelRules';
-import { clickRaidRegion, payRaidCards } from './raidTestHelpers';
+import { clickRaidRegion, payRaidCards, selectExposedCards } from './raidTestHelpers';
 
 async function ensureLobbyReady(page: Page): Promise<void> {
     await page.goto('/', { waitUntil: 'commit', timeout: 15000 });
@@ -68,7 +71,7 @@ function readMatchEntries(state: Awaited<ReturnType<typeof getMatchState>>): Mat
     return state.sys?.eventStream?.entries ?? [];
 }
 
-async function enterQidahenBoard(page: Page): Promise<void> {
+async function chooseOpening(page: Page) {
     await expect(page).toHaveURL(/\/play\/qidahen\/match\//, { timeout: 30000 });
 
     const url = new URL(page.url());
@@ -145,6 +148,11 @@ async function enterQidahenBoard(page: Page): Promise<void> {
     await completeHostQidahenSetup(page, 'character');
     await completeHostQidahenSetup(page, 'armament');
     await expect(page.getByTestId('qidahen-inmatch-setup-overlay')).toHaveCount(0, { timeout: 30000 });
+    return matchId;
+}
+
+async function enterQidahenBoard(page: Page): Promise<void> {
+    const matchId=await chooseOpening(page);
     const watch=page.getByTestId('qidahen-watch');
     await expect(watch).toBeVisible({timeout:20000});
     await expect(watch).toHaveAttribute('data-speed','1');
@@ -152,7 +160,9 @@ async function enterQidahenBoard(page: Page): Promise<void> {
     await expect(watch).toHaveAttribute('data-speed','0');
     const actor=await watch.getAttribute('data-actor');
     await expect(page.getByTestId('qidahen-player-'+actor)).toHaveAttribute('aria-current','true');
-    await expect(watch.locator('.qh-portrait')).toHaveAttribute('data-realm',actor!);
+    await expect(watch.locator('[aria-live]')).toBeVisible();
+    await expect(watch.locator('ol')).toHaveCount(0);
+    await expect(page.getByTestId('qidahen-hand-zone')).toHaveCSS('overflow-y','hidden');
     const stepText=await watch.locator('div').first().innerText();
     await captureEvidence(page,test.info(),'七大恨-观看对手行动.png');
     await expect(watch.locator('div').first()).toHaveText(stepText);
@@ -556,7 +566,7 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(page.locator('[data-qh-label][data-map-role="point"]')).toHaveCount(3);
         await expect(page.locator('[data-qh-label][data-map-role="city"]')).toHaveCount(4);
         await expect(controls).toHaveCount(0);
-        await expect(page.locator('[data-qidahen-map-population]')).toHaveCount(0);
+        await expect(page.locator('[data-qidahen-map-population]').first()).toBeAttached();
         // 兵堆使用真实棋盘尺寸判交，避免边缘裁切或缩放比例差异掩盖遮挡。
         const overlaps = await page.locator('[data-qidahen-map-token-type]').evaluateAll(nodes => {
             const seals = nodes.filter(n => n.getAttribute('data-qidahen-map-token-type') === 'control');
@@ -578,6 +588,8 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(farmers.first()).toBeAttached();
         await expect(page.locator('[data-qidahen-map-population]').first()).toBeAttached();
         await expect(field).toHaveAttribute('data-households', String(await farmers.count()));
+        await expect(field).toHaveAttribute('data-people',String(await farmers.evaluateAll(nodes=>nodes.reduce((sum,n)=>sum+Number(n.getAttribute('data-population')),0))));
+        await expect(farmers.first()).toHaveText('');
         await captureEvidence(page,testInfo,'七大恨-02a-辽西地区与城镇.png');
         const town = page.locator('[data-qh-label="city-region-28-jizhen"]');
         await expect(town).toHaveText('蓟镇·遵化');
@@ -845,4 +857,196 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect.poll(async () => (await getMatchState(matchId, page)).core.postBattleSelection ?? null,
             { timeout: 15000, message: '战后不能遗留待处理选择' }).toBeNull();
     });
+});
+
+test('七大恨 · 联机战役从首页到正式胜负',async({page,context},info)=>{
+    test.setTimeout(420000);
+    await setChineseLocale(context);
+    await disableTutorial(context);
+    await recordCampaignAudio(context);
+    await resetMatchStorage(context,'__qidahen_campaign__');
+    await page.setViewportSize({width:1600,height:900});
+    const ui=(id:string)=>page.getByTestId('qidahen-'+id);
+    const pause=(ms=950)=>page.waitForTimeout(ms);
+    const click=async(id:string)=>{
+        const button=ui(id);
+        await expect(button).toBeVisible({timeout:30000});
+        await pause(800);
+        await button.click({timeout:6500});
+        await page.mouse.move(1070,580);
+    };
+    const start=Date.now();
+    const mark=(label:string,data:object={})=>{
+        const item={label,time:Date.now()-start,wall:Date.now(),visible:{url:page.url()},...data};
+        appendFileSync(info.outputPath('campaign.jsonl'),JSON.stringify(item)+'\n');
+        console.log('战役',item.time,label);
+    };
+    mark('进入大厅');
+    await ensureLobbyReady(page);
+    await pause();
+    await openQidahenCreateRoomModal(page);
+    await page.getByTestId('create-room-modal').last().getByRole('button',{name:/加入 AI/}).click();
+    await pause();
+    await page.getByTestId('create-room-confirm-button').click();
+    mark('选剧本与阵营');
+    const id=await chooseOpening(page);
+    const read=async()=>await getMatchState(id,page) as MatchState<QidahenCore>;
+    const check=async(label:string)=>{
+        const state=await read();
+        expect(state.sys.matchId).toBe(id);
+        expect(new URL(page.url()).pathname.endsWith('/match/'+id)).toBe(true);
+        mark(label,{authoritative:{matchId:state.sys.matchId,year:state.core.currentYear,actor:state.core.currentPlayer,
+            victory:state.core.victoryStatus,gameover:state.sys.gameover}});
+        return state;
+    };
+    await check('双方开局');
+    const watch=ui('watch');
+    await expect(watch.locator('[aria-live]')).toBeVisible({timeout:35000});
+    let text='';
+    const wheel=ui('wheel-move-target-move-1-free');
+    const result=page.getByTestId('endgame-overlay');
+    const respond=async()=>{
+        if(await watch.isVisible()){
+            const line=await watch.locator('[aria-live]').textContent({timeout:800}).catch(()=>null);
+            if(line&&line!==text){text=line;mark('旁观 '+line);}
+            return;
+        }
+        if(await ui('hand-limit-discard-selection').isVisible()){
+            const selection=(await read()).core.handLimitDiscardSelection!;
+            const hand=page.locator('.qh-hand .qidahen-hand-card');
+            await expect.poll(()=>hand.evaluateAll(nodes=>nodes.length>0&&nodes.every(n=>['none','0deg'].includes(getComputedStyle(n).rotate)))).toBe(true);
+            mark('年中整理手牌',{count:selection.requiredDiscardCount});
+            await pause();
+            await selectExposedCards(page,selection.requiredDiscardCount);
+            await click('resolve-hand-limit-discard');
+            await expect(ui('hand-limit-discard-selection')).toBeHidden();
+            return;
+        }
+        for(const action of ['turn-option-skip-character','resolve-pending-action-defender-fight','resolve-pending-action-tactic-pass','resolve-pending-action']){
+            const target=ui(action);
+            if(action==='resolve-pending-action'&&await target.isVisible()&&await target.isDisabled()){
+                const unit=page.locator('[data-testid^="qidahen-map-token-"][data-pending-committed-selectable="true"]').first();
+                await expect(unit).toBeVisible();
+                await pause();
+                await unit.click({timeout:5000});
+                mark('选派出战部队');
+                await expect(target).toBeEnabled({timeout:6500});
+            }
+            if(await target.isVisible()&&await target.isEnabled()){
+                mark('响应 '+await target.innerText());
+                await click(action);
+                return;
+            }
+        }
+    };
+    await expect.poll(async()=>{
+        await respond();
+        return await wheel.isVisible()&&!await watch.isVisible()&&!await ui('battle-table').isVisible();
+    },{timeout:145000,intervals:[320]}).toBe(true);
+    const initial=await check('接手大明');
+    expect(initial.core.currentPlayer).toBe(initial.core.factions.ming.playerId);
+    const move=initial.core.wheelMoveChoices.find(m=>getQidahenWheelDestination(initial.core.actionWheelPosition,m.steps).kind==='reclaim-farm');
+    if(!move)throw new Error('本轮无军屯落点 '+initial.core.actionWheelPosition);
+    await click('wheel-move-target-'+move.id);
+    if(move.steps===2)await click('wheel-opponent-mongol');
+    await click('turn-option-military-farm');
+    await expect(ui('turn-choice')).toHaveAttribute('data-turn-step','farm-target');
+    const source='city-region-15', capital='city-region-13';
+    await pause();
+    await clickMapRegionById(page,source);
+    await click('turn-confirm');
+    await expect.poll(async()=>(await read()).core.regions.find(r=>r.id===source)?.troops)
+        .toBe(initial.core.regions.find(r=>r.id===source)!.troops+1);
+    await click('turn-option-finish-slot');
+    await expect(ui('action-raid')).toBeEnabled({timeout:20000});
+    await pause();
+    await check('军屯完成');
+    const yehe='city-region-7';
+    let upgraded=false;
+    const research=async(c:QidahenCore)=>{
+        const cards=c.handCards.filter(card=>card.faction==='ming'&&card.originDeck!=='korea');
+        const tech=cards.find(card=>card.armamentId==='infantry-armor')??cards.find(card=>card.cardKind==='armament'&&card.armamentId&&card.armamentId!=='artillery-tech');
+        if(!tech)throw new Error('军备路线未抽到可研发的军备 '+cards.map(x=>x.label));
+        const payment=cards.find(card=>card.cardKind==='silver')??cards.find(card=>card.id!==tech.id&&card.cardKind!=='armament');
+        if(!payment)throw new Error('缺少弃牌');
+        const level=(state:QidahenCore)=>state.factions.ming.armaments.find(a=>a.id===tech.armamentId)?.level??0;
+        const play=async(card:typeof tech)=>{
+            const btn=ui('hand-card-'+card.id);
+            await btn.hover({position:{x:16,y:30}});
+            await pause(1200);
+            await btn.click({position:{x:16,y:30},timeout:6000});
+            await page.mouse.move(1050,490);
+            await expect(ui('hand-card-shell-'+card.id)).toHaveAttribute('data-qidahen-hand-card-selected','true');
+        };
+        mark('打出军备',{tech:tech.label,from:level(c),payment:payment.label,hand:cards.map(card=>card.label)});
+        await play(tech);
+        await expect(ui('action-payment-confirm')).toBeDisabled();
+        await play(payment);
+        await expect(ui('action-payment-confirm')).toBeEnabled();
+        await pause(1500);
+        await click('action-payment-confirm');
+        await expect(ui('played-card')).toContainText(tech.label);
+        await expect(ui('played-card').locator('[data-card-atlas-frame]')).toBeInViewport({ratio:0.95});
+        await expect.poll(async()=>level((await read()).core),{timeout:10000}).toBe(level(c)+1);
+        const after=(await read()).core;
+        for(const card of [tech,payment]){
+            expect(after.handCards.some(h=>h.id===card.id)).toBe(false);
+            await expect(ui('hand-card-'+card.id)).toBeHidden();
+        }
+        expect(after.factions.ming.discardPile.some(card=>card.id===payment.id)).toBe(true);
+        expect(after.factions.ming.discardPile.some(card=>card.id===tech.id)).toBe(false);
+        expect(after.factions.ming.armaments.find(a=>a.id===tech.armamentId)?.sourceCardDefIds).toContain(tech.cardDefId);
+        mark('研发完成',{tech:tech.label,level:level(after),discard:payment.label});
+        upgraded=true;
+        await pause(1400);
+    };
+    for(let turn=0;turn<5;turn++){
+        const {core}=await check(turn===1?'准备研发':'准备突袭');
+        const forward=[yehe,'city-region-15-liaodong'].find(id=>core.regions.some(r=>r.id===id&&r.controller==='ming'&&r.troops>0));
+        const from=forward??source;
+        const target=forward?capital:yehe;
+        const army=page.locator('[data-qidahen-map-token-region="'+from+'"][data-qidahen-army-face="front"]').first();
+        if(turn===1)await research(core);
+        else {
+            await army.click({timeout:9000});
+            await expect(ui('army-choice')).toBeVisible();
+            await pause();
+            await clickRaidRegion(page,target);
+            mark(forward?'突袭建州':'突袭叶赫部');
+            await pause();
+            await payRaidCards(page,1,()=>pause());
+        }
+        await expect.poll(async()=>{
+            if(await result.isVisible())return true;
+            if(await ui('post-battle-mode-occupy').isVisible()){
+                await click('post-battle-mode-occupy');
+                const leave=page.locator('button[data-testid^="qidahen-post-battle-choice-"]').first();
+                await pause();
+                await leave.click();
+                mark('占领');
+                await click('post-battle-confirm');
+                await expect(ui('post-battle-confirm')).toBeHidden();
+            }else await respond();
+            if(await ui('turn-option-skip-hand').isVisible()&&!await ui('battle-table').isVisible()){
+                const c=(await read()).core;
+                if(!c.pendingTargetAction&&!c.postBattleSelection&&c.factionActionUsed)await click('turn-option-skip-hand');
+            }
+            return await result.isVisible()||await wheel.isVisible()&&!await watch.isVisible()&&!await ui('battle-table').isVisible();
+        },{timeout:115000,intervals:[430]}).toBe(true);
+        if(await result.isVisible())break;
+        await check('再次接手');
+        await click('wheel-move-target-move-1-free');
+        await click('turn-option-finish-slot');
+        if(await ui('turn-option-decline-bonus').isVisible())await click('turn-option-decline-bonus');
+        await expect(ui('action-raid')).toBeEnabled({timeout:15000});
+    }
+    await expect(result).toBeVisible();
+    expect(upgraded).toBe(true);
+    const final=await check('胜负结算');
+    expect(final.core.victoryStatus).toMatchObject({winnerFactionId:'ming',condition:'military'});
+    expect(final.sys.gameover).toMatchObject({winner:final.core.factions.ming.playerId});
+    await expect(page.getByTestId('endgame-overlay-content')).toContainText('胜利');
+    await pause(4200);
+    await saveCampaignAudio(page,info,'campaign');
+    mark('结束');
 });

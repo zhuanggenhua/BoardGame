@@ -343,6 +343,8 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
                             actionLog: [
                                 {
                                     id: `log-mao-wenlong-training-${triggerKey}`,
+                                    trainedRegions: [dongjiangRegion.id],
+                                    publicText: '毛文龙完成训练。',
                                     faction: 'ming' as const,
                                     text: `毛文龙在东江免费训练 ${trainingResult.trainedCount} 个部队：${trainingResult.trainedDetails.join('、')}。`,
                                 },
@@ -372,6 +374,8 @@ export const applyQidahenCharacterActionWindowEffectsWithFocus = (
                         actionLog: [
                             {
                                 id: `log-xiong-tingbi-training-${triggerKey}`,
+                                trainedRegions: [...new Set(freeTrainingTargets(nextState).filter(t=>decision?.picked.includes(t.id)).map(t=>t.regionId))],
+                                publicText: '熊廷弼完成训练。',
                                 faction: 'ming' as const,
                                 text: trainingResolution.logText,
                             },

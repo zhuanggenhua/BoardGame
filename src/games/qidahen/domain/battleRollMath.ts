@@ -432,7 +432,7 @@ const applyTacticUnitKindOverrides = (
     const override = (pendingTargetAction.tacticModifiers ?? []).find((modifier) => (
         isTacticModifierActive(pendingTargetAction, modifier)
         && modifier.side === side
-        && modifier.targetTroopClass === unit.troopClass
+        && (modifier.targetTroopKind != null ? modifier.targetTroopKind === unit.troopKind : modifier.targetTroopClass === unit.troopClass)
         && modifier.treatAsTroopKind != null
     ));
     return override?.treatAsTroopKind

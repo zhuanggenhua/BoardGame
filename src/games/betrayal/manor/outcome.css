@@ -28,3 +28,9 @@
     to { opacity:1; transform:none }
 }
 @keyframes manor-resonance { 25% { text-shadow:0 0 22px #eebf79,0 0 5px #ffe1b3 } }
+
+/* The final film is opaque. Keep the board mounted for the report's return action. */
+[data-film-cover=true] > :not([data-testid=betrayal-endgame-screen]) {
+    visibility: hidden;
+    pointer-events: none;
+}

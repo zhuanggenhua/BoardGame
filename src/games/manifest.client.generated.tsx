@@ -55,14 +55,16 @@ import manifest16 from './unmatched/manifest';
 import Thumbnail16 from './unmatched/thumbnail';
 
 const loadRuntime3 = async (): Promise<GameClientRuntimeModule> => {
-    const [gameModule, boardModule] = await Promise.all([
+    const [gameModule, boardModule, runtimeAdapterModule] = await Promise.all([
         import('./betrayal/game'),
         import('./betrayal/Board'),
+        import('./betrayal/runtimeAdapter'),
     ]);
     return {
         engineConfig: gameModule.engineConfig,
         board: requireLazyModuleExport(boardModule, 'default', './betrayal/Board'),
         audioConfig: gameModule.audioConfig,
+        runtimeAdapter: runtimeAdapterModule.betrayalGameRuntimeAdapter,
     };
 };
 

@@ -1,3 +1,4 @@
+import { AudioManager } from "../../lib/audio/AudioManager";
 import "./manor/hud.css";
 import { FirstRuleHint } from "./manor/FirstRuleHint";
 import "./manor/decisions.css";
@@ -5,7 +6,7 @@ import "./manor/table.css";
 import "./manor/dialogs.css";
 import { prepareTable } from "./manor/prepareTable";
 import { PreparedStage, usePreparedStage } from "./manor/preparedStage";
-import { DecisionSlip, MapFocusStrip } from "./decisionSlip";
+import { DecisionSlip } from "./decisionSlip";
 import { useSceneCombatMotion } from "./useSceneCombatMotion";
 import { BetrayalMirrorHauntSurface } from "./mirrorHauntSurface";
 import { useReducedMotionPreference } from "../../hooks/ui/useReducedMotionPreference";
@@ -1594,6 +1595,7 @@ export default function BetrayalBoard({
   }, [allExplorers, effectiveLocale, shouldShowScenarioStartOpening]);
 
   // Warm the actual viewport once playback is stable. Stagger seats on shared devices.
+  const [endingCoversTable, setEndingCoversTable] = React.useState(false);
   const [preparedOpening, setPreparedOpening] = React.useState<string | null>(null);
   const prepareDuringPlayback = (seconds: number) => {
     if (scenarioStartOpeningKey && preparedOpening !== scenarioStartOpeningKey &&
@@ -3488,7 +3490,10 @@ export default function BetrayalBoard({
     [],
   );
   const [isRoomViewportReady, setIsRoomViewportReady] = React.useState(false);
-  useBetrayalAmbience(core.phase === 'preHaunt' || core.phase === 'haunt');
+  React.useEffect(() => AudioManager.scopeBgmMix(key =>
+    BETRAYAL_AUDIO_CONFIG.bgm?.find(track => track.key === key)?.volume ?? 1
+  ), []);
+  useBetrayalAmbience(!shouldShowScenarioStartOpening && (core.phase === 'preHaunt' || core.phase === 'haunt'));
   React.useEffect(() => {
     // Warm the lazy physics dependency while the board is idle, before the first throw.
     if (core.phase !== "preHaunt" && core.phase !== "haunt") return;
@@ -6867,6 +6872,7 @@ export default function BetrayalBoard({
       <div
         ref={node => { if (node) node.inert = !!opening; }}
         aria-hidden={opening ? true : undefined}
+        data-film-cover={endingCoversTable || undefined}
         data-preparing-table={opening ? "true" : undefined}
         data-testid="betrayal-board"
         data-manor-lesson={isTutorialActive && G.sys?.tutorial?.manifestId === "basic-setup-and-turn" ? tutorialStep?.id : undefined}
@@ -6882,7 +6888,7 @@ export default function BetrayalBoard({
         {!isTutorialMode && !isTutorialActive && !opening && !turnIntroKey && !isVisualBusy &&
           !scenarioReaderOpen && !core.endgameResult && viewerPlayerId === core.currentPlayer &&
           <FirstRuleHint topic={
-            previewState.tradeSelectionTouched && isTradeDraftActive ? "trade" :
+            previewState.tradeSelectionTouched && isTradeDraftActive && !shouldShowInlineTradeConfirm ? "trade" :
             previewState.hauntTargetingActionKind?.startsWith("attack-") || isAttackWeaponSelectionActive ? "attack" :
             monsterMovementRollActionSlot?.groupId || monsterTurnStartActionSlot?.monsterId || isExclusiveMonsterTurnForCurrentPlayer ? "monster" : null
           } />}
@@ -7587,7 +7593,7 @@ export default function BetrayalBoard({
                   hasCrossFloorRoomSelectionTargets={
                     hasCrossFloorRoomSelectionTargets
                   }
-                  preparing={!!opening}
+                  preparing={!!opening || endingCoversTable}
                   hiddenTableChrome={!!opening || shouldHideTableChromeForBlockingOverlay}
                   visibleRooms={visibleMapRooms}
                   roomCanvasLayout={roomCanvasLayout}
@@ -7945,21 +7951,6 @@ export default function BetrayalBoard({
                         onDecline={() => handleResolveSicknessExchange(false)}
                       />
                     ) : null}
-                    {core.currentPlayer === viewerPlayerId && !isVisualBusy && !hasPendingMapDecision &&
-                      !shouldPauseHauntBoardActions && !isDynamiteRoomTargetingMode && !isTutorialMode && (
-                      isMonsterMoveMode && selectedMonsterMoveEntry ? (
-                        <MapFocusStrip targets={selectedMonsterMoveEntry.targetRooms} onFocus={focusRoomOnMap} />
-                      ) : isMonsterAttackMode || isHeroAttackTargetingMode ? (
-                        <MapFocusStrip
-                          targets={allExplorers
-                            .filter(({ playerId }) => (isMonsterAttackMode
-                              ? selectedMonsterAttackTargetPlayerIds
-                              : heroAttackTargetPlayerIds).has(playerId))
-                            .map(({ playerId, displayName }) => ({ id: playerId, name: displayName }))}
-                          onFocus={focusExplorerRoom}
-                        />
-                      ) : null
-                    )}
                     {!isDustSicknessExchangeMode && !isHauntTargetingMode &&
                       !isMummyRewardChooserVisible && !isHelpingHandsRewardChooserVisible && (
                       <DecisionSlip
@@ -8018,7 +8009,8 @@ export default function BetrayalBoard({
                     ) : null}
                     {!isMummyRewardChooserVisible &&
                     !isHelpingHandsRewardChooserVisible ? (
-                      <div className="pointer-events-auto relative flex min-h-[48px] w-full items-end justify-center gap-3">
+                      <div className="pointer-events-auto relative flex min-h-[48px] w-full items-end justify-center gap-3"
+                        data-resolving={Boolean(shouldShowTradeActionPanel || shouldShowLatestDiscoverySurface || shouldShowRecentRollReview || renderedEventChoice || pendingDamageAllocation)}>
                         <BetrayalActionDockSurface
                           actions={shouldShowInlineTradeConfirm
                             ? mapObjectInteraction.dockActions.filter(action => action.id !== "endTurn")
@@ -8213,6 +8205,7 @@ export default function BetrayalBoard({
         ) : null}
         {core.phase === "endgame" ? (
           <EndgameScreen
+            onFilmCoverChange={setEndingCoversTable}
             core={core}
             viewerPlayerId={isEndgameSpectator ? null : viewerPlayerId}
             matchData={matchData}

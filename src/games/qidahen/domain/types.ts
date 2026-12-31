@@ -509,6 +509,7 @@ export interface QidahenBattleTacticModifier {
     casualtyPriority?: QidahenBattleCasualtyPriority;
     convertEnemyTroopCount?: number;
     targetTroopClass?: QidahenTroopClass;
+    targetTroopKind?: QidahenTroopKind;
     targetPieceId?: string;
     targetTokenId?: string;
     treatAsTroopKind?: QidahenTroopKind;
@@ -876,7 +877,7 @@ export interface QidahenEventCharacterTargetSelection {
     title: string;
     summary: string;
     eventCardId: string;
-    eventCardDefId: string;
+    eventCardDefId: 'qidahen-atlas05-1600-counter-spy-plot';
     eventCardLabel: string;
     ownerFactionId: QidahenFactionId;
     ownerFactionName: string;
@@ -904,7 +905,10 @@ export interface QidahenEventOpponentHandChoiceSelection {
     title: string;
     summary: string;
     eventCardId: string;
-    eventCardDefId: string;
+    eventCardDefId:
+        | 'qidahen-atlas05-1630-ginseng-and-sable'
+        | 'qidahen-atlas05-1633-tribute-edict'
+        | 'qidahen-atlas05-1623-mongol-nobles-congress';
     eventCardLabel: string;
     ownerFactionId: QidahenFactionId;
     ownerFactionName: string;
@@ -988,6 +992,10 @@ interface QidahenRouteLine {
 }
 
 interface QidahenLogEntry {
+    /** 已执行的公开动作。暗棋不传兵号、兵种或等级。 */
+    march?: { from: string; to: string; reason?: 'evasion' };
+    recruitedAt?: string;
+    trainedRegions?: string[];
     publicText?: string;
     id: string;
     faction?: QidahenFactionId;

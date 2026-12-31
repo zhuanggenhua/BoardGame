@@ -1,3 +1,4 @@
+import { filmCaptions, filmSeconds, type Film } from "../scenarioFilms";
 import { scenarioArt } from "../scenarioArt";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -103,5 +104,30 @@ describe("剧本画面隔离", () => {
     for (const name of ["characterSelectSurface", "entityDetailsSurface", "threeRoomViewportSurface", "endgameScreen", "referenceOverlaySurface", "scenarioStartOpeningStageSurface"]) {
       expect(readFileSync(resolve("src/games/betrayal", name + ".tsx"), "utf8"), name).not.toContain("betrayal/films/");
     }
+  });
+});
+
+describe("影片分镜", () => {
+  const endings = [
+    "sand-lost", "sand-ring", "sand-fall", "sand-freed",
+    "mirror-awakens", "mirror-freed", "mirror-lost",
+    "stone-awakens", "stone-freed", "stone-lost",
+  ] as const satisfies readonly Film[];
+  it.each(endings)("%s 中英文字幕同镜起落，有时间读完最后一句", film => {
+    const cn = filmCaptions(film, "中文");
+    const en = filmCaptions(film, "English");
+    expect(cn[0].at).toBe(0);
+    expect(cn.map(c => c.at)).toEqual(en.map(c => c.at));
+    cn.forEach((cue, i) => {
+      expect((cn[i + 1]?.at ?? filmSeconds(film)) - cue.at).toBeGreaterThanOrEqual(2);
+      expect(cue.line).not.toEqual(en[i].line);
+    });
+  });
+  it("指环、圣符和全灭结局不会串词", () => {
+    const story = (film: Film) => filmCaptions(film, "中文").map(c => c.line).join("");
+    expect(story("sand-lost")).toContain("圣符");
+    expect(story("sand-ring")).toContain("戒指");
+    expect(story("sand-ring")).not.toContain("圣符");
+    expect(story("sand-fall")).not.toMatch(/女孩|戒指|圣符/);
   });
 });

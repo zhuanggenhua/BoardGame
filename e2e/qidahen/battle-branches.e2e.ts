@@ -6,8 +6,9 @@ import { buildQidahenActionWindowEntryState } from '../../src/games/qidahen/doma
 import { buildPendingTargetAction } from '../../src/games/qidahen/domain/pendingTargetActionBuilder';
 import { syncQidahenRuntimeInteractionState } from '../../src/games/qidahen/domain/runtimeInteractions';
 import { syncQidahenCorePieceCollections } from '../../src/games/qidahen/domain/coreDerivedState';
-import { buildRegularTroopStack } from '../../src/games/qidahen/domain/troopStacks';
+import { buildFactionTroopStack, buildRegularTroopStack } from '../../src/games/qidahen/domain/troopStacks';
 
+import {campaignPoint} from './raidTestHelpers';
 import {openBattleRoom} from './battleRoom';
 import {createTrackedRandom} from '../../src/engine/transport/trackedRandom';
 import {createQidahenStructuredBattleRolls} from '../../src/games/qidahen/domain/battleRollMath';
@@ -15,7 +16,7 @@ import {createQidahenStructuredBattleRolls} from '../../src/games/qidahen/domain
 type State = MatchState<QidahenCore>;
 if (process.platform === 'win32') test.use({launchOptions:{args:['--enable-gpu','--use-angle=d3d11']}});
 
-function deployment(base:State, from:string, to:string, attacker:QidahenFactionId, defender:QidahenFactionId) {
+function deployment(base:State, from:string, to:string, attacker:QidahenFactionId, defender:QidahenFactionId, cavalry?:QidahenFactionId) {
     const {core}=base;
     Object.assign(core,buildQidahenActionWindowEntryState(attacker,{selectedRegionId:to}),{
         currentPlayer:core.factions[attacker].playerId,selectedActionId:'raid',confirmedActionId:'raid',explicitRegionId:to,
@@ -24,7 +25,7 @@ function deployment(base:State, from:string, to:string, attacker:QidahenFactionI
     for(const [site,faction,amount] of [[from,attacker,3],[to,defender,2]] as const) {
         const land=core.regions.find(r=>r.id===site)!;
         Object.assign(land,{diplomacyMarkerFaction:null,controller:faction,controlLabel:core.factions[faction].name,cityState:null,siegeState:null,
-            troops:amount,specialTroops:[buildRegularTroopStack(faction,site,amount)]});
+            troops:amount,specialTroops:[faction===cavalry?buildFactionTroopStack(faction,site,'cavalry',amount):buildRegularTroopStack(faction,site,amount)]});
     }
     const synced=syncQidahenCorePieceCollections(core);
     const pending=buildPendingTargetAction(synced,attacker,'raid',synced.regions.find(r=>r.id===to),to);
@@ -98,6 +99,19 @@ for(const [label,branches] of [
         }
         page=seat(defender);
         await inject(start,cursor);
+        if(choice.startsWith('cavalry-evasion:')){
+            const id=choice.split(':')[1];
+            await expect(ui('map-region-mask-overlay')).toHaveAttribute('data-qidahen-candidate-region-ids',new RegExp(id+'(?:\\||$)'),{timeout:40000});
+            await expect(page.locator('[data-testid^="qidahen-resolve-pending-action-cavalry-evasion:"]')).toHaveCount(0);
+            await expect(ui('resolve-pending-action-defender-fight')).toBeEnabled();
+            await expect(page.locator('[data-qh-label="'+id+'"]')).toHaveAttribute('data-order','candidate');
+            await expect(ui('handoff')).toHaveCount(0);
+            await shot('撤退候选');
+            const point=await campaignPoint(page,id);
+            await page.mouse.click(point.x,point.y);
+            await expect(page.locator('[data-qh-label="'+id+'"]')).toHaveAttribute('data-order','selected');
+            await expect(page.locator('[data-testid^="qidahen-resolve-pending-action-cavalry-evasion:"]')).toHaveCount(1);
+        }
         await expect(ui('resolve-pending-action-'+choice)).toBeEnabled({timeout:40000});
         expect(region(await current(),to).controller).toBe(defender);
         await shot('宣告');
@@ -106,6 +120,9 @@ for(const [label,branches] of [
         page=seat(attacker);
         if(choice.startsWith('cavalry-evasion:')){
             const dest=choice.split(':')[1];
+            await expect(ui('watch')).toContainText('撤至',{timeout:5000});
+            await expect(ui('campaign-relief')).toHaveAttribute('data-order','march');
+            await shot('攻方观看撤退');
             expect(region(await current(),dest).troops).toBe(region(start.core,dest).troops+2);
         }else{
             if(city) expect((await current()).pendingTargetAction?.battleMode).toBe(outcome==='sortie'?'field':'city');
@@ -153,4 +170,149 @@ for(const [label,branches] of [
     });
     assertNoFatalFrontendErrors(players.map(p=>({label:p.id,diagnostics:p.diagnostics})));
     } finally {await Promise.all(players.map(p=>p.context.close()));}
+});
+import { buildInitialCardPiles } from '../../src/games/qidahen/domain/handCardState';
+import { getEvidenceScreenshotPath } from '../framework/evidenceScreenshots';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+for(const touch of [false,true]) test('三方联机 · 暗置翻开与兵种 · '+(touch?'触屏':'桌面'),async({browser,baseURL},info)=>{
+    test.setTimeout(360000);
+    const room=await openBattleRoom(browser,baseURL,undefined,touch);
+    const base=await room.read();
+    const read=async()=>(await room.read()).core;
+    const failures:string[]=[];
+    try {
+        for(const [num,role,city] of [[1640,'attacker',false],[1640,'defender',false],[1620,'attacker',false],[1620,'defender',true],[1650,'attacker',false],[1660,'defender',false],[1601,'defender',false]] as const){
+            const name=num+(role==='attacker'?'攻':'守')+(city?'城战':'野战');
+            try {
+                const core=structuredClone(room.opening);
+                Object.assign(core,buildInitialCardPiles(core.factions,true));
+                const side='jin';
+                const attacker=num===1660?'mongol':role==='attacker'?side:'ming', defender=role==='defender'?side:'ming';
+                const own=core.factions[side];
+                const matches=(c:QidahenCore['handCards'][number])=>c.cardDefId?.startsWith('qidahen-atlas05-'+num+'-');
+                const index=own.drawPile.findIndex(matches),slot=core.handCards.findIndex(c=>c.faction===side);
+                if(index>=0)[core.handCards[slot],own.drawPile[index]]=[own.drawPile[index],core.handCards[slot]];
+                const card=core.handCards.find(c=>c.faction===side&&matches(c))!;
+                expect(card).toBeDefined();
+                if(num===1650){
+                    const tech=own.armaments.find(a=>a.id==='artillery-tech')!;
+                    tech.sourceCardDefIds=['qidahen-korea-1702']; tech.level=1;
+                }
+                const [from,to]=city?['city-region-24','city-region-25']:attacker==='mongol'?['city-region-7','city-region-15']:['city-region-15','city-region-7'];
+                const start=deployment({...structuredClone(base),core},from,to,attacker,defender,num===1620?side:undefined);
+                if(num===1601){
+                    const sources=['city-region-28-jizhen','city-region-28'];
+                    for(const [id,f,n,lv] of [[sources[0],'ming',2,4],[sources[1],'ming',1,1],['city-region-25','jin',4,4]] as const){
+                        Object.assign(core.regions.find(r=>r.id===id)!,{controller:f,controlLabel:core.factions[f].name,troops:n,specialTroops:[buildRegularTroopStack(f,id,n,lv)]});
+                    }
+                    const synced=syncQidahenCorePieceCollections(core);
+                    const forces=sources.map(id=>{
+                        const land=synced.regions.find(r=>r.id===id)!;
+                        return {id:'force-'+id,sourceRegionId:id,sourceRegionName:land.name,sourceAvailableTroops:land.troops,committedTroops:land.troops,
+                            movementProfileId:'infantry' as const,battleWidth:4,boundaryUnitCap:null,attackBoundaryType:'plain' as const,
+                            selectedSpecialPieceIds:synced.pieces.filter(piece=>piece.regionId===id&&piece.faction==='ming').map(piece=>piece.id),selectedGenericTroops:0};
+                    });
+                    synced.turnPhase='resolve-pending';
+                    synced.pendingTargetAction={actionId:'wheel-dispatch',battleMode:'field',targetKind:'region',title:'山海关野战待结算',
+                        attackerFactionId:'ming',sourceRegionId:sources[0],sourceRegionName:forces[0].sourceRegionName,attackerPositionRegionId:null,
+                        targetRegionId:'city-region-25',targetRuntimeRegionId:'city-region-25',targetRegionName:'山海关',defenderFactionId:'jin',defenderLabel:'后金',
+                        restriction:'两路合攻',battleWidth:4,boundaryUnitCap:null,sourceAvailableTroops:3,committedTroops:3,movementProfileId:'infantry',
+                        attackPressure:3,attackBoundaryType:'plain',resolutionHint:'蓟镇、顺天 → 山海关',defenderPayCost:null,forceCommitments:forces};
+                    await room.inject(syncQidahenRuntimeInteractionState({...structuredClone(base),core:synced}),0);
+                }else await room.inject(start,0);
+                const seat=(f:QidahenFactionId)=>room.players.find(p=>p.id===core.factions[f].playerId)!.page;
+                let page=seat(defender);
+                const ui=(id:string)=>page.getByTestId('qidahen-'+id);
+                const press=async(locator:ReturnType<typeof ui>)=>{
+                    await page.bringToFront();
+                    const skip=ui('watch-skip');
+                    await expect(locator.or(skip).first()).toBeVisible({timeout:12000});
+                    if(!await locator.isVisible()&&await skip.isVisible()){
+                        try { await skip.click({timeout:8000}); }catch(e){if(await skip.isVisible())throw e;}
+                    }
+                    if(touch)await locator.tap({timeout:9000});else await locator.click({timeout:9000});
+                };
+                const snap=async(step:string)=>{
+                    const path=getEvidenceScreenshotPath(info,(touch?'触屏':'桌面')+name+step,{requireChineseName:true,format:'png'});
+                    mkdirSync(dirname(path),{recursive:true});await page.screenshot({path,animations:'disabled'});
+                };
+                if(num===1601){
+                    await press(ui('hand-card-'+card.id));
+                    await expect.poll(async()=>(await read()).pendingTargetAction?.defeatInDetail?.phase).toBe('select-order');
+                    await expect(ui('raid-intent')).toBeHidden();
+                    await expect(ui('map-region-mask-overlay')).toHaveAttribute('data-qidahen-candidate-region-ids',/city-region-28(?:[|]|$)/);
+                    await snap('选择次序');
+                    await press(page.locator('[data-qidahen-map-token-region="city-region-28"][data-pending-committed-selectable=true]').first());
+                    await expect.poll(async()=>(await read()).pendingTargetAction).toMatchObject({sourceRegionId:'city-region-28',committedTroops:1,defeatInDetail:{currentSourceIndex:0}});
+                    page=seat('ming');
+                    await press(ui('resolve-pending-action'));
+                    await expect.poll(async()=>(await read()).pendingTargetAction).toMatchObject({sourceRegionId:'city-region-28-jizhen',committedTroops:2,defeatInDetail:{currentSourceIndex:1}});
+                    expect((await read()).regions.find(r=>r.id==='city-region-28')?.troops).toBe(0);
+                    await snap('第二战');
+                    continue;
+                }
+                await press(ui('resolve-pending-action-defender-'+(city?'hold-city':'fight')));
+                if(num===1660){
+                    await expect.poll(async()=>(await read()).pendingTargetAction?.battleStep).toBe('tactics');
+                    for(let i=0;i<2;i++){
+                        const w=(await read()).pendingTargetAction?.tacticWindow;
+                        if(w?.phase!=='commit')break;
+                        page=seat(w.actor);
+                        await press(ui('resolve-pending-action-tactic-pass'));
+                        await expect.poll(async()=>(await read()).pendingTargetAction?.tacticWindow).not.toEqual(w);
+                    }
+                    page=seat(attacker);
+                    await press(page.locator('[data-pending-committed-selectable=true]').last());
+                    await press(ui('resolve-pending-action-cavalry-plunder'));
+                    await expect.poll(async()=>(await read()).feignedRetreatSelection?.cardId).toBe(card.id);
+                    page=seat(side);
+                    await press(ui('hand-card-'+card.id));
+                    await snap('应对劫掠');
+                    await press(ui('confirm-tactic-card'));
+                    await expect.poll(async()=>(await read()).feignedRetreatSelection).toBeNull();
+                    const result=await read();
+                    expect(result.factions.jin.discardPile.some(c=>c.id===card.id)).toBe(true);
+                    expect(result.regions.find(r=>r.id===to)?.population).toBe(core.regions.find(r=>r.id===to)?.population);
+                    const rolls=result.postBattleSelection?.battleRolls??result.pendingTargetAction?.resolvedBattleRolls;
+                    expect(rolls?.stages.some(s=>s.phase==='cavalry'&&s.attackerRolls.length>0)).toBe(true);
+                    await snap('取消劫掠');
+                    continue;
+                }
+                await expect.poll(async()=>(await read()).pendingTargetAction?.tacticWindow?.phase).toBe('commit');
+                page=seat(side);
+                await press(ui('hand-card-'+card.id));
+                await expect(ui('selected-tactic-card-label')).toContainText(card.label);
+                await snap('暗置');
+                await press(ui('confirm-tactic-card'));
+                await expect.poll(async()=>(await read()).battleOrders?.[side]?.cardId).toBe(card.id);
+                const window=(await read()).pendingTargetAction!.tacticWindow!;
+                if(window.phase==='commit'){
+                    page=seat(window.actor);
+                    await press(ui('resolve-pending-action-tactic-pass'));
+                }
+                page=seat(side);
+                await press(ui('resolve-pending-action-tactic-reveal'));
+                if(num===1650){
+                    await expect(ui('wuzhen-chaoha-tech-bonus')).toContainText('1');
+                    await snap('指定步兵');
+                    await press(page.locator('[data-wuzhen-chaoha-selectable=true]').first());
+                }
+                const expected=num===1620?{targetTroopKind:'cavalry',treatAsTroopKind:'infantry'}:num===1650?{rollAsPhase:'artillery',rollValueBonus:1}:role==='attacker'?{rollValueBonus:1}:{priorityRoll:true};
+                await expect.poll(async()=>(await read()).pendingTargetAction?.tacticModifiers?.find(m=>m.sourceCardDefId===card.cardDefId)).toMatchObject({side:role,...expected});
+                const end=await read();
+                expect(end.handCards.some(c=>c.id===card.id)).toBe(false);
+                if(num===1620){
+                    const region=end.regions.find(r=>r.id===(role==='attacker'?from:to))!;
+                    expect(end.pendingTargetAction?.battleMode).toBe(city?'city':'field');
+                    expect((city?region.cityState:region)?.specialTroops[0].troopKind).toBe('cavalry');
+                }
+                if(num===1650)expect(end.factions.jin.armaments.find(a=>a.id==='artillery-tech')?.sourceCardDefIds).toEqual(['qidahen-korea-1702']);
+                await snap('翻开');
+            } catch(error){failures.push(name+' '+String(error).slice(0,500));console.log('分支失败',failures.at(-1));}
+        }
+        await assertNoFatalFrontendErrors(room.players.map(p=>({label:p.id,diagnostics:p.diagnostics})));
+        expect(failures).toEqual([]);
+    } finally {await Promise.all(room.players.map(p=>p.context.close()));}
 });

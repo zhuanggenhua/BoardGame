@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 
-const EVIDENCE_FILE = 'test-results/evidence-image-validation/qidahen-formal-handcard-2.4.json';
+const EVIDENCE_FILE = 'evidence/qidahen/qidahen-formal-handcard-2.4.json';
 const TASKS_FILE = 'openspec/changes/refactor-qidahen-formal-core-loop-and-tutorial-coverage/tasks.md';
 const VALID_STATUSES = new Set(['passed', 'failed', 'blocked', 'partial']);
 const REQUIRED_LOCKED_FIELDS = ['中文牌名', '牌类为普通事件/军备/战术/银两之一', '规则效果摘要'];
@@ -42,10 +43,25 @@ const summary = evidence.summary ?? {};
 const items = Array.isArray(evidence.items) ? evidence.items : [];
 const statusCounts = { passed: 0, failed: 0, blocked: 0, partial: 0 };
 
+const atlas = 'public/assets/i18n/zh-CN/qidahen/cards/atlases/ordinary-hand-atlas05.jpg';
+const matrix = 'docs/games/qidahen/records/qidahen-hand-card-atlas05-manual-entry-matrix.md';
+const digest = value => createHash('sha256').update(value).digest('hex');
+if (!existsSync(atlas) || digest(readFileSync(atlas)) !== evidence.atlasSha256) {
+  failures.push('atlas05 原图缺失或已变化，需重新核对原图');
+}
+const confirmedRows = readFileSync(matrix, 'utf8').split(/\r?\n/)
+  .filter(line => line.includes('| 已确认 |'));
+const remaining = new Set(confirmedRows.map(line => digest(line.trim())));
+if (remaining.size !== confirmedRows.length || items.length !== confirmedRows.length || !items.length) {
+  failures.push('图片验收条目与已确认行数不符或存在重复');
+}
 items.forEach((item, index) => {
   const label = `items[${index}]`;
   if (item.idx !== index + 1) {
     failures.push(`${label}: idx 必须连续从 1 开始，实际为 ${item.idx}`);
+  }
+  if (item.path !== atlas || !remaining.delete(item.lockedFields?.rowSha256)) {
+    failures.push(`${label}: 原图或录入行已变化，须重新核图 (${item.cardId})`);
   }
   if (!item.path) {
     failures.push(`${label}: 缺少 path`);

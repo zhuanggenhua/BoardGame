@@ -83,6 +83,13 @@
     }
   },
   "board": {
+    "allyMark": "{{faction}} ally",
+    "allyAccess": "Neutral territory. {{faction}} may pass through and garrison troops here.",
+    "moveSteps": "Move {{steps}} spaces",
+    "reselectRetreat": "You can choose another highlighted region",
+    "chooseRetreat": "Choose a region for your cavalry to retreat to, or stand and fight",
+    "waitForDefender": "Waiting for the defender to decide",
+    "skipReplay": "Skip replay",
     "handScroll": {
       "previous": "View previous hand cards",
       "next": "View next hand cards"
@@ -116,6 +123,7 @@
       "raidPaymentSelectSource": "Select the region to attack from on the map"
     },
     "inspect": {
+      "activeEvents": "Ongoing events",
       "factionHeader": "Faction details",
       "regionHeader": "Region details",
       "close": "Close",

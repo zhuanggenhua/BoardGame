@@ -66,7 +66,7 @@ export function BetrayalDamageAllocationSurface({
   return (
     <div
       data-testid="betrayal-damage-allocation-backdrop"
-      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between pb-3 pt-[78px]"
+      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-end gap-3 pb-3 pt-[78px]"
       style={{ zIndex: UI_Z_INDEX.overlayRaised + 170 }}
     >
       <div

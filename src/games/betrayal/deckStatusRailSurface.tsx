@@ -119,8 +119,8 @@ export function BetrayalDeckStatusRailSurface({
                   className="h-[88px] w-full object-cover"
                   draggable={false}
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,0.9))] px-2 py-2">
-                  <div className="truncate text-[12px] uppercase tracking-[0.12em] text-[#d8c596]">
+                <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,0.9))] px-0 pb-3 pt-5">
+                  <div className="text-center text-[12px] leading-tight tracking-normal text-[#d8c596]">
                     {item.label}
                   </div>
                 </div>
@@ -160,10 +160,11 @@ export function BetrayalDeckStatusRailSurface({
               : t("board.status.hauntRiskPhasePreHaunt")}
           </span>
         </div>
-        <div className="mt-1 text-[12px] font-semibold leading-snug text-[#f4e8c6]">
-          {hauntRiskCopy.text}
-        </div>
+        {!hauntRisk.hauntStarted && (
+          <div className="mt-1 text-[12px] font-semibold leading-snug text-[#f4e8c6]">{hauntRiskCopy.text}</div>
+        )}
         <div
+          hidden={hauntRisk.hauntStarted}
           data-testid="betrayal-haunt-risk-progress"
           data-number-track-id={hauntRiskTrack?.id ?? "haunt-risk"}
           data-track-min={hauntRiskTrackMin}

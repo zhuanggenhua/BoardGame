@@ -1399,7 +1399,7 @@ it.each([
         ]));
     });
 
-it('骑马步兵只把攻方参战附兵视为步兵，并承接步兵战术与防御修正', () => {
+it('骑马步兵只把攻方参战骑兵视为步兵，并承接步兵战术与防御修正', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         setFactionCharactersInPlay(core, 'jin', []);
         core.pendingTargetAction = {
@@ -1431,16 +1431,16 @@ it('骑马步兵只把攻方参战附兵视为步兵，并承接步兵战术与�
                     label: '战车阵',
                     side: 'attacker',
                     troopKind: 'infantry',
-                    levelBonus: 1,
+                    levelBonus: 0, defenseBonus: 1,
                 },
                 {
                     id: 'test-mounted-infantry-dice-bonus',
                     sourceCardDefId: 'qidahen-atlas05-1640-jirinai-infantry',
-                    label: '机里耐步兵',
+                    label: '乌克绅',
                     side: 'attacker',
                     troopKind: 'infantry',
                     levelBonus: 0,
-                    diceCountBonus: 1,
+                    rollValueBonus: 1,
                 },
             ],
         };
@@ -1518,7 +1518,7 @@ it('骑马步兵只把攻方参战附兵视为步兵，并承接步兵战术与�
             return region;
         });
 
-        const coreWithoutCommittedAuxiliary: QidahenCore = {
+        const coreWithoutCavalry: QidahenCore = {
             ...core,
             regions: core.regions.map((region) => {
                 if (region.isLogicalRegion || region.id !== 'city-region-16') {
@@ -1527,11 +1527,11 @@ it('骑马步兵只把攻方参战附兵视为步兵，并承接步兵战术与�
                 return {
                     ...region,
                     troops: 1,
-                    specialTroops: region.specialTroops.filter((stack) => stack.troopClass !== 'auxiliary'),
+                    specialTroops: region.specialTroops.filter((stack) => stack.troopKind !== 'cavalry'),
                 };
             }),
         };
-        expect(QidahenDomain.validate(stateOf(coreWithoutCommittedAuxiliary), {
+        expect(QidahenDomain.validate(stateOf(coreWithoutCavalry), {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '0',
             payload: { cardId: 'test-mounted-infantry-card' },
@@ -1558,19 +1558,19 @@ it('骑马步兵只把攻方参战附兵视为步兵，并承接步兵战术与�
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1645-war-chariot-formation',
                 troopKind: 'infantry',
-                levelBonus: 1,
+                levelBonus: 0, defenseBonus: 1,
             }),
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1640-jirinai-infantry',
                 troopKind: 'infantry',
-                diceCountBonus: 1,
+                rollValueBonus: 1,
             }),
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1620-mounted-infantry',
                 label: '骑马步兵',
                 side: 'attacker',
                 troopKind: 'infantry',
-                targetTroopClass: 'auxiliary',
+                targetTroopKind: 'cavalry',
                 treatAsTroopKind: 'infantry',
             }),
         ]));
@@ -1581,17 +1581,17 @@ it('骑马步兵只把攻方参战附兵视为步兵，并承接步兵战术与�
                 troopKind: 'cavalry',
             }),
         ]));
-        expect(cavalryStage?.attackerRolls).toEqual([
-            expect.objectContaining({ troopKind: 'cavalry', level: 2, dieSides: 8 }),
-        ]);
+        expect(cavalryStage?.attackerRolls).toEqual([]);
         expect(cavalryStage?.defenderRolls).toEqual([
             expect.objectContaining({ troopKind: 'cavalry', level: 3, dieSides: 10 }),
         ]);
         expect(infantryStage?.attackerRolls).toHaveLength(2);
-        expect(infantryStage?.attackerRolls).toEqual([
-            expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
-            expect.objectContaining({ troopKind: 'infantry', level: 3, dieSides: 10 }),
-        ]);
+        // 守方骑兵先掷出 4 点，抵消步兵防御 3 + 战车阵 1，三级兵先损一级。
+        expect(cavalryStage?.defenderRolls[0].value).toBe(4);
+        expect(infantryStage?.attackerRolls).toEqual(expect.arrayContaining([
+            expect.objectContaining({ pieceId: expect.stringContaining('ming-auxiliary-cavalry'), troopKind: 'infantry', level: 2, dieSides: 8, raw: 4, value: 5 }),
+            expect.objectContaining({ pieceId: expect.stringContaining('ming-regular-cavalry'), troopKind: 'infantry', level: 2, dieSides: 8, raw: 4, value: 5 }),
+        ]));
         expect(infantryStage?.defenderRolls).toEqual([]);
     });
 

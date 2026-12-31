@@ -7,13 +7,37 @@ import { QIDAHEN_MAP_HEIGHT as H, QIDAHEN_MAP_WIDTH as W } from './mapRegions';
 import { initialOrbit, pickGround, projectGround, type CampaignLens } from './campaignTerrain';
 import type { FieldFigure, mountCampaignScene } from './campaignScene';
 
+import type { BlockOrder } from './opponentPlayback';
+
+function stageBlocks(before:readonly FieldFigure[],after:readonly FieldFigure[],orders:BlockOrder[]){
+    const staged=[...after];
+    for(const order of orders){
+        const {from,to,faction,count,turns}=order;
+        const start=from?before.find(f=>f.region===from&&f.faction===faction):undefined;
+        const end=to?after.find(f=>f.region===to&&f.faction===faction):undefined;
+        if((from&&!start)||(to&&!end))continue;
+        const block=start??end;
+        if(!block)continue;
+        const merge=end && (end.count??1)>count;
+        if(end&&!merge&&staged.includes(end))staged.splice(staged.indexOf(end),1);
+        for(let index=0;index<count;index++){
+            staged.push({...block,travel:{
+                kind:turns?'turn':!from?'raise':!to?'remove':'march',
+                x:end?.x??block.x,y:end?.y??block.y,turns:turns??0,index,count,
+                split:!!start&&(start.count??1)>count,merge:!!merge,
+            }});
+        }
+    }
+    return staged;
+}
+
 export type CampaignView = 'terrain' | 'control';
 
 const controlColors = {
-    ming: [213, 141, 111],
-    mongol: [218, 177, 91],
-    jin: [153, 150, 197],
-    neutral: [219, 205, 167],
+    ming: [222, 122, 97],
+    mongol: [227, 186, 74],
+    jin: [126, 148, 210],
+    neutral: [179, 181, 155],
 } as const;
 function ControlMap({
     ownership,
@@ -59,10 +83,11 @@ function ControlMap({
     );
 }
 
-import type { PopulationPlacement } from './populationLayout';
+import type { CampaignPopulation } from './campaignLayout';
 type CampaignProps = {
+    orderClock?: import('./opponentPlayback').OrderClock;
     engagement?: import('./campaignBattle').Engagement;
-    population?: readonly PopulationPlacement[];
+    population?: readonly CampaignPopulation[];
     src: string;
     locale?: string;
     lens?: CampaignLens;
@@ -82,14 +107,14 @@ type CampaignProps = {
 };
 
 const backdrop = { ...initialOrbit, x: W / 2, y: H / 2, width: W, height: H };
-const noPopulation: readonly PopulationPlacement[] = [];
+const noPopulation: readonly CampaignPopulation[] = [];
 const noTargets: [string, number][] = [];
 const noArmies: FieldFigure[] = [];
 export function CampaignMap({
     src,
     locale,
     lens = backdrop,
-    figures = noArmies,
+    figures = noArmies, orderClock,
     engagement,
     population = noPopulation,
     ink,
@@ -110,8 +135,18 @@ export function CampaignMap({
     const ref = React.useRef<HTMLCanvasElement>(null);
     const control = React.useRef<HTMLCanvasElement>(null);
     const scene = React.useRef<ReturnType<typeof mountCampaignScene>>(null);
+    // 镜头对准后保留原堆的真实排布。目标使用落定后的排布，避免飞向地名或重新猜位置。
+    const origin=React.useRef({figures,population});
+    React.useLayoutEffect(()=>{ if(!orderClock)origin.current={figures,population}; },[orderClock,figures,population]);
+    if(orderClock){
+        figures=stageBlocks(origin.current.figures,figures,orderClock.blocks);
+        // 减员时保留原阵列至离场结束，避免最后一枚棋子提前消失。
+        const departing = origin.current.population.filter(p => orderClock.census[p.regionId] < 0);
+        population = [...population.filter(p => !departing.some(old => old.regionId === p.regionId)), ...departing];
+    }
     const formKey = JSON.stringify(figures);
     const latest = React.useRef({ lens, figures, formKey, population });
+    const currentClock=React.useRef(orderClock);
     const ruins = fortifications
         .filter((f) => f.ruined)
         .map((f) => f.id)
@@ -171,6 +206,18 @@ export function CampaignMap({
         latest.current = { lens, figures, formKey, population };
         requestDraw();
     }, [lens, figures, formKey, population, requestDraw]);
+    React.useLayoutEffect(()=>{
+        currentClock.current=orderClock;
+        scene.current?.setClock(orderClock);
+        let handle=0;
+        const tick=()=>{
+            if(requested.current===null)scene.current?.draw(latest.current.lens);
+            if(orderClock?.playing && orderClock.progress()<1)handle=requestAnimationFrame(tick);
+        };
+        if(orderClock)handle=requestAnimationFrame(tick);
+        else requestDraw();
+        return ()=>cancelAnimationFrame(handle);
+    },[orderClock,requestDraw,unavailable]);
     // 拖动期间复用已经排好的地名和兵棋，只更新相机与屏幕投影。松手后重新做一次避让。
     React.useLayoutEffect(()=>{
         const canvas=ref.current, root=canvas?.parentElement;
@@ -184,7 +231,6 @@ export function CampaignMap({
             marks.clear();
             root.style.translate='';
             canvas.style.translate='';
-            scene.current?.updatePopulation(latest.current.population);
         };
         motion.current=(next)=>{
             const renderer=scene.current;
@@ -199,10 +245,6 @@ export function CampaignMap({
                     marks.set(node,{x,y,ground:pickGround(base,{x,y}),transform:node.style.transform});
                 });
             }
-            const shift=(point:{x:number;y:number})=>{
-                const p=projectGround(next,pickGround(base,point));
-                return {x:p.x+base.x-next.x,y:p.y+base.y-next.y};
-            };
             const u=base.x-next.x,v=base.y-next.y;
             const c=Math.cos(next.yaw),s=Math.sin(next.yaw);
             const dx=c*u-s*v,dy=(s*u+c*v)*Math.cos(next.tilt);
@@ -214,8 +256,6 @@ export function CampaignMap({
                 const pos=projectGround(next,p.ground);
                 node.style.transform='translate('+ (pos.x-p.x)+'px,'+(pos.y-p.y)+'px) '+p.transform;
             }
-            renderer.updatePopulation(latest.current.population.map(p=>({...p,point:rotate?shift(p.point):
-                {x:p.point.x+dx+next.x-base.x,y:p.point.y+dy+next.y-base.y}})));
             renderer.draw(next);
         };
         return ()=>{clear();motion.current=null;};
@@ -278,6 +318,7 @@ export function CampaignMap({
                     fallback(true);
                     return;
                 }
+                scene.current.setClock(currentClock.current);
                 scene.current.updateArmy(latest.current.figures);
                 scene.current.updatePopulation(latest.current.population);
                 scene.current.setEngagement(combat.current, latest.current.lens);

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import ts from 'typescript';
 import { existsSync, readFileSync } from 'node:fs';
 
 const FILES = [
@@ -28,18 +29,16 @@ const FILES = [
 const TASKS_FILE = 'openspec/changes/refactor-qidahen-formal-core-loop-and-tutorial-coverage/tasks.md';
 
 const ORDINARY_KINDS = new Set(['普通事件', '事件', '军备', '战术', '银两']);
-const ARMAMENT_IDS = new Set([
-  'artillery-tech',
-  'infantry-armor',
-  'cavalry-armor',
-  'western-bastion',
-  'long-barreled-musket',
-  'cavalry-firearm',
-  'manzhou-banners',
-  'horse-breeding',
-  'mongol-banners',
-  'han-banners',
-]);
+// Derive allowed values from the same union the game compiles against.
+const typesPath = 'src/games/qidahen/domain/types.ts';
+const types = ts.createSourceFile(typesPath, readFileSync(typesPath, 'utf8'), ts.ScriptTarget.Latest);
+const armament = types.statements.find(node =>
+  ts.isTypeAliasDeclaration(node) && node.name.text === 'QidahenArmamentId');
+if (!armament || !ts.isUnionTypeNode(armament.type)) throw new Error('找不到军备 ID 联合类型');
+const ARMAMENT_IDS = new Set(armament.type.types.map(node => {
+  if (!ts.isLiteralTypeNode(node) || !ts.isStringLiteral(node.literal)) throw new Error('军备 ID 必须是字符串字面量');
+  return node.literal.text;
+}));
 
 const splitMarkdownRow = (line) => line
   .trim()
@@ -127,6 +126,26 @@ for (const entry of confirmedRows) {
   }
 }
 
+// 牌面通过不能替代交互审计。每个事件编号都要有可追踪的入口或明确的缺口。
+const audit = readFileSync('evidence/qidahen-printed-rule-audit-20261229.md', 'utf8');
+const matrix = audit.split(/^## 新交互覆盖矩阵\s*$/m)[1]?.split(/^## /m)[0] ?? '';
+const recorded = new Set([...matrix.matchAll(/^\|\s*(\d+)\s/gm)].map(match => match[1]));
+const expected = new Set(confirmedRows.filter(({row}) => ['事件','普通事件'].includes(normalizeKind(row)))
+  .map(({row}) => row.CardID).filter(Boolean));
+const koreaPath = 'src/games/qidahen/domain/koreaCardState.ts';
+const korea = ts.createSourceFile(koreaPath, readFileSync(koreaPath, 'utf8'), ts.ScriptTarget.Latest);
+function collectKoreaEvents(node) {
+  if (ts.isPropertyAssignment(node) && ts.isNumericLiteral(node.name) && ts.isObjectLiteralExpression(node.initializer)
+      && node.initializer.properties.some(p => ts.isPropertyAssignment(p) && p.name.text === 'cardKind'
+        && ts.isStringLiteral(p.initializer) && p.initializer.text === 'event')) expected.add(node.name.text);
+  ts.forEachChild(node, collectKoreaEvents);
+}
+collectKoreaEvents(korea);
+if (![...expected].some(id => id.startsWith('17'))) failures.push('未识别朝鲜事件定义，请核查事件来源。');
+for (const id of expected) {
+  if (!recorded.has(id)) failures.push('新交互覆盖矩阵遗漏事件牌 ' + id);
+}
+console.log('事件编号纳入交互审计的数量', [...expected].filter(id => recorded.has(id)).length, '/', expected.size);
 console.log('# 七大恨普通手牌人工录入反写校验');
 console.log('');
 console.log(`- 已确认行数：${confirmedRows.length}`);

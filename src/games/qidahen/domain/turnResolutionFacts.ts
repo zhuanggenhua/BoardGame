@@ -67,7 +67,16 @@ export function reduceQidahenTurnResolutionFact(core: QidahenCore, event: Qidahe
         case 'dispatch': {
             const target = getQidahenDispatchDraftTargets(core, factionId, fact.sourceRegionId, fact.pieceIds).find(item => item.regionId === fact.regionId);
             if (!target) throw new Error('Dispatch target was invalidated before commit');
-            if (target.friendly) { next = applyQidahenFriendlyDispatch(core, factionId, fact.sourceRegionId, fact.pieceIds, fact.regionId); break; }
+            if (target.friendly) {
+                next = applyQidahenFriendlyDispatch(core, factionId, fact.sourceRegionId, fact.pieceIds, fact.regionId);
+                const name = (id:string) => core.regions.find(r=>r.id===id)?.name;
+                next = {...next, actionLog:[{
+                    id: 'log-march-'+event.timestamp+'-'+fact.sourceRegionId+'-'+fact.regionId,
+                    faction: factionId, march:{from:fact.sourceRegionId,to:fact.regionId},
+                    text: name(fact.sourceRegionId)+' 调兵至 '+name(fact.regionId),
+                }, ...core.actionLog].slice(0,6)};
+                break;
+            }
             const selection = buildWheelDispatchSelectionFromRegionSemantics(core, factionId, target.movementProfileId,
                 { selectedTargetRegionId: fact.regionId, preferredSourceRegionId: fact.sourceRegionId, displayAnchorRegionId: fact.sourceRegionId });
             const candidate = selection?.candidates.find(item => item.targetRuntimeRegionId === fact.regionId);

@@ -1,5 +1,7 @@
 # 七大恨一级交互审查表
 
+> 2026-12-31 手牌事件复核见[规则核对记录的逐项结论](../../../../evidence/qidahen-printed-rule-audit-20261229.md#事件逐项结论)。下文七月阶段记录中的待开发清单及汇总结论不能作为当前验收结果。普通事件按 16 个编号、朝鲜事件按 3 个编号分别核对。主牌由点击指定，费用与主牌分开，跨席应答期间沿用原事件场景，地图选兵时让出地图。
+
 > 目的：先把“玩家第一层到底在决定什么、第二层才决定什么、哪些 UI 只是提示”锁清，再决定教程和正式 UI 怎么改。  
 > 当前文档是运行态真相源：每次源码改动后必须同步回写，不能拿旧结论继续指导实现。
 > 规则真相源：`src/games/qidahen/rule/七大恨规则.md`。  
@@ -147,7 +149,7 @@
     - 疑似单卡素材 OCR 小批量试跑已沉淀到 `docs/games/qidahen/records/qidahen-hand-card-single-card-ocr-probe.md`；33 张候选经 PIL + EasyOCR 试跑后，普通牌类关键词独占命中为 0，混合普通/非普通命中为 0，4 张命中人物或下野等非普通线索，23 张只有低信息 OCR 文本，6 张没有 OCR 文本；后续按需求交接式安全读图流程验收全部 33 张候选，得到 30 张非普通手牌/非手牌素材排除和 3 张纯色底块阻塞；本批没有产生可反写正式手牌规则映射的逐牌真相源。
     - 完成依据决策矩阵已沉淀为 `docs/games/qidahen/records/qidahen-hand-card-truth-source-decision-matrix.md`；当前所有已核来源都被判定为不能单独或合并关闭 `2.4`。
     - 正式映射反写契约已沉淀为 `docs/games/qidahen/records/qidahen-hand-card-formal-mapping-contract.md`；它只规定人工确认后如何落到 `cardKind / cardDefId / armamentId` 和 `QidahenArmamentId`，2026-07-04 之前没有确认行可反写；当前 atlas05 已有 49 张确认行，下一步应继续按该契约接入正式映射。
-    - `npm run verify:qidahen:handcards` 已沉淀为普通手牌真相源门禁入口：先校验 `test-results/evidence-image-validation/qidahen-formal-handcard-2.4.json`，再校验人工录入矩阵反写门槛。2026-07-04 当前图片验收输出 `passed=49 / failed=0 / blocked=0 / partial=0`，人工录入反写校验输出“已确认行数：49”；这证明完整 `Images` 目录中的 atlas05 已经产生可反写的普通手牌真相源，但尚不足以勾选 OpenSpec `2.4 / 4.5`。
+    - `npm run verify:qidahen:handcards` 已沉淀为普通手牌真相源门禁入口：先校验 `evidence/qidahen/qidahen-formal-handcard-2.4.json`，再校验人工录入矩阵反写门槛。2026-07-04 当前图片验收输出 `passed=49 / failed=0 / blocked=0 / partial=0`，人工录入反写校验输出“已确认行数：49”；这证明完整 `Images` 目录中的 atlas05 已经产生可反写的普通手牌真相源，但尚不足以勾选 OpenSpec `2.4 / 4.5`。
     - 人工录入反写校验脚本已沉淀为 `scripts/verify/qidahen-hand-card-manual-entry.mjs`；它覆盖 49 张 OCR 候选人工录入矩阵、12 张剩余候选复核清单、完整 CardID 人工录入矩阵、运行时图集候选人工录入矩阵，以及 2026-07-04 新增的 atlas05 普通手牌人工录入矩阵。当前脚本已校验 atlas05 的 49 张确认行，能检查中文牌名、牌类、规则效果摘要和军备目标是否满足反写门槛。
     - TTS CardID 位置清单已沉淀为 `docs/games/qidahen/records/qidahen-hand-card-tts-cardid-position-map.md`；它只能提供 `deckId / index / row / col / 出现次数`，不能提供牌名、牌类、效果或军备目标；2026-07-03 交叉核验还确认 `deckId 13 / 16 / 17` 的图集哈希分别命中蒙古、纪年、朝鲜整版图集，不等价于当前运行时正式手牌预览使用的三套 faction atlas。
     - TTS CardID 完整人工录入矩阵已沉淀为 `docs/games/qidahen/records/qidahen-hand-card-tts-cardid-full-manual-entry-matrix.md`；它把 10 个牌组段展开为 143 行出现记录、99 个唯一图集位置，后续已按哈希交叉证据和低分辨率安全核读结果全部回填为“已排除”，只能作为 TTS 牌组复核归档，不能作为正式规则映射依据。
@@ -562,7 +564,7 @@
   - 肉眼可见当前后金 atlas 前排是人物牌，后排直接出现牌背，说明它连可见对象全集都未闭合
 - `D:\gongzuo\webgame\gameasset\七大恨 中文mod\Images`
   - 2026-07-04 重新核对后，确认 `httpcloud3steamusercontentcomugc102169903669356559588DEAD347E28EC522FA222DB84DF3E941A092647.jpg` 对应 TTS `deckKey 16`，是普通手牌 atlas05，不应继续按“纪年图集”或“没有普通手牌素材”口径描述。
-  - 已按安全读图流程生成单牌裁图和分块验收图，并锁定 TTS deckKey 16 实际使用的 49 张普通手牌确认行，覆盖事件、军备、战术、银两四类；CardID 1647 / r05c08 边缘窄条不在 TTS DeckIDs 中，不得反写正式真相表。验收结论覆盖写入 `test-results/evidence-image-validation/qidahen-formal-handcard-2.4.json` 与 `test-results/evidence-image-validation/qidahen-formal-handcard-2.4.md`。
+  - 已按安全读图流程生成单牌裁图和分块验收图，并锁定 TTS deckKey 16 实际使用的 49 张普通手牌确认行，覆盖事件、军备、战术、银两四类；CardID 1647 / r05c08 边缘窄条不在 TTS DeckIDs 中，不得反写正式真相表。验收结论覆盖写入 `evidence/qidahen/qidahen-formal-handcard-2.4.json` 与 `test-results/evidence-image-validation/qidahen-formal-handcard-2.4.md`。
 
 ### 当前教程侧的直接证据
 
@@ -599,7 +601,9 @@
 - 运行时证据：`src/games/qidahen/ui/cardAtlas.ts` 的 faction atlas 帧由 `buildFrames(topXs, leftYs)` 组装，当前合同只覆盖顶行 `topXs` 与左列 `leftYs` 的 16 个预览帧，而不是三张 10x7 原图的完整 60/70 张全牌面。
 - 发牌证据：`src/games/qidahen/domain/handCardState.ts` 固定 `QIDAHEN_FACTION_HAND_PREVIEW_COUNT = 16`，并通过 `resolveQidahenFormalHandCardIdentity` 只为这些 preview index 补 atlas 中可审计的非行动牌身份。
 - 结论：现有运行时 faction preview seam 可证明人物、剧本、纪年、牌背等少量非行动牌身份，但它不是普通手牌全集入口；普通事件牌、军备牌、战术牌和银两牌的逐牌真相源已由 atlas05 打开，并且 atlas05 普通手牌预览已从旧顶行+左列 seam 修正为完整 10x7 网格。当前 49 张 confirmed/passed 行已进入正式发牌/摸牌与预览流，运行态手牌名称也已改为对应中文牌名；事件效果全集和战术时机仍未完成。
-- 素材与语义状态：`docs/games/qidahen/records/qidahen-hand-card-atlas05-manual-entry-matrix.md` 已确认 49 张普通手牌，图片与人工录入校验均通过。当前事件牌已全部完成原子规则核销：两张《蒙古大旱》和《东北大旱》在年中、新年均会保留手牌并拒绝放置旱灾标记，《东北大军》继续只在新年禁用并以汉字“甲喇”显示地图标记；《步骑联合》和《乌真超哈》随后完成原子规则核销，当时语义矩阵为 32 张通过、17 张进行中。银两已按规则书口径完成无直接行动、资源支付、自动支付与《封贡敕书》势力差异支付值覆盖。
+- 素材与语义状态：`docs/games/qidahen/records/qidahen-hand-card-atlas05-manual-entry-matrix.md` 已确认 49 张普通手牌，图片与人工录入校验均通过。复读原牌后修订。两张《蒙古大旱》和《东北大旱》在年中可用，只有新年保留手牌并拒绝放置旱灾标记，《东北大军》继续只在新年禁用并以汉字“甲喇”显示地图标记；《步骑联合》和《乌真超哈》随后完成原子规则核销，当时语义矩阵为 32 张通过、17 张进行中。银两已按规则书口径完成无直接行动、资源支付、自动支付与《封贡敕书》势力差异支付值覆盖。
+> **本条相关旧结论已撤销。** 1620 按己方骑兵处理，1640 为乌克绅，按攻守区分且不限明军。
+
 - 2026-07-11 阶段语义核销：`骑马步兵` 的组合回归已直接证明攻方参战附兵临时按步兵阶段结算，并承接步兵防御等级、攻击等级和额外骰战术修正；正规骑兵、敌方附兵及地图原始兵牌身份不变。当时语义矩阵更新为 33 张通过、16 张进行中。
 - 2026-07-11 阶段语义核销：`战车阵` 已补齐大明、后金、蒙古三势力正式打出与战斗结果证据，本场仅攻方步兵防御等级 +1，守方步兵不受影响。当时语义矩阵更新为 34 张通过、15 张进行中。
 - 2026-07-11 最新语义核销：`骑兵冲锋`、`巴雅喇`、`鸟真超哈` 与 `坚守不屈` 已补齐各自缺失的精确时机、计算顺序或三势力同效证据；《坚守不屈》已直接证明攻城骑兵先应用点数减值，再除以 2 并向下取整。通用战术聚合门禁旧失败已按真实规则修正且未放宽生产门禁。最终语义矩阵更新为 38 张通过、11 张进行中，因此当前关闭 2.4 / 4.5 的真实缺口只剩十一张战术牌和最终截图发布回查。

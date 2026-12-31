@@ -96,6 +96,28 @@ describe('AudioManager', () => {
         vi.restoreAllMocks();
     });
 
+    it('过场临时静音覆盖局内混音，退出时保留玩家最新音量', () => {
+        const original = AudioManager.bgmVolume;
+        AudioManager.registerAll({ bgm: [{ key: 'house', name: 'house', src: 'house.ogg' }] });
+        const leave = AudioManager.scopeBgmMix(key => key === 'house' ? 0.2 : 1);
+        const end = AudioManager.scopeBgmMix(() => 0);
+        try {
+            AudioManager.playBgm('house');
+            const track = howlInstances.at(-1)!;
+            expect(track.options.volume).toBe(0);
+            AudioManager.setBgmVolume(0.5, false);
+            expect(track.volume).toHaveBeenLastCalledWith(0);
+            end();
+            expect(track.volume).toHaveBeenLastCalledWith(0.1);
+            leave();
+            expect(track.volume).toHaveBeenLastCalledWith(0.5);
+        } finally {
+            end();
+            leave();
+            AudioManager.setBgmVolume(original, false);
+        }
+    });
+
     it('onBgmChange 在播放/停止时触发，并支持取消订阅', () => {
         const config: GameAudioConfig = {
             bgm: [{ key: 'bgm-1', name: 'BGM 1', src: 'bgm-1.mp3' }],

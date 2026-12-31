@@ -165,6 +165,20 @@ describe('山屋惊魂终局操作', () => {
         expect(screen.getByTestId('betrayal-endgame-result-report')).toBeInTheDocument();
     });
     it.each([
+        [true, 'ring', 'sand-ring'],
+        [false, 'holy-symbol', 'sand-fall'],
+    ] as const)('按返棺状态选片，带女孩 %s，信物 %s', (girl, offering, film) => {
+        const core = playMummyScenarioToTraitorVictory();
+        const mummy = core.scenarioRuntime.mummy!;
+        mummy.girlHeldByMummy = girl;
+        mummy.mummyCarriedOmenIds = [offering];
+        if (!girl) core.scenarioRuntime.deadExplorerPlayerIds = ['0', '1', '2'].filter(id => id !== core.scenarioRuntime.traitorPlayerId);
+        render(<EndgameScreen core={core} effectiveLocale="zh-CN" viewerPlayerId="0" />);
+        const stage = screen.getByTestId('betrayal-endgame-ending-narration');
+        expect(stage.querySelector('video')?.getAttribute('src')).toContain('/mix2/' + film + '.mp4');
+        if (!girl) expect(stage.textContent).not.toContain('女孩');
+    });
+    it.each([
         ['mummy-rampage', 'survivors', 'sand-freed'],
         ['mummy-rampage', 'traitor', 'sand-lost'],
         ['blood-from-a-stone', 'survivors', 'stone-freed'],
@@ -172,12 +186,15 @@ describe('山屋惊魂终局操作', () => {
         ['upon-reflection', 'survivors', 'mirror-freed'],
         ['upon-reflection', 'haunt', 'mirror-lost'],
     ] as const)('实际结果决定影片 %s %s', (hauntId, outcome, movie) => {
-        const core = playFirstScenarioToSurvivorVictory();
+        const core = outcome === 'traitor' ? playMummyScenarioToTraitorVictory() : playFirstScenarioToSurvivorVictory();
         core.endgameResult = { ...core.endgameResult!, hauntId, outcome };
-        render(<EndgameScreen core={core} effectiveLocale="zh-CN" viewerPlayerId="0" />);
+        const cover = vi.fn();
+        render(<EndgameScreen core={core} effectiveLocale="zh-CN" viewerPlayerId="0" onFilmCoverChange={cover} />);
+        expect(cover).toHaveBeenLastCalledWith(true);
         const stage = screen.getByTestId('betrayal-endgame-ending-narration');
         expect(stage.querySelector('video')?.getAttribute('src')).toContain('/' + movie + '.mp4');
         fireEvent.click(screen.getByTestId('betrayal-endgame-ending-continue'));
         expect(screen.getByTestId('betrayal-endgame-result-report')).toBeVisible();
+        expect(cover).toHaveBeenLastCalledWith(false);
     });
 });

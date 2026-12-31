@@ -2,6 +2,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { checkFinalInteractions } from './interaction-closeout.mjs';
 import path from 'node:path';
 
 const repoRoot = process.cwd();
@@ -403,6 +404,8 @@ const SELF_CHECK_REQUIRED_ITEMS = [
 function printUsage() {
   console.log(`用法:
   node scripts/verify/audit-evidence-completeness.mjs [evidence 文件...]
+  npm run audit:interactions:final -- evidence/<audit>.md
+  node scripts/verify/audit-evidence-completeness.mjs --require-interactions <evidence.md>
   node scripts/verify/audit-evidence-completeness.mjs --all
   node scripts/verify/audit-evidence-completeness.mjs --files-from <file>
 
@@ -475,6 +478,11 @@ function parseArgs(argv) {
     const arg = argv[index];
     if (arg === '--help' || arg === '-h') {
       parsed.help = true;
+      continue;
+    }
+    if (arg === '--final-interactions') parsed.final = true;
+    if (arg === '--require-interactions' || arg === '--final-interactions') {
+      parsed.requireInteractions = true;
       continue;
     }
     if (arg === '--all') {
@@ -744,7 +752,41 @@ function checkNonDefaultResidualPoolDoc(file, content) {
   return errors;
 }
 
-function checkFile(file) {
+function checkInteractionMatrix(file, content, final) {
+  const section = extractMarkdownSection(content, /^##\s+.*新交互覆盖矩阵.*$/m);
+  const rows = section.split(/\r?\n/).filter(line => line.trimStart().startsWith('|'))
+    .map(line => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.replaceAll('`', '').trim()));
+  const [header, separator, ...entries] = rows;
+  const columns = [/交互|可见状态/, /玩家真实动作/, /直接断言/, /截图组|trace|录屏|PASS 清单/, /VIEWER_URL/, /当前结论/, /未覆盖范围/];
+  if (!entries.length || header.length !== columns.length || columns.some((re,i) => !re.test(header[i]))
+      || separator.length !== columns.length || separator.some(cell => !/^:?-{3,}:?$/.test(cell))) {
+    return [file + ': 按 audit-evidence-template §2.1 填写七列新交互覆盖矩阵，至少一行。'];
+  }
+  const errors = [];
+  const counts = { passed: 0, 'current-scope-gap': 0, 'not-applicable': 0 };
+  for (const [index, cells] of entries.entries()) {
+    const [name, action, assertion, media, viewer, status, remainder] = cells;
+    const label = file + ' 交互 ' + (name || index + 1);
+    if (cells.length !== columns.length || !name || !assertion || !remainder ||
+        !Object.hasOwn(counts, status)) {
+      errors.push(label + ': 缺少逐项断言、范围或合法结论。');
+      continue;
+    }
+    counts[status]++;
+    if (status !== 'not-applicable' && !action) errors.push(label + ': 缺少玩家动作。');
+    if (status === 'passed' && [action, assertion, media, viewer].some(v => /^(?:[-—无]|待补.*|N\/A)?$/i.test(v))) {
+      errors.push(label + ': passed 缺少直接证据或查看入口。');
+    }
+    if (status === 'current-scope-gap' && (hasFullAuditClaim(content) || /^(无|[-—])$/.test(remainder))) {
+      errors.push(label + ': 必须说明缺口并撤销全量结论。');
+    }
+  }
+  if (final) errors.push(...checkFinalInteractions(file, entries));
+  console.log('[audit-evidence-completeness] ' + file, final ? '最终验收' : '交互记录（仅检查结构）', counts);
+  return errors;
+}
+
+function checkFile(file, requireInteractions, final) {
   const absolutePath = path.resolve(repoRoot, file);
   if (!existsSync(absolutePath)) {
     return { file, skipped: true, errors: [`${file}: 文件不存在。`] };
@@ -754,7 +796,7 @@ function checkFile(file) {
   }
 
   const content = readFileSync(absolutePath, 'utf8');
-  if (!isAuditDoc(content)) {
+  if (!requireInteractions && !isAuditDoc(content)) {
     return { file, skipped: true, errors: [] };
   }
 
@@ -763,6 +805,9 @@ function checkFile(file) {
     errors.push(...checkInvalidationDoc(file, content));
   } else if (hasFullAuditClaim(content)) {
     errors.push(...checkCompletionClaimDoc(file, content));
+  }
+  if (requireInteractions || (content.includes('VIEWER_URL') && /^## .*新交互覆盖矩阵/m.test(content))) {
+    errors.push(...checkInteractionMatrix(file, content, final));
   }
   errors.push(...checkTestCoverageClaimDoc(file, content));
   errors.push(...checkBugCloseoutDoc(file, content));
@@ -779,6 +824,7 @@ function main() {
     return;
   }
 
+  if (parsed.final && (!parsed.files.length || parsed.all || parsed.files.some(f => !isEvidenceMarkdown(normalizeFile(f)) || normalizeFile(f).includes("../")))) throw new Error("最终验收须显式指定 evidence 下的审计文档。");
   const files = unique(
     (parsed.all
       ? collectMarkdownFiles(path.resolve(repoRoot, 'evidence'))
@@ -789,12 +835,13 @@ function main() {
       .filter(isEvidenceMarkdown),
   );
 
+  if (parsed.requireInteractions && !files.length) throw new Error('未指定有效 evidence 文档。');
   if (files.length === 0) {
     console.log('[audit-evidence-completeness] no evidence markdown files to check');
     return;
   }
 
-  const results = files.map(checkFile);
+  const results = files.map(file => checkFile(file, parsed.requireInteractions, parsed.final));
   const errors = results.flatMap(result => result.errors);
   const checkedCount = results.filter(result => !result.skipped).length;
 

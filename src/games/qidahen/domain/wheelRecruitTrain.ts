@@ -568,6 +568,7 @@ const resolveRecruitTarget = (
         actionLog: [
             {
                 id: `log-wheel-recruit-${timestamp}`,
+                recruitedAt:targetRegion.id,
                 publicText: `${state.factions[factionId].name} 完成征兵。`,
                 faction: factionId,
                 text: line,
@@ -631,6 +632,7 @@ const resolveTrainingTarget = (
         actionLog: [
             {
                 id: `log-wheel-train-${timestamp}`,
+                trainedRegions: [region.id],
                 publicText: `${state.factions[factionId].name} 完成训练。`,
                 faction: factionId,
                 text: line,

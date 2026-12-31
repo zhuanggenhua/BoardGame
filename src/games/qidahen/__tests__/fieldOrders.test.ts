@@ -11,6 +11,18 @@ import { fieldOptions, prepareFieldOrder, resolveFieldOrder } from '../domain/fi
 
 const setup=()=>QidahenDomain.setup(['0','1','2'],random);
 
+it('朝鲜动乱占领后放正面控制标记并建立雇佣军',()=>{
+    const core=setup();
+    core.fieldOrder=prepareFieldOrder(core,'jin','qidahen-korea-1700');
+    const place=fieldOptions(core,core.fieldOrder!).options[0].id;
+    let next=resolveFieldOrder(core,place,1);
+    if(next.fieldOrder?.kind==='retreat')next=resolveFieldOrder(next,fieldOptions(next,next.fieldOrder).options[0].id,2);
+    const end=resolveFieldOrder(next,'infantry',3);
+    expect(end.regions.find(r=>r.id===place)).toMatchObject({
+        controller:'jin',diplomacyMarkerSide:'vassal',diplomacyMarkerFaction:'jin',troops:1,
+    });
+});
+
 it('贝勒冲突必须由后金席在对局交互中指定留场者',()=>{
     const core=setup();
     for(const c of core.factions.jin.characters)c.inPlay=['jin-daisan','jin-huangtaiji'].includes(c.id);

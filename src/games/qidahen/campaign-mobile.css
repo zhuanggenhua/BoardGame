@@ -17,7 +17,7 @@
     .qh-hand:has(:nth-child(10 of .qidahen-hand-card)) .qidahen-hand-card:not(:first-child) {
         margin-left:max(-76px,calc(-99px + var(--qh-side-room) / 10))!important;
     }
-    .qh-hand .qidahen-hand-card { --hand-angle:0deg!important; --hand-arc:0px!important }
+
     [data-testid=qidahen-hand-interaction-tray] { width:1050px }
     .qh-payment > div:first-child :is(span, [data-testid]) { font-size:23px }
     .qh-payment button { font-size:24px; min-height:68px; min-width:186px }

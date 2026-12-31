@@ -37,6 +37,8 @@ export type GameRuntimeCreateRoomSetupContext = {
 };
 
 export type GameHudFabLayout = {
+    /** Scope game-owned button styles to the shared menu root, including its satellites. */
+    className?: string;
     position?: FabMenuPosition;
     storageKey?: string;
     legacyOffsetStorageKey?: string;

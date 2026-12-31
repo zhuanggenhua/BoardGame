@@ -54,6 +54,7 @@ export function EndgameScreen({
   effectiveLocale,
   rematch,
   onBackToLobby,
+  onFilmCoverChange,
 }: {
   core: BetrayalCore;
   viewerPlayerId: string | null;
@@ -62,6 +63,7 @@ export function EndgameScreen({
   /** 重赛操作；传 null 表示当前视角不可重赛（如旁观者），此时隐藏重赛按钮 */
   rematch?: BetrayalEndgameRematchAction | null;
   onBackToLobby?: () => void;
+  onFilmCoverChange?: (covered: boolean) => void;
 }) {
   const { t } = useTranslation("game-betrayal");
   const result = core.endgameResult;
@@ -118,7 +120,7 @@ export function EndgameScreen({
     endgameDossier,
     result?.outcome,
   );
-  const film = scenarioFilm(endgameDossier.id, endgameNarrationSectionId);
+  const film = scenarioFilm(endgameDossier.id, endgameNarrationSectionId, core);
   const endgameNarrationKey = `board.haunts.${endgameDossier.id}.reader.${endgameNarrationSectionId}`;
   const endgameNarrationVariant =
     result?.outcome === "haunt"
@@ -136,6 +138,12 @@ export function EndgameScreen({
     React.useState(true);
   const [isCollapsed, setIsCollapsed] =
     React.useState(false);
+  const filmCovered = !!film && endingNarrationOpen && !isCollapsed;
+  React.useLayoutEffect(() => {
+    if (!filmCovered || !onFilmCoverChange) return;
+    onFilmCoverChange(true);
+    return () => onFilmCoverChange(false);
+  }, [filmCovered, onFilmCoverChange]);
   const [leavingFilm, setLeavingFilm] = React.useState(false);
   const announcedReport = React.useRef<string | null>(null);
   const revealReport = () => {
@@ -224,7 +232,7 @@ export function EndgameScreen({
       {endingNarrationOpen ? (
         <section
           data-testid="betrayal-endgame-ending-stage"
-          className="relative flex h-full min-h-full w-full flex-col overflow-hidden bg-[rgba(0,0,0,0.36)] backdrop-blur-[1px]"
+          className="relative flex h-full min-h-full w-full flex-col overflow-hidden bg-[#030507]"
         >
           {film ? <ScenarioProjection
             key={endgameNarrationIdentity} film={film} dossierId={endgameDossier.id}

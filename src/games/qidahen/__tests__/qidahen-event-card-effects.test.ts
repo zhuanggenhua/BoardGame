@@ -14,13 +14,13 @@ import type { QidahenCore } from '../domain/types';
 import { random, handWindow, stateOf, apply, getDriveTigerConsentSelection, getGrantPardonSelection, chooseGrantPardonDestinationAndTroop, setFactionCharactersInPlay, factionHandCards, setRegionCavalry } from './helpers/paymentSelectionHarness';
 
 describe('七大恨事件牌结算合同', () => {
-it('反间计会进入人物目标选择，并排除努尔哈赤、林丹汗和阿巴凯', () => {
+it('反间计会进入人物目标选择，并排除努尔哈赤、林丹汗', () => {
         const core = mingTurn(random);
         const [sourceCard, firstPaymentCard, secondPaymentCard] = factionHandCards(core, 'ming');
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1600-counter-spy-plot'
         ];
-        setFactionCharactersInPlay(core, 'jin', ['jin-nurhaci', 'jin-abakai', 'jin-eidu']);
+        setFactionCharactersInPlay(core, 'jin', ['jin-nurhaci', 'jin-eidu']);
         setFactionCharactersInPlay(core, 'mongol', ['mongol-lindan-hutuktu']);
         const mappedCore: QidahenCore = {
             ...core,
@@ -152,7 +152,7 @@ it('反间计没有合法人物目标时不消耗手牌', () => {
         const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[
             'qidahen-atlas05-1600-counter-spy-plot'
         ];
-        setFactionCharactersInPlay(core, 'jin', ['jin-nurhaci', 'jin-abakai']);
+        setFactionCharactersInPlay(core, 'jin', ['jin-nurhaci']);
         setFactionCharactersInPlay(core, 'mongol', ['mongol-lindan-hutuktu']);
         const mappedCore: QidahenCore = {
             ...core,
@@ -2158,7 +2158,7 @@ it.each([
             wheelPositionLabel: '新年',
         },
     ] as const)(
-        '$cardName在轮盘行动标记位于$wheelPositionLabel时仅新年禁用并保留手牌',
+        '$cardName · $wheelPositionLabel 对照牌面，年中落标，新年禁用且留牌',
         ({ cardDefId, cardName, targetRegionId, wheelPosition, wheelPositionLabel }) => {
             const core = QidahenDomain.setup(['0', '1', '2'], random);
             const [sourceCard] = factionHandCards(core, 'jin');
@@ -2510,7 +2510,7 @@ it('翻山越岭会把本次进攻中的长城边界临时视为平原', () => {
         expect(pending.pendingTargetAction?.resolutionHint).toContain('平原 3');
         expect(pending.pendingTargetAction?.resolutionHint).toContain('翻山越岭');
         expect(pending.actionLog[0]?.text).toContain('翻山越岭');
-        expect(pending.lastSeasonSummary?.lines.join(' ')).toContain('规则摘要：执行一次进攻行动；本次进攻中，长城、山脉边界视为平原边界。');
+        expect(pending.lastSeasonSummary?.lines.join(' ')).toContain('规则摘要：执行一次进攻行动，不能用来调度；本次进攻中，长城、山脉边界视为平原边界。');
         expect(getQidahenDirectedPassageRule(pending, 'city-region-21', 'city-region-1', 'mongol')).toMatchObject({
             boundaryType: 'wall-convex',
             battleWidth: 1,

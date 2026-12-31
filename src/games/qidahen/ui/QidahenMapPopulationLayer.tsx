@@ -110,10 +110,7 @@ export const QidahenMapPopulationLayer: React.FC<{
                         <circle cx="7.4" cy="3.8" r="1.5" fill="currentColor" />
                         <path d="M.5 11c0-2.8 1-4.7 2.8-4.7S6.1 8.2 6.1 11v1H.5zm5.6 1v-1c0-1.3-.2-2.5-.7-3.3.5-.5 1.1-.7 1.8-.7C9 7 9.7 8.5 9.7 11v1z" fill="currentColor" />
                     </svg>}
-                    <span style={miniature ? {
-                        background: '#192826', borderRadius: '50%', minWidth: '1.28em', lineHeight: 1.28, textAlign: 'center',
-                        boxShadow: '0 0 0 1px #dfc38d, 0 2px 3px #26180890',
-                    } : undefined}>{region.population}</span>
+                    {!miniature && <span>{region.population}</span>}
                 </div>
             );
         })}

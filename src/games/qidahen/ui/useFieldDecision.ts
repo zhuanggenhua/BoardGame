@@ -43,7 +43,9 @@ export function useFieldDecision(core: QidahenCore, current: InteractionDescript
     const pieceOption = (id:string) => gate?.phase === 'jin-troops' ? 'piece:' + id : id;
     const pieces = core.pieces.filter(p => valid.includes(pieceOption(p.id))).map(p => p.id);
     const tokens = core.mapTokens.filter(t => valid.includes(t.id));
-    const unitRegions = Array.from(new Set(core.mapTokens.filter(t => (t.pieceId && pieces.includes(t.pieceId)) || tokens.includes(t))
+    const site = core.supplyQueue?.[0];
+    const fixedRegion = core.fieldOrder?.kind==='hire' ? core.fieldOrder.place : !core.fieldOrder && site?.chooseBanner ? site.regionId : undefined;
+    const unitRegions = fixedRegion ? [fixedRegion] : Array.from(new Set(core.mapTokens.filter(t => (t.pieceId && pieces.includes(t.pieceId)) || tokens.includes(t))
         .flatMap(t=>t.regionId ? [t.regionId] : [])));
     const selectRegion = (region: string, tokenId?: string) => {
         const token = core.mapTokens.find(t => t.id === tokenId);
@@ -56,7 +58,7 @@ export function useFieldDecision(core: QidahenCore, current: InteractionDescript
         if (canConfirm) dispatch(INTERACTION_COMMANDS.RESPOND, {interactionId:current.id,
             ...(active.multi ? {optionIds:selected} : {optionId:selected[0]})});
     };
-    return { unitRegions, event, characterTarget, hand, data: active, min, max, accepts, toggle, selected, clear, confirm, canConfirm, selectRegion,
+    return { fixedRegion, unitRegions, event, characterTarget, hand, data: active, min, max, accepts, toggle, selected, clear, confirm, canConfirm, selectRegion,
         faction: Object.values(core.factions).find(f => f.playerId === current.playerId),
         regionIds, pieces, tokenIds: tokens.map(t => t.id),
         selectedPieceIds: pieces.filter(id => selected.includes(pieceOption(id))),

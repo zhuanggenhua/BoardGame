@@ -1,3 +1,4 @@
+import { isAttackPreview } from './eventRegionTarget';
 import { getQidahenRaidSourceCandidateIds } from './pendingTargetActionBuilder';
 import { getCurrentFactionId } from './factionTurnAccessors';
 import { type QidahenMovementProfileId } from './movement';
@@ -111,7 +112,7 @@ export const reduceQidahenRegionSelected = (
         resolveQidahenGrantPardonInteractionChoice,
     },
 ): QidahenCore => {
-    if (state.turnPhase === 'action-window' && state.confirmedActionId === 'raid' && !state.factionActionUsed && !state.pendingTargetAction) {
+    if (state.turnPhase === 'action-window' && isAttackPreview(state) && !state.factionActionUsed && !state.pendingTargetAction) {
         const sourceId = getQidahenRaidSourceCandidateIds(state).find(id => id === regionId);
         if (sourceId) return dependencies.updateTurnLabel({
             ...state, explicitRegionId: null,

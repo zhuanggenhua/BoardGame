@@ -2,7 +2,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DecisionSlip, MapFocusStrip } from '../decisionSlip';
+import { DecisionSlip } from '../decisionSlip';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
@@ -21,15 +21,5 @@ describe('行动区快捷操作', () => {
         rerender(<DecisionSlip {...props} exchange={{ ...draft, committed: true }} />);
         expect(screen.queryByTestId('betrayal-clear-decision')).toBeNull();
         expect(screen.queryByTestId('betrayal-read-held-card')).toBeNull();
-    });
-
-    it('同名目标按 ID 定位，目标失效时清空入口', () => {
-        const onFocus = vi.fn();
-        const targets = ['a', 'b'].map(id => ({ id, name: '走廊' }));
-        const { rerender } = render(<MapFocusStrip targets={targets} onFocus={onFocus} />);
-        fireEvent.click(screen.getAllByRole('button', { name: '走廊' })[1]);
-        expect(onFocus).toHaveBeenCalledWith('b');
-        rerender(<MapFocusStrip targets={[]} onFocus={onFocus} />);
-        expect(screen.queryByText('走廊')).toBeNull();
     });
 });

@@ -90,6 +90,17 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
             confirmLabel = interaction.action.id==='raid' ? '发起突袭' : interaction.action.id === 'upgrade-armament'
                 ? t('board.handInteraction.confirmUseArmament', { defaultValue: '使用并升级' })
                 : t('board.handInteraction.confirmExecute', { defaultValue: '确认执行' });
+            if(interaction.playedCard){
+                title=interaction.playedCard;
+                const upgrade=interaction.action.id==='upgrade-armament';
+                const remaining=interaction.action.cost-interaction.selectedCount;
+                status=upgrade ? (interaction.canConfirm?'军备留场，另弃一张牌':'再选一张手牌弃置')
+                    : remaining>0 ? `还需弃 ${remaining} 张手牌` : interaction.action.cost>1 ? '费用已选齐' : '事件牌';
+                if(interaction.regionHint) status=interaction.regionHint;
+                confirmLabel=upgrade?'确认研发':'打出事件';
+            } else if (interaction.selectedCount > interaction.selectedCardLabels.length) {
+                status = `已选 ${interaction.selectedCardLabels.length} 张，抵 ${interaction.selectedCount} / ${interaction.action.cost} 张`;
+            }
             onConfirm = actions.onConfirmSelectedAction;
             secondary = {
                 testId: 'qidahen-action-payment-cancel',
@@ -168,7 +179,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
                             {status}
                         </span>
                     </div>
-                    {payment && interaction.selectedCardLabels.length > 0 ? (
+                    {payment && !(interaction.kind==='action' && interaction.playedCard) && interaction.selectedCardLabels.length > 0 ? (
                         <div className="mt-0.5 text-[12.5px] font-bold" data-testid={selectedCardsTestId} style={{ color: '#dfba7a' }}>
                             {t('board.handInteraction.actionPaymentSelectedCards', {
                                 cards: interaction.selectedCardLabels.join('、'), defaultValue: '已选：{{cards}}',

@@ -37,7 +37,7 @@ const buildCore = (defenderFactionId: TestFactionId = 'jin'): QidahenCore => {
         {
             ...defenderCard,
             id: `${defenderFactionId}-feigned-retreat`,
-            label: '诈败诱敌',
+            label: '佯败诱敌',
             faction: defenderFactionId,
             accent: defenderFactionId,
             status: 'payable',
@@ -115,7 +115,7 @@ const buildCore = (defenderFactionId: TestFactionId = 'jin'): QidahenCore => {
         targetRuntimeRegionId: 'city-region-14',
         defenderFactionId,
         defenderLabel: core.factions[defenderFactionId].name,
-        restriction: '测试诈败诱敌',
+        restriction: '测试佯败诱敌',
         battleWidth: 3,
         boundaryUnitCap: null,
         sourceAvailableTroops: 3,
@@ -192,7 +192,7 @@ const declareCavalryPlunder = (
     } satisfies QidahenCommand);
 };
 
-describe('七大恨诈败诱敌', () => {
+describe('七大恨佯败诱敌', () => {
     it('骑兵劫掠宣告后先交给守方响应，人口、部队与真实手牌均不提前变化', () => {
         const state = declareCavalryPlunder();
 
@@ -271,7 +271,7 @@ describe('七大恨诈败诱敌', () => {
         expect(next.core.handCards.some((card) => card.id === 'jin-feigned-retreat')).toBe(false);
         expect(next.core.factions.jin.discardPileCount).toBe(initialDiscardPileCount + 1);
         expect(next.core.regions.find((region) => region.id === 'city-region-14')?.population).toBe(3);
-        expect(next.core.actionLog.some((entry) => entry.text.includes('诈败诱敌'))).toBe(true);
+        expect(next.core.actionLog.some((entry) => entry.text.includes('佯败诱敌'))).toBe(true);
         expect(next.core.actionLog.some((entry) => /劫掠 \d+ 人口/.test(entry.text))).toBe(false);
         expect(next.core.regions.find((region) => region.id === 'city-region-14')?.note).not.toContain('遭骑兵劫掠');
         expect(next.core.postBattleSelection?.battleRolls).not.toBeNull();
@@ -342,7 +342,7 @@ describe('七大恨诈败诱敌', () => {
     it.each([
         ['大明', 'ming'],
         ['蒙古', 'mongol'],
-    ] as const)('%s作为守方打出诈败诱敌时与后金使用相同效果', (_label, defenderFactionId) => {
+    ] as const)('%s作为守方打出佯败诱敌时与后金使用相同效果', (_label, defenderFactionId) => {
         const offered = declareCavalryPlunder(defenderFactionId);
         const defenderPlayerId = offered.core.factions[defenderFactionId].playerId;
         const cardId = `${defenderFactionId}-feigned-retreat`;

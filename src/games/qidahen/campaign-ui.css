@@ -254,6 +254,20 @@
 }
 .qh-wheel { color:#ffeac1; pointer-events:none }
 .qh-wheel svg {pointer-events:auto; filter:drop-shadow(0 4px 4px #0b11128c)}
+.qh-wheel-spot {
+    position:absolute;translate:-50% -50%;display:grid;place-items:center;
+    color:#271506;font-family:KaiTi,STKaiti,"Songti SC",serif;font-weight:900;line-height:1.04;
+}
+.qh-wheel-spot[data-available] {color:#701708}
+.qh-wheel g[role=button]:focus-visible path {stroke:#791e0d;stroke-width:4}
+/* 教程标记贴合印刷扇区，矩形轮廓会穿过相邻两格的步数印。 */
+.qh-wheel g[data-wheel-primary=true] path {fill:#fff0b4db;stroke:#7d2313;stroke-width:5;paint-order:stroke fill}
+body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-ring] {visibility:hidden}
+.qh-wheel-step {position:absolute;translate:-50% -50%;pointer-events:none;background:#882412;color:#fff1c9;
+    font-size:.86em;line-height:1.16;width:1.16em;border-radius:12%;box-shadow:0 0 0 1px #671b0e}
+.qh-wheel-print {display:flex;flex-direction:row-reverse;pointer-events:none}
+.qh-wheel-print>span {writing-mode:vertical-rl}
+.qh-wheel-print[data-current] {color:#fff0c4;text-shadow:0 1px 2px #491907}
 .qh-wheel-actions {pointer-events:auto;width:242px;margin:5px 0 0 -5px; font-weight:bold;
     background:linear-gradient(90deg,#0f2022f5 0%,#142526eb 79%,#14252600);padding:3px 18px 3px 5px}
 .qh-wheel-actions:empty {display:none}
@@ -683,8 +697,7 @@
     clip-path:polygon(0 0,100% 0,100% 100%,50% 89%,0 100%);
 }
 .qh-hand .qidahen-hand-card {
-    rotate:var(--hand-angle); translate:0 var(--hand-arc);
-    transition:rotate .16s ease,translate .16s ease,transform .16s ease !important;
+    transition:translate .16s ease,transform .16s ease !important;
 }
 .qh-hand .qidahen-hand-card:is(:hover,:focus-within,[data-qidahen-hand-card-selected]) {
     rotate:0deg;translate:0 -4px;
@@ -706,34 +719,51 @@
     text-align:center;font:700 21px/1.45 'SimSun',serif;
     background:linear-gradient(90deg,transparent,#121814eb 12%,#142121fc 38%,#121a1aeb 90%,transparent);
 }
-.qh-watch {padding:7px 82px 10px 138px;max-width:880px;min-width:640px;display:flex;flex-direction:column}
-.qh-watch ol {order:-1;display:flex;justify-content:center;align-items:center;gap:12px;color:#c1b8a3;font-size:16px}
-.qh-watch li+li::before {content:"›";color:#bd9a5e;margin-right:12px}
-.qh-watch [aria-current=true]::after {content:' ◆';font-size:.7em}
+.qh-watch {padding:2px 58px 6px;max-width:850px;font-size:16px}
+.qh-watch [aria-live] {padding:5px 0 2px;font:700 19px/1.35 KaiTi,STKaiti,serif;text-wrap:balance}
+.qh-public-card {position:absolute;top:100%;left:50%;translate:-50% 8px;pointer-events:none;filter:drop-shadow(0 4px 6px #0009)}
+.qh-hand-transfer {position:absolute;top:100%;left:62%;display:flex;pointer-events:none}
+.qh-deal {width:46px;height:64px;margin-left:-22px;opacity:0;filter:drop-shadow(2px 4px 4px #0008);animation:1.2s ease-in-out both}
+.qh-watch-seal {position:absolute;width:56px;height:56px;translate:-50% -50%;filter:drop-shadow(0 4px 4px #000a)}
+@media(prefers-reduced-motion:no-preference) {
+    .qh-public-card {animation:qh-deploy .25s ease-out}
+    .qh-watch-seal {animation:qh-place-seal var(--qh-time) both;animation-play-state:var(--qh-play)}
+}
+@keyframes qh-place-seal {0%,21% {opacity:0;transform:translateY(-42px) scale(1.6) rotate(12deg)}45%,84% {opacity:1;transform:none}100%{opacity:0}}
+@keyframes qh-take-card {0% {transform:translate(85px,105px) rotate(22deg);opacity:0}25%,62% {opacity:1;transform:translateY(25px)}100% {transform:translateY(-48px) scale(.35);opacity:0}}
+@keyframes qh-spend-card {0% {transform:translateY(-48px) scale(.35);opacity:0}31%,55% {opacity:1;transform:translateY(20px)}100% {transform:translate(-85px,100px) rotate(-25deg);opacity:0}}
 .qh-watch i {position:absolute;bottom:0;left:12%;width:76%;height:3px;transform-origin:left;background:linear-gradient(90deg,#b48135,#fcdf98);box-shadow:0 0 10px #d7a05390}
-.qh-commander {position:absolute;left:38px;top:0;width:108px;height:132px;mask-image:linear-gradient(black 76%,transparent);transform:scaleX(-1)}
-.qh-watch .qh-portrait {width:100%;height:100%}
 .qh-handoff {display:flex;align-items:center;gap:22px;height:96px;padding:0 106px 0 63px;pointer-events:none;font-size:26px;letter-spacing:.12em}
 .qh-handoff .qh-portrait {width:94px;height:100%;transform:scaleX(-1);mask-image:linear-gradient(#000 78%,transparent)}
 .qh-handoff strong {color:#ffda89;font-size:32px}
-.qh-watch li[aria-current=true] {color:#ffdd8c;font-size:20px;letter-spacing:.12em}
-.qh-campaign:has(.qh-watch) .qh-hand {translate:0 116px;opacity:.62}
+[data-ui-role="qidahen-hand-dock"] {scrollbar-width:none;padding-bottom:40px;box-sizing:content-box}
+[data-ui-role="qidahen-hand-dock"]::-webkit-scrollbar {display:none}
+.qh-campaign:has(.qh-watch) [data-ui-role="qidahen-hand-dock"] {translate:0 72px}
+.qh-campaign:has(.qh-watch) .qh-hand {opacity:.78}
+[data-qidahen-touch-landscape] .qh-watch button {min-height:64px;min-width:74px;font-size:23px}
 @media(prefers-reduced-motion:no-preference) {
-    .qh-hand {transition:translate .24s ease-out,opacity .22s}
+    [data-ui-role="qidahen-hand-dock"] {transition:translate .24s ease-out}
+    .qh-hand {transition:opacity .22s}
 }
 .qh-watch nav {display:flex;justify-content:center;align-items:center;gap:4px;margin-top:2px}
 .qh-watch button {min-width:42px;min-height:36px;padding:0 9px;color:#d7cbae;font:600 15px/1.25 'Microsoft YaHei',sans-serif}
 .qh-watch button[aria-pressed=true] {color:#ffdb86;box-shadow:inset 0 -2px #d6ad60}
 .qh-watch button:is(:hover,:focus-visible) {color:white;background:#ffffff20}
 .qh-watch button:last-child {color:#ffe2a9}
-.qh-watch-map i {
-    position:absolute;translate:-50% -50%;border-radius:50%;width:108px;height:68px;
-    border:2px solid #ffdb88;box-shadow:0 0 10px #5f280caa,inset 0 0 12px #f9b03566;
+.qh-watch-seal[data-round=true] img,.qh-watch-seal[data-round=true], [data-qidahen-map-token-type="control"] img {clip-path:circle(45% at center)}
+.qh-place:is([data-realm=ming],[data-realm=jin],[data-realm=mongol])::before {
+    position:absolute;right:calc(100% + .22em);top:.05em;
+    width:1.14em;height:1.45em;text-align:center;letter-spacing:0;
+    color:#fff2cc;background:var(--flag);border-top:2px solid #e6c27d;
+    clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);
+    font:bold .81em/1.15 SimSun,serif;text-shadow:0 1px 2px #241008;
 }
+.qh-place[data-realm=ming]::before {content:"明";--flag:#952f22}
+.qh-place[data-realm=jin]::before {content:"金";--flag:#263663}
+.qh-place[data-realm=mongol]::before {content:"蒙";--flag:#e1ac42;color:#2a1704;text-shadow:none}
 @media(prefers-reduced-motion:no-preference){
-    .qh-watch-map i{animation:qh-rally 1.2s ease-out infinite;animation-play-state:var(--qh-play)}
     .qh-watch-map svg path:nth-child(2){animation:qh-column .65s linear infinite;animation-play-state:var(--qh-play)}
-    @keyframes qh-rally {from{scale:.77;opacity:1}to{scale:1.3;opacity:.36}}
+
     @keyframes qh-column {to{stroke-dashoffset:-30}}
 }
 
@@ -919,22 +949,30 @@
 .qh-decision.qh-event[data-manuscript] {
     right:50%;width:1100px;min-height:578px;max-height:755px;top:49%;gap:17px;
     padding:36px 492px 34px 50px;transform:translate(50%,-50%);justify-content:center;
-    background:linear-gradient(90deg,#091313e3,#0b1718ed 40%,#111914a3 55%,transparent 75%),
-               url('../../assets/qidahen/hall.webp') 75% center/cover;
+    background:linear-gradient(110deg,#091313,#14211f 54%,#100f0e);
     box-shadow:0 18px 64px #000c,0 0 0 140vmax #04101363,inset 0 2px #e1c58a,inset 0 -2px #946f3e;
 }
-.qh-event[data-manuscript] aside {position:absolute;right:0;inset-block:2px;width:462px;overflow:hidden}
-.qh-event aside .qh-portrait {width:83%;height:100%;position:absolute;right:0;bottom:0;mask-image:linear-gradient(black 76%,#0009)}
-.qh-event aside .qh-original {position:absolute;right:22px;bottom:18px;width:102px;transform:rotate(4deg);box-shadow:0 6px 19px #060907b3}
+.qh-event[data-manuscript] aside {position:absolute;right:0;inset-block:2px;width:570px;overflow:hidden;pointer-events:none}
+.qh-event-scene {
+    position:absolute;inset:0 0 auto;width:100%;aspect-ratio:1;
+    background:url('../../assets/qidahen/event-scenes.webp') 50% 1%/306% 204% no-repeat;
+    mask-image:linear-gradient(to right,transparent,#000 30%),linear-gradient(to bottom,#000 75%,transparent);
+    mask-composite:intersect;
+}
+.qh-event-scene[data-scene=intrigue] {background-position:0.5% 1%}
+.qh-event-scene[data-scene=council] {background-position:99.5% 1%}
+.qh-event-scene[data-scene=trade] {background-position:0.5% 99%}
+.qh-event-scene[data-scene=edict] {background-position:50% 99%}
+.qh-event aside .qh-original {pointer-events:auto;position:absolute;right:22px;bottom:18px;width:102px;transform:rotate(4deg);box-shadow:0 6px 19px #060907b3}
 .qh-event .qh-original span {display:block;background:#251d14;color:#edd3a0;font-size:16px;padding:4px}
-.qh-event aside .qh-original[aria-expanded=true] {width:355px;right:54px;bottom:50%;transform:translateY(50%);box-shadow:0 0 0 100vw #130e089e}
+.qh-event aside .qh-original[aria-expanded=true] {width:355px;right:54px;z-index:2;bottom:50%;transform:translateY(50%);box-shadow:0 0 0 100vw #130e089e}
 .qh-event[data-manuscript] h2 {font-size:38px;letter-spacing:.12em}
 .qh-event[data-manuscript] .qh-alternative {font-size:21px;padding:12px 33px 12px 18px;background:linear-gradient(100deg,#363a31eb,#19201c9c);border-color:#ab8549}
 .qh-event[data-manuscript] .qh-alternative span {font-size:18px}
 .qh-event[data-manuscript] .qh-alternative[aria-pressed=true] {background:linear-gradient(100deg,#853a22e8,#492b1ade)}
 .qh-decision footer button:last-child {background:linear-gradient(#a74329,#752117);letter-spacing:.08em;font-size:19px}
 @media(prefers-reduced-motion:no-preference) {
-    .qh-commander,.qh-relations,.qh-handoff,.qh-event aside .qh-portrait,.qh-audience .qh-portrait,.qh-emissary {animation:qh-salute .33s ease-out}
+    .qh-relations,.qh-handoff,.qh-event-scene,.qh-audience .qh-portrait,.qh-emissary {animation:qh-salute .33s ease-out}
     @keyframes qh-salute {from {opacity:.2;translate:0 9px}}
 }
 .qh-campaign [data-qidahen-choice-selected=true] {outline:4px solid #ffe27b;outline-offset:3px;box-shadow:0 0 18px #ffd07c85}
@@ -1054,3 +1092,33 @@ body:has(.qh-campaign) [data-testid=tutorial-highlight-ring] {
 }
 .qh-training-progress strong { color: #fff3d5 }
 .qh-orders:has(> .qh-order-slot:empty) { pointer-events:none }
+
+/* 中立友好为双字横签，区别于领土的单字垂旗。 */
+.qh-ally {
+    position:absolute;right:calc(100% + .26em);top:50%;translate:0 -50%;
+    background:#2a2016ed;color:var(--ally);border-block:1px solid currentColor;
+    font-size:.83em;letter-spacing:.02em;line-height:1.28;padding:0 .12em;
+    text-shadow:none;-webkit-text-stroke:0;
+}
+[data-ally=ming]{--ally:#ffac94}
+[data-ally=jin]{--ally:#bed4ff}
+[data-ally=mongol]{--ally:#ffda72}
+
+
+.qh-played {
+    position:absolute;pointer-events:none;z-index:86;left:17%;bottom:23%;
+    display:grid;justify-items:center;filter:drop-shadow(0 5px 9px #100b08ad);
+}
+.qh-played strong {margin-top:-3px;padding:6px 16px;background:#142721f5;color:#ffdf96;border-block:1px solid #cca259;font-size:18px}
+@media(prefers-reduced-motion:no-preference) {
+    .qh-played {animation:qh-show-hand 2.25s both}
+    @keyframes qh-show-hand {
+        from {opacity:0;transform:translate(22vw,19vh) scale(.7)}
+        22%,82% {opacity:1;transform:none}
+        to {opacity:0;transform:translateY(-32px) scale(.95)}
+    }
+}
+.qh-hand .qidahen-hand-card [data-testid^="qidahen-hand-card-selected-badge-"] {
+    top:30px;bottom:auto;left:3px;writing-mode:vertical-rl;letter-spacing:.15em;
+    font-size:16px;padding:5px 3px;background:#462719;
+}

@@ -1,3 +1,4 @@
+import { eventRegionRule, isCrossMountains, isAttackPreview } from './eventRegionTarget';
 import {
     buildPaymentState,
     computeQidahenSelectedPaymentValue,
@@ -45,12 +46,13 @@ export const applyQidahenPreviewAction = (
         ))
         : null;
     const selectedPaymentCardIds = sourceCard ? [sourceCard.id] : [];
+    const attack = actionId === 'raid' || isCrossMountains(sourceCard?.cardDefId);
     const nextState: QidahenCore = {
         ...state,
         selectedActionId: actionId,
         confirmedActionId: actionId,
-        explicitRegionId: actionId === 'raid' ? null : state.explicitRegionId,
-        regionFocusState: actionId === 'raid' ? { ...state.regionFocusState, lockedSourceRegionId: null, currentTargetRegionId: null } : state.regionFocusState,
+        explicitRegionId: attack || eventRegionRule(sourceCard?.cardDefId) ? null : state.explicitRegionId,
+        regionFocusState: attack ? { ...state.regionFocusState, lockedSourceRegionId: null, currentTargetRegionId: null } : state.regionFocusState,
         selectedPaymentCardIds,
         selectedHandActionCardId: sourceCard?.id ?? null,
         grantPardonSelection: null,
@@ -73,9 +75,9 @@ const reduceQidahenPreviewActionCancelled = (
     dependencies: QidahenPreviewActionConfirmedDependencies,
 ): QidahenCore => dependencies.updateTurnLabel({
     ...state,
-    regionFocusState: state.confirmedActionId === 'raid' ? { ...state.regionFocusState, lockedSourceRegionId: null, currentTargetRegionId: null } : state.regionFocusState,
+    regionFocusState: isAttackPreview(state) ? { ...state.regionFocusState, lockedSourceRegionId: null, currentTargetRegionId: null } : state.regionFocusState,
     confirmedActionId: null,
-    explicitRegionId: state.confirmedActionId === 'raid' ? null : state.explicitRegionId,
+    explicitRegionId: isAttackPreview(state) ? null : state.explicitRegionId,
     selectedPaymentCardIds: [],
     selectedHandActionCardId: null,
     payment: buildPaymentState(state.selectedActionId, 0),

@@ -180,7 +180,13 @@ export const resolveQidahenPendingActionFromPayload = (
             const evasion = getDefenderCavalryEvasion(state, target, pendingTargetAction, payload.defenderCavalryEvasionRegionId);
             if (evasion) {
                 declarationLog = `守方骑兵避战 ${evasion.troops}，撤至 ${evasion.retreatRegion.name}。`;
-                declaredState = { ...state, regions: state.regions.map((region) => region.id === target.id
+                const defender=pendingTargetAction.defenderFactionId;
+                declaredState = { ...state,
+                    actionLog:defender==='neutral'?state.actionLog:[{
+                        id:'log-evasion-'+timestamp, faction:defender, text:declarationLog,
+                        march:{from:target.id,to:evasion.retreatRegion.id,reason:'evasion' as const},
+                    },...state.actionLog].slice(0,6),
+                    regions: state.regions.map((region) => region.id === target.id
                     ? { ...region, troops: region.troops - evasion.troops, specialTroops: subtractSpecialTroopStacks(region.specialTroops, evasion.specialTroops) }
                     : region.id === evasion.retreatRegion.id
                         ? addTroopsToFriendlyBesiegedCityInterior(
@@ -257,10 +263,10 @@ export const resolveQidahenPendingActionFromPayload = (
             feignedRetreatSelection,
             lastSeasonSummary: {
                 id: `summary-${timestamp}`,
-                title: '诈败诱敌',
+                title: '佯败诱敌',
                 lines: [
                     `${state.factions[pendingTargetAction.attackerFactionId].name} 宣告骑兵劫掠。`,
-                    `${defenderFactionLabel} 可直接点击真实手牌「诈败诱敌」，或选择不使用。`,
+                    `${defenderFactionLabel} 可直接点击真实手牌「佯败诱敌」，或选择不使用。`,
                 ],
             },
         };

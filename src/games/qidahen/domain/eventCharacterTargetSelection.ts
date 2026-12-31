@@ -1,6 +1,7 @@
 import { isMongolCharacter } from './characterCatalogState';
 import { buildDriveTigerDispatchSelectionFromRegionSemantics } from './dispatchSelectionBuilders';
 import { buildPaymentState } from './factionActionWindow';
+import { discardQidahenHandCards } from './handCardState';
 import {
     buildQidahenRegionFocusState,
     getQidahenLockedRegionSelectionSemantics,
@@ -24,7 +25,6 @@ const TRIBUTE_EDICT_CARD_DEF_ID = 'qidahen-atlas05-1633-tribute-edict';
 const COUNTER_SPY_PLOT_EXCLUDED_CHARACTER_IDS = new Set([
     'jin-nurhaci',
     'mongol-lindan-hutuktu',
-    'jin-abakai',
 ]);
 
 export function buildQidahenCounterSpyPlotSelection(
@@ -244,7 +244,7 @@ export function buildQidahenMongolNoblesCongressEffectSelection(
                 cardId: 'play-character',
                 cardLabel: '打出蒙古人物',
                 cardDefId: null,
-                detail: '从蒙古人物牌堆选择 1 张未登场的蒙古人物并打出。',
+                detail: '打出一名未登场的蒙古人物，也可从其他玩家的人物牌堆选取。',
             }
             : null,
         returnableCharacters.length > 0
@@ -299,7 +299,7 @@ function buildQidahenMongolNoblesCongressCharacterSelection(
         return {
             ...selection,
             source: 'mongol-nobles-congress-play-character',
-            summary: '选择 1 张蒙古人物牌堆中的人物并打出。',
+            summary: '从任意玩家的人物牌堆中选择一名蒙古人物打出。',
             choices,
         };
     }
@@ -393,6 +393,24 @@ function finalizeQidahenMongolNoblesCongress(
     return advanceQidahenTurnIfReady(nextState, timestamp);
 }
 
+// 来源事件另行移出或交给目标。其余费用由普通弃牌入口按原始牌库分流。
+function spendEventCards(
+    state: QidahenCore,
+    { eventCardId, paymentCardIds, ownerFactionId }: Pick<QidahenEventCharacterTargetSelection, 'eventCardId' | 'paymentCardIds' | 'ownerFactionId'>,
+) {
+    const fees = paymentCardIds.filter(id => id !== eventCardId);
+    const paid = discardQidahenHandCards(state, fees);
+    const owner = paid.factions[ownerFactionId];
+    const ordinary = owner.discardPile.length - state.factions[ownerFactionId].discardPile.length;
+    return {
+        handCards: paid.handCards.filter(card => card.id !== eventCardId),
+        factions: { ...paid.factions, [ownerFactionId]: { ...owner, handCount: owner.handCount - 1 } },
+        koreaDiscardPile: paid.koreaDiscardPile,
+        koreaDiscardCount: paid.koreaDiscardCount,
+        discardPileCount: state.discardPileCount + ordinary,
+    };
+}
+
 export function resolveQidahenEventCharacterTargetChoice(
     state: QidahenCore,
     choiceId: string,
@@ -411,16 +429,10 @@ export function resolveQidahenEventCharacterTargetChoice(
         return state;
     }
 
-    const removedPaymentCardIds = new Set(selection.paymentCardIds);
-    const discardedCardCount = Math.max(0, selection.paymentCardIds.length - 1);
+    const paid = spendEventCards(state, selection);
+    const discardedCardCount = selection.paymentCardIds.length - 1;
     const nextFactions = {
-        ...state.factions,
-        [selection.ownerFactionId]: {
-            ...state.factions[selection.ownerFactionId],
-            handCount: Math.max(0, state.factions[selection.ownerFactionId].handCount - selection.paymentCardIds.length),
-            discardPileCount: Math.max(0, state.factions[selection.ownerFactionId].discardPileCount ?? 0) + discardedCardCount,
-            discardPile: [...state.factions[selection.ownerFactionId].discardPile, ...state.handCards.filter(card => removedPaymentCardIds.has(card.id) && card.id !== selection.eventCardId)],
-        },
+        ...paid.factions,
         [choice.factionId]: {
             ...state.factions[choice.factionId],
             characters: state.factions[choice.factionId].characters.map((character) => (
@@ -441,8 +453,7 @@ export function resolveQidahenEventCharacterTargetChoice(
         selectedPaymentCardIds: [],
         selectedHandActionCardId: null,
         payment: buildPaymentState('play-event-card', 0),
-        handCards: state.handCards.filter((card) => !removedPaymentCardIds.has(card.id)),
-        discardPileCount: state.discardPileCount + discardedCardCount,
+        ...paid,
         factions: nextFactions,
         factionActionUsed: true,
         lastFactionActionId: 'play-event-card',
@@ -511,20 +522,16 @@ export function resolveQidahenEventOpponentHandChoice(
         if (!choice || !selection.targetFactionId || !selection.targetFactionName) {
             return state;
         }
-        const removedPaymentCardIds = new Set(selection.paymentCardIds);
-        const discardedCardCount = Math.max(0, selection.paymentCardIds.length - 1);
+        const paid = spendEventCards(state, selection);
+        const discardedCardCount = selection.paymentCardIds.length - 1;
+        const target = state.factions[selection.targetFactionId];
+        const edict = state.handCards.find(card => card.id === selection.eventCardId)!;
         const nextFactions = {
-            ...state.factions,
-            [selection.ownerFactionId]: {
-                ...state.factions[selection.ownerFactionId],
-                handCount: Math.max(0, state.factions[selection.ownerFactionId].handCount - selection.paymentCardIds.length),
-                discardPileCount: Math.max(0, state.factions[selection.ownerFactionId].discardPileCount ?? 0) + discardedCardCount,
-                discardPile: [...state.factions[selection.ownerFactionId].discardPile, ...state.handCards.filter(card => removedPaymentCardIds.has(card.id) && card.id !== selection.eventCardId)],
-            },
+            ...paid.factions,
             [selection.targetFactionId]: {
-                ...state.factions[selection.targetFactionId],
-                discardPileCount: Math.max(0, state.factions[selection.targetFactionId].discardPileCount ?? 0) + 1,
-            discardPile: [...state.factions[selection.targetFactionId].discardPile, ...state.handCards.filter(card => card.id === selection.eventCardId).map(card => ({ ...card, faction: selection.targetFactionId!, accent: selection.targetFactionId! }))],
+                ...target,
+                discardPileCount: target.discardPileCount + 1,
+                discardPile: [...target.discardPile, { ...edict, faction: target.id, accent: target.id }],
             },
         };
         const nextState = updateQidahenTurnLabel({
@@ -535,8 +542,8 @@ export function resolveQidahenEventOpponentHandChoice(
             selectedPaymentCardIds: [],
             selectedHandActionCardId: null,
             payment: buildPaymentState('play-event-card', 0),
-            handCards: state.handCards.filter((card) => !removedPaymentCardIds.has(card.id)),
-            discardPileCount: state.discardPileCount + removedPaymentCardIds.size,
+            ...paid,
+            discardPileCount: paid.discardPileCount + 1,
             factions: nextFactions,
             factionActionUsed: true,
             lastFactionActionId: 'play-event-card',

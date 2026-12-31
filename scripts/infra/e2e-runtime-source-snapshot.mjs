@@ -267,9 +267,14 @@ export async function acquireRuntimeSourceSnapshot(cwd = process.cwd(), slotBase
             if (error.code !== 'EEXIST') throw error;
             makeDirectory(slot);
         }
+        if (optionalStat(path.join(slot, '.keep'))) continue;
         const lease = await claimSlot(slot);
         if (!lease) continue;
         try {
+            if (optionalStat(path.join(slot, '.keep'))) {
+                lease.release();
+                continue;
+            }
             const root = path.join(slot, 'root');
             makeDirectory(root);
             mountSharedInputs(cwd, root);

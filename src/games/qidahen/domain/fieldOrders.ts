@@ -77,7 +77,7 @@ export function prepareFieldOrder(core:QidahenCore,actor:F,def?:string|null):Fie
 }
 function seize(core:QidahenCore,place:string,owner:F,to?:string):QidahenCore {
     const target=core.regions.find(r=>r.id===place)!;
-    const regions=core.regions.map(r=>r.id===place ? {...r,controller:owner,troops:0,specialTroops:[],diplomacyMarkerFaction:owner,diplomacyMarkerSide:'friendly' as const}
+    const regions=core.regions.map(r=>r.id===place ? {...r,controller:owner,troops:0,specialTroops:[],diplomacyMarkerFaction:owner,diplomacyMarkerSide:'vassal' as const}
         :r.id===to ? {...r,troops:r.troops+target.troops,specialTroops:[...r.specialTroops,...target.specialTroops]}:r);
     return syncQidahenCorePieceCollections({...core,regions:refreshRuntimeRegionRules(regions,core.fortifications),fieldOrder:{kind:'hire',actor:owner,place}});
 }

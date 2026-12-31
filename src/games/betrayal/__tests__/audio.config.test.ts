@@ -1,3 +1,4 @@
+import { manorSources } from '../audio.config';
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
@@ -20,9 +21,6 @@ import {
     BETRAYAL_EXORCISE_FAILURE_KEY,
     BETRAYAL_EXORCISE_SUCCESS_KEY,
     BETRAYAL_EXORCISM_STUDIED_KEY,
-    BETRAYAL_EXPLORE_KEY,
-    BETRAYAL_EXPLORE_EVENT_KEY,
-    BETRAYAL_EXPLORE_OMEN_KEY,
     BETRAYAL_HAUNT_KEY,
     BETRAYAL_JACK_LEARNED_KEY,
     BETRAYAL_LOOT_CORPSE_KEY,
@@ -56,9 +54,6 @@ const registryByKey = new Map(registry.entries.map((entry) => [entry.key, entry]
 const configuredKeys = [
     ...Object.values(MANOR_SFX),
     ...BETRAYAL_FOOTSTEP_KEYS,
-    BETRAYAL_EXPLORE_KEY,
-    BETRAYAL_EXPLORE_EVENT_KEY,
-    BETRAYAL_EXPLORE_OMEN_KEY,
     BETRAYAL_HAUNT_KEY,
     BETRAYAL_ATTACK_KEY,
     BETRAYAL_SCENARIO_PAGE_TURN_KEY,
@@ -85,13 +80,13 @@ const configuredKeys = [
 ];
 
 describe('山屋惊魂音频配置', () => {
-    it('移动脚步留给落地阶段；探索、作祟和攻击仍映射到事件反馈音', () => {
+    it('移动与开门由场景播放，探索不叠加机械音，作祟和攻击仍有反馈', () => {
         expect(resolveKey({ type: 'EXPLORER_MOVED' })).toBeNull();
         expect(resolveKey({ type: 'MONSTER_MOVED' })).toBeNull();
         expect(resolveKey({ type: 'HELPING_HANDS_TROLL_HAND_MOVED' })).toBeNull();
-        expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { deckKind: 'item', hauntTriggered: false } })).toBe(BETRAYAL_EXPLORE_KEY);
-        expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { deckKind: 'event', hauntTriggered: false } })).toBe(BETRAYAL_EXPLORE_EVENT_KEY);
-        expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { deckKind: 'omen', hauntTriggered: false } })).toBe(BETRAYAL_EXPLORE_OMEN_KEY);
+        expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { deckKind: 'item', hauntTriggered: false } })).toBeNull();
+        expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { deckKind: 'event', hauntTriggered: false } })).toBeNull();
+        expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { deckKind: 'omen', hauntTriggered: false } })).toBeNull();
         expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { hauntTriggered: true } })).toBe(BETRAYAL_HAUNT_KEY);
         expect(resolveKey({ type: 'EVENT_CHOICE_RESOLVED', payload: { hauntTriggered: true } })).toBe(BETRAYAL_HAUNT_KEY);
         expect(resolveKey({ type: 'EVENT_ROLLED' })).toBeNull();
@@ -201,16 +196,22 @@ describe('山屋惊魂音频配置', () => {
             BETRAYAL_DICE_MANY_ROLL_KEY,
             BETRAYAL_REROLL_KEY,
         ]));
-        expect(criticalSounds).toEqual(expect.arrayContaining(BETRAYAL_FOOTSTEP_KEYS));
+        expect(criticalSounds).toEqual(expect.arrayContaining([...BETRAYAL_FOOTSTEP_KEYS]));
         expect(BETRAYAL_AUDIO_CONFIG.warmSounds).toEqual(expect.arrayContaining([
             BETRAYAL_USE_HOLY_WATER_POSSESSION_KEY,
         ]));
 
         for (const key of configuredKeys) {
-            const entry = registryByKey.get(key);
+            const source = manorSources[key] ?? key;
+            if (source !== key) {
+                const url = BETRAYAL_AUDIO_CONFIG.sounds?.[key]?.src;
+                expect(url).toBe('betrayal/foley/' + source.split('.').pop() + '.ogg');
+                expect(fs.statSync(path.join('public/assets/betrayal/foley/compressed', path.basename(String(url)))).size).toBeGreaterThan(1000);
+            }
+            const entry = registryByKey.get(source);
             expect(entry, `山屋惊魂音频 key 不在 registry: ${key}`).toBeDefined();
 
-            expect(runtimeRegistry.entries.find(e => e.key === key)?.src, key).toBe(entry!.src);
+            expect(runtimeRegistry.entries.find(e => e.key === source)?.src, key).toBe(entry!.src);
             const parsed = path.parse(entry!.src);
             const compressedPath = path.join(
                 process.cwd(),

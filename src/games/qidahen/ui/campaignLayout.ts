@@ -1,6 +1,6 @@
 import { QIDAHEN_RUNTIME_REGION_DEFINITIONS } from './mapGraph';
 import { QIDAHEN_MAP_WIDTH as W, QIDAHEN_MAP_HEIGHT as H } from './mapRegions';
-import type { QidahenMapToken } from '../domain/types';
+import type { QidahenMapToken, QidahenFactionId } from '../domain/types';
 import type { PopulationPlacement, PopulationSite } from './populationLayout';
 import {
     type CampaignLens,
@@ -113,6 +113,58 @@ export function deployCampaignModels(
     return { tokens, placed };
 }
 
+// 地表槽位和字牌投影不能混用。保留每枚人口的版图坐标，旋转、平移和排字都不搬动棋子。
+export type CampaignPopulation = PopulationPlacement & {
+    feet: GroundPoint[];
+    radius: number;
+};
+
+function settlePopulation(
+    placement: PopulationPlacement,
+    ownership: readonly (string | null)[] | null,
+    armies: readonly QidahenMapToken[],
+) {
+    const { water, rampart } = campaignTerrain();
+    const home = placement.callout ? placement.anchor : placement.point;
+    const count = placement.count ?? 1;
+    const radius = count > 3 ? 7.1 : 8.6;
+    const reach = 4.8 * Math.sqrt(95) + (count - 1) * radius * .73 + radius;
+    const nearbyArmies = armies.filter(t =>
+        Math.hypot(home.x - t.x * W, home.y - t.y * H) <= reach + (t.size ?? 30) * .57);
+    const nearbyTowns = towns.filter(([x, y, s]) => Math.hypot(home.x - x, home.y - y) <= reach + 15 * s);
+    let best = Infinity;
+    let feet: GroundPoint[] = [];
+    // 同一组共用地表方向。优先横排，狭长地区允许换向，避开调位后的部队、关城和水面。
+    for (let k = 0; k < 96; k++) {
+        const distance = 4.8 * Math.sqrt(k);
+        if (distance >= best) break;
+        const cx = home.x + Math.cos(k * 2.39996) * distance;
+        const cy = home.y + Math.sin(k * 2.39996) * distance;
+        for (const angle of count > 1 ? [0, .68, -.68, Math.PI / 2] : [0]) {
+            let cost = distance + Math.abs(angle) * 5;
+            const slots: GroundPoint[] = [];
+            for (let i = 0; i < count && cost < best; i++) {
+                const offset = (i - (count - 1) / 2) * radius * 1.46;
+                const x = cx + Math.cos(angle) * offset;
+                const y = cy + Math.sin(angle) * offset;
+                const index = Math.round((x + PAD) / STEP) + COLS * Math.round((y + PAD) / STEP);
+                if (ownership && ownership[Math.floor(y) * W + Math.floor(x)] !== placement.regionId) cost += 800;
+                cost += Math.max(0, 6 - water[index]) * 10 + Math.max(0, 10 - rampart[index]) * 10;
+                for (const t of nearbyArmies)
+                    cost += Math.max(0, (t.size ?? 30) * .57 + radius - Math.hypot(x - t.x * W, y - t.y * H)) * 6;
+                for (const [tx, ty, s] of nearbyTowns)
+                    cost += Math.max(0, 15 * s + radius - Math.hypot(x - tx, y - ty)) * 5;
+                slots.push({ x, y });
+            }
+            if (cost < best) {
+                best = cost;
+                feet = slots;
+            }
+        }
+    }
+    return { feet, radius };
+}
+
 export function campaignLayout(
     lens: CampaignLens,
     source: readonly QidahenMapToken[],
@@ -121,6 +173,7 @@ export function campaignLayout(
     view: CampaignView,
     priority: ReadonlySet<string>,
     selected?: string | null,
+    allies: ReadonlyMap<string,QidahenFactionId> = new Map(),
 ) {
     const zoom = W / lens.width;
     const political = view === 'control';
@@ -129,7 +182,7 @@ export function campaignLayout(
     // 多目标下令保留候选人口。远景用色块标归属，只给已选目标展开印章。
     const showSeal = (id: string) => id === selected || (!political && (zoom >= 2.8 || priority.has(id)));
     const tokens = source
-        .filter((t) => t.type !== 'control' || !t.regionId || showSeal(t.regionId))
+        .filter((t) => t.type !== 'control' || !t.regionId || (!allies.has(t.regionId) && showSeal(t.regionId)))
         .map((t) => {
             const p = projectGround(lens, { x: t.x * W, y: t.y * H }, t.type === 'army' ? (t.size ?? 30) * 0.55 : 0);
             return { ...t, x: p.x / W, y: p.y / H };
@@ -144,16 +197,23 @@ export function campaignLayout(
     for (const line of Object.values(QIDAHEN_FORTIFICATION_GEOMETRY)) {
         for (const [x, y] of line.points) structures.push({ ...projectGround(lens, { x, y }, 8), w: 18, h: 19 });
     }
-    const populations = population
-        .filter((p) => detail(p.regionId))
-        .map((p) => ({
-            ...p,
-            point: projectGround(lens, p.point),
-            anchor: projectGround(lens, p.anchor),
-        }));
+    const armies = source.filter(t => t.type === 'army');
+    const populations: CampaignPopulation[] = population
+        .filter((p) => zoom >= 1.32 || detail(p.regionId))
+        .map((p) => {
+            const { feet, radius } = settlePopulation(p, ownership, armies);
+            const point = { x: 0, y: 0 };
+            for (const foot of feet) {
+                const center = projectGround(lens, foot, radius);
+                obstacles.push({ ...center, w: radius * 1.4, h: radius * 2.1 });
+                point.x += center.x / feet.length;
+                point.y += center.y / feet.length;
+            }
+            return { ...p, feet, radius, point, size: radius * 2, callout: false, anchor: projectGround(lens, p.anchor) };
+        });
     const pinned = new Set(tokens.filter((t) => t.type === 'marker').map((t) => t.regionId));
     const { rampart } = campaignTerrain();
-    // 关城和岛屿只能在很小的范围摆放字牌。先留出它们的原位，再给面区寻找可容纳人口的空地。
+    // 人口落定后优先给关城和岛屿排字，其余地名再避让。
     const order = [...gazetteer].sort(
         (a, b) =>
             Number(b.mapRole === 'city') - Number(a.mapRole === 'city') ||
@@ -171,15 +231,17 @@ export function campaignLayout(
         if (!center) continue;
         const tier = rank(region);
         const active = priority.has(region.id);
-        if (!full && !detail(region.id) && !pinned.has(region.id) && tier > (zoom >= 1.32 ? 2 : 1)) continue;
+        if (!full && !detail(region.id) && !pinned.has(region.id) && !allies.has(region.id) && tier > (zoom >= 1.32 ? 2 : 1)) continue;
         const origin = projectGround(lens, center);
         const badges = tokens.filter((t) => t.type !== 'army' && t.regionId === region.id);
-        const pop = populations.find((p) => p.regionId === region.id);
         const font = (active ? (region.mapRole === 'city' ? 13 : 16) : [18, 15.5, 13.5, 11.8][tier]) * scale;
         const name = region.id === 'city-region-28-jizhen' && (zoom >= 1.3 || active) ? '蓟镇·遵化' : region.name;
         const nameW = name.length * font * 1.13 + 4 * scale;
-        const w = nameW + badges.length * 16 * scale + (pop ? 34 * scale : 0),
-            h = Math.max(font * 1.33, (pop ? 24 : 16) * scale);
+        const hasSeal=badges.some(t=>t.type==='control');
+        const ally=allies.get(region.id);
+        const flagWidth=ally?font*2.35:political&&!hasSeal?font*1.2:0;
+        const w = nameW + flagWidth + badges.length * 16 * scale,
+            h = Math.max(font * 1.33, 16 * scale);
         let best = { ...origin, score: Infinity };
         for (let k = 0; k < 135; k++) {
             const a = k * 2.39996,
@@ -206,11 +268,6 @@ export function campaignLayout(
             t.y = best.y / H;
             t.size = 14.5 * scale;
         });
-        if (pop) {
-            pop.point = { x: best.x + w / 2 - 16 * scale, y: best.y };
-            pop.size = 32 * scale;
-            pop.callout = false;
-        }
         labels.push({
             id: region.id,
             name,
@@ -218,7 +275,8 @@ export function campaignLayout(
             parentId: region.parentRegionId,
             tier,
             active,
-            x: left + badges.length * 16 * scale + nameW / 2,
+            hasSeal, ally,
+            x: left + badges.length * 16 * scale + flagWidth + nameW / 2,
             y: best.y,
             font,
             left,

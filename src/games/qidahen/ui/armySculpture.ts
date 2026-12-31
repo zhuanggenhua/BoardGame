@@ -29,10 +29,10 @@ export function sculptArmy(kind: Miniature, faction: Faction, level?: number): T
         shape.lineTo(0.43, -0.94);
         shape.lineTo(0.43, -0.59);
         shape.lineTo(0.53, -0.52);
-        shape.lineTo(0.53, 0.44);
-        shape.lineTo(0.33, 0.56);
-        shape.absarc(0, 0.61, 0.34, -0.12, Math.PI + 0.12, false);
-        shape.lineTo(-0.53, 0.44);
+        shape.lineTo(0.53, 0.29);
+        shape.quadraticCurveTo(.53,.41,.17,.42);
+        shape.absarc(0, .68, .305, -1.0, Math.PI + 1.0, false);
+        shape.quadraticCurveTo(-.53,.41,-.53,.29);
         shape.lineTo(-0.53, -0.52);
         shape.lineTo(-0.43, -0.59);
     } else {
@@ -49,13 +49,13 @@ export function sculptArmy(kind: Miniature, faction: Faction, level?: number): T
         shape.quadraticCurveTo(-e, -e, -t, -e);
     }
     shape.closePath();
-    const depth = person ? 0.13 : 0.41;
+    const depth = person ? 0.64 : 0.41;
     const g = new T.ExtrudeGeometry(shape, {
         depth,
         curveSegments: 6,
         bevelSegments: 3,
         bevelThickness: 0.045,
-        bevelSize: person ? 0.018 : 0.045,
+        bevelSize: person ? 0.036 : 0.045,
     });
     g.translate(0, 0, -depth / 2);
     const { position, uv, normal } = g.attributes;
@@ -67,7 +67,12 @@ export function sculptArmy(kind: Miniature, faction: Faction, level?: number): T
         colors.setXYZ(i, tint.r * light, tint.g * light, tint.b * light);
         const u = position.getX(i) / (person ? 1.12 : 2) + 0.5,
             v = position.getY(i) / 2 + 0.5;
-        uv.setXY(i, face ? u : person ? 0.5 : 0.11, face ? v : person ? 0.11 : 0.12);
+        // 实桌人口是整块白木。取 TTS 象牙色芯，印刷描边不延到切面上。
+        if (person) {
+            const wood = .74 + .3 * normal.getY(i) + .32 * normal.getZ(i);
+            colors.setXYZ(i, wood, wood * .96, wood * .86);
+            uv.setXY(i, .5 + (u-.5)*.48, .5 + (v-.5)*.38);
+        } else uv.setXY(i,face ? u : .11,face ? v : .12);
     }
     g.setAttribute('color', colors);
     g.setIndex(Array.from({ length: position.count }, (_, i) => i));

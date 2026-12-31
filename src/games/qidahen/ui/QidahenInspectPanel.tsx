@@ -1,5 +1,7 @@
+import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES } from '../domain/ordinaryHandCardIdentities';
+import { qidahenAtlas05OrdinaryHandPreview } from './cardAtlas';
 import { X } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Envoy } from './CampaignDecision';
 import { useTranslation } from 'react-i18next';
 import { CardPreview } from '../../../components/common/media/CardPreview';
@@ -41,18 +43,26 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
         id, name: count ? t('board.player.characterDefeatMarkers', { name, number, count }) : name,
         previewRef: getQidahenSetupCharacterPreview(faction.id,id),
     }));
-    const detail = [...arms,...people].find(item => item.id === open);
-    useEffect(() => {
+    const events = core.activeEventCards.filter(c=>c.ownerFactionId===faction.id).map(c=>{
+        const face=QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES.find(item=>item.cardDefId===c.cardDefId);
+        return {id:c.cardDefId,name:c.label,rulesSummary:c.rulesSummary,event:true,
+            previewRef:face?qidahenAtlas05OrdinaryHandPreview(face.atlasIndex):undefined};
+    });
+    const detail = [...arms,...people,...events].find(item => item.id === open);
+    // 同一按键也会收起交接提示。父级重渲染不能在事件传递中移除面板监听。
+    const current=useRef({open,onClose});
+    useLayoutEffect(()=>{current.current={open,onClose}},[open,onClose]);
+    useLayoutEffect(() => {
         const outside = (e: PointerEvent) => {
-            if (e.target instanceof Element && !panel.current?.contains(e.target) && !e.target.closest('.qh-realm')) onClose();
+            if (e.target instanceof Element && !panel.current?.contains(e.target) && !e.target.closest('.qh-realm')) current.current.onClose();
         };
         const escape = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             e.stopPropagation();
-            if (open) setOpen(null);
+            if (current.current.open) setOpen(null);
             else {
                 document.querySelector<HTMLButtonElement>('[data-testid="qidahen-player-'+faction.id+'"]')?.focus();
-                onClose();
+                current.current.onClose();
             }
         };
         document.addEventListener('pointerdown', outside, true);
@@ -61,12 +71,12 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
             document.removeEventListener('pointerdown', outside, true);
             window.removeEventListener('keydown', escape, true);
         };
-    }, [onClose, open, faction.id]);
+    }, [faction.id]);
 
-    const entry = (item: typeof arms[number] | typeof people[number]) => {
+    const entry = (item: typeof arms[number] | typeof people[number] | typeof events[number]) => {
         const level = 'level' in item ? item.level : undefined;
         return <button key={item.id} type="button"
-            data-testid={'qidahen-inspect-' + (level ? 'armament-' : 'character-') + item.id}
+            data-testid={'qidahen-inspect-' + (level ? 'armament-' : 'event' in item ? 'event-' : 'character-') + item.id}
             data-armament-level={level} disabled={!item.previewRef}
             aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? null : item.id)}>
             {item.previewRef && <CardPreview previewRef={item.previewRef} locale={locale} alt="" style={{width:65}} />}
@@ -128,6 +138,10 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
                             {t('board.player.territoriesTip')}
                         </div>
                     </div>
+                    {events.length>0 && <section data-testid={'qidahen-inspect-events-'+faction.id}>
+                        <h3>{t('board.inspect.activeEvents',{defaultValue:'持续事件'})}</h3>
+                        {events.map(entry)}
+                    </section>}
                     <section data-testid={'qidahen-inspect-armaments-'+faction.id}>
                         <h3>{t('board.inspect.armamentsTitle', { defaultValue: '军备' })}</h3>
                         {arms.length ? arms.map(entry) : t('board.player.armamentsUndeveloped', { defaultValue:'未开发' })}

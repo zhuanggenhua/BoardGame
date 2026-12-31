@@ -1,5 +1,5 @@
 /* Match utilities share the manor's brass and slate only inside this game. */
-body:has([data-testid=betrayal-character-select-screen],[data-testid=betrayal-board]) .platform-global-fab {
+.platform-global-fab.betrayal-manor-fab {
   & [data-fab-visual-id] {
     color:#e3c495;background:#101c28;border:1px solid #bc9865;
     box-shadow:0 3px 10px #0008;
@@ -269,3 +269,7 @@ body:has([data-testid=betrayal-character-select-screen],[data-testid=betrayal-bo
 [data-testid=betrayal-mummy-reward-defender-holdings]{background:#092621eb;border-top:2px solid #77b598;padding:10px 16px}
 [data-testid=betrayal-mummy-reward-defender-holdings]>div:first-child{font-size:14px;letter-spacing:.05em}
 [data-testid=betrayal-mummy-reward-actions] button{background:linear-gradient(105deg,#803927,#401c19);font-size:17px;min-height:46px;color:#ffe9bc}
+
+[data-resolving=true] [data-tutorial-id=betrayal-action-endTurn] {visibility:hidden;pointer-events:none}
+#betrayal-decks-section [data-haunt-started=true] {background:none;border:0;padding:0;box-shadow:none}
+#betrayal-decks-section [hidden] {display:none}

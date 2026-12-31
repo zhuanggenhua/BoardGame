@@ -143,7 +143,7 @@ it.each([
         ]);
     });
 
-it('机里耐步兵打出后会让进攻明军的攻方步兵每部队掷骰点数 +1', () => {
+it('乌克绅打出后会让攻方步兵每部队掷骰点数 +1', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         setFactionCharactersInPlay(core, 'ming', []);
         setFactionCharactersInPlay(core, 'jin', []);
@@ -159,7 +159,7 @@ it('机里耐步兵打出后会让进攻明军的攻方步兵每部队掷骰点�
             targetRuntimeRegionId: 'city-region-16',
             defenderFactionId: 'ming',
             defenderLabel: '大明',
-            restriction: '测试 · 机里耐步兵',
+            restriction: '测试 · 乌克绅',
             battleWidth: 3,
             boundaryUnitCap: null,
             sourceAvailableTroops: 2,
@@ -176,7 +176,7 @@ it('机里耐步兵打出后会让进攻明军的攻方步兵每部队掷骰点�
             {
                 ...jinCard!,
                 id: 'test-jirinai-infantry-card',
-                label: '机里耐步兵',
+                label: '乌克绅',
                 status: 'payable',
                 cardKind: 'tactic',
                 armamentId: null,
@@ -243,14 +243,14 @@ it('机里耐步兵打出后会让进攻明军的攻方步兵每部队掷骰点�
         expect(tacticPlayed.pendingTargetAction?.tacticModifiers).toEqual([
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1640-jirinai-infantry',
-                label: '机里耐步兵',
+                label: '乌克绅',
                 side: 'attacker',
                 troopKind: 'infantry',
                 levelBonus: 0,
                 rollValueBonus: 1,
             }),
         ]);
-        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('机里耐步兵：本次野战中进攻明军的攻方每个步兵部队掷骰点数 +1');
+        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('乌克绅：本次战斗中攻方每个步兵部队掷骰点数 +1');
         expect(resolved.actionLog[0]?.text).toContain('步兵 攻');
         expect(infantryStage?.attackerRolls).toHaveLength(2);
         expect(infantryStage?.attackerRolls).toEqual(expect.arrayContaining([
@@ -259,7 +259,7 @@ it('机里耐步兵打出后会让进攻明军的攻方步兵每部队掷骰点�
         expect(infantryStage?.defenderRolls).toHaveLength(1);
     });
 
-it('机里耐步兵战斗掷骰层会让防守明军步兵先结算并压制攻方反击', () => {
+it('乌克绅战斗掷骰层会让守方步兵先结算并压制攻方反击', () => {
         const core = QidahenDomain.setup(['0', '1', '2'], random);
         setFactionCharactersInPlay(core, 'ming', []);
         setFactionCharactersInPlay(core, 'jin', []);
@@ -275,7 +275,7 @@ it('机里耐步兵战斗掷骰层会让防守明军步兵先结算并压制攻�
             targetRuntimeRegionId: 'city-region-16',
             defenderFactionId: 'ming',
             defenderLabel: '大明',
-            restriction: '测试 · 机里耐步兵防守明军先结算',
+            restriction: '测试 · 乌克绅守方步兵先结算',
             battleWidth: 4,
             boundaryUnitCap: null,
             sourceAvailableTroops: 4,
@@ -289,7 +289,7 @@ it('机里耐步兵战斗掷骰层会让防守明军步兵先结算并压制攻�
                 {
                     id: 'test-jirinai-infantry-defensive-priority',
                     sourceCardDefId: 'qidahen-atlas05-1640-jirinai-infantry',
-                    label: '机里耐步兵',
+                    label: '乌克绅',
                     side: 'defender',
                     troopKind: 'infantry',
                     levelBonus: 0,
@@ -351,19 +351,19 @@ it('机里耐步兵战斗掷骰层会让防守明军步兵先结算并压制攻�
         expect(core.pendingTargetAction?.tacticModifiers).toEqual([
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1640-jirinai-infantry',
-                label: '机里耐步兵',
+                label: '乌克绅',
                 side: 'defender',
                 troopKind: 'infantry',
                 levelBonus: 0,
                 priorityRoll: true,
             }),
         ]);
-        expect(resolved.actionLog[0]?.text).toContain('步兵(机里耐步兵指定步兵先掷) 攻4/4/4/4=16/守4/4/4=12');
+        expect(resolved.actionLog[0]?.text).toContain('步兵(乌克绅指定步兵先掷) 攻4/4/4/4=16/守4/4/4=12');
         expect(resolved.actionLog[0]?.text).toContain('守方造成 3 损伤');
         expect(resolved.postBattleSelection?.battleRolls?.stages.find(stage=>stage.phase==='infantry')?.attackerRolls.filter(roll=>roll.level===1)).toHaveLength(3);
     });
 
-it('机里耐步兵由防守明军正式打出后会让明军步兵先结算', () => {
+it('乌克绅由防守明军正式打出后会让明军步兵先结算', () => {
         const core = mingTurn(random);
         setFactionCharactersInPlay(core, 'ming', []);
         setFactionCharactersInPlay(core, 'jin', []);
@@ -379,7 +379,7 @@ it('机里耐步兵由防守明军正式打出后会让明军步兵先结算', (
             targetRuntimeRegionId: 'city-region-16',
             defenderFactionId: 'ming',
             defenderLabel: '大明',
-            restriction: '测试 · 机里耐步兵防守正式打出',
+            restriction: '测试 · 乌克绅防守正式打出',
             battleWidth: 4,
             boundaryUnitCap: null,
             sourceAvailableTroops: 4,
@@ -396,7 +396,7 @@ it('机里耐步兵由防守明军正式打出后会让明军步兵先结算', (
             {
                 ...mingCard!,
                 id: 'test-jirinai-infantry-defense-card',
-                label: '机里耐步兵',
+                label: '乌克绅',
                 status: 'payable',
                 cardKind: 'tactic',
                 armamentId: null,
@@ -463,17 +463,17 @@ it('机里耐步兵由防守明军正式打出后会让明军步兵先结算', (
         expect(tacticPlayed.pendingTargetAction?.tacticModifiers).toEqual([
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1640-jirinai-infantry',
-                label: '机里耐步兵',
+                label: '乌克绅',
                 side: 'defender',
                 troopKind: 'infantry',
                 levelBonus: 0,
                 priorityRoll: true,
             }),
         ]);
-        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('机里耐步兵：本次野战中防守明军步兵先结算');
-        expect(tacticPlayed.pendingTargetAction?.restriction).toContain('机里耐步兵：防守明军步兵先结算');
-        expect(tacticPlayed.pendingTargetAction?.resolutionHint).toContain('机里耐步兵防守明军先结算');
-        expect(resolved.actionLog[0]?.text).toContain('步兵(机里耐步兵指定步兵先掷) 攻4/4/4/4=16/守4/4/4=12');
+        expect(tacticPlayed.lastSeasonSummary?.lines.join(' ')).toContain('乌克绅：本次战斗中守方步兵先结算');
+        expect(tacticPlayed.pendingTargetAction?.restriction).toContain('乌克绅：守方步兵先结算');
+        expect(tacticPlayed.pendingTargetAction?.resolutionHint).toContain('乌克绅守方步兵先结算');
+        expect(resolved.actionLog[0]?.text).toContain('步兵(乌克绅指定步兵先掷) 攻4/4/4/4=16/守4/4/4=12');
         expect(resolved.actionLog[0]?.text).toContain('守方造成 3 损伤');
         expect(resolved.postBattleSelection?.battleRolls?.stages.find(stage=>stage.phase==='infantry')?.attackerRolls.filter(roll=>roll.level===1)).toHaveLength(3);
     });

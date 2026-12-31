@@ -34,21 +34,3 @@ export function DecisionSlip({ item, exchange, onInspect, onCancel }: Props) {
     </div>
   );
 }
-
-interface MapFocusProps {
-  targets: { id: string; name: string }[];
-  onFocus: (id: string) => void;
-}
-
-export function MapFocusStrip({ targets, onFocus }: MapFocusProps) {
-  const { t } = useTranslation("game-betrayal");
-  if (!targets.length) return null;
-  return (
-    <div className="house-choice house-focus" role="group" aria-label={t("study.locate")}>
-      <small>{t("study.locate")}</small>
-      {targets.map(({ id, name }) => (
-        <button type="button" key={id} onClick={() => onFocus(id)}>{name}</button>
-      ))}
-    </div>
-  );
-}

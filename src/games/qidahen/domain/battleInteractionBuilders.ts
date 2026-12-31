@@ -46,10 +46,10 @@ function buildQidahenFeignedRetreatInteraction(
     const interaction = createQidahenChoiceRequestInteraction({
         requestId,
         playerId,
-        title: `诈败诱敌 · ${selection.targetRegionName}`,
+        title: `佯败诱敌 · ${selection.targetRegionName}`,
         sourceId: QIDAHEN_FEIGNED_RETREAT_INTERACTION_SOURCE_ID,
         candidates,
-        subtitle: '对手刚宣告骑兵劫掠：直接点击真实手牌「诈败诱敌」，或选择不使用',
+        subtitle: '对手刚宣告骑兵劫掠：直接点击真实手牌「佯败诱敌」，或选择不使用',
         allowedCommands: [QIDAHEN_COMMANDS.PLAY_TACTIC_CARD],
     }) as QidahenFeignedRetreatInteraction;
     interaction.data.qidahenFeignedRetreatSelection = {

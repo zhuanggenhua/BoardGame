@@ -8,10 +8,10 @@ import { createTrackedRandom } from '../../src/engine/transport/trackedRandom';
 import type { QidahenCore } from '../../src/games/qidahen/domain/types';
 import type { MatchState } from '../../src/engine/types';
 
-export async function openBattleRoom(browser: Browser,baseURL?:string) {
+export async function openBattleRoom(browser: Browser,baseURL?:string,recordDir?:string,touch=false) {
     const players=await Promise.all(['0','1','2'].map(async id=>{
         const guestId=createGuestId('battle-'+id);
-        const context=await browser.newContext({baseURL,viewport:{width:1600,height:900}});
+        const context=await browser.newContext({baseURL,hasTouch:touch,viewport:touch?{width:844,height:390}:{width:1600,height:900},recordVideo:recordDir&&id==='0'?{dir:recordDir,size:{width:1600,height:900}}:undefined});
         await initContext(context,{storageKey:guestId});
         await context.addInitScript(guest=>{
             localStorage.setItem('guest_id',guest);

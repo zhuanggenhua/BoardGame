@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { CardPreview } from '../../../components/common/media/CardPreview';
 import { Envoy } from './CampaignDecision';
 import type { useOpponentPlayback } from './opponentPlayback';
 
@@ -23,16 +24,16 @@ export function OpponentOrders({playback:p,prompt}:{playback:ReturnType<typeof u
         <strong>{p.handoff.faction.name}</strong>{p.handoff.text}
     </section> : null;
     return <section className="qh-watch" data-testid="qidahen-watch" data-remaining={p.remaining} data-speed={p.speed} data-actor={step.actor}>
-        <div aria-live="polite">{step.text}</div>
-        <span key={step.actor} className="qh-commander"><Envoy faction={step.actor}/></span>
-        <ol aria-label={t('board.playback.order')}>{step.snapshot.currentFactionOrder.map(id=>
-            <li key={id} aria-current={id===step.actor}>{step.snapshot.factions[id].name}</li>)}</ol>
+        <div aria-live="polite" aria-atomic="true">{step.text}</div>
+        {step.card&&<aside key={step.text} className="qh-public-card" style={{animationPlayState:p.speed?'running':'paused'}}>
+            <CardPreview previewRef={step.card} alt={step.text} style={{width:130}}/>
+        </aside>}
         <i ref={progress} aria-hidden="true" />
         <nav aria-label={t('board.playback.label')}>
             <button type="button" aria-pressed={p.follow} onClick={()=>p.setFollow(!p.follow)}>{p.follow?t('board.playback.follow'):t('board.playback.free')}</button>
             <button type="button" onClick={()=>p.setSpeed(p.speed?0:1)}>{p.speed?t('board.playback.pause'):t('board.playback.resume')}</button>
             {[1,2,4].map(n=><button key={n} type="button" aria-pressed={p.speed===n} onClick={()=>p.setSpeed(n)}>{n}×</button>)}
-            <button type="button" onClick={p.skip} data-testid="qidahen-watch-skip">{p.waiting?t('board.playback.takeOver'):t('board.playback.skip')} »</button>
+            <button type="button" onClick={p.skip} data-testid="qidahen-watch-skip">{t('board.skipReplay')}</button>
         </nav>
     </section>;
 }

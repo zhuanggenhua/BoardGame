@@ -38,7 +38,7 @@ import {
 import {
     executeQidahenSelectedAction,
 } from './selectedActionExecution';
-import type { QidahenCore, QidahenEvent } from './types';
+import type { QidahenBattleTacticModifier, QidahenCore, QidahenEvent } from './types';
 import {
     buildQidahenPincerAdvanceSelection,
     QIDAHEN_PINCER_ADVANCE_CARD_DEF_ID,
@@ -101,7 +101,7 @@ const resolveQidahenTacticCardPlayedEvent = (
     if (!playedCard) {
         return state;
     }
-    const playedCardSide = playedCard.faction === pendingTargetAction.attackerFactionId
+    const playedCardSide: QidahenBattleTacticModifier['side'] | null = playedCard.faction === pendingTargetAction.attackerFactionId
         ? 'attacker'
         : playedCard.faction === pendingTargetAction.defenderFactionId
             ? 'defender'
@@ -184,7 +184,7 @@ const resolveQidahenTacticCardPlayedEvent = (
                     title: '乌真超哈',
                     lines: [
                         `选择 ${selection.targetRegionName} 本次实际参战的 1 个步兵部队。`,
-                        '可先选择销毁《火炮技术》的数量；点击目标兵牌后才会消耗此战术牌。',
+                        '选择参战步兵，每张已研发的《火炮技术》使该部队掷骰点数 +1。',
                     ],
                 },
             }
@@ -210,23 +210,16 @@ const resolveQidahenTacticCardPlayedEvent = (
         && playedCardSide === 'defender';
     const isChainCannonFormation = playedCard.cardDefId === CHAIN_CANNON_FORMATION_CARD_DEF_ID
         && pendingTargetAction.battleMode === 'field';
-    const isMountedInfantry = playedCard.cardDefId === MOUNTED_INFANTRY_CARD_DEF_ID
-        && playedCardSide === 'attacker';
-    const isJirinaiInfantryAttackingMing = playedCard.cardDefId === JIRINAI_INFANTRY_CARD_DEF_ID
-        && pendingTargetAction.battleMode === 'field'
-        && playedCardSide === 'attacker'
-        && pendingTargetAction.defenderFactionId === 'ming';
-    const isJirinaiInfantryDefendingMing = playedCard.cardDefId === JIRINAI_INFANTRY_CARD_DEF_ID
-        && pendingTargetAction.battleMode === 'field'
-        && playedCardSide === 'defender'
-        && pendingTargetAction.defenderFactionId === 'ming';
+    const isMountedInfantry = playedCard.cardDefId === MOUNTED_INFANTRY_CARD_DEF_ID;
+    const isJirinaiInfantryAttacking = playedCard.cardDefId === JIRINAI_INFANTRY_CARD_DEF_ID && playedCardSide === 'attacker';
+    const isJirinaiInfantryDefending = playedCard.cardDefId === JIRINAI_INFANTRY_CARD_DEF_ID && playedCardSide === 'defender';
     const isSteadfastDefense = playedCard.cardDefId === STEADFAST_DEFENSE_CARD_DEF_ID
         && pendingTargetAction.battleMode === 'city'
         && playedCardSide === 'defender';
     const isChevalDeFrise = playedCard.cardDefId === CHEVAL_DE_FRISE_CARD_DEF_ID
         && pendingTargetAction.battleMode === 'field';
     const sideLabel = playedCardSide==='attacker'?'攻方':'守方';
-    if (playedCardSide === 'defender' && !isArrowsLikeRain && !isCavalryCharge && !isBayaraDefense && !isJirinaiInfantryDefendingMing && !isSteadfastDefense && !isChevalDeFrise) {
+    if (playedCardSide === 'defender' && !isArrowsLikeRain && !isCavalryCharge && !isMountedInfantry && !isBayaraDefense && !isJirinaiInfantryDefending && !isSteadfastDefense && !isChevalDeFrise) {
         return state;
     }
     const tacticEffectLine = isYuanyangZhen
@@ -246,11 +239,11 @@ const resolveQidahenTacticCardPlayedEvent = (
                                  : isChainCannonFormation
                                      ? '链炮阵：本次野战中攻方承受损伤时炮兵单位先承受；每个炮兵的防御等级为 4，受损炮兵立即移除。'
                                     : isMountedInfantry
-                                        ? '骑马步兵：本次战斗中攻方附兵视为步兵，按步兵阶段、等级、防御与战术结算。'
-                                        : isJirinaiInfantryAttackingMing
-                                            ? '机里耐步兵：本次野战中进攻明军的攻方每个步兵部队掷骰点数 +1。'
-                                            : isJirinaiInfantryDefendingMing
-                                                ? '机里耐步兵：本次野战中防守明军步兵先结算。'
+                                        ? '骑马步兵：本次战斗中己方骑兵视为步兵，按步兵阶段、等级、防御与战术结算。'
+                                        : isJirinaiInfantryAttacking
+                                            ? '乌克绅：本次战斗中攻方每个步兵部队掷骰点数 +1。'
+                                            : isJirinaiInfantryDefending
+                                                ? '乌克绅：本次战斗中守方步兵先结算。'
                                                 : isSteadfastDefense
                                                     ? '坚守不屈：本次城战中攻城方掷骰结果减半。'
                                                     : isChevalDeFrise
@@ -258,7 +251,7 @@ const resolveQidahenTacticCardPlayedEvent = (
                                                         : null;
     const tacticLines = [tacticLine, tacticRulesLine, tacticEffectLine].filter((line): line is string => !!line);
     const tacticLogText = tacticLines.join(' ');
-    const tacticModifiers = [
+    const tacticModifiers: QidahenBattleTacticModifier[] = [
         ...(pendingTargetAction.tacticModifiers ?? []),
         ...(isYuanyangZhen
             ? [{
@@ -348,18 +341,18 @@ const resolveQidahenTacticCardPlayedEvent = (
             })]
             : []),
         ...(isMountedInfantry
-            ? [({
+            ? [{
                 id: `tactic-${event.timestamp}-${playedCard.id}`,
                 sourceCardDefId: playedCard.cardDefId ?? null,
                 label: playedCard.label,
-                side: 'attacker' as const,
+                side: playedCardSide,
                 troopKind: 'infantry' as const,
                 levelBonus: 0,
-                targetTroopClass: 'auxiliary' as const,
+                targetTroopKind: 'cavalry' as const,
                 treatAsTroopKind: 'infantry' as const,
-            })]
+            } satisfies QidahenBattleTacticModifier]
             : []),
-        ...(isJirinaiInfantryAttackingMing
+        ...(isJirinaiInfantryAttacking
             ? [{
                 id: `tactic-${event.timestamp}-${playedCard.id}`,
                 sourceCardDefId: playedCard.cardDefId ?? null,
@@ -370,7 +363,7 @@ const resolveQidahenTacticCardPlayedEvent = (
                 rollValueBonus: 1,
             }]
             : []),
-        ...(isJirinaiInfantryDefendingMing
+        ...(isJirinaiInfantryDefending
             ? [{
                 id: `tactic-${event.timestamp}-${playedCard.id}`,
                 sourceCardDefId: playedCard.cardDefId ?? null,
@@ -407,7 +400,7 @@ const resolveQidahenTacticCardPlayedEvent = (
         raidAndAmbushSelection: state.raidAndAmbushSelection?.phase === 'follow-up'
             ? null
             : state.raidAndAmbushSelection,
-        pendingTargetAction: isYuanyangZhen || isArrowsLikeRain || isRaidGrain || isCavalryCharge || isWarChariotFormation || isBayaraAttack || isBayaraDefense || isChainCannonFormation || isMountedInfantry || isJirinaiInfantryAttackingMing || isJirinaiInfantryDefendingMing || isSteadfastDefense || isChevalDeFrise
+        pendingTargetAction: isYuanyangZhen || isArrowsLikeRain || isRaidGrain || isCavalryCharge || isWarChariotFormation || isBayaraAttack || isBayaraDefense || isChainCannonFormation || isMountedInfantry || isJirinaiInfantryAttacking || isJirinaiInfantryDefending || isSteadfastDefense || isChevalDeFrise
             ? {
                 ...pendingTargetAction,
                 tacticModifiers,
@@ -421,9 +414,9 @@ const resolveQidahenTacticCardPlayedEvent = (
                     isBayaraAttack ? '巴雅喇：守方所有部队防御等级 -1' : null,
                     isBayaraDefense ? '巴雅喇：防守方步兵防御等级 +1' : null,
                     isChainCannonFormation ? '链炮阵：攻方炮兵先承伤' : null,
-                    isMountedInfantry ? '骑马步兵：攻方附兵按步兵结算' : null,
-                    isJirinaiInfantryAttackingMing ? '机里耐步兵：攻方步兵每部队掷骰点数 +1' : null,
-                    isJirinaiInfantryDefendingMing ? '机里耐步兵：防守明军步兵先结算' : null,
+                    isMountedInfantry ? '骑马步兵：己方骑兵按步兵结算' : null,
+                    isJirinaiInfantryAttacking ? '乌克绅：攻方步兵每部队掷骰点数 +1' : null,
+                    isJirinaiInfantryDefending ? '乌克绅：守方步兵先结算' : null,
                     isSteadfastDefense ? '坚守不屈：攻城方掷骰减半' : null,
                     isChevalDeFrise ? '拒马：双方骑兵转步兵阶段，敌骑点数 -1' : null,
                 ].filter(Boolean).join(' · '),
@@ -437,9 +430,9 @@ const resolveQidahenTacticCardPlayedEvent = (
                     isBayaraAttack ? '巴雅喇守方-1' : null,
                     isBayaraDefense ? '巴雅喇防守步兵+1' : null,
                     isChainCannonFormation ? '链炮阵炮兵先承伤' : null,
-                    isMountedInfantry ? '骑马步兵附兵视为步兵' : null,
-                    isJirinaiInfantryAttackingMing ? '机里耐步兵步兵+1骰' : null,
-                    isJirinaiInfantryDefendingMing ? '机里耐步兵防守明军先结算' : null,
+                    isMountedInfantry ? '骑马步兵骑兵视为步兵' : null,
+                    isJirinaiInfantryAttacking ? '乌克绅步兵每骰点数+1' : null,
+                    isJirinaiInfantryDefending ? '乌克绅守方步兵先结算' : null,
                     isSteadfastDefense ? '坚守不屈攻城方掷骰减半' : null,
                     isChevalDeFrise ? '拒马令双方骑兵转步兵阶段' : null,
                 ].filter(Boolean).join(' · '),

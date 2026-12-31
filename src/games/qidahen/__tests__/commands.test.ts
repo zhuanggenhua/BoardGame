@@ -172,7 +172,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
             {
                 ...jinCard!,
                 id: jinJirinaiInfantryCardId,
-                label: '后金机里耐步兵',
+                label: '后金乌克绅',
                 status: 'payable',
                 cardKind: 'tactic',
                 armamentId: null,
@@ -215,7 +215,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
             {
                 ...mingCards[0]!,
                 id: mingJirinaiInfantryCardId,
-                label: '大明机里耐步兵',
+                label: '大明乌克绅',
                 status: 'payable',
                 cardKind: 'tactic',
                 armamentId: null,
@@ -278,7 +278,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '2',
             payload: { cardId: jinJirinaiInfantryCardId },
-        })).toEqual({ valid: false, error: 'unknownPaymentCard' });
+        })).toEqual({ valid: true });
         expect(QidahenDomain.validate(state, {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '2',
@@ -332,17 +332,20 @@ describe('Qidahen Commands 交互宿主门禁', () => {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '2',
             payload: { cardId: jinJirinaiInfantryCardId },
-        })).toEqual({ valid: false, error: 'unknownPaymentCard' });
-        const blockedJirinaiAttackResult = applyPipeline(mongolDefenderFieldState, {
+        })).toEqual({ valid: true });
+        const mongolBattleResult = applyPipeline(mongolDefenderFieldState, {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '2',
             payload: { cardId: jinJirinaiInfantryCardId },
         });
-        expect(blockedJirinaiAttackResult.success).toBe(false);
-        expect(blockedJirinaiAttackResult.state.core.handCards.some(
+        expect(mongolBattleResult.success).toBe(true);
+        expect(mongolBattleResult.state.core.handCards.some(
             (card) => card.id === jinJirinaiInfantryCardId,
-        )).toBe(true);
-        expect(blockedJirinaiAttackResult.state.core.discardPileCount).toBe(core.discardPileCount);
+        )).toBe(false);
+        expect(mongolBattleResult.state.core.factions.jin.discardPileCount).toBe(core.factions.jin.discardPileCount + 1);
+        expect(mongolBattleResult.state.core.pendingTargetAction?.tacticModifiers).toContainEqual(
+            expect.objectContaining({side:'attacker',troopKind:'infantry',rollValueBonus:1}),
+        );
         const cityBattleState = syncQidahenRuntimeInteractionState(clearQidahenRuntimeInteractionCurrent({
             ...state,
             core: {
@@ -382,7 +385,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '2',
             payload: { cardId: jinJirinaiInfantryCardId },
-        })).toEqual({ valid: false, error: 'unknownPaymentCard' });
+        })).toEqual({ valid: true });
         expect(QidahenDomain.validate(cityBattleState, {
             type: QIDAHEN_COMMANDS.PLAY_TACTIC_CARD,
             playerId: '2',
@@ -437,13 +440,13 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         expect(jirinaiDefenseResult.success).toBe(true);
         expect(jirinaiDefenseResult.state.core.handCards.some((card) => card.id === mingJirinaiInfantryCardId)).toBe(false);
         expect(jirinaiDefenseResult.state.core.discardPileCount).toBe(core.discardPileCount + 1);
-        expect(jirinaiDefenseResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('机里耐步兵：本次野战中防守明军步兵先结算');
-        expect(jirinaiDefenseResult.state.core.pendingTargetAction?.restriction).toContain('机里耐步兵：防守明军步兵先结算');
-        expect(jirinaiDefenseResult.state.core.pendingTargetAction?.resolutionHint).toContain('机里耐步兵防守明军先结算');
+        expect(jirinaiDefenseResult.state.core.lastSeasonSummary?.lines.join(' ')).toContain('乌克绅：本次战斗中守方步兵先结算');
+        expect(jirinaiDefenseResult.state.core.pendingTargetAction?.restriction).toContain('乌克绅：守方步兵先结算');
+        expect(jirinaiDefenseResult.state.core.pendingTargetAction?.resolutionHint).toContain('乌克绅守方步兵先结算');
         expect(jirinaiDefenseResult.state.core.pendingTargetAction?.tacticModifiers).toEqual(expect.arrayContaining([
             expect.objectContaining({
                 sourceCardDefId: 'qidahen-atlas05-1640-jirinai-infantry',
-                label: '大明机里耐步兵',
+                label: '大明乌克绅',
                 side: 'defender',
                 troopKind: 'infantry',
                 levelBonus: 0,
@@ -736,8 +739,7 @@ describe('Qidahen Commands 交互宿主门禁', () => {
         const blockedTriggerOnlyIdentities = triggerOnlyIdentities.filter((identity) => identity !== raidGrainIdentity);
         const stateDependentBattleChainIdentities = tacticIdentities.filter((identity) => {
             const rulesSummary = QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_RULES_SUMMARY_BY_DEF_ID[identity.cardDefId];
-            return rulesSummary.includes('附兵部队视为步兵部队')
-                || rulesSummary.includes('我方骑兵在步兵攻击阶段可撤离')
+            return identity.cardId === 1620 || identity.cardId === 1628
                 || rulesSummary.includes('再移动最多 2 个没有参与战斗的部队进入战斗')
                 || rulesSummary.includes('敌方次级部队参战时使用')
                 || rulesSummary.includes('提前在炮兵阶段');
@@ -776,7 +778,6 @@ describe('Qidahen Commands 交互宿主门禁', () => {
                 || rulesSummary.includes('敌人增援时')
                 || rulesSummary.includes('取消对手宣告的骑兵劫掠')
                 || rulesSummary.includes('扎营过程中')
-                || rulesSummary.includes('附兵部队视为步兵部队')
                 || rulesSummary.includes('再移动最多 2 个没有参与战斗的部队进入战斗')
                 || rulesSummary.includes('敌方次级部队参战时使用')
                 || rulesSummary.includes('野战步兵阶段使用')

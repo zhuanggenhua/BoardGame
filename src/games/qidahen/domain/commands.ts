@@ -36,10 +36,8 @@ import {
 } from './regionConfig';
 import {
     countCompatTroopsByKind,
-    expandSpecialTroopStacksToCompatPieces,
 } from './troopCompat';
-import { getPendingActionSourceForceSnapshot, getQidahenPendingBattleActingFaction } from './battleState';
-import { takeCommittedSpecialTroopStacks } from './movementProfileTroopSelection';
+import { getBattleRegionSnapshot, getQidahenPendingBattleActingFaction } from './battleState';
 import { isQidahenBattleCasualtyOrderValid } from './pendingTargetChoicePayload';
 import {
     buildQidahenPincerAdvanceSelection,
@@ -247,23 +245,6 @@ const isQidahenPendingActionEligibleForCavalryPlunder = (
     return Math.min(cavalryCount, pendingTargetAction.committedTroops) > 0;
 };
 
-const pendingAttackIncludesCommittedAuxiliaryTroop = (
-    core: QidahenCore,
-    pendingTargetAction: NonNullable<QidahenCore['pendingTargetAction']>,
-): boolean => {
-    const sourceRegion = getPendingActionSourceForceSnapshot(core, pendingTargetAction);
-    if (!sourceRegion) {
-        return false;
-    }
-    const committedSpecialTroops = takeCommittedSpecialTroopStacks(
-        sourceRegion,
-        pendingTargetAction.committedTroops,
-        pendingTargetAction.movementProfileId,
-    );
-    return expandSpecialTroopStacksToCompatPieces(committedSpecialTroops)
-        .some((piece) => piece.troopClass === 'auxiliary');
-};
-
 export const isQidahenTacticCardPlayableForPendingBattle = (
     core: QidahenCore,
     card: Pick<QidahenCore['handCards'][number], 'id' | 'cardDefId' | 'rulesSummary'>,
@@ -274,17 +255,18 @@ export const isQidahenTacticCardPlayableForPendingBattle = (
     if (pendingTargetAction.damageChoice || pendingTargetAction.actionId === 'marriage-subjugation' || pendingTargetAction.battleStep === 'defender-declaration' || pendingTargetAction.battleStep === 'retreat') return false;
     if (isDefectionCard(card.cardDefId)) return buildQidahenInstigateDefectionSelection(core,card.id) != null;
     if (card.cardDefId === 'qidahen-atlas05-1636-cheval-de-frise') return pendingTargetAction.battleMode === 'field';
+    if (card.cardDefId === 'qidahen-atlas05-1640-jirinai-infantry') return true;
+    if (card.cardDefId === MOUNTED_INFANTRY_CARD_DEF_ID) {
+        if (side === 'attacker') return pendingAttackHasCommittedTroopKind(core, pendingTargetAction, 'cavalry');
+        const target = core.regions.find(r => !r.isLogicalRegion && r.id === pendingTargetAction.targetRuntimeRegionId);
+        return !!target && countCompatTroopsByKind(getBattleRegionSnapshot(target, pendingTargetAction.battleMode).specialTroops, 'cavalry') > 0;
+    }
     if (side === 'defender') {
         return (
             pendingTargetAction.battleMode === 'city'
             && card.cardDefId === 'qidahen-atlas05-1635-steadfast-defense'
         )
             || card.cardDefId === 'qidahen-atlas05-1602-bayara'
-            || (
-                pendingTargetAction.battleMode === 'field'
-                && pendingTargetAction.defenderFactionId === 'ming'
-                && card.cardDefId === 'qidahen-atlas05-1640-jirinai-infantry'
-            )
             || (
                 pendingTargetAction.battleMode === 'field'
                 && (card.cardDefId === 'qidahen-atlas05-1615-arrows-like-rain' || card.cardDefId === 'qidahen-atlas05-1618-cavalry-charge')
@@ -307,19 +289,11 @@ export const isQidahenTacticCardPlayableForPendingBattle = (
         return pendingTargetAction.battleMode === 'field'
             && pendingAttackHasCommittedTroopKind(core, pendingTargetAction, 'cavalry');
     }
-    if (card.cardDefId === MOUNTED_INFANTRY_CARD_DEF_ID) {
-        return pendingAttackIncludesCommittedAuxiliaryTroop(core, pendingTargetAction);
-    }
-    if (card.cardDefId === 'qidahen-atlas05-1640-jirinai-infantry') {
-        return pendingTargetAction.battleMode === 'field'
-            && pendingTargetAction.defenderFactionId === 'ming';
-    }
     if (
         rulesSummary.includes('敌人增援时')
         || rulesSummary.includes('取消对手宣告的骑兵劫掠')
         || rulesSummary.includes('扎营过程中')
         || rulesSummary.includes('野战骑兵阶段使用')
-        || rulesSummary.includes('附兵部队视为步兵部队')
         || rulesSummary.includes('再移动最多 2 个没有参战的部队进入战斗')
         || rulesSummary.includes('敌方次级部队参战时使用')
     ) {

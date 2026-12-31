@@ -233,11 +233,15 @@ export function createMummyEndgameResult(
 }
 
 export function canCompleteMummyTraitorVictory(core: BetrayalCore): boolean {
+  return isMummyHaunt(core) && hasMummyReturnedWithOffering(core);
+}
+
+// The film also reads this board state after the phase has changed to endgame.
+export function hasMummyReturnedWithOffering(core: BetrayalCore): boolean {
   const mummy = core.scenarioRuntime.mummy;
   const mummyMonster = findMummyMonster(core);
   return Boolean(
-    isMummyHaunt(core)
-    && mummy
+    mummy
     && mummyMonster
     && mummy.girlHeldByMummy
     && mummyMonster.roomId === mummy.sarcophagusRoomId

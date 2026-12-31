@@ -15,6 +15,7 @@ export interface PopulationSite {
     clearance: number;
 }
 export interface PopulationPlacement {
+    count?: number;
     regionId: string;
     point: Point;
     anchor: Point;

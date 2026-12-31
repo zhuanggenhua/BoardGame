@@ -1,3 +1,4 @@
+import { isAttackPreview } from './eventRegionTarget';
 import { hasCityDefense } from './passDefense';
 import { getCurrentFactionId } from './factionTurnAccessors';
 import { getQidahenBoundaryTypeMeta } from '../ui/mapGraph';
@@ -86,7 +87,7 @@ export const getExplicitRaidTargetAction = (
     attackerFactionId: QidahenFactionId,
 ): QidahenPendingTargetAction | null => {
     const regionId = state.explicitRegionId;
-    if (!regionId || (state.confirmedActionId === 'raid' && !state.regionFocusState.lockedSourceRegionId)) return null;
+    if (!regionId || (isAttackPreview(state) && !state.regionFocusState.lockedSourceRegionId)) return null;
     const region = state.regions.find((candidate) => candidate.id === regionId);
     const result = buildPendingTargetAction(state, attackerFactionId, 'raid', region, regionId);
     return result?.targetRuntimeRegionId === resolveQidahenPrimaryRuntimeRegionId(regionId) ? result : null;
@@ -177,7 +178,7 @@ export const buildPendingTargetAction = (
         .filter((region): region is NonNullable<typeof region> => {
             if (
                 region == null
-                || (actionId === 'raid' && state.confirmedActionId === 'raid'
+                || (actionId === 'raid' && isAttackPreview(state)
                     && state.regionFocusState.lockedSourceRegionId != null
                     && region.id !== resolveQidahenPrimaryRuntimeRegionId(state.regionFocusState.lockedSourceRegionId))
                 || (actionId === 'marriage-subjugation' ? region.controller !== attackerFactionId : !isRegionFriendlyToFaction(region, attackerFactionId))

@@ -3,90 +3,95 @@ import type { AudioEvent, AudioRuntimeContext, GameAudioConfig, SoundKey } from 
 import type { BetrayalCore } from './game';
 import { resolveBetrayalRoomSoundSurface, type BetrayalRoomSoundSurface } from './roomSurfaceConfig';
 
+// Keep the original library IDs for provenance, without overriding shared sounds.
+export const manorSources: Record<string, string> = {};
+const sounds: NonNullable<GameAudioConfig['sounds']> = {};
+function foley(source: string): SoundKey {
+    const name = source.slice(source.lastIndexOf('.') + 1);
+    const key = 'betrayal.' + name;
+    if (manorSources[key] && manorSources[key] !== source) throw new Error('Duplicate foley ID ' + key);
+    manorSources[key] = source;
+    sounds[key] = { src: 'betrayal/foley/' + name + '.ogg' };
+    return key;
+}
+
 export const MANOR_SFX = {
-    rotate: 'ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_01_krst',
-    flip: 'card.handling.decks_and_cards_sound_fx_pack.card_take_002',
-    place: 'card.handling.decks_and_cards_sound_fx_pack.card_placing_001',
-    open: 'ambient.khron_studio_sound_of_survival_vol_1_assets.home.doors.wood_door.open_wood_door.doorwood_open_wood_door_01_krst',
-    shut: 'ambient.khron_studio_sound_of_survival_vol_1_assets.home.doors.wood_door.close_wood_door.doorwood_close_wood_door_with_creak_01_krst',
-    monster: 'ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_05_krst',
-    damage: 'combat.general.fight_fury_vol_2.body_hitting_the_ground_with_blood.fghtbf_body_hitting_the_ground_with_blood_01_krst',
-    death: 'ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.tree.tree_hit_when_falling.vegetree_tree_hit_when_falling_01_krst',
-    gain: 'card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_001',
-    loss: 'ambient.khron_studio_sound_of_survival_vol_1_assets.inventory.moving_items.moving_cloth_in_inventory.clothmisc_moving_cloth_in_inventory_01_krst',
-    win: 'card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_002',
-    lose: 'ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.rock.rockcrsh_break_rock_02_krst',
-    stone: 'ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.rock.rockcrsh_break_rock_01_krst',
-    shatter: 'ambient.khron_studio_sound_of_survival_vol_1_assets.construction.demolition_objects.demolition_rock_wood_object.destrcrsh_demolition_rock_wood_object_01_krst',
-    mirror: 'dark_fantasy_studio.broken_glass.broken_glass_1',
-    hint: 'ambient.khron_studio_sound_of_survival_vol_1_assets.inventory.moving_items.moving_paper_in_inventory.paprmisc_moving_paper_in_inventory_01_krst',
-    spell: 'card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_003',
+    rotate: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_01_krst'),
+    flip: foley('card.handling.decks_and_cards_sound_fx_pack.card_take_002'),
+    place: foley('card.handling.decks_and_cards_sound_fx_pack.card_placing_001'),
+    open: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.home.doors.wood_door.open_wood_door.doorwood_open_wood_door_03_krst'),
+    monster: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_05_krst'),
+    damage: foley('combat.general.fight_fury_vol_2.body_hitting_the_ground_with_blood.fghtbf_body_hitting_the_ground_with_blood_01_krst'),
+    death: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.tree.tree_hit_when_falling.vegetree_tree_hit_when_falling_01_krst'),
+    gain: foley('card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_001'),
+    loss: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.inventory.moving_items.moving_cloth_in_inventory.clothmisc_moving_cloth_in_inventory_01_krst'),
+    win: foley('card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_002'),
+    lose: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.rock.rockcrsh_break_rock_02_krst'),
+    stone: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.enviroment.rock.rockcrsh_break_rock_01_krst'),
+    shatter: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.construction.demolition_objects.demolition_rock_wood_object.destrcrsh_demolition_rock_wood_object_01_krst'),
+    mirror: foley('dark_fantasy_studio.broken_glass.broken_glass_1'),
+    hint: foley('ambient.khron_studio_sound_of_survival_vol_1_assets.inventory.moving_items.moving_paper_in_inventory.paprmisc_moving_paper_in_inventory_01_krst'),
+    spell: foley('card.fx.decks_and_cards_sound_fx_pack.fx_magic_deck_003'),
 } as const satisfies Record<string, SoundKey>;
 
 export const BETRAYAL_TURN_BELL_KEY =
-    'system.general.casual_mobile_sound_fx_pack_vol.buttons.misc_buttons.cowbell_button_b';
+    foley('ui.general.ui_menu_sound_fx_pack_vol.signals.update.update_chime_a');
 
-export const BETRAYAL_EXPLORE_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.handling.wooden_component_handle_b';
-export const BETRAYAL_EXPLORE_EVENT_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.misc_items.rattle_fiddle_a';
-export const BETRAYAL_EXPLORE_OMEN_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.misc_items.rattle_latch_c';
 export const BETRAYAL_HAUNT_KEY =
-    'system.computers_machinery_sound_fx_pack_vol.foley_and_impacts.rattling.wood_rattling_003';
+    foley('system.computers_machinery_sound_fx_pack_vol.foley_and_impacts.rattling.wood_rattling_003');
 export const BETRAYAL_ATTACK_KEY =
-    'system.computers_machinery_sound_fx_pack_vol.foley_and_impacts.impact.high_metal_impact_004';
+    foley('combat.general.mini_games_sound_effects_and_music_pack.body_hit.sfx_body_hit_generic_small_1');
 export const BETRAYAL_SCENARIO_PAGE_TURN_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.handling.wooden_component_handle_e';
+    foley('foley.analogue_gear_sound_fx_pack_vol.handling.wooden_component_handle_e');
 export const BETRAYAL_SELECT_EXPLORER_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.audio_devices.handheld_radio_buttons_a';
+    foley('foley.analogue_gear_sound_fx_pack_vol.audio_devices.handheld_radio_buttons_a');
 export const BETRAYAL_CONFIRM_EXPLORER_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.triggers.spring_button_a';
+    foley('foley.analogue_gear_sound_fx_pack_vol.triggers.spring_button_a');
 export const BETRAYAL_START_SCENARIO_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.misc_items.rattle_latch_a';
+    foley('foley.analogue_gear_sound_fx_pack_vol.misc_items.rattle_latch_a');
 export const BETRAYAL_USE_POSSESSION_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.handling.rubber_component_handle_c';
+    foley('foley.analogue_gear_sound_fx_pack_vol.handling.rubber_component_handle_c');
 export const BETRAYAL_USE_HOLY_WATER_POSSESSION_KEY =
-    'ambient.water_sound_fx_pack_vol.designed.water_ball_spell_small';
+    foley('ambient.water_sound_fx_pack_vol.designed.water_ball_spell_small');
 export const BETRAYAL_REROLL_KEY =
-    'dice.decks_and_cards_sound_fx_pack.dice_handling_001';
+    foley('dice.decks_and_cards_sound_fx_pack.dice_handling_001');
 export const BETRAYAL_DICE_ROLL_KEYS = [
-    'dice.decks_and_cards_sound_fx_pack.few_dice_roll_001',
-    'dice.decks_and_cards_sound_fx_pack.few_dice_roll_005',
+    foley('dice.decks_and_cards_sound_fx_pack.few_dice_roll_001'),
+    foley('dice.decks_and_cards_sound_fx_pack.few_dice_roll_005'),
 ] as const satisfies readonly SoundKey[];
 export const BETRAYAL_DICE_MANY_ROLL_KEY =
-    'dice.decks_and_cards_sound_fx_pack.dice_roll_velvet_001';
+    foley('dice.decks_and_cards_sound_fx_pack.dice_roll_velvet_001');
 export const BETRAYAL_EVENT_CHOICE_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.triggers.spring_button_d';
+    foley('foley.analogue_gear_sound_fx_pack_vol.triggers.spring_button_d');
 export const BETRAYAL_ROOM_EFFECT_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.misc_items.rattle_twist';
+    foley('foley.analogue_gear_sound_fx_pack_vol.misc_items.rattle_twist');
 export const BETRAYAL_TRADE_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.handling.wooden_component_handle_a';
+    foley('foley.analogue_gear_sound_fx_pack_vol.handling.wooden_component_handle_a');
 export const BETRAYAL_LOOT_CORPSE_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.handling.handling_metal_equipment_b';
+    foley('foley.analogue_gear_sound_fx_pack_vol.handling.handling_metal_equipment_b');
 export const BETRAYAL_END_TURN_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.triggers.spring_button_f';
+    foley('foley.analogue_gear_sound_fx_pack_vol.triggers.spring_button_f');
 export const BETRAYAL_JACK_LEARNED_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.home_media.vhs_player_buttons_pressing_c';
+    foley('foley.analogue_gear_sound_fx_pack_vol.home_media.vhs_player_buttons_pressing_c');
 export const BETRAYAL_EXORCISM_STUDIED_KEY =
-    'ambient.water_sound_fx_pack_vol.designed.water_ball_spell_small';
+    foley('ambient.water_sound_fx_pack_vol.designed.water_ball_spell_small');
 export const BETRAYAL_EXORCISE_SUCCESS_KEY =
-    'card.fx.decks_and_cards_sound_fx_pack.fx_dispel_001';
+    foley('card.fx.decks_and_cards_sound_fx_pack.fx_dispel_001');
 export const BETRAYAL_EXORCISE_FAILURE_KEY =
-    'ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_08_krst';
+    foley('ambient.khron_studio_sound_of_survival_vol_1_assets.crafting.crafting_stone_item.rockmisc_crafting_stone_item_08_krst');
 export const BETRAYAL_SCENARIO_COMPLETED_KEY = MANOR_SFX.win;
 
 export const BETRAYAL_FOOTSTEP_CARPET_KEYS = [
-    'footsteps.kenney_impact_sounds.footstep_carpet_000',
-    'footsteps.kenney_impact_sounds.footstep_carpet_001',
+    foley('footsteps.kenney_impact_sounds.footstep_carpet_000'),
+    foley('footsteps.kenney_impact_sounds.footstep_carpet_001'),
 ] as const satisfies readonly SoundKey[];
 export const BETRAYAL_FOOTSTEP_HARD_GROUND_KEYS = [
-    'footsteps.kenney_impact_sounds.footstep_concrete_000',
-    'footsteps.kenney_impact_sounds.footstep_concrete_001',
+    foley('footsteps.kenney_impact_sounds.footstep_concrete_000'),
+    foley('footsteps.kenney_impact_sounds.footstep_concrete_001'),
 ] as const satisfies readonly SoundKey[];
 export const BETRAYAL_FOOTSTEP_WOOD_KEYS = [
-    'footsteps.kenney_impact_sounds.footstep_wood_000',
-    'footsteps.kenney_impact_sounds.footstep_wood_001',
+    foley('footsteps.kenney_impact_sounds.footstep_wood_000'),
+    foley('footsteps.kenney_impact_sounds.footstep_wood_001'),
 ] as const satisfies readonly SoundKey[];
 
 /** Generic means neutral hard-ground footsteps; it does not assert a room's material. */
@@ -120,10 +125,6 @@ type HauntTriggerPayload = {
     hauntTriggered?: boolean;
 };
 
-type RoomExploredPayload = HauntTriggerPayload & {
-    deckKind?: 'event' | 'item' | 'omen';
-};
-
 type SuccessPayload = {
     success?: boolean;
 };
@@ -150,14 +151,6 @@ const didTriggerHaunt = (event: AudioEvent): boolean => {
     return payload?.hauntTriggered === true;
 };
 
-const resolveExploreSound = (event: AudioEvent) => {
-    if (didTriggerHaunt(event)) return BETRAYAL_HAUNT_KEY;
-    const payload = event.payload as RoomExploredPayload | undefined;
-    if (payload?.deckKind === 'event') return BETRAYAL_EXPLORE_EVENT_KEY;
-    if (payload?.deckKind === 'omen') return BETRAYAL_EXPLORE_OMEN_KEY;
-    return BETRAYAL_EXPLORE_KEY;
-};
-
 const resolvePossessionSound = (event: AudioEvent) => {
     const payload = event.payload as PossessionUsedPayload | undefined;
     const cardId = payload?.cardId;
@@ -171,11 +164,9 @@ const resolveAttackRewardSound = (event: AudioEvent) => {
 };
 
 export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
+    sounds,
     criticalSounds: [
         ...BETRAYAL_FOOTSTEP_KEYS,
-        BETRAYAL_EXPLORE_KEY,
-        BETRAYAL_EXPLORE_EVENT_KEY,
-        BETRAYAL_EXPLORE_OMEN_KEY,
         BETRAYAL_HAUNT_KEY,
         BETRAYAL_ATTACK_KEY,
         BETRAYAL_SCENARIO_PAGE_TURN_KEY,
@@ -206,13 +197,13 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
             key: BETRAYAL_BGM_PRE_HAUNT_KEY,
             name: 'Tip Toe',
             src: '',
-            volume: 0.34,
+            volume: 0.16,
         },
         {
             key: BETRAYAL_BGM_HAUNT_KEY,
             name: 'Hostile Hotel',
             src: '',
-            volume: 0.4,
+            volume: 0.18,
         },
     ],
     bgmGroups: {
@@ -232,7 +223,7 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
             case 'HELPING_HANDS_TROLL_HAND_MOVED':
                 return null;
             case 'ROOM_EXPLORED':
-                return resolveExploreSound(event);
+                return didTriggerHaunt(event) ? BETRAYAL_HAUNT_KEY : null;
             case 'EVENT_CHOICE_RESOLVED':
                 return didTriggerHaunt(event) ? BETRAYAL_HAUNT_KEY : BETRAYAL_EVENT_CHOICE_KEY;
             case 'EVENT_ROLLED': {

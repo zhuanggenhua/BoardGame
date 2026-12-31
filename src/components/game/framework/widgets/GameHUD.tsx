@@ -229,7 +229,9 @@ export const GameHUD = ({
                 : 'game_hud_fab_position:qidahen:tutorial:v1')
         : isTicTacToePortraitMobile
             ? 'game_hud_fab_position:tictactoe:portrait:v1'
-        : _gameId === 'fate-domination' ? 'game_hud_fab_position:fate-domination:v2' : undefined);
+        : isBetrayalGame
+            ? 'game_hud_fab_position:betrayal:v2'
+            : _gameId === 'fate-domination' ? 'game_hud_fab_position:fate-domination:v2' : undefined);
     const fabMenuLegacyOffsetStorageKey = gameHudFabLayout?.legacyOffsetStorageKey;
 
     const [localChatEmotes, setLocalChatEmotes] = useState<MatchEmoteEvent[]>([]);

@@ -215,6 +215,25 @@ class AudioManagerClass {
     private _masterVolume: number = 1.0;
     private _sfxVolume: number = 1.0;
     private _bgmVolume: number = 0.6;
+    private readonly bgmMixes = new Set<(key: string) => number>();
+
+    /** Apply a scene mix without changing the user's preference. Overlays may overlap. */
+    scopeBgmMix(gain: (key: string) => number): () => void {
+        const layer = (key: string) => gain(key);
+        const refresh = () => {
+            const key = this._currentBgm;
+            if (key) this.bgms.get(key)?.volume(this.mixedBgmVolume(key));
+        };
+        this.bgmMixes.add(layer);
+        refresh();
+        return () => { if (this.bgmMixes.delete(layer)) refresh(); };
+    }
+
+    private mixedBgmVolume(key: string): number {
+        let volume = this._bgmVolume;
+        for (const layer of this.bgmMixes) volume *= Math.max(0, Math.min(1, layer(key)));
+        return volume;
+    }
 
     private _currentBgm: string | null = null;
     private _initialized: boolean = false;
@@ -602,7 +621,7 @@ class AudioManagerClass {
             this.bgmLoopRestartTimers.delete(key);
             if (this._currentBgm !== key) return;
             if (this.bgms.get(key) !== howl) return;
-            howl.volume(this._bgmVolume);
+            howl.volume(this.mixedBgmVolume(key));
             this.markBgmPlayStarted(key);
             howl.play();
         }, 0);
@@ -673,7 +692,7 @@ class AudioManagerClass {
         }
 
         if (this._currentBgm) {
-            this.bgms.get(this._currentBgm)?.volume(this._bgmVolume);
+            this.bgms.get(this._currentBgm)?.volume(this.mixedBgmVolume(this._currentBgm));
         }
     }
 
@@ -900,7 +919,7 @@ class AudioManagerClass {
                 this._bgmReadyResolve = resolve;
             });
             const createdHowl = this.createHowlWithFallback(mergedDef.src, {
-                volume: (mergedDef.volume ?? 1.0) * this._bgmVolume,
+                volume: this.bgmMixes.size ? this.mixedBgmVolume(key) : (mergedDef.volume ?? 1.0) * this._bgmVolume,
                 // 对 html5 BGM 关闭 Howler 内建 loop，改为异步手动重播，
                 // 避免异常媒体状态下出现 _ended -> play 的同步递归。
                 loop: false,
@@ -914,7 +933,7 @@ class AudioManagerClass {
                         nextHowl.volume(0);
                         this.markBgmPlayStarted(key);
                         const nextPlayId = nextHowl.play();
-                        nextHowl.fade(0, this._bgmVolume, 1000, nextPlayId);
+                        nextHowl.fade(0, this.mixedBgmVolume(key), 1000, nextPlayId);
                     };
                     if (nextHowl.state() === 'loaded') {
                         retryPlay();
@@ -973,7 +992,7 @@ class AudioManagerClass {
         // 停止当前 BGM
         if (this._currentBgm && !isSameBgm) {
             this.clearBgmLoopState(this._currentBgm);
-            this.bgms.get(this._currentBgm)?.fade(this._bgmVolume, 0, 1000);
+            this.bgms.get(this._currentBgm)?.fade(this.mixedBgmVolume(this._currentBgm), 0, 1000);
             const prevBgm = this._currentBgm;
             setTimeout(() => {
                 const prevHowl = this.bgms.get(prevBgm);
@@ -987,7 +1006,7 @@ class AudioManagerClass {
         howl.volume(0);
         this.markBgmPlayStarted(key);
         const playId = howl.play();
-        howl.fade(0, this._bgmVolume, 1000, playId);
+        howl.fade(0, this.mixedBgmVolume(key), 1000, playId);
         if (!isSameBgm) {
             this._currentBgm = key;
             this.notifyBgmChange();
@@ -1041,7 +1060,7 @@ class AudioManagerClass {
     setBgmVolume(volume: number, persist = true): void {
         this._bgmVolume = Math.max(0, Math.min(1, volume));
         if (this._currentBgm) {
-            this.bgms.get(this._currentBgm)?.volume(this._bgmVolume);
+            this.bgms.get(this._currentBgm)?.volume(this.mixedBgmVolume(this._currentBgm));
         }
         if (persist) {
             localStorage.setItem('audio_bgm_volume', String(this._bgmVolume));

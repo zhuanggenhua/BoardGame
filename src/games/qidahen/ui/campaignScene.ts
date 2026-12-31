@@ -4,13 +4,16 @@ import { mountCampaignBattle } from './campaignBattleRenderer';
 import { districtNumber } from './campaignAtlas';
 import { createCampaignGround, createCampaignLandmarks, createWoodland } from './campaignRelief';
 import { campaignTerrain, COLS, ROWS, STEP, PAD, type CampaignLens } from './campaignTerrain';
-import type { PopulationPlacement } from './populationLayout';
+import type { CampaignPopulation } from './campaignLayout';
 import { blockMaterials, sculptArmy, miniatureKey, type Figure } from './armySculpture';
 import type { QidahenMapToken } from '../domain/types';
 import { QIDAHEN_MAP_WIDTH as W, QIDAHEN_MAP_HEIGHT as H } from './mapRegions';
 
 const strokes = { candidate: 0x77f7e2, selected: 0xffbc37, recommended: 0xffe690, source: 0x9cdfff, hover: 0xfff9df };
 export type FieldFigure = {
+    region?:string;
+    count?:number;
+    travel?: {kind:'turn'|'raise'|'remove'|'march';x:number;y:number;turns:number;index:number;count:number;split:boolean;merge:boolean};
     emphasis?: keyof typeof strokes;
     pieceId?: string;
     imageSrc?: string;
@@ -118,8 +121,11 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
         model.add(mesh);
         shells.push({ mesh, radius: model.scale.x, stroke });
     }
+    let clock:import('./opponentPlayback').OrderClock|undefined;
+    const travelling:{model:T.Mesh;shadow:T.Mesh;f:FieldFigure}[]=[];
     function updateArmy(figures: readonly FieldFigure[]) {
         army.clear();
+        travelling.length=0;
         shells.length = 0;
         positions.clear();
         for (const f of figures) {
@@ -130,7 +136,9 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
             model.userData.block = true;
             model.userData.facing = f.faction === 'ming' ? -0.18 : 0.18;
             model.scale.setScalar(f.size * 0.47);
-            if (f.emphasis) {
+            if (f.travel) {
+                if(f.travel.kind==='march'||f.travel.kind==='turn')outline(model,0xffd798,1.4,1);
+            } else if (f.emphasis) {
                 const stroke = f.emphasis === 'candidate' ? 1.65 : 2.8;
                 outline(model, 0x19252b, stroke + 1, 1);
                 outline(model, strokes[f.emphasis], stroke, 2);
@@ -143,27 +151,31 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
             shadow.position.y += f.size * 0.055;
             shadow.scale.set(f.size * 1.32, f.size * 0.72, 1);
             army.add(shadow, model);
+            if(f.travel)travelling.push({model,shadow,f});
         }
         canvas.dataset.standards = String(figures.filter((f) => f.kind === 'standard').length);
         canvas.dataset.models = String(figures.length);
     }
-    // 人口与兵棋共享光照和网格缓存，落在地名预留位，不拦截地块命中。
+    // 人口与兵棋共享光照、接触阴影和地形采样，不拦截地块命中。
     const households = new T.Group();
     armyScene.add(households);
-    const people: T.Mesh[] = [];
-    let population: readonly PopulationPlacement[] = [];
-    function updatePopulation(next: readonly PopulationPlacement[]) {
+    const people: { model: T.Mesh; shadow: T.Mesh }[] = [];
+    let population: readonly CampaignPopulation[] = [];
+    function updatePopulation(next: readonly CampaignPopulation[]) {
         population = next;
+        const count = next.reduce((sum, p) => sum + p.feet.length, 0);
         if (next.length && !forms.has('population')) forms.set('population', sculptArmy('population', 'neutral'));
-        while (people.length < next.length) {
+        while (people.length < count) {
             const model = new T.Mesh(forms.get('population')!, materials.material('population', 'neutral'));
-            people.push(model);
-            households.add(model);
+            const shadow = new T.Mesh(shadowGeometry, shadowMaterial);
+            people.push({ model, shadow });
+            households.add(shadow, model);
         }
-        people.forEach((p, i) => {
-            p.visible = i < next.length;
+        people.forEach(({ model, shadow }, i) => {
+            model.visible = shadow.visible = i < count;
         });
         canvas.dataset.households = String(next.length);
+        canvas.dataset.people = String(count);
     }
     // PlaneGeometry 按行连续存放三角形。将视口反投影到最高峰和海平面，
     // 只提交二者覆盖的行，保持墙体、地面和命中使用相同的细网格。
@@ -208,14 +220,56 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
         if (army.visible)
             for (const block of army.children)
                 if (block.userData.block) block.rotation.set(Math.PI / 2, 0, yaw + block.userData.facing, 'ZXY');
-        households.position.copy(camera.position);
-        households.quaternion.copy(camera.quaternion);
-        population.forEach(({ point, size = 32 }, i) => {
-            const model = people[i];
-            model.position.set(point.x - x - size * 0.18, y - point.y - size * 0.02, -1550);
-            model.rotation.set(-0.18, -0.12, 0);
-            model.scale.setScalar(size * 0.435);
-        });
+        const time=clock?.progress()??1;
+        if(clock){
+            const exchange=travelling.some(u=>u.f.travel?.kind==='raise')&&travelling.some(u=>u.f.travel?.kind==='remove');
+            for(const {model,shadow,f} of travelling){
+                const m=f.travel!;
+                const delay=m.count>1 ? .25*m.index/(m.count-1):0;
+                const phase=exchange&&m.kind==='remove'?time*2:exchange&&m.kind==='raise'?time*2-1:time;
+                const t=T.MathUtils.clamp((phase-delay)/(m.count>1 ? .75:1),0,1);
+                const smooth=t*t*(3-2*t), arc=Math.sin(Math.PI*t);
+                const radius=f.size*.47;
+                const enter=m.kind==='raise', leave=m.kind==='remove';
+                const x0=T.MathUtils.lerp(f.x,m.x,smooth);
+                const y0=T.MathUtils.lerp(f.y,m.y,smooth);
+                const floor=campaignTerrain().altitude(x0,y0);
+                const scale=enter?Math.min(1,t*4):leave?Math.min(1,(1-t)*3):1;
+                const lift=enter ? .88*(1-smooth) : leave ? .68*smooth : arc*.42;
+                model.position.set(x0,-y0,floor+radius+f.size*lift);
+                model.scale.setScalar(radius*scale);
+                if(m.turns)model.rotateZ(m.turns*Math.PI*.5*smooth);
+                shadow.position.set(x0+f.size*.09,-y0+f.size*.055,floor+.1);
+                shadow.scale.set(f.size*1.32*scale,f.size*.72*scale,1);
+                shadow.visible=model.visible=scale>.001&&!(m.split&&t===0)&&!(m.merge&&t===1);
+            }
+        }
+        const moving=travelling[0];
+        if(clock&&moving){
+            const p=moving.model.position;
+            canvas.dataset.order=moving.f.travel!.kind;
+            canvas.dataset.pose=[p.x,p.y,p.z,moving.model.quaternion.z,moving.model.scale.x].map(v=>v.toFixed(3)).join(',');
+        }else if(canvas.dataset.order){
+            delete canvas.dataset.order;
+            delete canvas.dataset.pose;
+        }
+        let index = 0;
+        for (const { feet, radius, regionId } of population) {
+            const change = clock?.census[regionId] ?? 0;
+            for (let slot = 0; slot < feet.length; slot++) {
+                const { model, shadow } = people[index++];
+                const { x, y } = feet[slot];
+                const floor = campaignTerrain().altitude(x, y);
+                const moving = slot >= feet.length - Math.abs(change);
+                const t = moving ? (change > 0 ? time : 1 - time) : 1;
+                const size = radius * Math.min(1, t * 3);
+                model.rotation.set(Math.PI / 2, 0, yaw - .26, 'ZXY');
+                model.scale.setScalar(size);
+                model.position.set(x, -y, floor + size * .96 + radius * 2 * (1 - t) ** 2);
+                shadow.position.set(x + size * .11, -y + size * .08, floor + .1);
+                shadow.scale.set(size * 2.3, size * 1.62, 1);
+            }
+        }
         renderer.clear();
         renderer.render(scene, camera);
         renderer.clearDepth();
@@ -225,6 +279,7 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
     }
     return {
         draw,
+        setClock(value:typeof clock){clock=value;},
         updateArmy,
         updatePopulation,
         setEngagement,

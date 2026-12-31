@@ -66,7 +66,7 @@ export async function recordCampaignAudio(context: BrowserContext) {
     });
 }
 
-export async function saveCampaignAudio(page: Page, testInfo: TestInfo, mode: 'opening' | 'tutorial' = 'opening') {
+export async function saveCampaignAudio(page: Page, testInfo: TestInfo, mode: 'opening' | 'tutorial' | 'campaign' = 'opening') {
     const result = await page.evaluate(async () => {
         const run = window.qidahenRecording;
         return {
@@ -82,6 +82,10 @@ export async function saveCampaignAudio(page: Page, testInfo: TestInfo, mode: 'o
     expect(webm?.length, '录制真实主输出').toBeGreaterThan(1000);
     const hit = testInfo.annotations.find((entry) => entry.type === 'opening-infantry')?.description === 'hit';
     const phases = timing.sounds.filter((sound) => sound.phase);
+    if(mode==='campaign'){
+        expect(phases.some(p=>p.state==='rolling')).toBeTruthy();
+        return;
+    }
     if (mode === 'tutorial') {
         const events = phases.map((sound) => sound.phase + '-' + sound.state);
         expect(events).toContain('cavalry-rolling');

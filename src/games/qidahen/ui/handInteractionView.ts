@@ -1,5 +1,9 @@
+import { eventRegionTarget, isAttackPreview } from '../domain/eventRegionTarget';
 import type { QidahenActionChoice, QidahenCore, QidahenHandLimitDiscardSelection } from '../domain/types';
-import { getActionChoiceById } from '../domain/factionActionWindow';
+import {
+    buildPaymentState, computeQidahenSelectedPaymentValue, getActionChoiceById,
+    getQidahenSelectedActionCost, getQidahenSelectedActionPaymentProgress,
+} from '../domain/factionActionWindow';
 import { getCurrentFactionId } from '../domain/factionTurnAccessors';
 import { getExplicitRaidTargetAction } from '../domain/pendingTargetActionBuilder';
 import { isQidahenWheelDispatchPaymentPending, QIDAHEN_WHEEL_DISPATCH_PAYMENT_REQUIRED } from '../domain/wheelDispatchPayment';
@@ -19,6 +23,8 @@ export type QidahenHandInteractionView =
     | (PaymentCards & {
         kind: 'action';
         action: Pick<QidahenActionChoice, 'id' | 'label' | 'cost'>;
+        playedCard?: string;
+        regionHint?: string;
         raidSourceSelected: boolean;
         raidTarget: { targetRegionName: string; resolutionHint: string } | null;
     })
@@ -77,15 +83,23 @@ export const resolveQidahenHandInteraction = (
             .find((choice) => choice?.id === core.selectedActionId && choice.cost > 0)
         : null;
     if (action) {
-        const raidTarget = action.id === 'raid'
+        const payment = buildPaymentState(action.id,
+            computeQidahenSelectedPaymentValue(core.handCards, core.selectedPaymentCardIds),
+            getQidahenSelectedActionCost(core, action.id),
+            getQidahenSelectedActionPaymentProgress(core, action.id));
+        const eventTarget=eventRegionTarget(core);
+        const attack = action.id==='raid'||isAttackPreview(core);
+        const raidTarget = attack
             ? getExplicitRaidTargetAction(core, getCurrentFactionId(core))
             : null;
         return {
-            kind: 'action', action: { id: action.id, label: action.label, cost: action.cost },
-            selectedCardLabels, selectedCount,
+            kind: 'action', action: { id: action.id, label: action.label, cost: payment.required },
+            selectedCardLabels, selectedCount: payment.selected,
+            regionHint:eventTarget?.hint ?? (attack && action.id !== 'raid' ? raidTarget?.targetRegionName ?? (core.regionFocusState.lockedSourceRegionId?'选择进攻目标':'选择出兵地区') : undefined),
+            playedCard: core.handCards.find(card=>card.id===core.selectedHandActionCardId)?.label,
             raidSourceSelected: core.regionFocusState.lockedSourceRegionId != null,
             raidTarget: raidTarget ? { targetRegionName: raidTarget.targetRegionName, resolutionHint: raidTarget.resolutionHint } : null,
-            canConfirm: selectedCount >= action.cost && (action.id !== 'raid' || raidTarget != null),
+            canConfirm: (!eventTarget || !!eventTarget.target) && payment.selected >= payment.required && (!attack || raidTarget != null),
         };
     }
     if (handLimitDiscardSelection) {

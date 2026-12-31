@@ -265,6 +265,627 @@
         }
       }
     },
+    "films/compressed/cherubs": {
+      "variants": {
+        "webp": {
+          "sha256": "b4f658f7578d14dd8a1ead717da8c49f0bdf0f67193f5454f1a2ae84b06a5dbb",
+          "bytes": 237832,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/crypt": {
+      "variants": {
+        "webp": {
+          "sha256": "6eac557b66d5074d4fa2a2f23f63fde5e7f7cafeadce96498405f0c90cd46e3e",
+          "bytes": 70884,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/hall": {
+      "variants": {
+        "webp": {
+          "sha256": "3484f415b42a5fa91998f65167b75d5c0274de44f5ab5dbb1e07fc0ca7b2d396",
+          "bytes": 339338,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/mirror": {
+      "variants": {
+        "webp": {
+          "sha256": "73c9f619f381baf5da6533bb2e01b86ef263d2eceac764b696812dbdf2f41583",
+          "bytes": 229550,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/waking": {
+      "variants": {
+        "webp": {
+          "sha256": "3673d8ed48da771edfd9a0927bcf7f04d49fa1deed0fcb31083b8d344cedab4c",
+          "bytes": 43838,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/compressed/wrath": {
+      "variants": {
+        "webp": {
+          "sha256": "26927dc9026cff1d54ca43b23735648f586eadc13041e0beae951eac33324e0e",
+          "bytes": 202162,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "films/mirror-awakens": {
+      "variants": {
+        "mp4": {
+          "sha256": "62a6ad5d1cdf5679ee0804c189f0a50cdea971f737c5298c255a0aeef8c55894",
+          "bytes": 6837290,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mirror-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "24e55b3956c4478188203c8a97eb83f25d0614641a51c36d000fbca25133665d",
+          "bytes": 8549582,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mirror-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "a3f48d905aa04c4b3f1d770c89313fb4ef3e94d1ea0f93af4a1bf9bae585132e",
+          "bytes": 6936669,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/mirror-awakens": {
+      "variants": {
+        "mp4": {
+          "sha256": "84afaa5c9548c0e6688c824a43a752e57393e1e37ab86c445d098b4d310e8694",
+          "bytes": 6831257,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/mirror-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "2c0f6f9f1aad222b3cfcd5db73482dc324f9f17691b0a7855a46415b0d54cabd",
+          "bytes": 8547040,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/mirror-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "6f42ca108f4b038778add45f319c3db6ba14eb3e54f8effa0fadbdd041fefa01",
+          "bytes": 6935690,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/sand-fall": {
+      "variants": {
+        "mp4": {
+          "sha256": "fce05dc734c089281de12f1c04985b012715e39dab6d5171cef3ec7ae5932da8",
+          "bytes": 3301769,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/sand-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "0d20e4e084c3e96bc5a7d721a7fbef7e33ef37df40534dfd69c3a42ebcadaae8",
+          "bytes": 9474236,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/sand-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "c1dbb6dd0ac6825e5417c8bf853e714f0b9b83277eee480780a4dd1e874a73dc",
+          "bytes": 7129824,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/sand-ring": {
+      "variants": {
+        "mp4": {
+          "sha256": "75e1b4481eace60582a328ffd16e76d727e68bc370e01c716c2bc510f46f7fa8",
+          "bytes": 6692816,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/stone-awakens": {
+      "variants": {
+        "mp4": {
+          "sha256": "f9b8b8015626f1184814ebe680292ea5e9834efa35543253df685b9f1b2c9bb5",
+          "bytes": 6037194,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/stone-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "afa9f2de39f6ac69236acfb0ec90c6eab92c0fbb0759f3854ad57a5e61adc531",
+          "bytes": 6096167,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/stone-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "7419fd3d91af8eea7e1ad02b37c8babbc4a731e57d6c27001bfb702c9fe1c2bc",
+          "bytes": 5487168,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/mix2/waking": {
+      "variants": {
+        "mp4": {
+          "sha256": "95ff439f25dae87e3a9cbbcd37b256063986c943b49065de34335cbde8abfa7b",
+          "bytes": 12726209,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/sand-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "6b923242e7fb01ba636fb13fda171db2f7aed29430016808e76213f164e0d669",
+          "bytes": 13516185,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/sand-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "05a349528fb4856545f3be060ff215a05cbdddcbd0c021313379ef0df2e033d7",
+          "bytes": 11411309,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/stone-awakens": {
+      "variants": {
+        "mp4": {
+          "sha256": "2524585bce326f43a2223c6bb4195268c53772f228c56a8a7be461700018c45b",
+          "bytes": 6045157,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/stone-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "d7ba1fd27a24df25e39be3c9d17731eeef89aacb59a21874584363a1f0cb74bd",
+          "bytes": 6101079,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/stone-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "e274a2adfb4bfafa1a042947f188cbaf5d82e37f619763252a33f18430f94cb9",
+          "bytes": 5491053,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/waking": {
+      "variants": {
+        "mp4": {
+          "sha256": "5db1e7a1a1931120f1b746c325b59f902c6e3b9056d92b89c94578e0f14c7f40",
+          "bytes": 12713056,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "foley/compressed/broken_glass_1": {
+      "variants": {
+        "ogg": {
+          "sha256": "b4f65954b01c0612936049d1e8d8a4f41f35219533dbd85850f82a45ab27e24a",
+          "bytes": 22672,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/card_placing_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "8ba2a151b0531a127c70fd3b1bbb0f42e08d1e85e48dfcda01a6b0fefb8453aa",
+          "bytes": 14433,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/card_take_002": {
+      "variants": {
+        "ogg": {
+          "sha256": "35b2a7c60ed9a4287331b96c6f27ccecf03d54e9b183add5ffde84b998c1832d",
+          "bytes": 19131,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/clothmisc_moving_cloth_in_inventory_01_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "420757bd17277ab477cdc22de1f7c7056ac276bf29a86f978de1345115177344",
+          "bytes": 8413,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/destrcrsh_demolition_rock_wood_object_01_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "4fccf4fe5fedadafaa2e0bc12aef4ace517d80d796edd8c0e3089ec2a70ceede",
+          "bytes": 25166,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/dice_handling_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "494f4cc12380183c6e3cab4af17456e1e50f6ebecdd593b44413dac54dde8a13",
+          "bytes": 22700,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/dice_roll_velvet_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "b8ffefe85935f4e9b19a90fde5fe76b0e7bcbbfd29cf97c9be4900fde1cdffdd",
+          "bytes": 12952,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/doorwood_open_wood_door_03_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "1906c17a004fe9508e9f69e0572018839b7cc92d7ec2e93ca3698a2b4d63e136",
+          "bytes": 12253,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/few_dice_roll_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "34ff6ff35ed84efc28003e767d483fcef419a34a7ea105b8dd7373edce953671",
+          "bytes": 9786,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/few_dice_roll_005": {
+      "variants": {
+        "ogg": {
+          "sha256": "ae2ce021bd25e520323c325ab4d3da0d582c9ba4ea993c57d2bd33553fe45c1e",
+          "bytes": 15597,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/fghtbf_body_hitting_the_ground_with_blood_01_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "f1453ac9bbf00640bbb6470a31706516c097c2d29ecada1009f88ddda06b3641",
+          "bytes": 11411,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/footstep_carpet_000": {
+      "variants": {
+        "ogg": {
+          "sha256": "d94dea1668c7b4a42ad06b8bce2915b2c2f6211e6f87166a201944630312a038",
+          "bytes": 5380,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/footstep_carpet_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "93eab5418c8824b9aa64e3658151dbf775bcd46251f003f9c32e6ad121522c60",
+          "bytes": 5475,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/footstep_concrete_000": {
+      "variants": {
+        "ogg": {
+          "sha256": "fe43e1508ce332388f0930b0b2c252a8b4a1f5ed065caef53568ce36f999ee96",
+          "bytes": 5080,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/footstep_concrete_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "7d75e22ee3f7aa4f81297e11b969579e205d63934c06cd47245912c524cdbc58",
+          "bytes": 5263,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/footstep_wood_000": {
+      "variants": {
+        "ogg": {
+          "sha256": "1110f1a78c4daf17d6b42d5fa961cb5cd0ee56f059ece22955b6b98a27a9f644",
+          "bytes": 5166,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/footstep_wood_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "fb9bc6699f47d5a97f3f155513f03d08b1a72a4d46060afdee33b3e89b63e6a4",
+          "bytes": 5140,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/fx_dispel_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "11416ff9679489fe53712937718d01d896aee028c42f1d4a634bad945521a05c",
+          "bytes": 32291,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/fx_magic_deck_001": {
+      "variants": {
+        "ogg": {
+          "sha256": "5d510ba90fd4203d1694e37c0cf79331ad30bb3679d5ff6e125031075f69947f",
+          "bytes": 34625,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/fx_magic_deck_002": {
+      "variants": {
+        "ogg": {
+          "sha256": "d0131855d9de7923189e32207081c5b646fb08009503df075fdcacdfde69710f",
+          "bytes": 39277,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/fx_magic_deck_003": {
+      "variants": {
+        "ogg": {
+          "sha256": "edb0a5233b867654aa1098cd2446fb25dd33f4bea600c447c8801b576367a64a",
+          "bytes": 42754,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/handheld_radio_buttons_a": {
+      "variants": {
+        "ogg": {
+          "sha256": "fc4d8c22c92b0f34de7a3fdbe0d93c31d61aff73b4c41c921f9fcfe59c042fda",
+          "bytes": 8121,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/handling_metal_equipment_b": {
+      "variants": {
+        "ogg": {
+          "sha256": "c549e33eaba4ce46abb0198fcf5387a6360f0e24be80c244d397272537d4bfae",
+          "bytes": 9919,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/paprmisc_moving_paper_in_inventory_01_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "549c152004e90003912ed606ad5af67e7a9015d6243a92c7c5ee6d3494f34407",
+          "bytes": 7042,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/rattle_latch_a": {
+      "variants": {
+        "ogg": {
+          "sha256": "63f558de2381f4868d394aadb951fd5d5da4d7155a814ab8fcc388e5b5db52bd",
+          "bytes": 12387,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/rattle_twist": {
+      "variants": {
+        "ogg": {
+          "sha256": "c4ba4b48f0e7c0a80e9618d155084d4f1781042572f67d8e4d8f3a2e2b6e82b4",
+          "bytes": 14600,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/rockcrsh_break_rock_01_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "c4500c9dcf1203bb52384510478505a2b1252b38e6fc5fbb9e9ce347706fa136",
+          "bytes": 14500,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/rockcrsh_break_rock_02_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "50fc08d076efca2fd26e52adc02f7503027b973023c3f95a7037712e91a8d22c",
+          "bytes": 15215,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/rockmisc_crafting_stone_item_01_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "f390810fc0d76732944dfdba3f977daa719e2a11e575421d0202671d3ba4890e",
+          "bytes": 8232,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/rockmisc_crafting_stone_item_05_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "ca256345773c9c94ad98ba374cfc85adae758966e7fc5d657c59d51a868cb288",
+          "bytes": 9692,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/rockmisc_crafting_stone_item_08_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "ec4bfc35cf327ef7ba2486f6e624b9242fd27c24e42f01ef5e1fd4cb13d3fc9b",
+          "bytes": 9441,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/rubber_component_handle_c": {
+      "variants": {
+        "ogg": {
+          "sha256": "84f9263060e44c7d4ec5cc679271cea838a57a9479e1d94424372ed23a0cb9f0",
+          "bytes": 18960,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/sfx_body_hit_generic_small_1": {
+      "variants": {
+        "ogg": {
+          "sha256": "33a4ffae1740dc651f12d73c8dec9bb30a9708cfec333b0ab73c8db97c2dc8c6",
+          "bytes": 5229,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/spring_button_a": {
+      "variants": {
+        "ogg": {
+          "sha256": "418b6a68d0f0bbe77036eb100d6ef39d4869730737b83c7e05e546767af75fbd",
+          "bytes": 9029,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/spring_button_d": {
+      "variants": {
+        "ogg": {
+          "sha256": "02e3922ab1f9bbc8945d14583c55caef9f72f07d8a3d59f4a3c46cb08a302927",
+          "bytes": 10591,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/spring_button_f": {
+      "variants": {
+        "ogg": {
+          "sha256": "b8c88f47d17097dce7c5058663c93b988f49250ad5813e9d7e6a55f9e2e9fb4c",
+          "bytes": 11001,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/update_chime_a": {
+      "variants": {
+        "ogg": {
+          "sha256": "be71c07a419b50706aa7cbc7724b9ea2a2bafc6cddd3f9495aee6a8c61216c75",
+          "bytes": 31593,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/vegetree_tree_hit_when_falling_01_krst": {
+      "variants": {
+        "ogg": {
+          "sha256": "634b21f0cccd6fdf37f90fe330347a42e3d43c76b6f54e6d7e844310f56dbf59",
+          "bytes": 15739,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/vhs_player_buttons_pressing_c": {
+      "variants": {
+        "ogg": {
+          "sha256": "de43064852884c5a7ff4789a38ca24afcbf457f1e10066306ac703e3d12a61e7",
+          "bytes": 9531,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/water_ball_spell_small": {
+      "variants": {
+        "ogg": {
+          "sha256": "0df2ffcbc378d1667e2ca0d3246cc4ce9adc6654cb0c72f3a5f2cc3f187f050e",
+          "bytes": 71256,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/wood_rattling_003": {
+      "variants": {
+        "ogg": {
+          "sha256": "efafb586523b78b3b283744e5f33bb479b26587935ff35d2263cc77b80c6f42c",
+          "bytes": 37269,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/wooden_component_handle_a": {
+      "variants": {
+        "ogg": {
+          "sha256": "182507012e15bc66c69e630102f07c871b374ba54d8b91a07e17670d20b42d53",
+          "bytes": 14310,
+          "mime": "audio/ogg"
+        }
+      }
+    },
+    "foley/compressed/wooden_component_handle_e": {
+      "variants": {
+        "ogg": {
+          "sha256": "c6d5ad795b9f5852341883ce9dac4a99e484bb5cad55ef94bdbf62e40af21108",
+          "bytes": 19229,
+          "mime": "audio/ogg"
+        }
+      }
+    },
     "markers/compressed/altar": {
       "variants": {
         "webp": {
@@ -589,6 +1210,24 @@
         }
       }
     },
+    "models/manor-lamp": {
+      "variants": {
+        "glb": {
+          "sha256": "1c15a0914fa818a82aec7892fa5ea9b001e215f2ef74c94205bc8645dbc956db",
+          "bytes": 237220,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/manor-triptych": {
+      "variants": {
+        "glb": {
+          "sha256": "141054e42e9ef9f1e3cd122c73fd56722cbabd406efa074c9c4ddac120a18a84",
+          "bytes": 12290624,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
     "models/marker-blessing": {
       "variants": {
         "glb": {
@@ -847,141 +1486,6 @@
           "sha256": "5b14f889b708c030d5e68b5a38306b7ecec6bbff5fce9ac42b4443b68054eb0d",
           "bytes": 103510,
           "mime": "image/webp"
-        }
-      }
-    },
-    "films/compressed/cherubs": {
-      "variants": {
-        "webp": {
-          "sha256": "b4f658f7578d14dd8a1ead717da8c49f0bdf0f67193f5454f1a2ae84b06a5dbb",
-          "bytes": 237832,
-          "mime": "image/webp"
-        }
-      }
-    },
-    "films/compressed/crypt": {
-      "variants": {
-        "webp": {
-          "sha256": "6eac557b66d5074d4fa2a2f23f63fde5e7f7cafeadce96498405f0c90cd46e3e",
-          "bytes": 70884,
-          "mime": "image/webp"
-        }
-      }
-    },
-    "films/compressed/hall": {
-      "variants": {
-        "webp": {
-          "sha256": "3484f415b42a5fa91998f65167b75d5c0274de44f5ab5dbb1e07fc0ca7b2d396",
-          "bytes": 339338,
-          "mime": "image/webp"
-        }
-      }
-    },
-    "films/compressed/mirror": {
-      "variants": {
-        "webp": {
-          "sha256": "73c9f619f381baf5da6533bb2e01b86ef263d2eceac764b696812dbdf2f41583",
-          "bytes": 229550,
-          "mime": "image/webp"
-        }
-      }
-    },
-    "films/compressed/waking": {
-      "variants": {
-        "webp": {
-          "sha256": "3673d8ed48da771edfd9a0927bcf7f04d49fa1deed0fcb31083b8d344cedab4c",
-          "bytes": 43838,
-          "mime": "image/webp"
-        }
-      }
-    },
-    "films/compressed/wrath": {
-      "variants": {
-        "webp": {
-          "sha256": "26927dc9026cff1d54ca43b23735648f586eadc13041e0beae951eac33324e0e",
-          "bytes": 202162,
-          "mime": "image/webp"
-        }
-      }
-    },
-    "films/waking": {
-      "variants": {
-        "mp4": {
-          "sha256": "5db1e7a1a1931120f1b746c325b59f902c6e3b9056d92b89c94578e0f14c7f40",
-          "bytes": 12713056,
-          "mime": "video/mp4"
-        }
-      }
-    },
-    "films/sand-freed": {
-      "variants": {
-        "mp4": {
-          "sha256": "6b923242e7fb01ba636fb13fda171db2f7aed29430016808e76213f164e0d669",
-          "bytes": 13516185,
-          "mime": "video/mp4"
-        }
-      }
-    },
-    "films/sand-lost": {
-      "variants": {
-        "mp4": {
-          "sha256": "05a349528fb4856545f3be060ff215a05cbdddcbd0c021313379ef0df2e033d7",
-          "bytes": 11411309,
-          "mime": "video/mp4"
-        }
-      }
-    },
-    "films/stone-awakens": {
-      "variants": {
-        "mp4": {
-          "sha256": "2524585bce326f43a2223c6bb4195268c53772f228c56a8a7be461700018c45b",
-          "bytes": 6045157,
-          "mime": "video/mp4"
-        }
-      }
-    },
-    "films/stone-freed": {
-      "variants": {
-        "mp4": {
-          "sha256": "d7ba1fd27a24df25e39be3c9d17731eeef89aacb59a21874584363a1f0cb74bd",
-          "bytes": 6101079,
-          "mime": "video/mp4"
-        }
-      }
-    },
-    "films/stone-lost": {
-      "variants": {
-        "mp4": {
-          "sha256": "e274a2adfb4bfafa1a042947f188cbaf5d82e37f619763252a33f18430f94cb9",
-          "bytes": 5491053,
-          "mime": "video/mp4"
-        }
-      }
-    },
-    "films/mirror-awakens": {
-      "variants": {
-        "mp4": {
-          "sha256": "62a6ad5d1cdf5679ee0804c189f0a50cdea971f737c5298c255a0aeef8c55894",
-          "bytes": 6837290,
-          "mime": "video/mp4"
-        }
-      }
-    },
-    "films/mirror-freed": {
-      "variants": {
-        "mp4": {
-          "sha256": "24e55b3956c4478188203c8a97eb83f25d0614641a51c36d000fbca25133665d",
-          "bytes": 8549582,
-          "mime": "video/mp4"
-        }
-      }
-    },
-    "films/mirror-lost": {
-      "variants": {
-        "mp4": {
-          "sha256": "a3f48d905aa04c4b3f1d770c89313fb4ef3e94d1ea0f93af4a1bf9bae585132e",
-          "bytes": 6936669,
-          "mime": "video/mp4"
         }
       }
     }

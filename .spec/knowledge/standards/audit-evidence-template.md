@@ -58,6 +58,8 @@ Evidence 只记录证据和结论，不创建新的规则来源。若记录过�
 - `passed` 必须来自当前 worktree、当前入口和同一次真实运行；截图应为整屏 / 整牌桌主证据，局部图只能作辅证。
 - `not-applicable` 只能用于没有玩家可见入口的自动结算 / 后台消费，并写清不适用理由和对应证据。
 - 共享流程引用不能替代新增交互的直接证据；只要动作、权限、目标、响应窗口、状态生命周期或结果承载有差异，就填 `current-scope-gap` 并补直接 E2E。
+- 草稿用 `audit:evidence` 查结构。最终交付必须运行 `npm run audit:interactions:final -- evidence/<审计名>.md`。同名 `.interactions.json` 在执行前固定游戏 game、起始提交 base、适用端 views、按规则及入口独立列出的必验动作 required，以及 `scripts/verify/interaction-closeout.mjs` 的 discoverChanges(game, base) 返回的 sources。复核游戏、共享层与未跟踪文件差异，逐个将新动作和可见结果纳入清单。文件指纹只发现变更候选，不能代替逐项检查。
+- 最终检查逐行读取 VIEWER_URL 中各端的 Markdown 文件链接（本地 file URL 或仓库相对路径）。漏行、重复、变更未复核、证据缺失、必验项豁免及范围内缺口均阻断交付。核对实机画面和断言后才可判通过。发现失败直接修复、复跑受影响分支并回填证据，不能通过删行、刷新指纹或缩小范围消除失败。只有确实无法继续时才记录阻塞原因、直接证据、影响和解除条件。
 - 所有 passed 行收口后，按 [媒体交付](../../skills/show-image-to-user/SKILL.md#展示通道) 选择展示方式。
 
 ## 3. 结论等级

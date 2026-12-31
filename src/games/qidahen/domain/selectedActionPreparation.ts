@@ -96,6 +96,7 @@ export function prepareQidahenSelectedAction(
     const selectedEventActionCard = actionId === 'play-event-card'
         ? state.handCards.find((card) => (
             spentCardIds.includes(card.id)
+            && (!state.selectedHandActionCardId || card.id === state.selectedHandActionCardId)
             && card.cardKind === 'event'
             && card.cardDefId != null
         )) ?? null
@@ -321,7 +322,7 @@ export function prepareQidahenSelectedAction(
                 eventCharacterTargetSelection: selection,
                 lastSeasonSummary: dependencies.buildSeasonSummary('反间计', timestamp, [
                     '选择一张合法的对手在场人物牌并移出游戏。',
-                    '不能对努尔哈赤、林丹汗、阿巴凯使用。',
+                    '不能对努尔哈赤、林丹汗使用。',
                 ]),
             }),
         };

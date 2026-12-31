@@ -30,6 +30,8 @@ description: "BoardGame 规则审计 workflow：读取路由、执行顺序和 e
 
 ### 0. 锁定范围
 
+分支流程与卡死审计按[多步结算的可推进性](../../knowledge/standards/testing-tdd.md#多步结算的可推进性)建立覆盖清单，证据中分别记录受检分支和浏览器实测路径。
+
 写清：
 
 - `gameId`

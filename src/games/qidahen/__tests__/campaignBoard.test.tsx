@@ -55,7 +55,6 @@ describe('七大恨立体战局', () => {
             Math.min(...political.labels.filter((l) => l.role === 'land').map((l) => l.font)),
         );
         expect(political.tokens.filter((t) => t.type === 'control')).toHaveLength(0);
-        expect(political.populations).toHaveLength(0);
         expect(tactical.tokens.filter(t=>t.type==='control')).toHaveLength(0);
         const close = renderMap(3, 'terrain');
         expect(close.tokens).toHaveLength(core.mapTokens.length);

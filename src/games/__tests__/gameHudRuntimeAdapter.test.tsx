@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { MatchState } from '../../engine/types';
+import { betrayalGameRuntimeAdapter } from '../betrayal/runtimeAdapter';
 import { diceThroneGameRuntimeAdapter } from '../dicethrone/runtimeAdapter';
 import { mageWarsGameRuntimeAdapter } from '../mage-wars/runtimeAdapter';
 import { smashUpGameRuntimeAdapter } from '../smashup/runtimeAdapter';
@@ -12,7 +13,7 @@ import { useGameHudFabLayout } from '../useGameHudFabLayout';
 
 vi.mock('../registry', () => ({
     getGameImplementation: (gameId: string) => (
-        gameId === 'smashup'
+        gameId === 'betrayal' ? { runtimeAdapter: betrayalGameRuntimeAdapter } : gameId === 'smashup'
             ? { runtimeAdapter: smashUpGameRuntimeAdapter }
             : gameId === 'dicethrone'
                 ? { runtimeAdapter: diceThroneGameRuntimeAdapter }
@@ -28,6 +29,7 @@ function GameHudFabLayoutProbe({ gameId }: { gameId: string }) {
     return (
         <div
             data-testid="game-hud-fab-layout"
+            className={layout?.className}
             data-position={layout?.position}
             data-storage-key={layout?.storageKey}
             data-legacy-offset-key={layout?.legacyOffsetStorageKey}
@@ -48,6 +50,13 @@ describe('gameHudRuntimeAdapter', () => {
         expect(screen.getByText('hud.graphics.title')).toBeInTheDocument();
         expect(screen.getByText('hud.smashup.title')).toBeInTheDocument();
         expect(screen.getByText('hud.smashup.overlay')).toBeInTheDocument();
+    });
+
+    it('游戏切换时只保留当前悬浮球皮肤，未配置的游戏恢复平台默认', () => {
+        const { rerender } = render(<GameHudFabLayoutProbe gameId="betrayal" />);
+        expect(screen.getByTestId('game-hud-fab-layout')).toHaveClass('betrayal-manor-fab');
+        rerender(<GameHudFabLayoutProbe gameId="dicethrone" />);
+        expect(screen.getByTestId('game-hud-fab-layout')).not.toHaveClass('betrayal-manor-fab');
     });
 
     it('Mage Wars HUD FAB 配置通过当前游戏 runtime adapter 提供，保留原布局参数', () => {

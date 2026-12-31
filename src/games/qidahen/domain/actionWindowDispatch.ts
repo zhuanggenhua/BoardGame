@@ -364,6 +364,7 @@ export const resolveQidahenGaoDiDispatchChoice = (
         actionLog: [
             {
                 id: `log-gao-di-dispatch-${timestamp}`,
+                march: { from: selection.sourceRegionId, to: resolution.selectedRegionId },
                 faction: currentFactionId,
                 text: resolution.logText,
             },
@@ -425,6 +426,7 @@ export const resolveQidahenInternalDispatchInteractionChoice = (
         actionLog: [
             {
                 id: `log-internal-dispatch-${timestamp}`,
+                march: { from: selection.sourceRegionId, to: resolution.selectedRegionId },
                 faction: currentFactionId,
                 text: resolution.logText,
             },

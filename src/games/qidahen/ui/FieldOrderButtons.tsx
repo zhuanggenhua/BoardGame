@@ -2,12 +2,23 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QIDAHEN_OPEN_GATE_SURRENDER_INTERACTION_SOURCE_ID, QIDAHEN_SUPPLY_SOURCE } from '../domain/interactionSources';
 import type { QidahenCore } from '../domain/types';
-import { DecisionHeading, Envoy } from './CampaignDecision';
+import { DecisionHeading } from './CampaignDecision';
 import type { useFieldDecision } from './useFieldDecision';
 import { getQidahenSetupCharacterPreview } from './setupCardPreviews';
 import { QIDAHEN_ATLAS05_ORDINARY_HAND_CARD_IDENTITIES } from '../domain/ordinaryHandCardIdentities';
 import { qidahenAtlas05OrdinaryHandPreview } from './cardAtlas';
 import { CardPreview } from '../../../components/common/media/CardPreview';
+
+type EventId = NonNullable<NonNullable<ReturnType<typeof useFieldDecision>>['event']>['eventCardDefId'];
+
+// The active responder can change mid-event. Keep the artwork tied to the original card.
+const eventScenes = {
+    'qidahen-atlas05-1600-counter-spy-plot': 'intrigue',
+    'qidahen-atlas05-1621-power-struggle-coup': 'coup',
+    'qidahen-atlas05-1623-mongol-nobles-congress': 'council',
+    'qidahen-atlas05-1630-ginseng-and-sable': 'trade',
+    'qidahen-atlas05-1633-tribute-edict': 'edict',
+} satisfies Record<EventId, string>;
 
 export function FieldOrderButtons({decision, core}: {
     decision: NonNullable<ReturnType<typeof useFieldDecision>>; core: QidahenCore;
@@ -32,7 +43,7 @@ export function FieldOrderButtons({decision, core}: {
     const showCard = source && !decision.pieces.length && !decision.regionIds.length;
     return <section className="qh-decision qh-event" data-manuscript={showCard || undefined} data-testid={supply ? core.fieldOrder ? 'qidahen-field-order' : 'qidahen-event-supply' : 'qidahen-special-event'}>
         {showCard && <aside>
-            {faction && <Envoy faction={faction.id} />}
+            {decision.event && <div aria-hidden="true" className="qh-event-scene" data-scene={eventScenes[decision.event.eventCardDefId]} />}
             <button type="button" aria-label={reading ? t('board.fieldDecision.collapseCard') : t('board.fieldDecision.inspectCard')} aria-expanded={reading}
                 onClick={()=>setReading(!reading)} className="qh-original">
                 <CardPreview previewRef={qidahenAtlas05OrdinaryHandPreview(source.atlasIndex)} className="w-full aspect-[487/672]" />

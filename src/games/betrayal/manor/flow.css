@@ -30,6 +30,4 @@
   [data-testid=betrayal-damage-allocation-panel]{gap:6px;padding:9px 14px}
 }
 
-.house-focus {align-items:center;overflow:auto;white-space:nowrap;max-width:min(53%,560px)}
-.house-focus button,.house-focus button+button {font-size:16px;border-left:var(--line);padding:9px 13px}
 .house-offer button {text-decoration:underline;text-decoration-color:#dbbf815e;text-underline-offset:4px}

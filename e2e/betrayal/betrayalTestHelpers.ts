@@ -126,13 +126,13 @@ type BetrayalHarnessWindow = Window & {
 
 export const initBetrayalContext = async (
   context: BrowserContext,
-  options?: { skipTutorial?: boolean },
+  options?: { skipTutorial?: boolean; enableAudio?: boolean },
 ) => {
   await setChineseLocale(context);
   if (options?.skipTutorial !== false) {
     await disableTutorial(context);
   }
-  await disableAudio(context);
+  if (!options?.enableAudio) await disableAudio(context);
   await context.addInitScript(() => {
     (window as BetrayalHarnessWindow).__E2E_TEST_MODE__ = true;
   });

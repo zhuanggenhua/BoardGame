@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MatchState } from '../../../engine/types';
 import { createInitialCore } from '../domain/initialCoreSetup';
 import type { QidahenCore } from '../domain/types';
-import { describeOpponentSteps, useOpponentPlayback } from '../ui/opponentPlayback';
+import { blockOrders, describeOpponentSteps, useOpponentPlayback } from '../ui/opponentPlayback';
+import { QIDAHEN_SOUNDS } from '../audio.config';
+
+const playSound = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/audio/useGameAudio', () => ({ playSound }));
 
 const start = ():QidahenCore => {
     const core = createInitialCore(['0','1','2']);
@@ -14,6 +18,56 @@ const board = (core:QidahenCore)=>({core,sys:{}} as MatchState<QidahenCore>);
 afterEach(()=>{cleanup();vi.useRealTimers();});
 
 describe('对手回合旁观',()=>{
+    it('暗兵调令关联真实起终点，同量异地增减不能猜成调兵',()=>{
+        const core=start();
+        const back=(id:string,regionId:string)=>({id,regionId,x:0,y:0,faction:'jin' as const,type:'army' as const});
+        const before={...core,mapTokens:[back('back-a','a'),back('back-b','b')]};
+        const next={...core,mapTokens:[back('back-b','b'),back('back-b2','b')]};
+        expect(blockOrders(before,next)).toEqual([
+            {from:'a',count:1,faction:'jin'},{to:'b',count:1,faction:'jin'},
+        ]);
+        const moved={...next,actionLog:[{id:'march',faction:'jin' as const,text:'',march:{from:'a',to:'b'}}]};
+        expect(blockOrders(before,moved)).toEqual([{from:'a',to:'b',count:1,faction:'jin'}]);
+        const trained={...next,actionLog:[{id:'train',faction:'jin' as const,text:'',trainedRegions:['b']}]};
+        expect(blockOrders(next,trained)).toEqual([{from:'b',to:'b',count:1,faction:'jin',turns:1}]);
+        expect(blockOrders(trained,{...trained})).toEqual([]);
+    });
+    it('攻方看得到守方实际撤退路线，征兵收回兵牌不连行军线',()=>{
+        const core=start(),viewer=core.factions.jin.playerId;
+        const token={id:'hidden',regionId:'a',type:'army' as const,faction:'mongol' as const,x:0,y:0};
+        const before={...core,mapTokens:[token]};
+        const after={...before,mapTokens:[{...token,id:'other',regionId:'b'}],actionLog:[{id:'e',faction:token.faction,text:'撤至乙',
+            march:{from:'a',to:'b',reason:'evasion' as const}}]};
+        expect(describeOpponentSteps(before,after,viewer)[0]).toMatchObject({actor:'mongol',route:['a','b'],blocks:[{from:'a',to:'b',count:1}]});
+        const [a,b]=core.regions.filter(r=>!r.isLogicalRegion);
+        const from={...core,mapTokens:[{...token,regionId:a.id}]};
+        const to={...core,mapTokens:[{...token,id:'new',regionId:b.id}],actionLog:[{id:'r',text:'征兵',recruitedAt:b.id}]};
+        const [step]=describeOpponentSteps(from,to,core.factions.ming.playerId);
+        expect(step.text).toBe(a.name+' 收回兵牌1　'+b.name+' 征兵1');
+        expect(step.blocks?.some(order=>order.from&&order.to)).toBe(false);
+    });
+    it('同地增兵和附庸合为一句，不重复地名或兵力',()=>{
+        const before=start(), place=before.regions.find(r=>!r.isLogicalRegion)!;
+        const next:QidahenCore={...before,
+            mapTokens:[...before.mapTokens,{id:'new-guard',regionId:place.id,type:'army',x:0,y:0,faction:'jin'}],
+            regions:before.regions.map(r=>r===place?{...r,troops:r.troops+1,diplomacyMarkerFaction:'jin',diplomacyMarkerSide:'vassal'}:r)};
+        const steps=describeOpponentSteps(before,next,before.factions.ming.playerId);
+        expect(steps.map(s=>s.text)).toEqual([place.name+' 增兵1、建立附庸']);
+    });
+    it('同一条命令的轮盘、手牌和外交标记都能回放，暗牌只显示数量',()=>{
+        const before=start(),viewer=before.factions.ming.playerId;
+        const place=before.regions.find(r=>!r.isLogicalRegion)!;
+        const next:QidahenCore={...before,actionWheelPosition:'wheel-reclaim',
+            factions:{...before.factions,ming:{...before.factions.ming,handCount:before.factions.ming.handCount+2}},
+            mapTokens:[...before.mapTokens,{id:'diplomacy-marker-'+place.id,regionId:place.id,type:'control',x:0,y:0,
+                imageSrc:'qidahen/markers/jin-control-diplomacy-marker-b',faction:'jin'}],
+            regions:before.regions.map(r=>r===place?{...r,diplomacyMarkerFaction:'jin',diplomacyMarkerSide:'friendly'}:r)};
+        const steps=describeOpponentSteps(before,next,viewer);
+        expect(steps[0].text).toContain('大明手牌 +2');
+        expect(steps[0].hands).toEqual({ming:2});
+        expect(steps[1].stamps).toContainEqual({region:place.id,src:'qidahen/markers/jin-control-diplomacy-marker-b',remove:false});
+        expect(steps[1].text).toContain('与后金建立友好，可通行和驻守');
+    });
     it('只使用公开结果，选择手牌和暗兵细节不构成行动',()=>{
         const core=start();
         const viewer=core.factions.ming.playerId;
@@ -43,6 +97,7 @@ describe('对手回合旁观',()=>{
     });
     it('分批到达的行动依次显示，暂停不跳帧，加速和接手不修改对局状态',()=>{
         vi.useFakeTimers();
+        playSound.mockClear();
         const core=start(),viewer=core.factions.ming.playerId;
         const first={...core,actionWheelPosition:'wheel-reclaim'};
         const place=core.regions.find(r=>!r.isLogicalRegion)!;
@@ -52,13 +107,17 @@ describe('对手回合旁观',()=>{
         act(()=>hook.result.current.setSpeed(0));
         hook.rerender(board(next));
         act(()=>vi.advanceTimersByTime(8000));
+        expect(playSound).not.toHaveBeenCalled();
         expect(hook.result.current.remaining).toBe(2);
         expect(hook.result.current.frame?.snapshot).toBe(first);
         act(()=>hook.result.current.setSpeed(4));
         act(()=>vi.advanceTimersByTime(500));
+        expect(playSound).toHaveBeenCalledExactlyOnceWith(QIDAHEN_SOUNDS.place);
         expect(hook.result.current.frame?.places).toEqual([place.id]);
         expect(hook.result.current.waiting).toBe(true);
         act(()=>hook.result.current.skip());
+        act(()=>vi.advanceTimersByTime(900));
+        expect(playSound).not.toHaveBeenCalledWith(QIDAHEN_SOUNDS.wood);
         expect(hook.result.current.frame).toBeUndefined();
         expect(next.currentPlayer).toBe(viewer);
         expect(hook.result.current.handoff).toMatchObject({text:'轮到你行动',faction:{id:'ming'}});

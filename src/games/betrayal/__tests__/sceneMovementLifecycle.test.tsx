@@ -9,7 +9,8 @@ import { resolveRoomCanvasLayout, resolveRoomCenterPoint } from '../roomMapModel
 import { resolveBetrayalEntitySceneSprites, resolveBetrayalRoomSceneSprites } from '../roomSceneModel';
 import { getAllExplorers } from '../explorerReadModel';
 import { AudioManager } from '../../../lib/audio/AudioManager';
-import { BETRAYAL_FOOTSTEP_CARPET_KEYS, BETRAYAL_FOOTSTEP_WOOD_KEYS } from '../audio.config';
+import { applyBetrayalCommand } from '../testing/firstScenarioTestUtils';
+import { MANOR_SFX, BETRAYAL_FOOTSTEP_CARPET_KEYS, BETRAYAL_FOOTSTEP_WOOD_KEYS } from '../audio.config';
 
 const move = (id: number, roomId: string): EventStreamEntry => ({ id, event: { type: 'EXPLORER_MOVED', payload: { playerId: '0', roomId, logText: '' }, timestamp: id } });
 function input(core: BetrayalCore, entries: EventStreamEntry[] = [], rollbackRevision = 0) {
@@ -387,6 +388,34 @@ describe('confirmed movement presentation lifecycle', () => {
 
         expect(onStart).toHaveBeenCalledTimes(1);
         expect(onEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it('首次探索开门一次，落地不播关门，沿原路往返只播放脚步', () => {
+        const core = applyBetrayalCommand(createStartedFirstScenarioCore(), 'MOVE_TO_ROOM', '0', { roomId: 'hallway' });
+        const revealed = applyBetrayalCommand(core, 'EXPLORE_ROOM', '0', { roomId: 'ground-north' });
+        const explored = { id: 71, event: { type: 'ROOM_EXPLORED', payload: { playerId: '0', roomId: 'ground-north' }, timestamp: 71 } };
+        const play = vi.spyOn(AudioManager, 'play').mockReturnValue(1);
+        const onStart = vi.fn(); const onEnd = vi.fn();
+        const { result, rerender } = renderHook(props => useSceneMovement({ ...props, onStart, onEnd }), { initialProps: input(core) });
+        rerender(input(revealed, [explored]));
+        rerender(input(revealed, [explored]));
+        const tile = result.current.sprites.find(sprite => sprite.id === 'ground-north')!;
+        expect(tile.motion?.kind).toBe('reveal');
+        act(() => result.current.complete(tile.id, tile.motion!.id));
+        expect(play).toHaveBeenCalledExactlyOnceWith(MANOR_SFX.open);
+        const finish = () => {
+            const id = result.current.sprites.find(sprite => sprite.id === 'player:0')!.motion!.id;
+            act(() => {
+                result.current.onMotionPhase('player:0', id, 'landing');
+                result.current.onMotionPhase('player:0', id, 'settled');
+                result.current.complete('player:0', id);
+            });
+        };
+        finish();
+        const back = move(72, 'hallway');
+        rerender(input(after(revealed, back), [explored, back]));
+        finish();
+        expect(play.mock.calls.map(([key]) => key)).toEqual([MANOR_SFX.open, expect.stringMatching(/^betrayal\.footstep_/), expect.stringMatching(/^betrayal\.footstep_/)]);
     });
 
     it('announces the accepted destination before landing and plays one exploration footstep', () => {

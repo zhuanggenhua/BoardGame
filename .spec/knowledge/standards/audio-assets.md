@@ -12,6 +12,8 @@ metadata:
 
 本文只定义音频运行时合同：共享音频包、registry、语义目录、触发路径和迁移边界。执行命令、外部素材查找、试听和新增素材产物归项目 [`audio-integration`](../../skills/audio-integration/SKILL.md) 与 [`docs/audio/`](../../../docs/audio/)。
 
+制作或验收开场、结局及其他剧情视频时，按 [过场配音与拟音](../../skills/audio-integration/SKILL.md#过场配音与拟音) 执行。
+
 ## 架构合同
 
 | 层 | 职责 | 禁止 |
