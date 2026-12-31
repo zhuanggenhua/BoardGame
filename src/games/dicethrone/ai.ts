@@ -9,6 +9,7 @@ import {
     createProfileAwareActionScorer,
     getAiActionStrategyTags,
     isManualSetupSelectionEnabledForSeat,
+    pendingSetupSelectionSeats,
     scoreActionAgainstStrategyProfile,
     withAiActionStrategyTags,
 } from '../../engine/ai';
@@ -2519,14 +2520,13 @@ const buildSetupActions = (state: DiceThroneState, playerId: PlayerId): AiLegalA
 
     if (!hasSelectedCharacter) {
         if (isCurrentSeatAi && !isCurrentSeatManualSetupSelection) {
-            const hasPendingHumanSelection = Object.entries(state.core.selectedCharacters).some(([pid, characterId]) => {
+            const hasPendingHumanSelection = pendingSetupSelectionSeats(state.core.selectedCharacters).some(pid => {
                 const currentPid = pid as PlayerId;
                 const controllerType = configuredSeatControllers?.[currentPid]?.type;
                 const isAiSeat = controllerType === 'local-ai'
                     || controllerType === 'remote-ai'
                     || (controllerType !== 'human' && aiSeatIdSet.has(currentPid));
-                if (isAiSeat) return false;
-                return !characterId || characterId === 'unselected';
+                return !isAiSeat;
             });
 
             if (hasPendingHumanSelection) {
@@ -5827,6 +5827,12 @@ function refineDiceThroneAiAction(args: {
 }
 
 export const diceThroneAiRuntime: GameAiRuntime = {
+    setupSelection(state) {
+        const match = state as DiceThroneState;
+        return getDiceThronePhaseFromState(match) === 'setup'
+            ? pendingSetupSelectionSeats(match.core.selectedCharacters)
+            : [];
+    },
     gameId: 'dicethrone',
     buildLegalActions: buildDiceThroneAiLegalActions,
     defaultMinimumActionDelayMs: 1000,

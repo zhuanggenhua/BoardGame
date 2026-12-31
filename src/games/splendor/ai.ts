@@ -2645,6 +2645,7 @@ const baselineLocalPolicy: LocalAiPolicy = {
 
 // --- Runtime ---
 export const splendorAiRuntime: GameAiRuntime = {
+  setupSelection: 'none',
   gameId: "splendor",
   buildLegalActions: buildSplendorAiLegalActions,
   defaultMinimumActionDelayMs: 1000,

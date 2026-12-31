@@ -199,6 +199,7 @@ describe('GameTransportServer（command authority / manual AI control）', () =>
         const gameId = 'test-manual-setup-server-authority';
         const executeSpy = vi.fn(() => []);
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => playerId === '1'
                 ? [{
@@ -273,6 +274,7 @@ describe('GameTransportServer（command authority / manual AI control）', () =>
         const gameId = 'test-manual-setup-non-owner';
         const executeSpy = vi.fn(() => []);
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [{
                 actionId: 'setup-select-faction-robots',
@@ -324,6 +326,7 @@ describe('GameTransportServer（command authority / manual AI control）', () =>
         const gameId = 'test-manual-setup-unchecked-ai-seat';
         const executeSpy = vi.fn(() => []);
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => playerId === '1'
                 ? [{
@@ -375,6 +378,7 @@ describe('GameTransportServer（command authority / manual AI control）', () =>
         const gameId = 'test-manual-setup-reject-non-setup';
         const executeSpy = vi.fn(() => []);
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => playerId === '1'
                 ? [{

@@ -2848,6 +2848,7 @@ const baselineLocalPolicy = createLookaheadLocalAiPolicy({
 });
 
 export const smashUpAiRuntime: GameAiRuntime = {
+    setupSelection: 'turn-order',
     gameId: 'smashup',
     buildLegalActions: buildSmashUpAiLegalActions,
     defaultMinimumActionDelayMs: 3000,

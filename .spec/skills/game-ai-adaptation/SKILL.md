@@ -55,12 +55,19 @@ description: "BoardGame 游戏 AI 接入入口。用于 AI/机器人/自动玩�
 
 ## 核心合同
 
+### 开局选人和派系
+
+- 注册 `GameAiRuntime` 必须声明 `setupSelection`。按权威命令判断何时完成选择，先区分预览、默认值、改选、锁定与开局准备。排在先手、手动替 AI 选择、排除已占身份均不能保证真人先选。
+- 同时争用角色或阵营时，提供 `setupSelection(state)`，在争选阶段返回全桌尚未确认的席位 ID，阶段外返回空数组。只提供席位，不暴露暗置身份。由共享调度 `isWaitingForHumanSetup` 依据完整席位表等所有真人确认，自动 AI 再从剩余合法候选中选。单席恢复也要传完整席位表。等待期间禁止超时抢选、代确认、误报卡死或靠延时猜测真人操作。
+- 其他模式按正式规则声明。依次轮选用 `turn-order`，允许重复且互不占位用 `independent`，权威分配保证真人可覆盖 AI 预分配用 `human-first-allocation`，没有开局选角或派系用 `none`。不得用后几种模式绕过争选。新模式须同步更新类型和注册校验。
+- 验收须检查确认前、确认后两个时点。延迟选择、预览或改选期间真人可选范围不被 AI 缩小，最后一名真人确认后 AI 正常续选。覆盖适用的多真人、全 AI、手动代选、本地、在线普通调度和超时恢复。轮选验证中途 AI 能行动。回归同时检查漏报或错报模式拒绝注册。附真实开局证据和未覆盖边界。
+
 ### 1. AI 只能选合法动作
 
 - AI legal actions 必须和 `validate()` / `execute()` 同源一致。
 - 涉及选角时先查规则的身份占用合同。禁止重复的身份由权威状态在确认时拒绝，自动选角从仍可用的身份中选；规则允许重复时，有未占用的合法候选就优先避让。暗置身份的去重由权威端判断，不能为 AI 下发其他席的隐藏身份。
 - `disabled=true`、已失效目标、不可移除状态、已确认阶段的旧动作不得进入 AI 动作。
-- legal actions 为空时，必须走 cancel / pass / skip / advance 之一；不能继续等。
+- 轮到 AI 决策且无需等待真人时，legal actions 为空必须走 cancel / pass / skip / advance 之一；不能继续等。
 - 真人在同一规则状态下能选择的并列合法动作，AI legal actions 也要枚举；策略不想选时在评分层降权，不在合法动作层删掉。
 - 多个 interaction、response-window、pending settlement 或 deferred 状态并存时，不能只按 `current interaction.kind` 选分支；必须先解析当前有效阻塞、所属玩家和命令优先级，再生成动作。
 - AI 执行一条动作后，必须基于新状态重新计算 legal actions；返回的动作必须能通过当前 `validate()`，不得把会被并存阻塞拒绝的 cancel / pass / advance 当成可执行动作。

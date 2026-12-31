@@ -1183,6 +1183,7 @@ describe('online AI watchdog feedback and response-window recovery', () => {
         const gameId = 'test-watchdog-preview';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [{
                 actionId: 'advance-phase',
@@ -1904,6 +1905,7 @@ describe('online AI watchdog feedback and response-window recovery', () => {
         const feedbackReporter = vi.fn(async () => undefined);
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 if (playerId !== '1') {

@@ -124,6 +124,7 @@ export class OnlineAiLegalActionRecoveryCoordinator<TMatch extends OnlineAiLegal
             matchId: match.matchID,
             sharedState: match.state,
             candidate,
+            allSeatControllers: seatControllers,
             seatController: seatControllers[candidate.playerId],
             resolvePrivateOverlay: (playerId) => this.hooks.resolvePrivateOverlay(match, playerId),
             onEmergencyOverlayFallbackRetry: (payload) => {

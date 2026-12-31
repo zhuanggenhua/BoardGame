@@ -38,6 +38,37 @@ async function readCore(page: Page): Promise<BetrayalCore> {
   return core;
 }
 
+test("真人优先，浏览和改选探索者期间 AI 不占位，确认后正常开局", async ({ page, context }) => {
+  await initBetrayalContext(context);
+  await warmBetrayalFrontend(context);
+  await page.goto("/play/betrayal?players=3&seat0=human&seat1=local-ai&seat2=local-ai&playerID=0");
+  await waitForBetrayalPageReady(page);
+  const confirm = page.getByTestId("betrayal-character-confirm");
+  await expect(confirm).toBeVisible();
+  const cards = page.locator('button[data-testid^="betrayal-character-card-"]');
+  await expect(cards.first()).toBeVisible();
+  const count = await cards.count();
+  expect(count).toBeGreaterThan(2);
+  for (const id of [null, "isa-valencia", "anita-hernandez"]) {
+    if (id) await page.getByTestId("betrayal-character-card-" + id).click();
+    // 持续检查超过两个 AI 可见动作周期，捕获浏览期间发生的抢占。
+    const until = Date.now() + 2100;
+    do {
+      const core = await readCore(page);
+      expect(Object.keys(core.selectedExplorerByPlayerId).filter(key => key !== "0")).toEqual([]);
+      expect(core.readyPlayerIds).toEqual([]);
+      await expect(cards.and(page.locator(":enabled"))).toHaveCount(count);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    } while (Date.now() < until);
+    if (id) expect((await readCore(page)).selectedExplorerByPlayerId["0"]).toBe(id);
+  }
+  await confirm.click();
+  await expect(page.getByTestId("betrayal-start-scenario-opening-stage")).toBeVisible({timeout: 30000});
+  const final = await readCore(page);
+  expect(final.selectedExplorerByPlayerId["0"]).toBe("anita-hernandez");
+  expect(new Set(Object.values(final.selectedExplorerByPlayerId)).size).toBe(3);
+});
+
 function firstEventRoomSlot(core: BetrayalCore): string | null {
   for (const slot of resolveExplorableRoomSlots(core)) {
     const roomDraw = resolveRoomDraw(core, slot.floor, {

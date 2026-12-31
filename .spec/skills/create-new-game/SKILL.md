@@ -109,7 +109,7 @@ S2 必须产出职责 owner 表：规则事实、正式状态、命令校验、�
 - 行动日志：`.spec/knowledge/standards/engine-action-log.md`
 - 撤回：`.spec/knowledge/standards/undo-auto-advance.md`
 - 支撑能力：`.spec/skills/support-capability-integration/SKILL.md`
-- AI：`.spec/skills/game-ai-adaptation/SKILL.md`
+- 注册 AI 前，按 [开局选人和派系](../game-ai-adaptation/SKILL.md#开局选人和派系) 声明选择方式并补齐开局回归。
 
 `commandTypes` 只列业务命令；系统命令由 adapter 合并。ResponseWindow 必须配置注入，禁止改引擎文件迁就单游戏。
 

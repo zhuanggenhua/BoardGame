@@ -1621,6 +1621,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('公开 setup 决策在 private overlay 过期时，仍应基于 authoritative shared 继续', async () => {
         const gameId = '__test_online_ai_shared_setup_fallback__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const phase = (state.sys as { phase?: string })?.phase;
@@ -1700,6 +1701,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('private-required 决策在 private overlay 过期时，仍必须阻止 AI 出手', async () => {
         const gameId = '__test_online_ai_private_overlay_stale_guard__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const interaction = (state.sys as {
@@ -1900,6 +1902,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('共享态未阻断且无交互时，private overlay 的旧交互必须判定为过期并阻止 AI 出手', async () => {
         const gameId = '__test_online_ai_private_overlay_stale_hidden_interaction__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const interaction = (state.sys as {
@@ -1989,6 +1992,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('private overlay 过期时，调度层应返回 blocked 结果而不是空结果', async () => {
         const gameId = '__test_online_ai_dispatch_blocked_result__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const interaction = (state.sys as {
@@ -2084,6 +2088,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('response window 当前 responder 不是 activePlayer 时，仍应允许 AI 响应', async () => {
         const gameId = '__test_online_ai_response_window_responder_not_active_player__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const responseWindow = (state.sys as {
@@ -2188,6 +2193,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('在线 AI 应优先使用 seat 自己同步到的状态，才能看到隐藏交互', async () => {
         const gameId = '__test_online_ai_hidden_interaction__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const interaction = (state.sys as {
@@ -2280,6 +2286,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('多个 AI seat 并存时，应由持有隐藏交互的那个 seat 响应', async () => {
         const gameId = '__test_online_ai_hidden_interaction_multi_seat__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const interaction = (state.sys as {
@@ -2380,6 +2387,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('在线 AI 的 response window reopening 即使 legal actions 不变，也应生成新的 attemptKey', async () => {
         const gameId = '__test_online_ai_response_window_attempt_key__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const responseWindow = (state.sys as {
@@ -2467,6 +2475,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('响应窗口当前 responder 为 AI 但 legal actions 为空时，应回退 RESPONSE_PASS 防止卡死', async () => {
         const gameId = '__test_online_ai_response_window_empty_actions__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [],
             localPolicies: {
@@ -2519,6 +2528,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('local-ai policy 抛错时，应回退到首个合法动作，避免 watchdog 直接推进空回合', async () => {
         const gameId = '__test_online_ai_local_policy_throw_fallback__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => [{
                 actionId: `select-faction-${playerId}`,
@@ -2566,6 +2576,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('其他 seat 仅看到 isBlocked=true 时，不应继续生成普通动作抢跑', async () => {
         const gameId = '__test_online_ai_hidden_interaction_blocked_guard__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const interaction = (state.sys as {
@@ -2683,6 +2694,7 @@ describe('resolveNextAiAction 在线视角', () => {
     it('seat 专属状态未同步时，应跳过该 AI，而不是回退到共享视角生成普通动作', async () => {
         const gameId = '__test_online_ai_hidden_interaction_wait_for_seat_state__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const interaction = (state.sys as {
@@ -5220,6 +5232,7 @@ describe('LocalGameProvider AI 重试集成', () => {
         });
 
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => (
                 playerId === '1'
@@ -5284,6 +5297,7 @@ describe('LocalGameProvider AI 重试集成', () => {
         const gameId = '__test_local_ai_stall_watchdog__';
 
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [],
             localPolicies: {
@@ -5371,6 +5385,7 @@ describe('LocalGameProvider AI 重试集成', () => {
         const decideSpy = vi.fn(() => ({ actionId: 'advance-to-human' }));
 
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const core = state.core as {
@@ -5918,7 +5933,7 @@ describe('useMatchStatus 竞态保护', () => {
 });
 
 describe('Home 活跃对局缺房确认', () => {
-    let Home: typeof import('../Home').Home;
+    let Home: () => ReturnType<typeof createElement>;
     let latestStoredMatch: StoredMatchCredentials | null;
     let storedMatch: StoredMatchCredentials | null;
     let lobbyPresenceState: {
@@ -6097,7 +6112,14 @@ describe('Home 活跃对局缺房确认', () => {
             };
         });
 
-        Home = (await import('../Home')).Home;
+        // 缺房确认由 Home 负责，隔离大厅展示组件及其路由依赖。
+        vi.doMock('../../components/home/PlatformHomeSurface', () => ({
+            PlatformHomeSurface: ({ activeMatch }: { activeMatch: import('react').ReactNode }) => activeMatch,
+        }));
+        const { Home: HomePage } = await import('../Home');
+        const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+        const client = new QueryClient();
+        Home = () => createElement(QueryClientProvider, { client }, createElement(HomePage));
     });
 
     afterEach(() => {
@@ -6109,7 +6131,7 @@ describe('Home 活跃对局缺房确认', () => {
         const { rerender } = render(createElement(Home));
 
         await waitFor(() => {
-            expect(screen.getAllByText('lobby:home.activeMatch.status').length).toBeGreaterThan(0);
+            expect(screen.getAllByText('lobby:home.activeMatch.runningShort').length).toBeGreaterThan(0);
         });
         expect(getMatchMock).toHaveBeenCalledTimes(1);
 
@@ -6151,7 +6173,7 @@ describe('Home 活跃对局缺房确认', () => {
         expect(markMatchCleanupNoticeSeenMock).toHaveBeenCalled();
         expect(toastWarningMock).toHaveBeenCalledWith({ kind: 'i18n', key: 'error.roomDestroyed', ns: 'lobby' });
         await waitFor(() => {
-            expect(screen.queryByText('lobby:home.activeMatch.status')).toBeNull();
+            expect(screen.queryByTestId('home-active-match-card')).toBeNull();
         });
     });
 
@@ -6223,7 +6245,7 @@ describe('Home 活跃对局缺房确认', () => {
         const { rerender } = render(createElement(Home));
 
         await waitFor(() => {
-            expect(screen.getAllByText('lobby:home.activeMatch.status').length).toBeGreaterThan(0);
+            expect(screen.getAllByText('lobby:home.activeMatch.runningShort').length).toBeGreaterThan(0);
         });
         expect(getMatchMock).toHaveBeenCalledTimes(1);
 

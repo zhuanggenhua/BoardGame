@@ -539,6 +539,7 @@ describe('online AI watchdog active-turn recovery', () => {
 
         let legalActionCallCount = 0;
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => legalActionCallCount++ > 0 ? [] : [{
                 actionId: 'legal-advance',
@@ -653,8 +654,11 @@ describe('online AI watchdog active-turn recovery', () => {
             },
         };
 
+        const initialState = createOnlineAiRecoveryState();
+        // 此处测试正式回合的强制推进，不能把已开局的召唤师战争当作选阵营阶段。
+        Object.assign((initialState.G as { core: object }).core, { hostStarted: true });
         await storage.createMatch('match-watchdog-sw-end-phase', {
-            initialState: createOnlineAiRecoveryState(),
+            initialState,
             metadata: {
                 ...createOnlineAiRecoveryMetadata(),
                 gameName: 'summonerwars',

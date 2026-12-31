@@ -115,6 +115,7 @@ describe('OnlineAiManualRecoveryCoordinator', () => {
     it('人工 setup 只提交选择意图，正式命令从当前 AI legal action 重新生成', async () => {
         const gameId = 'manual-recovery-setup-test';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [createSetupAction()],
         });

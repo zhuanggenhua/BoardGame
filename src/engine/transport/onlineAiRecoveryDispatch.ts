@@ -45,6 +45,7 @@ export async function resolveOnlineAiRecoveryDispatch(args: {
     sharedState: MatchState<unknown>;
     candidate: ForceEndTurnStalledAiResolution;
     seatController: AiSeatController | undefined;
+    allSeatControllers?: Record<string, AiSeatController>;
     resolvePrivateOverlay: (playerId: string) => MatchState<unknown>;
     onEmergencyOverlayFallbackRetry?: (payload: {
         playerId: string;
@@ -71,6 +72,7 @@ export async function resolveOnlineAiRecoveryDispatch(args: {
         engineConfig: args.engineConfig,
         state: args.sharedState,
         matchId: args.matchId,
+        allSeatControllers: args.allSeatControllers,
         seatControllers: {
             [candidate.playerId]: seatController,
         },
@@ -97,6 +99,7 @@ export async function resolveOnlineAiRecoveryDispatch(args: {
             engineConfig: args.engineConfig,
             state: args.sharedState,
             matchId: args.matchId,
+            allSeatControllers: args.allSeatControllers,
             seatControllers: {
                 [candidate.playerId]: seatController,
             },

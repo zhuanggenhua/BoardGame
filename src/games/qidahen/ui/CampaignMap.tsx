@@ -145,6 +145,8 @@ export function CampaignMap({
         population = [...population.filter(p => !departing.some(old => old.regionId === p.regionId)), ...departing];
     }
     const formKey = JSON.stringify(figures);
+    // 平移/旋转过程中，兵棋与悬停触发的重绘也必须使用当前帧镜头。
+    const liveLens = React.useRef<CampaignLens | null>(null);
     const latest = React.useRef({ lens, figures, formKey, population });
     const currentClock=React.useRef(orderClock);
     const ruins = fortifications
@@ -160,7 +162,7 @@ export function CampaignMap({
         if (requested.current !== null) return;
         requested.current = requestAnimationFrame(() => {
             requested.current = null;
-            scene.current?.draw(latest.current.lens);
+            scene.current?.draw(liveLens.current ?? latest.current.lens);
         });
     }, []);
     React.useLayoutEffect(
@@ -211,7 +213,7 @@ export function CampaignMap({
         scene.current?.setClock(orderClock);
         let handle=0;
         const tick=()=>{
-            if(requested.current===null)scene.current?.draw(latest.current.lens);
+            if(requested.current===null)scene.current?.draw(liveLens.current ?? latest.current.lens);
             if(orderClock?.playing && orderClock.progress()<1)handle=requestAnimationFrame(tick);
         };
         if(orderClock)handle=requestAnimationFrame(tick);
@@ -227,6 +229,7 @@ export function CampaignMap({
         const clear=()=>{
             if(!moving)return;
             moving=false;
+            liveLens.current=null;
             for(const [node,p] of marks)node.style.transform=p.transform;
             marks.clear();
             root.style.translate='';
@@ -256,6 +259,7 @@ export function CampaignMap({
                 const pos=projectGround(next,p.ground);
                 node.style.transform='translate('+ (pos.x-p.x)+'px,'+(pos.y-p.y)+'px) '+p.transform;
             }
+            liveLens.current=next;
             renderer.draw(next);
         };
         return ()=>{clear();motion.current=null;};
@@ -284,7 +288,7 @@ export function CampaignMap({
                         : movingAt > 0 && now - movingAt < 1250));
             // 骰子仍在自己的画布上滚动时，静止地形与待命兵不必每帧重画。
             if ((changed || animating || wasAnimating) && now - last >= 1000 / 60 - 1) {
-                if (requested.current === null) scene.current?.draw(latest.current.lens);
+                if (requested.current === null) scene.current?.draw(liveLens.current ?? latest.current.lens);
                 last = now;
                 previousIndex = index;
                 previousMove = movingAt;

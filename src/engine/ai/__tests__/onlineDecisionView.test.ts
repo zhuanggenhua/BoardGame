@@ -5,6 +5,7 @@ import { resolveOnlineAiDecisionView } from '../onlineDecisionView';
 import type { GameAiRuntime } from '../types';
 
 const reactionOrderingRuntime: GameAiRuntime = {
+    setupSelection: 'none',
     gameId: '__test_reaction_ordering_visibility__',
     buildLegalActions: () => [],
     resolveOnlineDecisionVisibility({ sharedState }) {
@@ -16,6 +17,7 @@ const reactionOrderingRuntime: GameAiRuntime = {
 };
 
 const decisionOwnerRuntime: GameAiRuntime = {
+    setupSelection: 'none',
     gameId: '__test_online_ai_decision_owner__',
     buildLegalActions: () => [],
     resolveCurrentDecisionPlayerId({ state }) {
@@ -280,6 +282,7 @@ describe('resolveOnlineAiDecisionView', () => {
     it('phase 为空但 event/currentPlayer 对齐时，不应把私有视角误判为过期', async () => {
         const gameId = '__test_online_ai_phase_less_private_overlay__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const core = state.core as {
@@ -413,6 +416,7 @@ describe('resolveOnlineAiDecisionView', () => {
     it('compare-roll contestant 不应因为丢失 blocked seat snapshot 而被误当成可直接推进普通动作', async () => {
         const gameId = '__test_online_ai_compare_roll_contestant_shared_snapshot__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const currentPlayerId = (state.core as { currentPlayerId?: string } | undefined)?.currentPlayerId;
@@ -591,6 +595,7 @@ describe('resolveOnlineAiDecisionView', () => {
     it('factionSelect shared state 滞后时，应使用更新的 seat snapshot 避免重复给上一位 AI 派发', async () => {
         const gameId = '__test_online_ai_faction_select_stale_shared__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const currentPlayerId = (state.core as { currentPlayerId?: string } | undefined)?.currentPlayerId;

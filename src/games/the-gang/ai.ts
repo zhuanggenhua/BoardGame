@@ -271,6 +271,7 @@ const baselineLocalPolicy: LocalAiPolicy = {
 };
 
 export const theGangAiRuntime: GameAiRuntime = {
+    setupSelection: 'none',
     gameId: 'the-gang',
     buildLegalActions: buildTheGangAiLegalActions,
     defaultMinimumActionDelayMs: 900,

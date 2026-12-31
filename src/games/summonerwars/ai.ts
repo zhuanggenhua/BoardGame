@@ -1,6 +1,7 @@
 import { FLOW_COMMANDS } from '../../engine';
 import type { Command, MatchState, PlayerId as EnginePlayerId } from '../../engine/types';
 import {
+    pendingSetupSelectionSeats,
     buildAiOwnedBlockingInteractionFallbackActions,
     buildDeterministicAiNoise,
     createAiLegalActionId,
@@ -3282,6 +3283,12 @@ const baselineLocalPolicy = createLookaheadLocalAiPolicy({
 });
 
 export const summonerWarsAiRuntime: GameAiRuntime = {
+    setupSelection(state) {
+        const match = state as SummonerWarsState;
+        if (getCurrentPhase(match) !== 'setup') return [];
+        // 房主选完后直接开始，无需单独准备。
+        return pendingSetupSelectionSeats(match.core.selectedFactions);
+    },
     gameId: 'summonerwars',
     buildLegalActions: buildSummonerWarsAiLegalActions,
     defaultMinimumActionDelayMs: 1000,

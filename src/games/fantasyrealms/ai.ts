@@ -426,6 +426,7 @@ const baselineLocalPolicy: LocalAiPolicy = {
 };
 
 export const fantasyRealmsAiRuntime: GameAiRuntime = {
+    setupSelection: 'none',
     gameId: 'fantasyrealms',
     buildLegalActions: buildFantasyRealmsAiLegalActions,
     localVisibleStepDelayConfig: {

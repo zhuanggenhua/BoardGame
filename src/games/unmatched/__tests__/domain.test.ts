@@ -1,3 +1,6 @@
+import { resolveNextLocalAiAction } from '../../../engine/ai';
+import { createInitialSystemState } from '../../../engine/pipeline';
+import { engineConfig } from '../game';
 import { describe, expect, it } from 'vitest';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { UnmatchedDomain } from '../domain';
@@ -19,6 +22,21 @@ function apply(core: UnmatchedCore, command: UnmatchedCommand): UnmatchedCore {
 }
 
 describe('Unmatched 领域合同', () => {
+    it('真人优先，预置英雄不算真人已选，确认后 AI 只能选其他英雄', async () => {
+        const core = UnmatchedDomain.setup(['0', '1'], random);
+        const sys = createInitialSystemState(['0','1'], []);
+        const decide = (current: UnmatchedCore) => resolveNextLocalAiAction({
+            engineConfig, state: { core: current, sys }, matchId: 'unmatched-pick',
+            seatControllers: { '0': { type: 'human' }, '1': { type: 'local-ai' } },
+        });
+        expect(await decide(core)).toBeNull();
+        const hero = core.seats[1].hero;
+        const selected = apply(core, { type: 'UNMATCHED_SELECT_HERO', playerId: '0', payload: { hero }, timestamp: 1 });
+        const result = await decide(selected);
+        expect(result?.action.kind).toBe('UNMATCHED_SELECT_HERO');
+        expect(result?.action.commands[0].payload).not.toEqual({ hero });
+    });
+
     it('普通局先配置，教程按源教程进入 Sarpedon', () => {
         expect(UnmatchedDomain.setup(['0', '1'], random).phase).toBe('configure');
         const tutorial = UnmatchedDomain.setup(['0', '1'], random, undefined, { mode: 'tutorial' });

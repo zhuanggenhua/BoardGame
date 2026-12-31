@@ -191,6 +191,7 @@ export function chooseFateAiAction(context: AiDecisionContext) {
 }
 
 export const fateDominationAiRuntime: GameAiRuntime = {
+    setupSelection: 'human-first-allocation',
     gameId: 'fate-domination', buildLegalActions: buildFateAiLegalActions,
     projectActionOutcome: projectFateAiActionOutcome,
     resolveOnlineDecisionVisibility: () => 'private-required',

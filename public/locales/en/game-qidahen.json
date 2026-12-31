@@ -191,7 +191,7 @@
       "grantPardonSourceSelected": "Source selected",
       "inspectHint": "Click to view region details",
       "unitLevel": "Level {{level}}",
-      "cameraDragHint": "{{title}} · Hold the right mouse button and drag to rotate and tilt",
+      "cameraDragHint": "{{title}} · Shift + left drag, middle drag or right drag to rotate and tilt",
       "dispatchSource": "Dispatch"
     },
     "wheel": {

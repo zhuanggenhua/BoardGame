@@ -19,11 +19,11 @@ import {
 } from './helpers/serverTestHarness';
 
 describe('online AI watchdog pregame and off-turn recovery', () => {
-    it('online AI watchdog 在 Betrayal characterSelect 阶段应代单个 AI 选择探索者并确认', async () => {
+    it('Betrayal 真人确认前 watchdog 不抢角，确认后恢复单个 AI', async () => {
         const io = new MockIO();
         const storage = new InMemoryStorage();
         const feedbackReporter = vi.fn(async () => undefined);
-        const playerIds = ['0', '1'];
+        const playerIds = ['0', '1', '2'];
         const random = createQueuedRandom([1]);
         const setupCore = betrayalEngineConfig.domain.setup(playerIds, random);
         const setupState = {
@@ -55,20 +55,37 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         expect((humanSelectionResult.state.core as any).selectedExplorerByPlayerId['1']).toBeUndefined();
         expect((humanSelectionResult.state.core as any).selectedExplorerByPlayerId['2']).toBeUndefined();
 
+        const metadata = createOnlineAiRecoveryMetadata({
+            gameName: 'betrayal',
+            seatControllers: {
+                '0': { type: 'human' },
+                '1': { type: 'local-ai', policyId: 'baseline' },
+                '2': { type: 'human' },
+            },
+        });
+        metadata.players['2'] = { name: '玩家2', credentials: 'cred-2', isConnected: true };
+        const otherChoice = executePipeline(
+            { domain: betrayalEngineConfig.domain, systems: betrayalEngineConfig.systems },
+            humanSelectionResult.state,
+            { type: 'SELECT_EXPLORER', playerId: '2', payload: { explorerId: 'isa-valencia' }, timestamp: Date.now() },
+            random, playerIds,
+        );
+        expect(otherChoice.success).toBe(true);
+        const otherReady = executePipeline(
+            { domain: betrayalEngineConfig.domain, systems: betrayalEngineConfig.systems },
+            otherChoice.state,
+            { type: 'CONFIRM_EXPLORER', playerId: '2', payload: {}, timestamp: Date.now() },
+            random, playerIds,
+        );
+        expect(otherReady.success).toBe(true);
         await storage.createMatch('match-watchdog-betrayal-character-select', {
             initialState: {
-                G: humanSelectionResult.state as any,
-                _stateID: 1,
+                G: otherReady.state,
+                _stateID: 3,
                 randomSeed: 'seed',
                 randomCursor: 0,
             },
-            metadata: createOnlineAiRecoveryMetadata({
-                gameName: 'betrayal',
-                seatControllers: {
-                    '0': { type: 'human' },
-                    '1': { type: 'local-ai', policyId: 'baseline' },
-                },
-            }),
+            metadata,
         });
 
         const server = new GameTransportServer({
@@ -87,6 +104,22 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         };
         const match = await serverInternal.loadMatch('match-watchdog-betrayal-character-select');
 
+        await serverInternal.runOnlineAiRecoveryTick();
+        await nextTick();
+        expect(match.state.core.selectedExplorerByPlayerId).toEqual({ '0': 'jaden-jones', '2': 'isa-valencia' });
+        expect(feedbackReporter).not.toHaveBeenCalled();
+
+        // 仅提交真人确认，保留 AI 的待执行动作给 watchdog。
+        const confirmed = executePipeline(
+            { domain: betrayalEngineConfig.domain, systems: betrayalEngineConfig.systems },
+            match.state,
+            { type: 'CONFIRM_EXPLORER', playerId: '0', payload: {}, timestamp: Date.now() },
+            random, playerIds,
+        );
+        expect(confirmed.success).toBe(true);
+        match.state = confirmed.state;
+        match.stateID += 1;
+
         for (let step = 0; step < 4; step += 1) {
             await serverInternal.runOnlineAiRecoveryTick();
             await nextTick();
@@ -98,7 +131,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         expect(core.selectedExplorerByPlayerId['1']).toBeTruthy();
         expect(core.selectedExplorerByPlayerId['1']).not.toBe('jaden-jones');
         expect(core.readyPlayerIds).toContain('1');
-        expect(core.readyPlayerIds).not.toContain('0');
+        expect(core.readyPlayerIds).toContain('0');
         expect(core.scenarioCardConfirmations['1']).toBe(core.proposedScenarioCardId);
         expect(feedbackReporter).toHaveBeenCalledWith(expect.objectContaining({
             matchId: 'match-watchdog-betrayal-character-select',
@@ -106,7 +139,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
             status: 'resolved',
         }));
     });
-    it('Betrayal 在线普通 AI 应在人类选探索者命令成功后连续收口多个 AI 座位', async () => {
+    it('Betrayal 在线多个 AI 应等真人确认探索者后连续选角', async () => {
         const io = new MockIO();
         const storage = new InMemoryStorage();
         const feedbackReporter = vi.fn(async () => undefined);
@@ -178,6 +211,11 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
             );
             expect(commandSucceeded).toBe(true);
 
+            const preview = await storage.fetch('match-betrayal-immediate-online-ai-character-select', { state: true });
+            expect((preview.state?.G as any).core.selectedExplorerByPlayerId).toEqual({ '0': 'jaden-jones' });
+            expect(await server.executeCommand(
+                'match-betrayal-immediate-online-ai-character-select', '0', 'CONFIRM_EXPLORER', {},
+            )).toBe(true);
             const persisted = await storage.fetch('match-betrayal-immediate-online-ai-character-select', { state: true });
             const core = (persisted.state?.G as any).core;
             expect(core.phase).toBe('characterSelect');
@@ -187,7 +225,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
             expect(core.selectedExplorerByPlayerId['1']).not.toBe('jaden-jones');
             expect(core.selectedExplorerByPlayerId['2']).not.toBe('jaden-jones');
             expect(core.readyPlayerIds).toEqual(expect.arrayContaining(['1', '2']));
-            expect(core.readyPlayerIds).not.toContain('0');
+            expect(core.readyPlayerIds).toContain('0');
             expect(core.scenarioCardConfirmations['1']).toBe(core.proposedScenarioCardId);
             expect(core.scenarioCardConfirmations['2']).toBe(core.proposedScenarioCardId);
             expect(recoverySpy).not.toHaveBeenCalled();
@@ -543,6 +581,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-offturn-defensive-legal-action';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const phase = (state.sys?.phase ?? '') as string;
@@ -756,6 +795,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-offturn-targeting-legal-action';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 const phase = (state.sys?.phase ?? '') as string;
@@ -968,6 +1008,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-active-targeting-legal-only-no-fallback';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [],
             localPolicies: {
@@ -1071,6 +1112,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-manual-faction-selection-suppressed';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 if (playerId !== '1' || state.sys?.phase !== 'factionSelect') {
@@ -1172,6 +1214,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-manual-setup-character-selection-suppressed';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 if (playerId !== '1' || state.sys?.phase !== 'setup') {
@@ -1283,6 +1326,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-manual-custom-setup-selection-suppressed';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 if (playerId !== '1' || state.sys?.phase !== 'draft') {
@@ -1471,6 +1515,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-active-targeting-command-failed';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 if (playerId !== '1' || state.sys?.phase !== 'targetingRoll') {
@@ -1600,6 +1645,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-active-targeting-missing-private-overlay';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [],
             localPolicies: {
@@ -1741,6 +1787,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-active-targeting-stale-private-overlay';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [],
             localPolicies: {
@@ -1882,6 +1929,7 @@ describe('online AI watchdog pregame and off-turn recovery', () => {
         const gameId = 'test-watchdog-active-targeting-missing-visible-state';
 
         aiModule.registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [],
             localPolicies: {

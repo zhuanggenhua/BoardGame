@@ -191,7 +191,7 @@
       "grantPardonSourceSelected": "已选来源",
       "inspectHint": "点击查看地点详情",
       "unitLevel": "等级 {{level}}",
-      "cameraDragHint": "{{title}} · 按住右键拖动可自由旋转和俯仰",
+      "cameraDragHint": "{{title}} · Shift + 左键、中键或右键拖动可旋转和俯仰",
       "dispatchSource": "出兵"
     },
     "wheel": {

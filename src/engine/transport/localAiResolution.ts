@@ -1,3 +1,4 @@
+import { getGameAiRuntime, isWaitingForHumanSetup } from '../ai/registry';
 import { resolveNextAiAction, type AiResolution } from '../ai/localRunner';
 import type { AiSeatController } from '../ai/types';
 import type { MatchState } from '../types';
@@ -93,6 +94,7 @@ export async function resolveLocalAiActionWithRecovery(args: {
     } = args;
 
     const decisionState = withRuntimeSeatControllers(state, seatControllers);
+    if (isWaitingForHumanSetup(getGameAiRuntime(config.gameId), decisionState, seatControllers)) return null;
 
     const resolution = await resolveNextAiAction({
         engineConfig: config,
@@ -147,6 +149,7 @@ export function shouldScheduleLocalAiIdleRetry(args: {
     state: MatchState<unknown>;
     seatControllers: Record<string, AiSeatController>;
 }): boolean {
+    if (isWaitingForHumanSetup(getGameAiRuntime(args.config.gameId), args.state, args.seatControllers)) return false;
     const currentAiActorId = resolveOnlineAiCurrentPlayerId(args.state, {
         engineConfig: args.config,
         gameId: args.config.gameId,

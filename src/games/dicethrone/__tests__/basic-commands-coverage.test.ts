@@ -2931,6 +2931,21 @@ describe('AI legal actions', () => {
         ]);
     });
 
+    it('真人优先，席位仅由调度器提供时也要等真人选角', async () => {
+        const core = DiceThroneDomain.setup(['0', '1'], fixedRandom);
+        const state: MatchState<DiceThroneCore> = {
+            core,
+            sys: { phase: 'setup', interaction: { queue: [] } } as MatchState<DiceThroneCore>['sys'],
+        };
+        const decide = () => resolveNextLocalAiAction({
+            engineConfig, state, matchId: 'dicethrone-human-first',
+            seatControllers: { '0': { type: 'human' }, '1': { type: 'local-ai' } },
+        });
+        expect(await decide()).toBeNull();
+        core.selectedCharacters['0'] = 'monk';
+        expect((await decide())?.action.kind).toBe('setup-select-character');
+    });
+
     it('本地 AI runner 在真人未选角前不应抢先选角', async () => {
         const core = DiceThroneDomain.setup(['0', '1'], fixedRandom);
         core.seatControllers = {

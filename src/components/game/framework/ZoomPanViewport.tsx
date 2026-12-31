@@ -501,8 +501,12 @@ export const ZoomPanViewport = forwardRef<HTMLDivElement, ZoomPanViewportProps>(
             latestViewportRef.current = nextViewport;
             renderedViewportRef.current = nextViewport;
         }
+    }, [activeZoomLevel, clampedPositionX, clampedPositionY, isControlled]);
+
+    // 父组件刷新回调时，受控位置可能仍在等待提交，不能用旧坐标覆盖刚松手的镜头。
+    useEffect(() => {
         latestApplyViewportRef.current = applyViewport;
-    }, [activeZoomLevel, applyViewport, clampedPositionX, clampedPositionY, isControlled]);
+    }, [applyViewport]);
 
     const convertDeltaToViewportUnits = useCallback((deltaX: number, deltaY: number) => {
         const container = containerRef.current;

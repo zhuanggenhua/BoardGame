@@ -10,6 +10,11 @@ import {
 } from '../../shared/gameSetupOptions';
 import { resolveAllowedPlayerCountsForGame } from '../../shared/roomSetup';
 
+/** 用于按席位记录选择结果、以 unselected 表示未选的共享角色池。 */
+export function pendingSetupSelectionSeats(selections: Readonly<Record<string, string | null | undefined>>): string[] {
+    return Object.keys(selections).filter(id => !selections[id] || selections[id] === 'unselected');
+}
+
 const DEFAULT_REMOTE_PROVIDER_ID = 'astrbot';
 export const DEFAULT_AI_MINIMUM_ACTION_DELAY_MS = 1000;
 const MAX_AI_MINIMUM_ACTION_DELAY_MS = 5000;

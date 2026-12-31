@@ -102,6 +102,7 @@ const baselineLocalPolicy: LocalAiPolicy = {
 };
 
 export const ticTacToeAiRuntime: GameAiRuntime = {
+    setupSelection: 'none',
     gameId: 'tictactoe',
     buildLegalActions: buildTicTacToeAiLegalActions,
     defaultMinimumActionDelayMs: 1000,

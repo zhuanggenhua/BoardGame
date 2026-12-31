@@ -1235,10 +1235,15 @@ describe('召唤师战争流程测试', () => {
 });
 
 describe('召唤师战争本地 AI', () => {
-    it('选角阶段应为房主选择阵营', async () => {
+    it('真人优先，即使 AI 是房主也需等对手选完再选阵营', async () => {
         const core = SummonerWarsDomain.setup(['0', '1'], aiTestRandom);
         const sys = createInitialSystemState(['0', '1'], []);
 
+        expect(await resolveNextLocalAiAction({
+            engineConfig, state: { core, sys }, matchId: 'local:summonerwars-setup-ai',
+            seatControllers: { '0': { type: 'local-ai' }, '1': { type: 'human' } },
+        })).toBeNull();
+        core.selectedFactions['1'] = 'necromancer';
         const resolution = await resolveNextLocalAiAction({
             engineConfig,
             state: { core, sys },

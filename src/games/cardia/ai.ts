@@ -908,6 +908,7 @@ const balancedLocalPolicy: LocalAiPolicy = createScoredLocalAiPolicy({
  * Cardia AI Runtime
  */
 export const cardiaAiRuntime: GameAiRuntime = {
+    setupSelection: 'none',
     gameId: 'cardia',
     buildLegalActions: buildCardiaAiLegalActions,
     resolveCurrentDecisionPlayerId: resolveCardiaDecisionPlayerId,

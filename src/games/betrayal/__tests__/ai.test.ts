@@ -607,6 +607,32 @@ describe('小黑屋本地 AI', () => {
         });
     });
 
+    test('真人优先，预览和改选探索者期间 AI 等待最后一名真人确认', async () => {
+        const adapter = createReplayAdapter(BetrayalDomain, 'human-first');
+        let state = adapter.setup(['0','1','2']);
+        const decide = () => resolveNextLocalAiAction({
+            engineConfig, state, matchId: 'betrayal-selection',
+            seatControllers: { '0': { type: 'local-ai' }, '1': { type: 'human' }, '2': { type: 'human' } },
+        });
+        const pick = (playerId: string, explorerId?: string) => {
+            state = adapter.execute(state, explorerId
+                ? { type: BETRAYAL_COMMANDS.SELECT_EXPLORER, playerId, payload: { explorerId }, timestamp: 1 }
+                : { type: BETRAYAL_COMMANDS.CONFIRM_EXPLORER, playerId, payload: {}, timestamp: 1 }
+            ).state;
+        };
+        expect(await decide()).toBeNull();
+        pick('1','jaden-jones');
+        pick('1');
+        pick('2','isa-valencia');
+        expect(await decide()).toBeNull();
+        pick('2','anita-hernandez');
+        expect(await decide()).toBeNull();
+        pick('2');
+        const result = await decide();
+        expect(result?.action.kind).toBe(BETRAYAL_AI_ACTION_KINDS.SELECT_EXPLORER);
+        expect(['jaden-jones','anita-hernandez']).not.toContain(result?.action.metadata?.explorerId);
+    });
+
     test('选角阶段只生成未被占用的探索者，并在选中后确认', () => {
         const adapter = createReplayAdapter(BetrayalDomain, 'betrayal-ai-character-select');
         let state = adapter.setup(['0', '1', '2']);

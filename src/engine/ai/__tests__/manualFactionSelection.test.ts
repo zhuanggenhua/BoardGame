@@ -36,6 +36,7 @@ describe('AI 手动选派系', () => {
     it('勾选 manualFactionSelection 后，AI 不自动提交 setup 派系选择动作', async () => {
         const gameId = '__test_manual_faction_selection__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -74,6 +75,7 @@ describe('AI 手动选派系', () => {
     it('勾选 manualFactionSelection 后，AI 也不自动提交 setup-select-faction 动作', async () => {
         const gameId = '__test_manual_setup_faction_selection__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -112,6 +114,7 @@ describe('AI 手动选派系', () => {
     it('勾选 manualFactionSelection 后，AI 也不自动提交自定义 faction-selection 动作', async () => {
         const gameId = '__test_manual_custom_faction_selection__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -150,6 +153,7 @@ describe('AI 手动选派系', () => {
     it('未勾选 manualFactionSelection 时，AI 仍按原逻辑自动选择派系', async () => {
         const gameId = '__test_auto_faction_selection_default__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -191,6 +195,7 @@ describe('AI 手动选派系', () => {
     it('勾选 manualFactionSelection 后，AI 也不自动提交 setup-select-character 动作', async () => {
         const gameId = '__test_manual_setup_character_selection__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -229,6 +234,7 @@ describe('AI 手动选派系', () => {
     it('勾选 manualSetupSelection 后，AI 也不自动提交 setup-select-character 动作', async () => {
         const gameId = '__test_manual_setup_selection_alias__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -267,6 +273,7 @@ describe('AI 手动选派系', () => {
     it('勾选 manualSetupSelection 后，AI 已选角色时仍应自动提交 setup-ready', async () => {
         const gameId = '__test_manual_setup_selection_ready_after_character__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId, state }) => {
                 if (playerId !== '1') return [];
@@ -336,6 +343,7 @@ describe('AI 手动选派系', () => {
     it('自定义前置选择 action kind 未提供 adapter 时，manualSetupSelection 不应误拦截自动动作', async () => {
         const gameId = '__test_manual_setup_selection_custom_kind_without_adapter__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -374,6 +382,7 @@ describe('AI 手动选派系', () => {
     it('自定义前置选择 action kind 提供 adapter 时，manualSetupSelection 应拦截自动动作', async () => {
         const gameId = '__test_manual_setup_selection_custom_kind_with_adapter__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -417,6 +426,7 @@ describe('AI 手动选派系', () => {
     it('开局选项状态为实施中时，共享 AI 决策层应在策略前过滤该选项', async () => {
         const gameId = '__test_setup_option_status_in_progress_filter__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -472,6 +482,7 @@ describe('AI 手动选派系', () => {
     it('所有开局选项都不可自动选择时，共享 AI 决策层不应提交动作', async () => {
         const gameId = '__test_setup_option_status_all_blocked__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') return [];
@@ -507,5 +518,15 @@ describe('AI 手动选派系', () => {
         });
 
         expect(resolution).toBeNull();
+    });
+});
+
+describe('开局选人注册合同', () => {
+    it('漏报或拼错模式时拒绝注册', () => {
+        const missing = { gameId: 'invalid-setup', buildLegalActions: () => [] };
+        // @ts-expect-error 缺少选人声明，类型检查和运行时都必须拒绝。
+        expect(() => registerGameAiRuntime(missing)).toThrow(/setupSelection/);
+        // @ts-expect-error 未知模式不能静默回退。
+        expect(() => registerGameAiRuntime({ ...missing, setupSelection: 'automatic' })).toThrow(/setupSelection/);
     });
 });

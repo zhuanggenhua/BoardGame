@@ -258,7 +258,14 @@ export interface LocalAiFollowUpDelayConfig {
     actionKinds: string[];
 }
 
+export const SETUP_SELECTION_MODES = ['none', 'turn-order', 'independent', 'human-first-allocation'] as const;
+
+/** 同时争选时返回所有未确认席位，其他阶段返回空数组。非争选模式显式声明原因。 */
+export type AiSetupSelection = typeof SETUP_SELECTION_MODES[number]
+    | ((state: MatchState<unknown>) => readonly PlayerId[]);
+
 export interface GameAiRuntime {
+    setupSelection: AiSetupSelection;
     gameId: string;
     buildLegalActions(args: BuildGameAiLegalActionsArgs): AiLegalAction[];
     buildFeatureSnapshot?(args: BuildGameAiFeatureSnapshotArgs): Record<string, unknown> | null | undefined;

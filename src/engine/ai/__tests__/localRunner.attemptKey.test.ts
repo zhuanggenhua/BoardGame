@@ -62,6 +62,7 @@ describe('resolveNextAiAction attemptKey', () => {
         const gameId = '__test_local_ai_ignores_human_seats__';
         const visitedPlayers: string[] = [];
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 visitedPlayers.push(playerId);
@@ -105,6 +106,7 @@ describe('resolveNextAiAction attemptKey', () => {
     it('决策面 epoch 变化时应生成新的 attemptKey，避免把新 AI 决策误压成重复尝试', async () => {
         const gameId = '__test_local_ai_attempt_key_decision_epoch__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') {
@@ -156,6 +158,7 @@ describe('resolveNextAiAction attemptKey', () => {
     it('runtime 声明的当前决策者变化时应生成新的 attemptKey', async () => {
         const gameId = '__test_local_ai_attempt_key_runtime_decision_owner__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') {
@@ -211,6 +214,7 @@ describe('resolveNextAiAction attemptKey', () => {
     it('本地 AI 策略若仍返回无进展微操作，runner 应允许 runtime 改成收口动作', async () => {
         const gameId = '__test_local_ai_refine_action__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') {
@@ -267,6 +271,7 @@ describe('resolveNextAiAction attemptKey', () => {
     it('refineAiAction 返回 null 时应拒绝本地 fallback 动作，而不是继续执行原候选动作', async () => {
         const gameId = '__test_local_ai_refine_rejects_local_fallback__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: ({ playerId }) => {
                 if (playerId !== '1') {
@@ -313,6 +318,7 @@ describe('resolveNextAiAction attemptKey', () => {
     it('响应窗口被私有交互锁定时不应 fallback 成 RESPONSE_PASS', async () => {
         const gameId = '__test_local_ai_pending_interaction_blocks_response_pass_fallback__';
         registerGameAiRuntime({
+            setupSelection: 'none',
             gameId,
             buildLegalActions: () => [],
             localPolicies: {

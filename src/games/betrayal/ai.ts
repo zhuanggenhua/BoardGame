@@ -2749,6 +2749,13 @@ export function createBetrayalAiRuntime(args: {
 }): GameAiRuntime {
     return {
         gameId: 'betrayal',
+        setupSelection(state) {
+            const core = state.core as BetrayalCore;
+            // 点选探索者只代表预览，确认后才让 AI 占用剩余角色。
+            return core.phase === 'characterSelect'
+                ? core.playerIds.filter(id => !core.readyPlayerIds.includes(id))
+                : [];
+        },
         resolveCurrentDecisionPlayerId: ({ state, fallbackPlayerId }) =>
             resolvePendingAttackRollConfirmationPlayerId(state.core as BetrayalCore) ?? fallbackPlayerId,
         buildLegalActions: (buildArgs) => buildBetrayalAiLegalActions(args.validate, buildArgs),

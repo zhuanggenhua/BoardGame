@@ -1057,6 +1057,7 @@ const baselineLocalPolicy = createLookaheadLocalAiPolicy({
 });
 
 export const mageWarsAiRuntime: GameAiRuntime = {
+    setupSelection: 'none',
     gameId: 'mage-wars',
     buildLegalActions: buildMageWarsAiLegalActions,
     defaultMinimumActionDelayMs: 900,

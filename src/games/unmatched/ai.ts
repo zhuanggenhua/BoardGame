@@ -50,6 +50,11 @@ export function buildUnmatchedAiLegalActions({ playerId, state }: { playerId: st
 }
 
 export const unmatchedAiRuntime: GameAiRuntime = {
+    setupSelection(state) {
+        const core = state.core as UnmatchedCore;
+        // configure 已有默认英雄，只有 ready 表示执行过选人。
+        return core.phase === 'configure' ? core.seats.filter(seat => !seat.ready).map(seat => seat.seatId) : [];
+    },
     gameId: 'unmatched', buildLegalActions: buildUnmatchedAiLegalActions,
     resolveCurrentDecisionPlayerId: ({ state, fallbackPlayerId }) => {
         const core = state.core as UnmatchedCore;

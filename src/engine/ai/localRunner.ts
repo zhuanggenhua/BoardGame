@@ -5,6 +5,7 @@ import { buildAiDecisionContext, createAiLegalActionId, resolveAiActionDecision 
 import { isResolvedOnlineAiDecisionView, type ResolvedOnlineAiDecisionView } from './onlineDecisionView';
 import {
     getGameAiRuntime,
+    isWaitingForHumanSetup,
     getRemoteAiProvider,
     resolveLocalAiPolicy,
     resolveLocalAiPolicyByPreference,
@@ -39,6 +40,8 @@ interface ResolveNextAiActionArgs {
     state: MatchState<unknown>;
     matchId: string;
     seatControllers: Record<string, AiSeatController>;
+    /** 恢复调度只执行一个候选座位，但仍需完整席位判断真人优先。 */
+    allSeatControllers?: Record<string, AiSeatController>;
     rulesVersion?: string | null;
     decisionBudgetMs?: number;
     /**
@@ -446,6 +449,11 @@ export async function resolveNextAiDispatch(
             kind: 'idle',
             idleReason: 'runtime-unavailable',
         };
+    }
+
+    const roster = args.allSeatControllers ?? args.seatControllers;
+    if (isWaitingForHumanSetup(runtime, args.state, roster)) {
+        return { kind: 'idle', idleReason: 'no-action' };
     }
 
     const decisionBudgetMs = args.decisionBudgetMs ?? 250;

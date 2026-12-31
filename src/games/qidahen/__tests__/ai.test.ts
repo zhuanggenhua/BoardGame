@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
+import { resolveNextAiDispatch } from '../../../engine/ai/localRunner';
 import { resolveNextLocalAiAction } from '../../../engine/ai';
 import {
     resolveForceEndTurnForStalledAi,
@@ -356,6 +357,39 @@ describe('七大恨 AI', () => {
             actionKind: 'faction-selection',
             selectionId: 'mongol',
         })).toBe(true);
+    });
+
+    it('单席恢复调度按完整席位等真人，其他未选 AI 不会造成互等', async () => {
+        const core = createInitialCore(['0','1','2'], 'post-sarhu-1619', false);
+        const bot = { type: 'local-ai' } as const;
+        const decide = (selections: NonNullable<QidahenCore['factionSelection']>['selections'], human: boolean) =>
+            resolveNextAiDispatch({
+                engineConfig: aiEngine, matchId: 'qidahen-recovery',
+                state: createAiState({ ...core, factionSelection: { availableFactionIds: ['ming','mongol','jin'], selections } }),
+                seatControllers: { '1': bot },
+                allSeatControllers: { '0': human ? { type: 'human' } : bot, '1': bot, '2': bot },
+            });
+        expect((await decide({}, true)).kind).toBe('idle');
+        expect((await decide({ '0': 'jin' }, true)).kind).toBe('action');
+        expect((await decide({}, false)).kind).toBe('action');
+    });
+
+    it.each(['ming', 'mongol', 'jin'] as const)('最后一个真人可自由选 %s，随后 AI 只拿剩余阵营', async factionId => {
+        const core = createInitialCore(['0', '1', '2'], 'post-sarhu-1619', false);
+        const decide = (selections: NonNullable<QidahenCore['factionSelection']>['selections']) =>
+            resolveNextLocalAiAction({
+                engineConfig: aiEngine, matchId: 'qidahen-human-first',
+                state: createAiState({ ...core, factionSelection: { availableFactionIds: ['ming', 'mongol', 'jin'], selections } }),
+                seatControllers: { '0': { type: 'local-ai' }, '1': { type: 'human' }, '2': { type: 'human' } },
+            });
+        const first = factionId === 'ming' ? 'jin' : 'ming';
+        expect(await decide({})).toBeNull();
+        expect(await decide({ '1': first })).toBeNull();
+        const result = await decide({ '1': first, '2': factionId });
+        expect(result?.action.commands[0]).toMatchObject({
+            type: QIDAHEN_COMMANDS.SELECT_FACTION,
+            payload: { factionId: ['ming','mongol','jin'].find(id => id !== first && id !== factionId) },
+        });
     });
 
     it('手动代选七大恨阵营时，本地 AI 不应自动提交 faction-selection', async () => {

@@ -802,7 +802,9 @@ const QidahenMagnifiedCard: React.FC<{ target: QidahenMagnifyTarget; locale?: st
     }
     return (
         <div className="relative h-full w-full overflow-hidden" data-testid="qidahen-high-resolution-card">
-            <OptimizedImage src={`${image}-${ref.index}`} locale={locale} alt={target.title} draggable={false} className="h-full w-full object-contain" />
+            {/* 高清单图独立加载，底层持续复用手牌已解码的同一帧。 */}
+            <CardPreview previewRef={ref} locale={locale} className="h-full w-full" />
+            <OptimizedImage key={image + '-' + ref.index} placeholder={false} style={{ position: 'absolute', inset: 0 }} src={`${image}-${ref.index}`} locale={locale} alt={target.title} draggable={false} className="h-full w-full object-contain" />
         </div>
     );
 };
@@ -1867,7 +1869,7 @@ const MapSceneLayer: React.FC<{
     // 正式选择面板已承接地区身份；重复浮条不能盖住兵牌，战斗时同样由双方地区和骰盘承接。
     const focusedRegion = compactRegionTip || battleProtectedRegionIds.length > 0 ? undefined : displayHoveredRegion ?? displaySelectedRegion;
 
-    const getRegionFromPointer = React.useCallback((event: React.PointerEvent) => {
+    const getRegionFromPointer = React.useCallback((event: Pick<PointerEvent, 'clientX' | 'clientY'>) => {
         const canvas = canvasRef.current;
         const runtimeRegionIdByPixel = runtimeRegionOwnership;
         if (!canvas || !runtimeRegionIdByPixel) return null;
@@ -1966,7 +1968,7 @@ const MapSceneLayer: React.FC<{
         };
     }, []);
 
-    const dragOrigin = React.useRef<{pointer:number;x:number;y:number;orbit:Orbit;width:number;height:number;next?:Orbit}|null>(null);
+    const dragOrigin = React.useRef<{pointer:number;mask:number;x:number;y:number;orbit:Orbit;width:number;height:number;next?:Orbit}|null>(null);
     const handlePointerUp = React.useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
         if (event.button !== 0 || dragOrigin.current) return;
         const regionId = getRegionFromPointer(event);
@@ -2660,8 +2662,108 @@ const MapSceneLayer: React.FC<{
                     );
     };
 
+    const orbitSurface = React.useRef<HTMLDivElement>(null);
+    // 在 document 手势脚本之前接管地图拖动。浏览器原生手势仍由站点例外控制。
+    React.useLayoutEffect(() => {
+        const surface = orbitSurface.current;
+        const cancelOrbit = () => {
+            if (!dragOrigin.current) return;
+            dragOrigin.current = null;
+            if (orbitFrame.current != null) cancelAnimationFrame(orbitFrame.current);
+            orbitFrame.current = undefined;
+            if (routeLayer.current) routeLayer.current.style.transform = '';
+            motion.current?.(null);
+        };
+        if (!surface || !terrain || mapPlaybackLocked) {
+            cancelOrbit();
+            return;
+        }
+        const controller = new AbortController();
+        const options = { capture: true, signal: controller.signal };
+        const onPointerDownCapture = (event: PointerEvent) => {
+            if (mapPlaybackLocked || dragOrigin.current || !event.composedPath().includes(surface)) return;
+            const mask = event.button === 2 ? 2 : event.button === 1 ? 4
+                : event.button === 0 && event.shiftKey ? 1 : 0;
+            if (!mask) return;
+            event.stopImmediatePropagation();
+            event.preventDefault();
+            setHoveredRegionId(null);
+            regionTipHoverLockRef.current=false;
+            const {width,height}=surface.getBoundingClientRect();
+            dragOrigin.current={width,height,mask,pointer:event.pointerId,x:event.clientX,y:event.clientY,orbit};
+            surface.setPointerCapture(event.pointerId);
+        };
+        const onPointerMoveCapture = (event: PointerEvent) => {
+            const start=dragOrigin.current;
+            if(!start || event.pointerId!==start.pointer) return;
+            event.stopImmediatePropagation();
+            if(!(event.buttons & start.mask) || mapPlaybackLocked){cancelOrbit();return;}
+            if(!start.next && Math.hypot(event.clientX-start.x,event.clientY-start.y)<5)return;
+            start.next={
+                yaw:start.orbit.yaw+(event.clientX-start.x)*2*Math.PI/start.width,
+                tilt:clampNumber(start.orbit.tilt+(event.clientY-start.y)*1.6/start.height,.08,1.08),
+            };
+            if(orbitFrame.current==null) orbitFrame.current=requestAnimationFrame(()=>{
+                orbitFrame.current=undefined;
+                if(!start.next || dragOrigin.current!==start)return;
+                const nextLens={...lens,...start.next};
+                motion.current?.(nextLens);
+                const route=routeLayer.current;
+                if(route && orderFrom && orderTo && orderTarget && turnDispatchSourceRegionId){
+                    const origin=getQidahenRuntimeRegionAnchorTargetPoint(turnDispatchSourceRegionId);
+                    const goal=getQidahenRuntimeRegionAnchorTargetPoint(orderTarget);
+                    if(!origin || !goal)return;
+                    const a=projectQidahenMapPointToStage(projectGround(nextLens,origin),viewport);
+                    const b=projectQidahenMapPointToStage(projectGround(nextLens,goal),viewport);
+                    const angle=Math.atan2(b.y-a.y,b.x-a.x)-Math.atan2(orderTo.y-orderFrom.y,orderTo.x-orderFrom.x);
+                    const scale=Math.hypot(b.x-a.x,b.y-a.y)/Math.max(1,Math.hypot(orderTo.x-orderFrom.x,orderTo.y-orderFrom.y));
+                    route.style.transformOrigin=orderFrom.x+'px '+orderFrom.y+'px';
+                    route.style.transform='translate('+(a.x-orderFrom.x)+'px,'+(a.y-orderFrom.y)+'px) rotate('+angle+'rad) scale('+scale+')';
+                }
+            });
+        };
+        const onPointerUp = (event: PointerEvent) =>{
+            const start=dragOrigin.current;
+            if(start?.pointer!==event.pointerId)return;
+            dragOrigin.current=null;
+            if(orbitFrame.current!=null) cancelAnimationFrame(orbitFrame.current);
+            orbitFrame.current=undefined;
+            if(routeLayer.current)routeLayer.current.style.transform='';
+            if(start.next){
+                if(start.next.yaw===orbit.yaw && start.next.tilt===orbit.tilt)motion.current?.(null);
+                else dragOrbit(start.next);
+            }
+            else if(start.mask===2 && turnDispatchSourceRegionId && !mapHitTestingDisabled){
+                const id=getRegionFromPointer(event);
+                if(id && mapSelectionCandidateIds.includes(id))onSelectRegion(id);
+            }
+            event.stopImmediatePropagation();
+        };
+        const cancelPointer = (event: PointerEvent) => {
+            if (dragOrigin.current?.pointer === event.pointerId) cancelOrbit();
+        };
+        const guardRightMouse = (event: MouseEvent) => {
+            if (event.button !== 2 && !(event.buttons & 2)) return;
+            if (dragOrigin.current?.mask !== 2 && !event.composedPath().includes(surface)) return;
+            event.preventDefault();
+            if (event.type === 'contextmenu') event.stopPropagation();
+            else event.stopImmediatePropagation();
+        };
+        window.addEventListener('pointerdown', onPointerDownCapture, options);
+        window.addEventListener('pointermove', onPointerMoveCapture, options);
+        window.addEventListener('pointerup', onPointerUp, options);
+        window.addEventListener('pointercancel', cancelPointer, options);
+        window.addEventListener('lostpointercapture', cancelPointer, options);
+        window.addEventListener('blur', cancelOrbit, options);
+        for (const type of ['mousedown', 'mousemove', 'mouseup', 'contextmenu', 'auxclick'] as const) {
+            window.addEventListener(type, guardRightMouse, options);
+        }
+        return () => controller.abort();
+    });
+
     return (
         <ZoomPanViewport
+            ref={orbitSurface}
             className="pointer-events-auto absolute inset-0 z-10 overflow-hidden"
             contentClassName="absolute inset-0"
             containerTestId="qidahen-map-layer"
@@ -2691,69 +2793,11 @@ const MapSceneLayer: React.FC<{
             ariaLabel={t('board.map.regionSelectionAria', { defaultValue: '七大恨地图区域选择' })}
             containerProps={{
                 'data-tutorial-id': 'qidahen-map-layer',
-                onContextMenu: event => { if(terrain) event.preventDefault(); },
-                onPointerDownCapture: event => {
-                    if(!terrain || mapPlaybackLocked || event.button!==2) return;
-                    event.stopPropagation();
-                    event.preventDefault();
-                    setHoveredRegionId(null);
-                    regionTipHoverLockRef.current=false;
-                    const {width,height}=event.currentTarget.getBoundingClientRect();
-                    dragOrigin.current={width,height,pointer:event.pointerId,x:event.clientX,y:event.clientY,orbit};
-                    event.currentTarget.setPointerCapture(event.pointerId);
+                onContextMenuCapture: event => {
+                    if (terrain) { event.preventDefault(); event.stopPropagation(); }
                 },
-                onPointerMoveCapture: event => {
-                    const start=dragOrigin.current;
-                    if(!start || event.pointerId!==start.pointer) return;
-                    event.stopPropagation();
-                    if(!(event.buttons & 2) || mapPlaybackLocked){dragOrigin.current=null;motion.current?.(null);return;}
-                    if(!start.next && Math.hypot(event.clientX-start.x,event.clientY-start.y)<5)return;
-                    start.next={
-                        yaw:start.orbit.yaw+(event.clientX-start.x)*2*Math.PI/start.width,
-                        tilt:clampNumber(start.orbit.tilt+(event.clientY-start.y)*1.6/start.height,.08,1.08),
-                    };
-                    if(orbitFrame.current==null) orbitFrame.current=requestAnimationFrame(()=>{
-                        orbitFrame.current=undefined;
-                        if(!start.next || dragOrigin.current!==start)return;
-                        const nextLens={...lens,...start.next};
-                        motion.current?.(nextLens);
-                        const route=routeLayer.current;
-                        if(route && orderFrom && orderTo && orderTarget && turnDispatchSourceRegionId){
-                            const origin=getQidahenRuntimeRegionAnchorTargetPoint(turnDispatchSourceRegionId);
-                            const goal=getQidahenRuntimeRegionAnchorTargetPoint(orderTarget);
-                            if(!origin || !goal)return;
-                            const a=projectQidahenMapPointToStage(projectGround(nextLens,origin),viewport);
-                            const b=projectQidahenMapPointToStage(projectGround(nextLens,goal),viewport);
-                            const angle=Math.atan2(b.y-a.y,b.x-a.x)-Math.atan2(orderTo.y-orderFrom.y,orderTo.x-orderFrom.x);
-                            const scale=Math.hypot(b.x-a.x,b.y-a.y)/Math.max(1,Math.hypot(orderTo.x-orderFrom.x,orderTo.y-orderFrom.y));
-                            route.style.transformOrigin=orderFrom.x+'px '+orderFrom.y+'px';
-                            route.style.transform='translate('+(a.x-orderFrom.x)+'px,'+(a.y-orderFrom.y)+'px) rotate('+angle+'rad) scale('+scale+')';
-                        }
-                    });
-                },
-                onPointerUp: event=>{
-                    const start=dragOrigin.current;
-                    if(start?.pointer!==event.pointerId)return;
-                    dragOrigin.current=null;
-                    if(orbitFrame.current!=null) cancelAnimationFrame(orbitFrame.current);
-                    orbitFrame.current=undefined;
-                    if(routeLayer.current)routeLayer.current.style.transform='';
-                    if(start.next){
-                        if(start.next.yaw===orbit.yaw && start.next.tilt===orbit.tilt)motion.current?.(null);
-                        else dragOrbit(start.next);
-                    }
-                    else if(turnDispatchSourceRegionId && !mapHitTestingDisabled){
-                        const id=getRegionFromPointer(event);
-                        if(id && mapSelectionCandidateIds.includes(id))onSelectRegion(id);
-                    }
-                    event.stopPropagation();
-                },
-                onLostPointerCapture:event=>{
-                    if(dragOrigin.current?.pointer===event.pointerId){
-                        dragOrigin.current=null;
-                        if(routeLayer.current)routeLayer.current.style.transform='';
-                        motion.current?.(null);
-                    }
+                onAuxClickCapture: event => {
+                    if (terrain && (event.button === 1 || event.button === 2)) event.preventDefault();
                 },
                 'data-map-layout': 'full-bleed-cover',
                 'data-campaign-view': terrain ? campaignView : undefined,

@@ -64,6 +64,7 @@ description: "BoardGame 规则审计 workflow：读取路由、执行顺序和 e
 - 卡牌、技能、Token、状态、阶段、伤害、资源或玩法实现是否吃对规则：读 `description-to-implementation-audit.md`。
 - 用户反馈规则 bug、合同缺失、需要回图面或规则源冲突：读 `rule-contract-audit.md`，必要时转数据录入 workflow。
 - 真实入口、截图、E2E 或可见结果：读 `e2e-verification.md`。
+- 涉及 AI 开局或选人改动，按 [开局选人和派系](../game-ai-adaptation/SKILL.md#开局选人和派系) 核对注册声明、实际确认时点和恢复路径，把结果写入审计记录。
 - 响应窗口、特殊行动、权限、AI 或自动推进：读 `rule-driven-interaction-design.md`。
 - 旧结论失效、回归或漏审复盘：读 `regression-closeout.md`。
 - 需要落 evidence 或对外说已审计 / 已收口：读 `audit-evidence-template.md`。

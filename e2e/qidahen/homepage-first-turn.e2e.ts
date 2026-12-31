@@ -98,7 +98,11 @@ async function chooseOpening(page: Page) {
     }, { timeout: 15000, message: '等待剧本确认到达服务端后再操作阵营' }).toBeNull();
     const factionScreen = page.getByTestId('qidahen-faction-selection-screen');
     if (await factionScreen.isVisible().catch(() => false)) {
-        await page.getByTestId('qidahen-faction-option-ming').click();
+        for (const id of ['mongol', 'jin', 'ming']) {
+            const option = page.getByTestId('qidahen-faction-option-' + id);
+            await expect(option).toBeEnabled();
+            await option.click();
+        }
         const figures = page.locator('.qh-display canvas[data-rendered="true"]');
         await expect(figures).toHaveCount(3,{timeout:15000});
         if (!await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
@@ -443,7 +447,7 @@ test.describe('七大恨主页首回合黄金链', () => {
 
         const layer=page.getByTestId('qidahen-map-layer');
         const selected=await layer.getAttribute('data-map-selected');
-        const dragSample=async(button:'left'|'right')=>{
+        const dragSample=async(button:'left'|'right'|'middle')=>{
             await page.mouse.move(980,545);
             await layer.evaluate(el=>{
                 const data={commits:0,draws:0,start:performance.now(),observer:new MutationObserver(list=>{
@@ -467,13 +471,81 @@ test.describe('七大恨主页首回合黄金链', () => {
         expect(panSample.commits).toBeLessThan(5);
         await expect.poll(async()=>Number(await layer.getAttribute('data-map-pan-x'))).not.toBe(0);
         await page.getByTestId('qidahen-map-zoom-reset').click();
+        await layer.evaluate(el => {
+            // Simulate a gesture script that takes the drag before React can see it.
+            const controller = new AbortController();
+            const probe = { controller, inside: 0, outside: 0 };
+            Object.assign(el, { gestureProbe: probe });
+            for (const type of ['pointerdown','pointermove','pointerup','mousedown','mousemove','mouseup','contextmenu','auxclick'] as const) {
+                document.addEventListener(type, event => {
+                    if (event.button !== 2 && !(event.buttons & 2)) return;
+                    if (event.composedPath().includes(el)) probe.inside++;
+                    else probe.outside++;
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }, { capture: true, signal: controller.signal });
+            }
+            window.addEventListener('contextmenu', event => {
+                if (event.target instanceof Node && el.contains(event.target)) {
+                    Object.assign(el, { cameraContextEvent: event });
+                }
+            }, { capture: true, once: true });
+        });
         await dragSample('right');
+        await page.getByTestId('qidahen-map-zoom-reset').click({ button: 'right' });
+        const probe = await layer.evaluate(el => {
+            const { controller, inside, outside } = (el as HTMLElement & {
+                gestureProbe: { controller: AbortController; inside: number; outside: number };
+            }).gestureProbe;
+            controller.abort();
+            return { inside, outside };
+        });
+        expect(probe.inside).toBe(0);
+        expect(probe.outside).toBeGreaterThan(0);
+        await expect.poll(() => layer.evaluate(el =>
+            (el as HTMLElement & { cameraContextEvent?: Event }).cameraContextEvent?.defaultPrevented
+        )).toBe(true);
         await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(190*2*Math.PI/1920,1);
         await expect.poll(async()=>Number(await field.getAttribute('data-tilt'))).toBeGreaterThan(.6);
         expect(await layer.getAttribute('data-map-selected')).toBe(selected);
         await captureEvidence(page,testInfo,'七大恨-自由旋转.png');
         await page.getByTestId('qidahen-map-zoom-reset').click();
         await expect(field).toHaveAttribute('data-yaw','0');
+        for (const button of ['middle', 'left'] as const) {
+            if (button === 'left') await page.keyboard.down('Shift');
+            try { await dragSample(button); }
+            finally { if (button === 'left') await page.keyboard.up('Shift'); }
+            await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(190*2*Math.PI/1920,1);
+            expect(await layer.getAttribute('data-map-selected')).toBe(selected);
+            await page.getByTestId('qidahen-map-zoom-reset').click();
+            await expect(field).toHaveAttribute('data-yaw','0');
+        }
+        const hand = page.locator('.qh-hand .qidahen-hand-card').first();
+        await hand.hover();
+        const frame = hand.locator('[data-card-atlas-frame]').first();
+        await expect(frame.locator('img')).toBeVisible();
+        const inspect = page.locator('[data-testid^="qidahen-hand-card-magnify-"]').first();
+        let release!: () => void;
+        const pending = new Promise<void>(resolve => { release = resolve; });
+        const pattern = '**/qidahen/cards/inspect/**';
+        let requested = false;
+        await page.route(pattern, async route => { requested = true; await pending; await route.fallback(); });
+        const large = page.getByTestId('qidahen-high-resolution-card');
+        try {
+            await inspect.click();
+            const base = large.locator('[data-card-atlas-frame]');
+            for (const key of ['data-card-atlas-id','data-card-atlas-index']) {
+                await expect(base).toHaveAttribute(key, (await frame.getAttribute(key))!);
+            }
+            await expect(base.locator('img')).toBeVisible();
+            await expect.poll(() => requested).toBe(true);
+            expect(await large.locator(':scope > img').evaluateAll(images => images.some(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(false);
+            await captureEvidence(page,testInfo,'七大恨-放大即时牌面.png');
+        } finally { release(); }
+        await expect.poll(()=>large.locator(':scope > img').evaluate((el: HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+        await page.unroute(pattern);
+        await large.hover();
+        await page.getByTestId('qidahen-card-magnify-overlay-close').click();
         const yearThumbnail = page.getByTestId('qidahen-year-card-thumbnail-current-year');
         await expect(yearThumbnail.locator('[data-card-atlas-frame]')).toBeVisible();
         await yearThumbnail.click();

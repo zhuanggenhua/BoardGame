@@ -1100,6 +1100,10 @@ const baselineLocalPolicy: LocalAiPolicy = {
 };
 
 export const qidahenAiRuntime: GameAiRuntime = {
+    setupSelection(state) {
+        const { factionSelection, playerIds } = state.core as QidahenCore;
+        return factionSelection ? playerIds.filter(id => factionSelection.selections[id] == null) : [];
+    },
     gameId: 'qidahen',
     buildLegalActions: buildQidahenAiLegalActions,
     defaultMinimumActionDelayMs: 800,

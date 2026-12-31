@@ -64,6 +64,31 @@ const createAnimationFrameHarness = () => {
 };
 
 describe('ZoomPanViewport', () => {
+    it('受控地图在父组件延迟提交时连续拖动，第二次从上一帧位置接续', async () => {
+        const changed = vi.fn();
+        const map = (label: string) => (
+            <ZoomPanViewport containerTestId="continuous-pan" panBoundsMode="free"
+                controlledViewport={{ zoomLevel: 1, position: { x: 0, y: 0 } }}
+                controlledViewportSchedule="animation-frame" inertiaEnabled={false}
+                onControlledViewportChange={value => changed(value)}
+                clampViewport={value => value}>
+                <div>{label}</div>
+            </ZoomPanViewport>
+        );
+        const { rerender } = render(map('a'));
+        const drag = async () => {
+            fireEvent.mouseDown(screen.getByTestId('continuous-pan'), { button: 0, clientX: 10, clientY: 10 });
+            fireEvent.mouseMove(window, { clientX: 110, clientY: 10 });
+            fireEvent.mouseUp(window);
+            await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+        };
+        await drag();
+        expect(changed.mock.lastCall?.[0].position.x).toBe(100);
+        rerender(map('b'));
+        await drag();
+        expect(changed.mock.lastCall?.[0].position.x).toBe(200);
+    });
+
     it('notifies the host when the user changes the viewport by wheel zooming', async () => {
         const onUserViewportChange = vi.fn();
 

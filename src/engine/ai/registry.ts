@@ -1,9 +1,27 @@
+import { SETUP_SELECTION_MODES } from './types';
+import type { MatchState } from '../types';
 import type { AiSeatController, GameAiRuntime, LocalAiPolicy, RemoteAiProvider } from './types';
 
 const gameAiRuntimeRegistry = new Map<string, GameAiRuntime>();
 const remoteAiProviderRegistry = new Map<string, RemoteAiProvider>();
 
+/** 自动调度与超时恢复使用同一判断。只传入 AI 座位时，其余待选座位视作真人。 */
+export function isWaitingForHumanSetup(
+    runtime: GameAiRuntime | undefined,
+    state: MatchState<unknown>,
+    roster: Readonly<Record<string, AiSeatController>>,
+): boolean {
+    if (typeof runtime?.setupSelection !== 'function') return false;
+    return runtime.setupSelection(state).some(id =>
+        !roster[id] || roster[id].type === 'human'
+    );
+}
+
 export function registerGameAiRuntime(runtime: GameAiRuntime): void {
+    const selection = runtime.setupSelection;
+    if (typeof selection !== 'function' && !SETUP_SELECTION_MODES.includes(selection)) {
+        throw new Error(`[AI] ${runtime.gameId} 必须声明有效的 setupSelection 开局选人方式`);
+    }
     gameAiRuntimeRegistry.set(runtime.gameId, runtime);
 }
 

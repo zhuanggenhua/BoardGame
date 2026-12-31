@@ -1,6 +1,7 @@
 import {
     buildAiDecisionContext,
     getGameAiRuntime,
+    isWaitingForHumanSetup,
     resolveNextAiDispatch,
     resolveOnlineAiDecisionView,
     shouldPlayerManuallyResolveSetupSelection,
@@ -119,6 +120,7 @@ export class OnlineAiRecoveryCandidateResolver<TMatch extends OnlineAiRecoveryCa
         match: TMatch,
         seatControllers: Record<string, OnlineAiWatchdogSeatController>,
     ): Promise<ForceEndTurnStalledAiResolution | null> {
+        if (isWaitingForHumanSetup(this.getAiRuntime(match.gameId), match.state, seatControllers)) return null;
         const needsSeatStates = shouldInspectSeatStatesForHiddenAiInteraction(match.state);
         const seatStates: Record<string, MatchState<unknown> | null | undefined> = needsSeatStates
             ? Object.fromEntries(
