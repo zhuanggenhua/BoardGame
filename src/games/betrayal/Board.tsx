@@ -280,7 +280,7 @@ import {
   BETRAYAL_CONFIRM_BUTTON_CLASS,
 } from "./confirmButtonSurface";
 import { BetrayalDebugPanel } from "./debugPanelSurface";
-import { useAiPlayback } from "./useAiPlayback";
+import { useAiPlayback, useOnlineAiFrames } from "./useAiPlayback";
 import { useOptionalGameClient } from "../../engine/transport/reactContext";
 import { EndgameScreen } from "./endgameScreen";
 import { CharacterSelectScreen } from "./characterSelectSurface";
@@ -386,7 +386,7 @@ function BetrayalHudRegion({
 }
 
 export default function BetrayalBoard({
-  G,
+  G: liveState,
   dispatch,
   playerID,
   matchData,
@@ -397,6 +397,9 @@ export default function BetrayalBoard({
 }: Props) {
   const { t } = useTranslation(["game-betrayal", "common"]);
   const gameMode = useGameMode();
+  const { frame: G, hold: holdOnlineFrame } = useOnlineAiFrames(
+    liveState, isMultiplayer && !gameMode?.isSpectator ? playerID : null,
+  );
   const runtimeViewport = useRuntimeViewport();
   const useViewportAnchoredHud =
     G?.core?.phase !== "endgame" &&
@@ -6634,8 +6637,9 @@ export default function BetrayalBoard({
       : handleEndTurnAction,
     cancelTarget: handleCancelHauntTargeting,
   };
-  const pauseOpponent = isEndgameSpectator || isMultiplayer || core.currentPlayer === viewerPlayerId
+  const pauseOpponent = isEndgameSpectator || !watchingAi || core.currentPlayer === viewerPlayerId
     ? undefined
+    : isMultiplayer ? holdOnlineFrame
     : isTutorialMode && isTutorialActive
       ? setAiPlaybackPaused
       : actorController?.type === "local-ai" && viewerSeatController?.type !== "local-ai"
@@ -6647,7 +6651,12 @@ export default function BetrayalBoard({
     (core.pendingEventRollResolution?.playerId ?? latestDiscoveryPendingCardResolution?.playerId) === core.currentPlayer
       ? core.pendingEventRollResolution?.rollId ?? latestDiscoverySurfacePresentationId : null;
   const showTurnIntro = !!turnIntroKey && !shouldShowScenarioStartOpening && (watchingAi || !isVisualBusy);
-  const advancePlayback = useAiPlayback(getEventStreamEntries(G), pauseOpponent, watchedResult, watchingAi && showTurnIntro);
+  const watchedRoll = !watchedResult && shouldShowRecentRollReview && !continuousTraitRoll &&
+    !canAdvanceRoll && !rollModifierActionSlot && core.recentRoll?.playerId === core.currentPlayer
+      ? core.recentRoll?.id : null;
+  const advancePlayback = useAiPlayback(getEventStreamEntries(G), pauseOpponent, watchedResult ?? watchedRoll,
+    watchingAi && showTurnIntro, !isVisualBusy && (watchedRoll ? isCoreRecentRollReadable :
+      latestDiscoveryContinueButton.eventRollReadable !== false));
 
   if (baseCore.phase === "characterSelect") {
     return (
@@ -7287,7 +7296,7 @@ export default function BetrayalBoard({
                 id="betrayal-room-panel"
                 data-testid="betrayal-room-panel"
                 data-tutorial-id="betrayal-room-board"
-                  className="flex min-h-0 flex-col bg-transparent p-0 pb-[86px]"
+                  className="flex min-h-0 flex-col bg-transparent p-0"
               >
                 <div className="sr-only">
                   <span data-testid="betrayal-room-latest-feedback">
@@ -7348,7 +7357,7 @@ export default function BetrayalBoard({
                     pendingDamageAllocation &&
                       shouldShowEventDamageAllocationToViewer,
                   )}
-                  continueButton={advancePlayback ? {
+                  continueButton={watchedResult && advancePlayback ? {
                     ...latestDiscoveryContinueButton,
                     label: t("study.nextResult"),
                     disabled: latestDiscoveryContinueButton.eventRollReadable === false || isVisualBusy,
@@ -7365,7 +7374,7 @@ export default function BetrayalBoard({
                       : handleDismissLatestDiscovery
                   }
                   onRollLatestDiscoveryEvent={handleRollLatestDiscoveryEvent}
-                  onContinue={advancePlayback ?? handleContinueLatestDiscovery}
+                  onContinue={watchedResult && advancePlayback ? advancePlayback : handleContinueLatestDiscovery}
                   onPanelMountedChange={setLatestDiscoveryPanelMountedId}
                   onDiceSettledChange={handleRecentRollDiceSettledChange}
                 />
@@ -7380,7 +7389,10 @@ export default function BetrayalBoard({
                   effectiveLocale={effectiveLocale}
                   rerollSelection={recentRollRerollSelection}
                   actionSlot={
-                    rollModifierActionSlot ?? recentRollAcknowledgeActionSlot
+                    watchedRoll && advancePlayback
+                      ? <BetrayalConfirmButton type="button" data-testid="betrayal-roll-continue"
+                          onClick={advancePlayback}>{t("study.nextResult")}</BetrayalConfirmButton>
+                      : rollModifierActionSlot ?? recentRollAcknowledgeActionSlot
                   }
                   actorLabel={
                     core.recentRoll

@@ -57,5 +57,12 @@ test('单窗口完整播放序章，三名角色在片尾前就绪', async ({pag
     expect(Math.max(0, ...playback.drops.map(([, count]) => count)), '不能连续丢失半秒的画面').toBeLessThan(15);
     await page.getByTestId('betrayal-start-scenario-opening-continue').click();
     await expect(page.getByTestId('betrayal-three-map-canvas')).toBeVisible({timeout: 1000});
+    for (const [width, height] of [[1600, 900], [844, 390]]) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => page.getByTestId('betrayal-three-map-canvas').evaluate(canvas => {
+            const table = document.querySelector('[data-testid="betrayal-room-panel"]')!;
+            return Math.round(table.getBoundingClientRect().bottom - canvas.getBoundingClientRect().bottom);
+        }), { message: '棋盘应延伸至操作栏下方，不留整排黑底' }).toBeLessThanOrEqual(1);
+    }
     assertNoFatalFrontendErrors([{label:'betrayal-three-map', diagnostics}]);
 });

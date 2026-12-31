@@ -24,7 +24,7 @@ import { DEFAULT_ANDROID_ASSETS_BASE_URL } from '../mobile/android-assets-base-u
 const SHARED_AUDIO_PREFIX = 'common/audio/';
 const COMPRESSED_DIR_NAME = 'compressed';
 const COMPRESSED_EXTENSIONS = new Set(['.webp', '.ogg']);
-const DIRECT_ASSET_EXTENSIONS = new Set(['.json', '.svg', '.glb']);
+const DIRECT_ASSET_EXTENSIONS = new Set(['.json', '.svg', '.glb', '.mp4']);
 const SOURCE_ASSET_EXTENSIONS = new Set([
     '.png',
     '.jpg',
@@ -658,6 +658,20 @@ export const refreshAndroidPackageIndexesForPublishedAssets = async ({
     }
 
     const packageManagedGames = discoverPackageManagedGames({ rootDir });
+    // The production publisher is shipped without src/games. Existing game releases
+    // remain authoritative even when the host has no matching source checkout.
+    const androidRoot = path.join(releaseDir, 'official', 'mobile-packages', 'android');
+    if (existsSync(androidRoot)) {
+        for (const channel of readdirSync(androidRoot, { withFileTypes: true })) {
+            if (!channel.isDirectory()) continue;
+            const games = path.join(androidRoot, channel.name, 'games');
+            if (!existsSync(games)) continue;
+            for (const entry of readdirSync(games, { withFileTypes: true })) {
+                if (entry.isFile() && /^[a-z0-9_-]+[.]json$/i.test(entry.name))
+                    packageManagedGames.add(path.basename(entry.name, '.json'));
+            }
+        }
+    }
     const plan = resolveAndroidPackageRefreshPlan({
         publishedKeys,
         packageManagedGames,
@@ -686,17 +700,12 @@ export const refreshAndroidPackageIndexesForPublishedAssets = async ({
     }
 
     if (plan.gameIds.length > 0) {
-        const gameChannels = resolveRefreshChannels({
-            releaseDir,
-            gameIds: plan.gameIds,
-            requestedChannels,
-        });
-        if (gameChannels.length === 0) {
-            throw new Error(`没有找到已有 Android 素材包 channel，无法在服务器自动刷新差异索引: ${plan.gameIds.join(', ')}`);
-        }
-        for (const channel of gameChannels) {
-            channels.add(channel);
-            for (const gameId of plan.gameIds) {
+        for (const gameId of plan.gameIds) {
+            const gameChannels = resolveRefreshChannels({ releaseDir, gameIds: [gameId], requestedChannels });
+            if (!gameChannels.length)
+                throw new Error('找不到已有 Android 素材包渠道: ' + gameId);
+            for (const channel of gameChannels) {
+                channels.add(channel);
                 objects.push(...await refreshSingleGameIndexManifest({
                     releaseDir,
                     rootDir,

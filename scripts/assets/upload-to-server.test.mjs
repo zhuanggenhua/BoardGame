@@ -32,12 +32,16 @@ test('资源发布检查包含运行时模型并排除模型源工程', async ()
         writeFileSync(path.join(assetDir, 'hero.glb'), 'model');
         writeFileSync(path.join(assetDir, 'hero.blend'), 'source');
         writeFileSync(path.join(assetDir, 'hero-backup.glb'), 'backup');
+        writeFileSync(path.join(assetDir, 'opening.mp4'), 'film');
+        writeFileSync(path.join(assetDir, 'opening-backup.mp4'), 'unused');
         const runner = path.join(workspace, 'run.mjs');
         writeFileSync(runner, "process.argv.push('--check', '--asset-prefix', 'game/models');\nawait import(" + JSON.stringify(pathToFileURL(uploadScriptPath).href) + ");\n");
         const result = await runProbe(runner, workspace, { ...process.env, NODE_ENV: 'test' });
         assert.equal(result.code, 0, result.stderr);
         assert.match(result.stdout, /official\/game\/models\/hero\.glb/);
         assert.doesNotMatch(result.stdout, /hero\.blend/);
+        assert.match(result.stdout, /opening[.]mp4/);
+        assert.doesNotMatch(result.stdout, /opening-backup/);
         assert.doesNotMatch(result.stdout, /hero-backup\.glb/);
     } finally {
         rmSync(workspace, { recursive: true, force: true });

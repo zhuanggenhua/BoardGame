@@ -14,6 +14,7 @@ import type {
 interface GameClientOverrideProviderProps {
     children: ReactNode;
     state?: MatchState<unknown> | null;
+    seatControllers?: GameClientContextValue['seatControllers'];
     playerId?: string | null;
     dispatch?: (type: string, payload: unknown) => void;
 }
@@ -21,6 +22,7 @@ interface GameClientOverrideProviderProps {
 export function GameClientOverrideProvider({
     children,
     state,
+    seatControllers,
     playerId,
     dispatch,
 }: GameClientOverrideProviderProps) {
@@ -31,10 +33,11 @@ export function GameClientOverrideProvider({
 
     const value = useMemo<GameClientContextValue>(() => ({
         ...ctx,
+        seatControllers: seatControllers ?? ctx.seatControllers,
         ...(state !== undefined ? { state } : {}),
         ...(playerId !== undefined ? { playerId } : {}),
         ...(dispatch ? { dispatch } : {}),
-    }), [ctx, dispatch, playerId, state]);
+    }), [ctx, dispatch, playerId, seatControllers, state]);
 
     return (
         <GameClientContext.Provider value={value}>

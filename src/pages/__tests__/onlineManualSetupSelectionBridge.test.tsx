@@ -37,7 +37,7 @@ const seatControllers = {
 } as const;
 
 const Probe = () => {
-    const { state, playerId, dispatch } = useGameClient();
+    const { state, playerId, dispatch, seatControllers: seats } = useGameClient();
     const core = (state?.core ?? {}) as {
         selectedFactions?: Record<string, string>;
         selectedCharacters?: Record<string, string>;
@@ -46,6 +46,7 @@ const Probe = () => {
 
     return (
         <div>
+            <div data-testid="ai-controller">{seats?.['1']?.type}</div>
             <div data-testid="player-id">{playerId ?? 'none'}</div>
             <div data-testid="host-start-control">{playerId === '0' ? 'visible' : 'hidden'}</div>
             <div data-testid="ai-faction">{core.selectedFactions?.['1'] ?? 'missing'}</div>
@@ -114,7 +115,7 @@ function renderBridge(args?: {
         requestManualSetupSelection,
         playerId: '0',
         matchPlayers: [],
-        seatControllers: activeSeatControllers,
+        seatControllers: undefined, // Production transport does not own the room roster.
         isConnected: true,
         isMultiplayer: true,
     });
@@ -145,6 +146,11 @@ afterEach(() => {
 });
 
 describe('OnlineManualSetupSelectionBridge', () => {
+    it('联机棋盘收到 AI 类型，真人身份和派发者不变', () => {
+        renderBridge({ seatControllers: { '0': { type: 'human' }, '1': { type: 'local-ai' } } });
+        expect(screen.getByTestId('ai-controller').textContent).toBe('local-ai');
+        expect(screen.getByTestId('player-id').textContent).toBe('0');
+    });
     it('SummonerWars 前置阵营由真人房主页面代选时，应先保留草稿，点准备后才请求 AI 座位选择', () => {
         const requestManualSetupSelection = vi.fn(() => true);
         renderBridge({ requestManualSetupSelection });
@@ -318,6 +324,7 @@ describe('OnlineManualSetupSelectionBridge', () => {
         renderBridge({
             state: {
                 core: {
+                    playerIds: ['0', '1'],
                     factionSelection: {
                         availableFactionIds: ['ming', 'mongol', 'jin'],
                         selections: { '0': 'ming' },

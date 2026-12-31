@@ -585,6 +585,18 @@ const main = async () => {
         return;
     }
 
+    if (!resumeCiRunId) {
+        const { stdout: revision } = await runCommandCapture('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', sshTarget,
+            `docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' boardgame-web`],
+            '读取生产素材基线');
+        const resolveTarget = async () => (await runCommandCapture('gh', [
+            'api', 'repos/{owner}/{repo}/commits/' + encodeURIComponent(ciRef), '--jq', '.sha',
+        ], '读取目标提交')).stdout.trim();
+        const target = await resolveTarget();
+        await runNode(['scripts/assets/upload-to-server.js', '--release-commits=' + revision.trim() + '..' + target],
+            '同步目标提交引用的游戏素材');
+        if (await resolveTarget() !== target) throw new Error('素材发布时远端版本已变化，请按新版本重新部署');
+    }
     if (deployMode === 'ci-stream') {
         await triggerCiStreamDeploy();
     } else if (deployMode === 'stream') {

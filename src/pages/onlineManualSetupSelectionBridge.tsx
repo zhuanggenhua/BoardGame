@@ -288,6 +288,7 @@ export const OnlineManualSetupSelectionBridge = ({
 
     return (
         <GameClientOverrideProvider
+            seatControllers={seatControllers}
             state={manualSetupDraftState}
             playerId={shouldInterceptManualSetupSelection ? manualSetupPlayerId : undefined}
             dispatch={shouldInterceptManualSetupSelection ? manualDispatch : undefined}

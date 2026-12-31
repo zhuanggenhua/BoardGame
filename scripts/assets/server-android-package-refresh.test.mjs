@@ -68,6 +68,7 @@ test('服务器素材发布会在同一 release 内刷新已有 channel 的 Dice
             'official/i18n/zh-CN/dicethrone/images/tianshi/status-icons-atlas.json',
             '{"frames":[]}\n',
         );
+        writeFile(releaseDir, 'official/dicethrone/films/intro.mp4', 'film');
         const modelBody = Buffer.from('runtime-model');
         writeFile(releaseDir, 'official/dicethrone/models/hero.glb', modelBody);
         writeFile(releaseDir, 'official/dicethrone/models/hero.blend', 'source');
@@ -124,6 +125,7 @@ test('服务器素材发布会在同一 release 内刷新已有 channel 的 Dice
                 entry.path === 'i18n/zh-CN/dicethrone/images/tianshi/status-icons-atlas.json'
             )));
             const model = fileIndex.files.find((entry) => entry.path === 'dicethrone/models/hero.glb');
+            assert.ok(fileIndex.files.some(entry => entry.path === 'dicethrone/films/intro.mp4'));
             assert.equal(model?.hash, sha256(modelBody));
             assert.equal(model?.size, modelBody.length);
             assert.ok(!fileIndex.files.some((entry) => entry.path.endsWith('.blend')));
@@ -318,5 +320,22 @@ test('无共享音频变更时刷新保持空操作', async () => {
         });
     } finally {
         rmSync(tempRoot, { recursive: true, force: true });
+    }
+});
+
+test('精简部署主机没有游戏源码时从当前渠道清单识别游戏并刷新视频索引', async () => {
+    const releaseDir = mkdtempSync(path.join(tmpdir(), 'boardgame-published-game-'));
+    try {
+        const key = 'official/dicethrone/films/opening.mp4';
+        writeFile(releaseDir, key, 'movie');
+        writeFile(releaseDir, 'official/mobile-packages/android/edge/games/dicethrone.json',
+            JSON.stringify(createExistingGameManifest('edge')));
+        const result = await refreshAndroidPackageIndexesForPublishedAssets({
+            releaseDir, rootDir:releaseDir, publishedKeys:[key], packageVersionBase:'0.0.0-test',
+        });
+        assert.deepEqual(result.gameIds, ['dicethrone']);
+        assert.deepEqual(result.channels, ['edge']);
+    } finally {
+        rmSync(releaseDir, { recursive:true });
     }
 });

@@ -16,6 +16,7 @@ import { createHash } from 'crypto';
 import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { extname, join, relative, resolve, sep } from 'path';
 import mime from 'mime-types';
+import { releaseAssets, missingObjects, verifyPublicMedia, verifyAndroidMedia } from './release-assets.mjs';
 import dotenv from 'dotenv';
 import {
   fetchAssetPublishInventory,
@@ -32,13 +33,14 @@ dotenv.config({
 
 const COMPRESSED_EXTS = new Set(['.ogg', '.webp']);
 const COMPRESSED_DIR_NAME = 'compressed';
-const DIRECT_ASSET_EXTS = new Set(['.svg', '.glb']);
+const DIRECT_ASSET_EXTS = new Set(['.svg', '.glb', '.mp4']);
 const TEMPORARY_ASSET_NAME_PATTERN = /(^|[/._ -])(?:temp|tmp|bak|backup|old|copy|副本|临时|测试|test)([/._ -]|$)/i;
 const PACKAGE_RUNTIME_CONFIG_EXTS = new Set(['.json']);
 const AUDIO_DIR_NAMES = new Set(['sfx', 'bgm']);
 const CACHE_CONTROL_MEDIA = 'public, max-age=31536000, immutable';
 
 const forceUpload = process.env.FORCE_UPLOAD === '1' || process.argv.includes('--force-upload');
+const releaseFlag = process.argv.slice(2).find(arg => arg.startsWith('--release-commits='));
 const checkOnly = process.env.CHECK_ONLY === '1' || process.argv.includes('--check');
 const androidPackagePublishPlanArgIndex = process.argv.indexOf('--android-package-publish-plan');
 const uploadBatchSize = Number.parseInt(process.env.ASSET_UPLOAD_BATCH_SIZE || '200', 10);
@@ -307,7 +309,8 @@ function getFilesFromScanRoot(scanRoot) {
 
 function shouldUpload(filePath, relativePath, packageManagedGames) {
   const ext = extname(filePath).toLowerCase();
-  if (ext === '.glb' && TEMPORARY_ASSET_NAME_PATTERN.test(relativePath.replace(/\\/g, '/'))) return false;
+  if (ext === '.mp4' && !assetPrefixes.length && !releaseFlag) return false; // Only explicitly selected releases, never export draft edits.
+  if ((ext === '.glb' || ext === '.mp4') && TEMPORARY_ASSET_NAME_PATTERN.test(relativePath.replace(/\\/g, '/'))) return false;
   if (DIRECT_ASSET_EXTS.has(ext)) {
     return true;
   }
@@ -349,7 +352,13 @@ async function main() {
   }
 
   const packageManagedGames = discoverPackageManagedGames();
-  const files = resolveScanRoots(assetsDir)
+  const expected = releaseFlag ? releaseAssets(...releaseFlag.slice('--release-commits='.length).split('..')) : null;
+  if (expected && (assetPrefixes.length || forceUpload || checkOnly)) throw new Error('发布引用比对不可混用过滤参数、检查模式或强制上传');
+  if (expected?.size === 0) {
+    console.log('目标提交没有需要同步的游戏清单');
+    return;
+  }
+  const files = expected ? [] : resolveScanRoots(assetsDir)
     .flatMap((scanRoot) => getFilesFromScanRoot(scanRoot))
     .filter((file) => matchesAssetPrefix(relative(assetsDir, file)))
     .filter((file) => shouldUpload(file, relative(assetsDir, file), packageManagedGames));
@@ -364,6 +373,18 @@ async function main() {
     })
     : null;
 
+  if (expected) {
+    const missing = missingObjects(expected, remoteInventory);
+    console.log(`目标版本共 ${expected.size} 个游戏素材，需补齐 ${missing.length} 个`);
+    for (const key of missing) {
+      const name = key.slice('official/'.length);
+      const file = join(assetsDir, name);
+      if (!shouldUpload(file, name, packageManagedGames) || !existsSync(file)) {
+        throw new Error('缺失或不支持的目标版本素材: ' + key);
+      }
+      files.push(file);
+    }
+  }
   console.log(`找到 ${files.length} 个符合条件的本地文件`);
   if (remoteInventory) {
     console.log(`已获取服务器对象清单：${remoteInventory.size} 个 official 对象`);
@@ -381,12 +402,15 @@ async function main() {
   }
 
   const uploadPlan = [];
-  let skippedUnchanged = 0;
+  let skippedUnchanged = expected ? expected.size - files.length : 0;
   for (const file of files) {
     const relativePath = relative(assetsDir, file);
     const serverKey = `official/${relativePath.replace(/\\/g, '/')}`;
     const size = statSync(file).size;
     const { md5, sha256 } = await hashFile(file);
+    if (expected && (expected.get(serverKey)?.sha256 !== sha256 || expected.get(serverKey)?.bytes !== size)) {
+      throw new Error('本地素材和目标提交哈希不符，停止发布: ' + serverKey);
+    }
     const remoteObject = remoteInventory?.get(serverKey);
     if (
       !forceUpload
@@ -417,7 +441,7 @@ async function main() {
     }
   }
 
-  if (assetPrefixes.length > 0 && uploadPlan.length === 0) {
+  if (assetPrefixes.length > 0 && files.length === 0) {
     throw new Error(`路径过滤没有匹配到可发布对象: ${assetPrefixes.join(', ')}`);
   }
 
@@ -458,6 +482,16 @@ async function main() {
     }
   }
 
+  if (expected && !checkOnly) {
+    const inventory = uploadPlan.length ? await fetchAssetPublishInventory({ uploadUrl }) : remoteInventory;
+    const invalid = missingObjects(expected, inventory);
+    if (invalid.length) throw new Error('发布后服务器版本不符: ' + invalid.join(', '));
+    const verify = new Set(uploadPlan.map(entry => entry.key));
+    for (const key of expected.keys()) if (key.endsWith('.mp4')) verify.add(key);
+    await verifyPublicMedia(verify, expected);
+    await verifyAndroidMedia(verify, expected, inventory);
+    console.log('公开地址检查通过: ' + verify.size);
+  }
   if (checkOnly) {
     console.log(`检查完成：待发布 ${uploadPlan.length} 个对象，跳过未变化 ${skippedUnchanged} 个`);
   } else {
