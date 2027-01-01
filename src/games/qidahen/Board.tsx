@@ -4036,7 +4036,7 @@ const ActionsZone: React.FC<{
                 {diplomacySelection.resolvedSteps.length > 0 && <p role="status" data-testid="qidahen-diplomacy-history">
                     {diplomacySelection.resolvedSteps.map(step=><span key={step.index}>✓ {step.summary} </span>)}
                 </p>}
-                {!diplomacySelection.targetRegionId && <p>在地图上选择外交目标</p>}
+                {!diplomacySelection.targetRegionId && <p>{t('board.turnChoice.chooseDiplomacyTarget')}</p>}
                 <DecisionOptions prefix="qidahen-diplomacy-choice-" choices={diplomacySelection.choices} onChoose={c=>onResolveDiplomacyChoice(c.id)} />
             </section>}
             {driveTigerConsentSelection && <section className="qh-decision" data-testid="qidahen-drive-tiger-consent-selection">

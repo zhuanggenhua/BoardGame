@@ -236,7 +236,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
       {arriving ? (
         <div className="waking-arrival" role="status" data-testid="betrayal-film-arrival">
           <img src={scenarioArt()} alt="" />
-          <p>{t("study.arrival." + dossierId)}</p>
+          <p>{t(`study.arrival.${dossierId}`)}</p>
         </div>
       ) : <div className="crypt-rule"><i/><b>{label}</b></div>}
       {ended && !arriving && !reading && <div className="waking-title">

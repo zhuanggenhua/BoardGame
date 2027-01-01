@@ -43,7 +43,7 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                     {regionName}{input.dispatchTargetName ? ` → ${input.dispatchTargetName}` : ''}
                 </h2>
                 <p aria-live="polite">
-                    {targeting ? !constraint ? '在地图上选择目的地' : constraint.friendly ? '友方调度' :
+                    {targeting ? !constraint ? t('board.turnChoice.chooseDispatchDestination') : constraint.friendly ? t('board.turnChoice.friendlyDispatch') :
                         [constraint.boundaryLabel === '河流' ? '渡河' : constraint.boundaryLabel, '步骑上限 ' + constraint.battleWidth,
                          constraint.unitCap != null ? '总上限 ' + constraint.unitCap : '炮兵不占宽度', constraint.cavalryOnly && '仅骑兵'].filter(Boolean).join(' · ') : constraint
                         ? `${constraint.friendly ? t('board.turnChoice.friendlyDispatch') : t('board.turnChoice.dispatchWidth', { boundary: constraint.boundaryLabel, width: constraint.battleWidth })} · ${selectedCount}/${totalLimit}`
@@ -151,8 +151,8 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                 {(!targeting || targetName) && (
                     <button type="button" data-testid="qidahen-turn-confirm" data-tutorial-id="qidahen-turn-confirm"
                         className="qh-commit" disabled={!input.canConfirm} onClick={input.confirm}>
-                        {targeting ? '选择部队'
-                            : '确认出兵'}
+                        {targeting ? t('board.turnChoice.selectDispatchTroops')
+                            : t('board.turnChoice.confirmDispatchTroops')}
                     </button>
                 )}
             </footer>
