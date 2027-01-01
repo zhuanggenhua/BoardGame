@@ -2479,7 +2479,7 @@ const MapSceneLayer: React.FC<{
             }
         }
         return [...result.entries()];
-    }, [engagement, maintenanceFortificationId, contextRegionIds, mapSelectionCandidateIds, expandRuntimeRegionIds, raidSource, turnSelectedRegionIds, turnSelectedRegionId, turnDispatchSourceRegionId]);
+    }, [engagement, fortificationGeometry, maintenanceFortificationId, contextRegionIds, mapSelectionCandidateIds, expandRuntimeRegionIds, raidSource, turnSelectedRegionIds, turnSelectedRegionId, turnDispatchSourceRegionId]);
     const tokenState = (token: QidahenMapToken) => {
         const pincerAdvanceChoice = core.pincerAdvanceSelection?.choices.find((choice) => (
             choice.tokenId === token.id
@@ -3643,7 +3643,6 @@ const ActionsZone: React.FC<{
     pendingTargetAction: QidahenCore['pendingTargetAction'];
     postBattleSelection: QidahenCore['postBattleSelection'];
     onExecuteAction: (actionId: string) => void;
-    onSelectRegion: (regionId: string) => void;
     onResolveRecruitChoice: (choiceId: QidahenRecruitChoice['id']) => void;
     onResolveGrantPardonChoice: (choiceId: QidahenGrantPardonChoice['id']) => void;
     selectedGaoDiChoiceId: string | null;
@@ -3675,7 +3674,7 @@ const ActionsZone: React.FC<{
     onResolveWheelRecruitTrainChoice: (choiceId: string) => void;
     onReturnToWheel?: () => void;
     isTutorialCommandAllowed?: (commandType: string, targetId?: string) => boolean;
-}> = ({ pointFor, core, raidCanPlunder, raidAtLimit, retreatTarget, canRespondToBattle, sealedLabel, marriageSelectedCount, battlePresentation, primaryStageMode, isTutorialActive, tutorialStepId, tutorialInfoStepActive, tutorialHighlightTarget, tutorialAllowedTargets, tutorialRecommendedTargets, tutorialHighlightsSeasonSummary, actionPaymentPreviewVisible, handLimitDiscardSelection, internalDispatchSelection, recruitSelection, grantPardonSelection, maShiTradeSelection, khanEdictSelection, diplomacySelection, driveTigerConsentSelection,  wheelDispatchSelection, pendingTargetAction, postBattleSelection, onExecuteAction, onSelectRegion, onResolveRecruitChoice, onResolveGrantPardonChoice, selectedGaoDiChoiceId, onResolveGaoDiDispatch, selectedInternalDispatchChoiceId, onResolveInternalDispatch, onClearInternalDispatchChoice, onResolveMaShiTradeChoice, onResolveKhanEdictChoice, onResolveDiplomacyChoice, onResolveDriveTigerConsent,    pendingCommittedTroops, onSelectPendingCommittedTroops, onResolvePendingAction, selectedTacticCard = null, onPlaySelectedTacticCard, onClearSelectedTacticCard, onResolvePincerAdvance, onCancelPincerAdvance, onResolveInfantryCavalryCombined, onCancelInstigateDefection, onCancelWuzhenChaoha, onResolvePostBattleDecision, onResolveWheelRecruitTrainChoice, onReturnToWheel, isTutorialCommandAllowed }) => {
+}> = ({ pointFor, core, raidCanPlunder, raidAtLimit, retreatTarget, canRespondToBattle, sealedLabel, marriageSelectedCount, battlePresentation, primaryStageMode, isTutorialActive, tutorialStepId, tutorialInfoStepActive, tutorialHighlightTarget, tutorialAllowedTargets, tutorialRecommendedTargets, tutorialHighlightsSeasonSummary, actionPaymentPreviewVisible, handLimitDiscardSelection, internalDispatchSelection, recruitSelection, grantPardonSelection, maShiTradeSelection, khanEdictSelection, diplomacySelection, driveTigerConsentSelection,  wheelDispatchSelection, pendingTargetAction, postBattleSelection, onExecuteAction, onResolveRecruitChoice, onResolveGrantPardonChoice, selectedGaoDiChoiceId, onResolveGaoDiDispatch, selectedInternalDispatchChoiceId, onResolveInternalDispatch, onClearInternalDispatchChoice, onResolveMaShiTradeChoice, onResolveKhanEdictChoice, onResolveDiplomacyChoice, onResolveDriveTigerConsent,    pendingCommittedTroops, onSelectPendingCommittedTroops, onResolvePendingAction, selectedTacticCard = null, onPlaySelectedTacticCard, onClearSelectedTacticCard, onResolvePincerAdvance, onCancelPincerAdvance, onResolveInfantryCavalryCombined, onCancelInstigateDefection, onCancelWuzhenChaoha, onResolvePostBattleDecision, onResolveWheelRecruitTrainChoice, onReturnToWheel, isTutorialCommandAllowed }) => {
     const { animationComplete, isPendingAnimation } = useTutorial();
     React.useEffect(() => {
         if (isPendingAnimation && battlePresentation.rolls && !battlePresentation.active) animationComplete();
@@ -6480,7 +6479,6 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 pendingTargetAction={pendingTargetAction}
                 postBattleSelection={postBattleSelection}
                 onExecuteAction={executeAction}
-                onSelectRegion={selectRegion}
                 onResolveRecruitChoice={resolveRecruitChoice}
                 onResolveGrantPardonChoice={resolveGrantPardonChoice}
                 selectedGaoDiChoiceId={draftGaoDiChoiceId}
