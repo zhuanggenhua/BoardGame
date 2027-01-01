@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import type { QidahenFactionId } from '../domain/types';
 import type { CampaignView } from './CampaignMap';
 
 import { RotateCcw, RotateCw, Mountain } from 'lucide-react';
@@ -7,10 +8,23 @@ import { initialOrbit, type Orbit } from './campaignTerrain';
 import { QIDAHEN_OPTION_B_GEOMETRY } from './hudOptionBLayout';
 
 type CameraCommand = 'left' | 'right' | 'tilt' | Orbit;
-export function useCampaignOrbit() {
-    const [orbit, setOrbit] = React.useState(initialOrbit);
-    const [target, setTarget] = React.useState(initialOrbit);
+// 屏幕 Y 向下。将南、西北、东北三方的腹地分别转到屏幕下方。
+const homeOrbits: Record<QidahenFactionId, Orbit> = {
+    ming: initialOrbit,
+    mongol: { ...initialOrbit, yaw: -3 * Math.PI / 4 },
+    jin: { ...initialOrbit, yaw: 3 * Math.PI / 4 },
+};
+
+export function useCampaignOrbit(viewer: QidahenFactionId | null) {
+    const home = viewer ? homeOrbits[viewer] : initialOrbit;
+    const [orbit, setOrbit] = React.useState(home);
+    const [target, setTarget] = React.useState(home);
     const current = React.useRef(orbit);
+    React.useLayoutEffect(() => {
+        current.current = home;
+        setOrbit(home);
+        setTarget(home);
+    }, [home]);
     const turnCamera = (command: CameraCommand) =>
         setTarget((old) => {
             if (typeof command !== 'string') return command;
@@ -21,6 +35,8 @@ export function useCampaignOrbit() {
     React.useEffect(() => {
         const from = current.current;
         if (from === target) return;
+        const angle = target.yaw - from.yaw;
+        const delta = Math.atan2(Math.sin(angle), Math.cos(angle));
         const start = performance.now(),
             reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let id: number;
@@ -31,7 +47,7 @@ export function useCampaignOrbit() {
                 t === 1
                     ? target
                     : {
-                          yaw: from.yaw + (target.yaw - from.yaw) * ease,
+                          yaw: from.yaw + delta * ease,
                           tilt: from.tilt + (target.tilt - from.tilt) * ease,
                       };
             setOrbit(current.current);
@@ -45,7 +61,7 @@ export function useCampaignOrbit() {
         setTarget(next);
         setOrbit(next);
     },[]);
-    return { orbit, turnCamera, dragCamera };
+    return { orbit, turnCamera, dragCamera, resetCamera: () => turnCamera(home) };
 }
 
 export const MapViewportControls: React.FC<{

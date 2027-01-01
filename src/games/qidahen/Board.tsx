@@ -2666,7 +2666,7 @@ const MapSceneLayer: React.FC<{
             if(!(event.buttons & start.mask) || mapPlaybackLocked){cancelOrbit();return;}
             if(!start.next && Math.hypot(event.clientX-start.x,event.clientY-start.y)<5)return;
             start.next={
-                yaw:start.orbit.yaw+(event.clientX-start.x)*2*Math.PI/start.width,
+                yaw: start.orbit.yaw + (start.mask === 2 ? -1 : 1) * (event.clientX - start.x) * 2 * Math.PI / start.width,
                 tilt:clampNumber(start.orbit.tilt+(event.clientY-start.y)*1.6/start.height,.08,1.08),
             };
             if(orbitFrame.current==null) orbitFrame.current=requestAnimationFrame(()=>{
@@ -5160,7 +5160,9 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
         gaoDiDiscardPending,
     });
     const [detailInspectTarget, setDetailInspectTarget] = React.useState<QidahenInspectTarget | null>(null);
-    const { orbit: userOrbit, turnCamera, dragCamera } = useCampaignOrbit();
+    // 无固定席位时，旁观镜头不能随着当前行动方切换。
+    const cameraFaction = learnerFaction ?? (playerID != null ? viewerFactionId : null);
+    const { orbit: userOrbit, turnCamera, dragCamera, resetCamera } = useCampaignOrbit(cameraFaction);
     const [campaignView, setCampaignView] = React.useState<CampaignView>('control');
     const [mapViewport, setMapViewport] = React.useState<QidahenMapViewport>(DEFAULT_QIDAHEN_MAP_VIEWPORT);
     const orbit = React.useMemo(() => {
@@ -6390,7 +6392,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                     if(watching) updateManualMapViewport(mapViewport);
                     turnCamera(command);
                 }}
-                onReset={() => { turnCamera(initialOrbit); updateManualMapViewport(DEFAULT_QIDAHEN_MAP_VIEWPORT); }}
+                onReset={() => { resetCamera(); updateManualMapViewport(DEFAULT_QIDAHEN_MAP_VIEWPORT); }}
             />
             <QidahenTopBar
                 replayActor={watching?.actor} playback={playback}

@@ -202,7 +202,7 @@ export function BetrayalReferenceOverlaySurface({
                   >
                     {referenceScenarioReaderProgressLabel}
                   </span>
-                  <StoryProjection
+                  <StoryProjection section={referenceScenarioOpeningSection.id}
                     testId="betrayal-scenario-opening-cinematic"
                     label={t(referenceScenarioOpeningSection.labelKey)}
                     text={t(referenceScenarioOpeningSection.bodyKey)}

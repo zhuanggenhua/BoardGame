@@ -48,6 +48,7 @@ describe('山屋惊魂终局操作', () => {
             const video = container.querySelector('video') ?? document.querySelector('video')!;
             const stage = video.closest<HTMLElement>('.crypt-film')!;
             fireEvent.play(video);
+            fireEvent.playing(video);
             expect(stage.querySelector('input[type=range]')).toBeNull();
             expect(stage.dataset.controls).toBe('hidden');
             fireEvent.pointerDown(stage);
@@ -175,7 +176,7 @@ describe('山屋惊魂终局操作', () => {
         if (!girl) core.scenarioRuntime.deadExplorerPlayerIds = ['0', '1', '2'].filter(id => id !== core.scenarioRuntime.traitorPlayerId);
         render(<EndgameScreen core={core} effectiveLocale="zh-CN" viewerPlayerId="0" />);
         const stage = screen.getByTestId('betrayal-endgame-ending-narration');
-        expect(stage.querySelector('video')?.getAttribute('src')).toContain('/mix2/' + film + '.mp4');
+        expect(stage.querySelector('video')?.getAttribute('src')).toContain('/narrated/' + film + '.mp4');
         if (!girl) expect(stage.textContent).not.toContain('女孩');
     });
     it.each([

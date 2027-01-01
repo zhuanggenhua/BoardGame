@@ -12,6 +12,15 @@
     "seek": "Prologue position",
     "filmLoading": "Loading opening cinematic…",
     "filmPlay": "Play cinematic",
+    "threshold": " · A vision at the door",
+    "enterHall": "Enter the hall",
+    "previousCaption": "Previous line",
+    "nextCaption": "Next line",
+    "arrival": {
+      "mummyRampage": "The knocker jolts in your hand. The vow fades, but sand clings to your fingers. Together you step into the hall.",
+      "bloodFromStone": "Your friends open the door. You blink. The statues are gone. Stone scrapes against the floor deep inside the hall.",
+      "uponReflection": "The door glass catches your faces. You step into the hall. For a heartbeat your reflection stays outside."
+    },
     "filmSkip": "Skip and play",
     "filmFailed": "Film could not load",
     "filmRetry": "Try again",

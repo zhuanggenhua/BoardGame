@@ -72,3 +72,29 @@ test('七大恨 · 三个剧本逐席核对等待、选卡与开局放行',async
         await Promise.allSettled(room.players.map(player => player.context.close()));
     }
 });
+
+test('七大恨 · 各席从本方看向前线，右拖反向旋转并复位', async ({ browser, baseURL }) => {
+    test.setTimeout(180000);
+    const room = await openBattleRoom(browser, baseURL);
+    try {
+        const state = syncQidahenRuntimeInteractionState({ ...await room.read(), core: room.opening });
+        await room.inject(state, 0);
+        for (const [faction, home] of [['ming', 0], ['mongol', -3 * Math.PI / 4], ['jin', 3 * Math.PI / 4]] as const) {
+            const { page } = room.players.find(p => p.id === state.core.factions[faction].playerId)!;
+            await page.bringToFront();
+            const field = page.getByTestId('qidahen-campaign-relief');
+            await expect(field).toBeVisible();
+            await expect(field).toHaveAttribute('data-yaw', String(home));
+            const { width, height } = page.viewportSize()!;
+            await page.mouse.move(width * .45, height * .55);
+            await page.mouse.down({ button: 'right' });
+            await page.mouse.move(width * .55, height * .55, { steps: 8 });
+            await page.mouse.up({ button: 'right' });
+            await expect.poll(async () => Number(await field.getAttribute('data-yaw'))).toBeLessThan(home - .1);
+            await page.getByTestId('qidahen-map-zoom-reset').click();
+            await expect(field).toHaveAttribute('data-yaw', String(home));
+        }
+    } finally {
+        await Promise.allSettled(room.players.map(player => player.context.close()));
+    }
+});

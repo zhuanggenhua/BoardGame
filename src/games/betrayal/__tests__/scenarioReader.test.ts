@@ -1,5 +1,6 @@
-import { filmCaptions, filmSeconds, type Film } from "../scenarioFilms";
+import { filmAssetKey, filmCaptions, filmSeconds, scenarioFilm, type Film } from "../scenarioFilms";
 import { scenarioArt } from "../scenarioArt";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -108,12 +109,30 @@ describe("剧本画面隔离", () => {
 });
 
 describe("影片分镜", () => {
-  const endings = [
+  const narratedFilms = [
+    "waking", "traitor", "common",
     "sand-lost", "sand-ring", "sand-fall", "sand-freed",
     "mirror-awakens", "mirror-freed", "mirror-lost",
     "stone-awakens", "stone-freed", "stone-lost",
   ] as const satisfies readonly Film[];
-  it.each(endings)("%s 中英文字幕同镜起落，有时间读完最后一句", film => {
+  it("按序章受众选择旁白，避免给叛徒播放英雄誓言", () => {
+    expect(scenarioFilm("mummyRampage", "prologue")).toBe("common");
+    expect(scenarioFilm("mummyRampage", "prologueTraitor")).toBe("traitor");
+    expect(scenarioFilm("mummyRampage", "prologueHeroes")).toBe("waking");
+    expect(filmCaptions("traitor", "中文").at(-1)?.line).toContain("主宰");
+    expect(filmCaptions("waking", "中文").at(-1)?.line).toContain("魂飞魄散");
+  });
+  it("发布清单中的影片必须是已核对过英文旁白的版本", () => {
+    // Recheck speech and timing before accepting a new cut. The old mix2
+    // foley-only files pass both the duration and non-silent audio checks.
+    const manifest = JSON.parse(readFileSync(resolve("public/assets/betrayal/assets-manifest.json"), "utf8"));
+    const digest = createHash("sha256");
+    for (const film of [...narratedFilms].sort()) {
+      digest.update(manifest.files[filmAssetKey(film)].variants.mp4.sha256);
+    }
+    expect(digest.digest("hex")).toBe("4b6e3fd08a1979f7c2b893cf969dd681aec651e695454b0edf7229a04bb60b16");
+  });
+  it.each(narratedFilms)("%s 中英文字幕同镜起落，有时间读完最后一句", film => {
     const cn = filmCaptions(film, "中文");
     const en = filmCaptions(film, "English");
     expect(cn[0].at).toBe(0);

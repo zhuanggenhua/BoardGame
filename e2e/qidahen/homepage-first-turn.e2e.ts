@@ -533,7 +533,7 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect.poll(() => layer.evaluate(el =>
             (el as HTMLElement & { cameraContextEvent?: Event }).cameraContextEvent?.defaultPrevented
         )).toBe(true);
-        await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(190*2*Math.PI/1920,1);
+        await expect.poll(async()=>Number(await field.getAttribute('data-yaw'))).toBeCloseTo(-190*2*Math.PI/1920,1);
         await expect.poll(async()=>Number(await field.getAttribute('data-tilt'))).toBeGreaterThan(.6);
         expect(await layer.getAttribute('data-map-selected')).toBe(selected);
         await captureEvidence(page,testInfo,'七大恨-自由旋转.png');
@@ -551,16 +551,16 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(page.locator('html')).toHaveAttribute('data-steal-right','intercepted');
         await page.mouse.move(790,732,{steps:16});
         const yaw = () => field.getAttribute('data-yaw').then(Number);
-        await expect.poll(yaw).toBeCloseTo(-190*2*Math.PI/1920,2);
+        await expect.poll(yaw).toBeCloseTo(190*2*Math.PI/1920,2);
         await expect.poll(async()=>Number(await field.getAttribute('data-tilt'))).toBeGreaterThan(.6);
         await page.mouse.up({button:'right'});
-        await expect.poll(yaw).toBeCloseTo(-190*2*Math.PI/1920,2);
+        await expect.poll(yaw).toBeCloseTo(190*2*Math.PI/1920,2);
         // 无空闲移动，原地再次按下并反向右拖，检查松手提交与连续旋转。
         await page.mouse.down({button:'right'});
         await page.mouse.move(885,732,{steps:8});
         await page.mouse.up({button:'right'});
         await page.mouse.move(990,580);
-        await expect.poll(yaw).toBeCloseTo(-95*2*Math.PI/1920,2);
+        await expect.poll(yaw).toBeCloseTo(95*2*Math.PI/1920,2);
         expect(await layer.getAttribute('data-map-selected')).toBe(selected);
         console.log('orbit-evidence',await captureEvidence(page,testInfo,'七大恨-右拖地图.png'));
         await page.evaluate(() => { delete document.documentElement.dataset.stealRight; });

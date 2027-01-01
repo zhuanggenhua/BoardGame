@@ -445,6 +445,123 @@
         }
       }
     },
+    "films/narrated/common": {
+      "variants": {
+        "mp4": {
+          "sha256": "91e5cac48ea8a96843d3f38df43ca81d004b7abad274a5f62fc36cd0b47dbae4",
+          "bytes": 6357246,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/mirror-awakens": {
+      "variants": {
+        "mp4": {
+          "sha256": "f95ee9f780c663808aeccf82b8f998cd9b7c069ea6fe2249b70fb6b14b492ccf",
+          "bytes": 5044566,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/mirror-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "d0e265a3e095e7aa40bbd734c7eeda86220b1dda9785c21183d0f4b010681b95",
+          "bytes": 5049296,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/mirror-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "33d2b1daea1e24c8d0fea995249980f4634771e501da55bdc3edb7cb1d6baaff",
+          "bytes": 4459601,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/sand-fall": {
+      "variants": {
+        "mp4": {
+          "sha256": "bd17b34924c7785f07154f7da71821dc5954f5d16113f35dcf61558ad01b3f16",
+          "bytes": 3340455,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/sand-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "00fb993ac0de01b6bc55dafef6a337460ae45a3ba9b96142036d320593b1780f",
+          "bytes": 9909225,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/sand-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "c07f264c42adde019e3383ebe8fc15f0d6042c1d7fbfd73c1ac61e48f010b2ff",
+          "bytes": 10955509,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/sand-ring": {
+      "variants": {
+        "mp4": {
+          "sha256": "6716c46281d10209c1ce1de5024887ed2b9066ba21c19e262ac4bc2249dc3a83",
+          "bytes": 11990645,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/stone-awakens": {
+      "variants": {
+        "mp4": {
+          "sha256": "efed8099f1a1d1f086f47c370283385674c6726812e0ac868191e31cf4f38260",
+          "bytes": 4485001,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/stone-freed": {
+      "variants": {
+        "mp4": {
+          "sha256": "ee0038c983f01342874c3c48280793903c7c7117679dcb68815804f1f7d2d593",
+          "bytes": 4747910,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/stone-lost": {
+      "variants": {
+        "mp4": {
+          "sha256": "8855791b7449b9f8bcfaec0334d8a5b688aa2f2a70944b43d9b3b9ebd1b0d0f9",
+          "bytes": 4028090,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/traitor": {
+      "variants": {
+        "mp4": {
+          "sha256": "bf78eee986e6ae476cc62199b78a2f6561fa258484be1192ad9937fdb943e183",
+          "bytes": 16866504,
+          "mime": "video/mp4"
+        }
+      }
+    },
+    "films/narrated/waking": {
+      "variants": {
+        "mp4": {
+          "sha256": "d9105719dd0916504168507b93858c6047ed03ae0d76246543eed2ec928ec8c8",
+          "bytes": 12094221,
+          "mime": "video/mp4"
+        }
+      }
+    },
     "films/sand-freed": {
       "variants": {
         "mp4": {

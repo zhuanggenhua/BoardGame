@@ -12,6 +12,15 @@
     "seek": "序章进度",
     "filmLoading": "开场动画加载中…",
     "filmPlay": "播放开场动画",
+    "threshold": " · 门前的幻象",
+    "enterHall": "进入大厅",
+    "previousCaption": "上一句",
+    "nextCaption": "下一句",
+    "arrival": {
+      "mummyRampage": "门环在你掌中一震。誓言消散了，指缝里却还留着几粒沙。你和同伴推门走进大厅。",
+      "bloodFromStone": "同伴推开山屋的门。你眨了眨眼，石像不见了。大厅深处传来石头刮过地板的声音。",
+      "uponReflection": "门上的玻璃映出你们的脸。你跨进大厅，倒影却在门外多站了一秒。"
+    },
     "filmSkip": "跳过，直接游玩",
     "filmFailed": "影片加载失败",
     "filmRetry": "重新加载",

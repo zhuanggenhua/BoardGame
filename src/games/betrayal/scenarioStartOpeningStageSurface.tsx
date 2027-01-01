@@ -31,12 +31,14 @@ export function narrationCues(text: string) {
 }
 
 type ProjectionProps = {
+  section?: string;
+  onArrival?: () => void;
   onPlaybackProgress?: (seconds: number) => void;
   label:string; text:string; dossierId: HauntDossierId; actionSlot:React.ReactNode; testId:string;
 };
 
 export function StoryProjection(props: ProjectionProps) {
-  const film = scenarioFilm(props.dossierId, "opening");
+  const film = scenarioFilm(props.dossierId, props.section ?? "opening");
   return film ? <ScenarioProjection key={film} {...props} film={film}/> : <ManorProjection {...props}/>;
 }
 
@@ -145,7 +147,7 @@ export function BetrayalScenarioStartOpeningStageSurface({
     <HudPortal>
       <div className="crypt-stage" data-testid="betrayal-start-scenario-opening-stage"
         role="dialog" aria-modal="true" aria-label={label}>
-        <StoryProjection testId="betrayal-start-scenario-opening-cinematic" onPlaybackProgress={onPlaybackProgress} {...{label,text,dossierId}}
+        <StoryProjection onArrival={onContinue} testId="betrayal-start-scenario-opening-cinematic" onPlaybackProgress={onPlaybackProgress} {...{label,text,dossierId}}
           actionSlot={<button type="button" data-testid="betrayal-start-scenario-opening-continue"
             onClick={onContinue}>{scenarioFilm(dossierId, "opening") ? t("study.filmSkip") : continueLabel}<ChevronRight size={16} aria-hidden="true"/></button>}
         />

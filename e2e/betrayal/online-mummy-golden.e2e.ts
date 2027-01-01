@@ -681,7 +681,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         if (filming) {
             const ending = page.getByTestId('betrayal-endgame-ending-narration').locator('video');
             await expect(ending).toBeVisible();
-            await expect(ending).toHaveAttribute('src', /mix2\/sand-lost\.mp4/);
+            await expect(ending).toHaveAttribute('src', /narrated\/sand-lost\.mp4/);
             // One seat watches the film. The other two read along via the same control as a player.
             await Promise.all([second.page, third.page].map(async other => {
                 const film = other.getByTestId('betrayal-endgame-ending-narration');

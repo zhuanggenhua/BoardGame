@@ -1,8 +1,8 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { AudioManager } from "../../lib/audio/AudioManager";
-import { filmCaptions, filmSeconds, type Film } from "./scenarioFilms";
+import { filmAssetKey, filmCaptions, filmSeconds, type Film } from "./scenarioFilms";
 import type { HauntDossierId } from "./scenarioReader";
 import { scenarioArt } from "./scenarioArt";
 import { useFilmControls } from "./manor/useFilmControls";
@@ -11,7 +11,7 @@ import "./manor/waking.css";
 import { getDirectAssetPath } from "../../core/AssetLoader";
 
 // Keep the original muxed track for playback. Decode once offscreen to reject
-// missing, silent or truncated narration before advancing the opening.
+// missing, silent or truncated audio before advancing the opening.
 async function prepareOpening(src: string, signal: AbortSignal) {
   const response = await fetch(src, { signal });
   if (!response.ok) throw new Error(`Film request failed (${response.status})`);
@@ -26,7 +26,8 @@ async function prepareOpening(src: string, signal: AbortSignal) {
   return { file, seconds: audio.duration };
 }
 
-export function ScenarioProjection({ film, dossierId, variant = "opening", label, text, actionSlot, testId, onPlaybackProgress }: {
+export function ScenarioProjection({ film, dossierId, variant = "opening", label, text, actionSlot, testId, onPlaybackProgress, onArrival }: {
+  onArrival?: () => void;
   film: Film; dossierId: HauntDossierId; variant?: string;
   onPlaybackProgress?: (seconds: number) => void;
   label: string; text: string; actionSlot: React.ReactNode; testId: string;
@@ -36,7 +37,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   const captions = React.useMemo(() => filmCaptions(film, text), [film, text]);
   const screen = React.useRef<HTMLVideoElement>(null);
   const opening = variant === "opening";
-  const src = getDirectAssetPath("betrayal/films/mix2/" + film + ".mp4");
+  const src = getDirectAssetPath(`betrayal/${filmAssetKey(film)}.mp4`);
   const [stage, setStage] = React.useState<"loading" | "ready" | "started" | "failed">("loading");
   const [attempt, setAttempt] = React.useState(0);
   const audioSeconds = React.useRef(0);
@@ -68,6 +69,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   }, [attempt, opening, src]);
   const resumeAfterReading = React.useRef(false);
   const [index, show] = React.useState(0);
+  const [page, setPage] = React.useState(0);
   const [reading, read] = React.useState(false);
   const [paused, pause] = React.useState(() =>
     window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
@@ -104,14 +106,22 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     if (opening) setAttempt(n => n + 1);
     else screen.current!.load();
   }
-  const transcriptText = film === "sand-fall" ? captions.map(c => c.line).join(" ") : text;
+  // Only the initial screening hands control to the table. The book and
+  // ending screens keep their own navigation and replay controls.
+  const arriving = ended && !!onArrival;
+  React.useEffect(() => {
+    if (!arriving || !onArrival) return;
+    const timer = window.setTimeout(onArrival, 3800);
+    return () => window.clearTimeout(timer);
+  }, [arriving, onArrival]);
+  const transcriptText = captions.map(c => c.line).join(" ");
   const cue = captions[index] ?? captions[0]!;
   const sync = React.useCallback((video: HTMLVideoElement) => {
     const total = video.duration || filmSeconds(film);
     const position = video.ended ? 1 : Math.min(1, video.currentTime / total);
     const next = captions.findIndex(c => c.at > video.currentTime);
     show(next < 0 ? captions.length - 1 : Math.max(0, next - 1));
-    finish(position >= 1);
+    if (position < 1) finish(false);
     video.volume = AudioManager.masterVolume * AudioManager.sfxVolume;
     if (AudioManager.muted && !video.muted) video.muted = true;
   }, [captions, film]);
@@ -141,7 +151,9 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     return () => window.clearTimeout(timeout);
   }, [stage, checkBuffer, opening]);
   React.useEffect(() => {
-    if (stage === "ready" && !paused && !reading && !document.hidden) void play(screen.current!);
+    if (stage !== "ready" || paused || reading) return;
+    if (document.hidden) pause(true);
+    else void play(screen.current!);
   }, [stage, paused, reading]);
   React.useEffect(() => {
     const video = screen.current!;
@@ -178,6 +190,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   function transcript() {
     const video = screen.current!;
     if (!reading) {
+      setPage(index);
       resumeAfterReading.current = !video.paused;
       video.pause();
     } else if (resumeAfterReading.current) void play(video);
@@ -195,9 +208,9 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
         onPlay={() => pause(false)} onPause={e => { pause(true); sync(e.currentTarget); }}
         onTimeUpdate={e => { sync(e.currentTarget); onPlaybackProgress?.(e.currentTarget.currentTime); }} onSeeking={e => sync(e.currentTarget)}
         onVolumeChange={e => mute(e.currentTarget.muted)}
-        onEnded={e => sync(e.currentTarget)} onError={() => setStage("failed")} />
+        onEnded={() => finish(true)} onError={() => setStage("failed")} />
       {!started && <img className="waking-poster" src={poster} alt="" />}
-      {opening && !reading && !started && !failed && (
+      {!reading && !started && !failed && (opening || (stage === "ready" && paused)) && (
         <div className="waking-retry" role="status">
           {stage === "ready" && paused
             ? <button type="button" data-testid="betrayal-film-start" onClick={toggle}>
@@ -210,18 +223,28 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
         {t("study.filmFailed")}
         <button type="button" onClick={retry} data-testid="betrayal-film-retry">{t("study.filmRetry")}</button>
       </div>}
-      <div className="crypt-rule"><i/><b>{label}</b></div>
-      {ended && !reading && <div className="waking-title">
+      {arriving ? (
+        <div className="waking-arrival" role="status" data-testid="betrayal-film-arrival">
+          <img src={scenarioArt()} alt="" />
+          <p>{t("study.arrival." + dossierId)}</p>
+        </div>
+      ) : <div className="crypt-rule"><i/><b>{label}{onArrival && t("study.threshold")}</b></div>}
+      {ended && !arriving && !reading && <div className="waking-title">
         <i aria-hidden="true" />
         {t(`board.haunts.${dossierId}.title`)}
       </div>}
-      {(started || reading) && <div className="crypt-lines">
+      {((started && !ended) || reading) && <div className="crypt-lines">
         {!reading && <span className="sr-only">{transcriptText}</span>}
-        <p aria-hidden={!reading} key={reading ? "reading" : index} className="betrayal-cinematic-narration__line">
-          {reading ? transcriptText : cue.line}
+        <p aria-hidden={!reading} key={reading ? "reading" + page : index} className="betrayal-cinematic-narration__line">
+          {reading ? captions[page]?.line : cue.line}
         </p>
       </div>}
-      <div className="crypt-control">
+      <div className="crypt-control" hidden={arriving}>
+        {reading && <>
+          <button type="button" aria-label={t("study.previousCaption")} disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft/></button>
+          <span>{page + 1} / {captions.length}</span>
+          <button type="button" aria-label={t("study.nextCaption")} disabled={page >= captions.length - 1} onClick={() => setPage(page + 1)}><ChevronRight/></button>
+        </>}
         {!failed && (started || (!opening && stage === "ready")) && <>
           {!reading && <button type="button" onClick={toggle} data-testid="betrayal-prologue-play"
             aria-label={t(ended ? "study.replay" : paused ? "study.resume" : "study.pause")}>
@@ -239,7 +262,9 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
             aria-label={t(reading ? "study.resume" : "study.transcript")} aria-pressed={reading}
             onClick={transcript}>{reading ? <X/> : <BookOpen/>}</button>}
       </div>
-      <div className="crypt-enter">{actionSlot}</div>
+      <div className="crypt-enter">{arriving
+        ? <button type="button" onClick={onArrival}>{t("study.enterHall")}</button>
+        : actionSlot}</div>
     </div>
   );
 }

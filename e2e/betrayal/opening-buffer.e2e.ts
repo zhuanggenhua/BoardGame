@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { openBetrayalOnlineRoom } from './betrayalOnlineEntry';
-import { initBetrayalContext, warmBetrayalFrontend, waitForBetrayalPageReady } from './betrayalTestHelpers';
+import { initBetrayalContext, saveScreenshot, warmBetrayalFrontend, waitForBetrayalPageReady } from './betrayalTestHelpers';
 
 test.use({ viewport: { width: 1024, height: 576 }, launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
 for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 'stone-awakens'], ['upon-reflection', 'mirror-awakens']]) {
-    test('开场缓冲与重试 ' + id, async ({ page, context }) => {
+    test('开场缓冲与重试 ' + id, async ({ page, context }, info) => {
         test.setTimeout(160000);
         await initBetrayalContext(context, { enableAudio: true });
         if (film === 'mirror-awakens') {
@@ -27,7 +27,7 @@ for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 's
         let release!: () => void;
         const offline = new Promise<void>(resolve => { release = resolve; });
         let fail = true;
-        await page.route('**/films/mix2/' + film + '.mp4*', async route => {
+        await page.route('**/films/narrated/' + film + '.mp4*', async route => {
             if (!fail) return route.continue();
             await offline;
             await route.abort('failed');
@@ -69,8 +69,15 @@ for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 's
         await expect(video).toHaveJSProperty('paused', true);
         await stage.getByTestId('betrayal-prologue-transcript').click();
         await expect(video).toHaveJSProperty('paused', false);
-        await page.getByTestId('betrayal-start-scenario-opening-continue').click();
-        await expect(stage).toHaveCount(0);
+        const output = process.env.CODEX_ARTIFACT_DIR ?? info.outputDir;
+        await expect(video).toHaveJSProperty('videoHeight', 600);
+        if (film === 'waking') await saveScreenshot(page, output + '/vision.jpg', {waitMs: 800, prepare: false});
+        await expect(stage.locator('.crypt-lines')).toHaveCSS('overflow-y', 'visible');
+        await expect(page.getByTestId('betrayal-film-arrival')).toBeVisible({ timeout: 65000 });
+        await expect(stage.locator('.crypt-lines')).toHaveCount(0);
+        if (film === 'waking') await saveScreenshot(page, output + '/arrival.jpg', {waitMs: 550, prepare: false});
+        await expect(stage).toHaveCount(0, { timeout: 10000 });
+        await expect(page.getByTestId('betrayal-three-map-canvas')).toBeVisible({ timeout: 30000 });
     });
 }
 
@@ -82,7 +89,7 @@ test('开场缓冲期间直接游玩，跳过不等待下载', async ({ page, co
     await waitForBetrayalPageReady(page);
     let release!: () => void;
     const waiting = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/films/mix2/waking.mp4*', async route => {
+    await page.route('**/films/narrated/waking.mp4*', async route => {
         await waiting;
         await route.abort();
     });
