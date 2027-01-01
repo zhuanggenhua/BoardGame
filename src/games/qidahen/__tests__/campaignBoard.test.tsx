@@ -16,7 +16,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'zh
 afterEach(cleanup);
 
 describe('七大恨立体战局', () => {
-    it('全图先读地区，拉近或执行命令再展开人口与控制标记', () => {
+    it('全图保留人口，拉近或执行命令再展开控制标记', () => {
         const core = createInitialCore(['0', '1', '2']);
         const renderMap = (zoom: number, view: 'terrain' | 'control', ids: string[] = []) => {
             const lens = { x: 640, y: 450, width: QIDAHEN_MAP_WIDTH / zoom, height: 710 / zoom, ...initialOrbit };
@@ -29,7 +29,7 @@ describe('七大恨立体战局', () => {
         const names = overview.labels.map((l) => l.name);
         expect(names.length).toBeGreaterThan(0);
         expect(overview.tokens.filter((t) => t.type === 'control')).toHaveLength(0);
-        expect(overview.populations).toHaveLength(0);
+        expect(overview.populations.map(site => site.regionId)).toEqual(['song-jin']);
         expect(overview.tokens.filter((t) => t.type === 'army')).toHaveLength(
             core.mapTokens.filter((t) => t.type === 'army').length,
         );

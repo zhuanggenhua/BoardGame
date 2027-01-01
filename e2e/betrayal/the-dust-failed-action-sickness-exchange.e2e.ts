@@ -207,8 +207,8 @@ test.describe('山屋惊魂作祟3灰尘失败行动疾病交换', () => {
                 '2': [12, 13, 14],
                 '3': [1, 10, 11],
             },
-            ownSicknessText: expect.stringContaining('4 / 5 / 6'),
-            permanentInfectionText: expect.stringContaining('否'),
+            ownSicknessText: expect.stringContaining('4 · 5 · 6'),
+            permanentInfectionText: expect.stringContaining('未永久感染'),
         });
         await saveScreenshot(page, BEFORE_SCREENSHOT);
 
@@ -239,8 +239,8 @@ test.describe('山屋惊魂作祟3灰尘失败行动疾病交换', () => {
         await saveScreenshot(page, AFTER_SEARCH_SCREENSHOT);
 
         await page.getByTestId('betrayal-roll-continue').click();
-        await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('你的疾病1 / 5 / 6');
-        await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('永久感染是');
+        await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('你的疾病点数1 · 5 · 6');
+        await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('已永久感染');
         await page.getByTestId('betrayal-action-endTurn').click();
 
         await expect(page.getByTestId('betrayal-damage-allocation-panel')).toHaveCount(0);

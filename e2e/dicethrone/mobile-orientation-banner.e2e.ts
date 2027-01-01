@@ -2,6 +2,7 @@ import { test, expect } from '../framework';
 import { clearEvidenceScreenshotsForTest, getEvidenceScreenshotPath } from '../framework/evidenceScreenshots';
 
 test.describe('DiceThrone 移动端方向提示条', () => {
+    test.use({ hasTouch: true, isMobile: true });
     test('手机竖屏下进入横屏主界面游戏时只显示可关闭提示条，不再整屏遮挡', async ({ page, game }, testInfo) => {
         test.setTimeout(90000);
         await clearEvidenceScreenshotsForTest(testInfo);

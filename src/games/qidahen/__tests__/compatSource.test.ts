@@ -519,7 +519,7 @@ describe('Qidahen compatibility source guards', () => {
     it('骑兵避战与劫掠判定应共用 compat piece 计数口径，不能继续直接数 specialTroops 聚合栈', () => {
         const source = readPendingTargetChoiceOptionsSource();
 
-        expect(source).toContain("import { countCompatTroopsByKind } from './troopCompat';");
+        expect(source).toContain("import { countCompatTroopsByKind, expandSpecialTroopStacksToCompatPieces } from './troopCompat';");
         expect(source).toContain("countCompatTroopsByKind(targetRegion.specialTroops, 'cavalry') <= 0");
         expect(source).toContain("const cavalryCount = countCompatTroopsByKind(sourceRegion.specialTroops, 'cavalry');");
         expect(source).not.toContain("targetRegion.specialTroops.some((stack) => stack.troopKind === 'cavalry' && stack.count > 0)");
@@ -535,7 +535,7 @@ describe('Qidahen compatibility source guards', () => {
         const compatSource = readTroopCompatSource();
 
         expect(selectionSource).toContain("} from './troopCompat';");
-        expect(choiceOptionsSource).toContain("import { countCompatTroopsByKind } from './troopCompat';");
+        expect(choiceOptionsSource).toContain("import { countCompatTroopsByKind, expandSpecialTroopStacksToCompatPieces } from './troopCompat';");
         expect(choiceOptionsSource).toContain("} from './regionConfig';");
         expect(battleBuilderSource).toContain("} from './pendingTargetChoiceOptions';");
         expect(boardSource).toContain("} from './domain/pendingTargetChoiceOptions';");
@@ -2277,15 +2277,15 @@ describe('Qidahen compatibility source guards', () => {
         expect(pendingBattleFlowSource).toContain("} from './battleRollMath';");
         expect(pendingBattleFlowSource).toContain('createStructuredBattleRolls: createQidahenStructuredBattleRolls,');
         expect(pendingTargetResolutionDependenciesSource).toBe('');
-        expect(pendingTargetResolutionSource).toContain('computeQidahenCavalryPlunderCounterPower,');
-        expect(pendingTargetResolutionSource).toContain('getCavalryPlunderCounterPower: computeQidahenCavalryPlunderCounterPower,');
+        expect(pendingTargetResolutionSource).not.toContain('Math.ceil(counterPower / 3)');
+        expect(pendingTargetResolutionSource).toContain('const cavalryLoss = morale?.destroyedTroops');
         expect(indexSource).not.toContain('const createStructuredBattleRolls = (');
         expect(indexSource).not.toContain('const getCavalryPlunderCounterPower = (');
         expect(indexSource).not.toContain('const buildCombatUnits = (');
         expect(indexSource).not.toContain('const rollBattleStage = (');
         expect(indexSource).not.toContain('const getEiduPriorityPhase = (');
         expect(battleRollMathSource).not.toContain('export const buildStructuredCombatUnitsFromStacks = (');
-        expect(battleRollMathSource).toContain('export const computeQidahenCavalryPlunderCounterPower = (');
+        expect(battleRollMathSource).toContain("plundering ? ['artillery', 'cavalry']");
         expect(battleRollMathSource).toContain('export const createQidahenStructuredBattleRolls = (');
         expect(battleRollMathSource).toContain('const buildStructuredCombatUnitsFromStacks = (');
         expect(battleRollMathSource).toContain('const buildCombatUnits = (');

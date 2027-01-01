@@ -43,12 +43,6 @@ function resolveStackClassName() {
   return "pointer-events-none absolute inset-x-0 top-[84px] z-[58] flex flex-col items-center gap-2 px-4";
 }
 
-function resolveDustProgressClassName(
-  dimmed: boolean,
-) {
-  return `pointer-events-none flex min-h-[70px] w-[960px] flex-wrap items-center justify-center gap-2.5 rounded-[12px] border border-[rgba(211,179,109,0.42)] bg-[rgba(10,13,10,0.82)] px-5 py-3 text-[16px] font-bold tracking-[0.05em] text-[#e6d8a8] shadow-[0_20px_42px_rgba(0,0,0,0.36),0_0_34px_rgba(211,179,109,0.18)] backdrop-blur-sm ${dimmed ? "opacity-[0.72]" : ""}`;
-}
-
 function resolveRewardBannerClassName() {
   return "manor-reward-status pointer-events-none";
 }
@@ -194,6 +188,7 @@ export function BetrayalTopPromptStackSurface({
 
   return (
     <div
+      data-board-caption-exclusion=""
       data-testid="betrayal-top-prompt-stack"
       data-prompt-placement="top"
       className={resolveStackClassName()}
@@ -202,24 +197,18 @@ export function BetrayalTopPromptStackSurface({
         <div
           data-testid="betrayal-dust-progress-strip"
           data-haunt-progress-kind="dust"
-          data-prompt-placement="top"
-          className={resolveDustProgressClassName(dustProgressDimmed)}
+          data-prompt-placement="left"
+          className={`manor-dust-ledger ${dustProgressDimmed ? "opacity-70" : ""}`}
         >
-          <span className="text-[17px] text-[#fff1b8]">
-            {activeHauntCaseLabel}
-          </span>
-          <span className="text-[21px] text-[#d1b05f]">
-            {activeHauntTitle}
-          </span>
-          {dustProgressItems.map((item) => (
-            <span
-              key={item.id}
-              data-testid={`betrayal-dust-progress-item-${item.id}`}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[7px] bg-[rgba(211,179,109,0.16)] px-3 py-1"
-            >
-              <span className="text-[#efe1b5]">{item.label}</span>
-              <span className="text-[#f6ffc4]">{item.value}</span>
-            </span>
+          <header><strong>{activeHauntTitle}</strong>{activeHauntCaseLabel}</header>
+          {dustProgressItems.map(({id, label, value}) => (
+            <div key={id} data-testid={`betrayal-dust-progress-item-${id}`} data-field={id}>
+              {id === "permanent-infection" ? (
+                <span>{value}</span>
+              ) : (
+                <><span>{label}</span><b>{value}</b></>
+              )}
+            </div>
           ))}
         </div>
       ) : null}

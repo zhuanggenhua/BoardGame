@@ -6,8 +6,10 @@ import { MobileOrientationGuard, type GameMobileEntry } from '../MobileOrientati
 
 const mocks = vi.hoisted(() => ({
     webLock: vi.fn(), webUnlock: vi.fn(), nativeLock: vi.fn(), nativeUnlock: vi.fn(),
+    touchFirst: true,
     viewport: { width: 390, height: 844 },
 }));
+vi.mock('../../../hooks/ui/useCoarsePointer', () => ({ useCoarsePointer: () => mocks.touchFirst }));
 vi.mock('../../../hooks/ui/useRuntimeViewport', () => ({ useRuntimeViewport: () => mocks.viewport }));
 vi.mock('../../../lib/webFullscreen', () => ({
     tryLockScreenOrientation: mocks.webLock, unlockScreenOrientation: mocks.webUnlock, isStandaloneWebApp: () => false,
@@ -32,6 +34,7 @@ function scene(path = '/play/smashup/local', loadGameMobileEntry?: (id: string, 
 }
 beforeEach(() => {
     vi.clearAllMocks();
+    mocks.touchFirst = true;
     mocks.viewport.width = 390; mocks.viewport.height = 844;
     mocks.webLock.mockResolvedValue(false); mocks.nativeLock.mockResolvedValue(undefined); mocks.nativeUnlock.mockResolvedValue(undefined);
     Object.defineProperty(window, 'Capacitor', { configurable: true, value: undefined });
@@ -41,6 +44,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('首页竖屏与游戏配置方向', () => {
+    it('桌面窄分屏不请求旋转，也不显示竖屏锁提示', () => {
+        mocks.touchFirst = false;
+        mocks.viewport = { width: 700, height: 714 };
+        render(scene());
+        expect(mocks.webLock).not.toHaveBeenCalled();
+        expect(screen.queryByText('请关闭竖屏锁定')).toBeNull();
+    });
     for (const native of [false, true]) it(`${native ? '原生' : '网页'}首页双风格均请求竖屏，锁定失败也不显示方向提示`, async () => {
         if (native) Object.defineProperty(window, 'Capacitor', { configurable: true, value: { isNativePlatform: () => true, getPlatform: () => 'android' } });
         mocks.nativeLock.mockRejectedValue(new Error('orientation denied'));

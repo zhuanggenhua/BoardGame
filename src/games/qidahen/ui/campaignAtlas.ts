@@ -35,7 +35,7 @@ const numbers = new Map(districts.map((r, i) => [r.id, i + 1]));
 export const districtSlots = numbers.size + 1;
 export const districtNumber = (id?: string | null) => (id ? (numbers.get(id) ?? 0) : 0);
 
-// R 是正式地区索引，G 是到区界的距离，B 是朝鲜点间道路，A 是可单独检视的城镇。
+// R 是正式地区索引，G 是到区界的距离，B 是朝鲜点间道路，城池沿用所属区域的高亮。
 // 按原版共边折线计算连续距离。所有权、悬停、命令均不重建它。
 export function districtField(ownership: readonly (string | null)[]) {
     const data = new Uint8Array(W * H * 4);
@@ -65,11 +65,6 @@ export function districtField(ownership: readonly (string | null)[]) {
         }
     }
     for (const r of districts) {
-        if (r.mapRole === 'city' && r.markerBounds) {
-            const b = r.markerBounds;
-            for (let y = b.top; y < b.top + b.height; y++)
-                for (let x = b.left; x < b.left + b.width; x++) data[(y * W + x) * 4 + 3] = districtNumber(r.id);
-        }
         if (r.mapRole !== 'point' || !r.seed) continue;
         const { x, y } = r.seed;
         for (const other of districts) {

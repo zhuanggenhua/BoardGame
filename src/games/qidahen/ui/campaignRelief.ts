@@ -187,18 +187,15 @@ if(region>.5 && w>-.9){
     col=mix(col,vec3(1.,.885,.52),.24+.69*(1.-smoothstep(.5,2.8,d)));
  }
 }
-if(targeting<.5 && hoverRegion>.5 && floor(key.a*255.+.5)==hoverRegion)col=mix(col,vec3(1.,.81,.24),.55);
 col=mix(col,vec3(.241,.157,.071),smoothstep(.06,.46,atlas.b));
 col=mix(col,vec3(1.,.892,.512),smoothstep(.46,.84,atlas.b));
 vec4 mark=texture2D(overlay,sampleAt);
 // 纸版在外缘裁断了部分省份，避免将纸边画成笔直的国界。高亮边线仍有足够反差。
 float inkEdge=smoothstep(0.,25.,min(min(p.x,size.x-p.x),min(p.y,size.y-p.y)));
 col=mix(col,mark.rgb*(.75+dot(col,vec3(.22,.32,.09))*.65),min(.97,mark.a*inkEdge));
-// 选择在地形和势力墨层之后着色。按版图命中编号区分城、属地和独立地区。
+// 选择在地形和势力墨层之后着色。城池沿用所属地区的地表，不给建筑单独着色。
 if(targeting>.5){
- int city=int(floor(key.a*255.+.5));
- bool site=city>0 && targets[city]>.5;
- float id=site ? float(city) : region;
+ float id=region;
  float status=targets[int(id)];
  if(status>.5){
     bool chosen=status>2.5;
@@ -208,12 +205,10 @@ if(targeting>.5){
     float d=atlas.g*15.9375/clamp(unitsPerPixel,.42,3.5);
     float stroke=chosen ? 3.6 : pointing ? 2.6 : 1.65;
     // 只有提交前的实际选择才提亮整片土地，轮廓内侧渐隐，保留原本的阵营色与地貌。
-    if(chosen) col=mix(col,accent,site ? .46 : .13+.29*(1.-smoothstep(3.,12.,d)));
-    else col=mix(col,accent,site ? .26 : pointing ? .11 : .025);
-    if(!site){
+    if(chosen) col=mix(col,accent,.13+.29*(1.-smoothstep(3.,12.,d)));
+    else col=mix(col,accent,pointing ? .11 : .025);
        col=mix(col,vec3(.055,.104,.119),.84*(1.-smoothstep(stroke+.5,stroke+1.6,d)));
        col=mix(col,pointing ? vec3(.64,1.,.93) : accent,1.-smoothstep(stroke-.6,stroke+.35,d));
-    }
  }else if(region>.5){
     col=mix(col,vec3(.07,.115,.16),.21);
  }

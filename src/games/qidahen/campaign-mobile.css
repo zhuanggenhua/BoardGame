@@ -3,9 +3,7 @@
     right:var(--qh-utility-inset)!important;
 }
 [data-qidahen-touch-landscape] {
-    .qh-bar, .qh-calendar, .qh-lens { font-size:22px }
     .qh-realms { width:calc(1032px + var(--qh-side-room)) }
-    .qh-realm :is(.qh-stat, .qh-turn, .qh-losses) { font-size:20px }
     .qh-wheel-actions, .qh-commands { width:322px }
     .qh-wheel-actions button, .qh-commands .qh-command { min-height:66px; font-size:24px }
     .qh-map-order { font-size:30px; max-width:850px }
@@ -14,9 +12,6 @@
     .qh-korea { right:28px!important }
     .qh-wheel-actions small { font-size:19px }
     [data-testid=qidahen-hand-zone] { width:calc(1310px + 2 * var(--qh-side-room))!important }
-    .qh-hand:has(:nth-child(10 of .qidahen-hand-card)) .qidahen-hand-card:not(:first-child) {
-        margin-left:max(-76px,calc(-99px + var(--qh-side-room) / 10))!important;
-    }
 
     [data-testid=qidahen-hand-interaction-tray] { width:1050px }
     .qh-payment > div:first-child :is(span, [data-testid]) { font-size:23px }
@@ -56,7 +51,7 @@
     .qh-engagement .qh-orders-list button { font-size:23px; min-height:68px }
     .qh-tactic-order, .qh-tactic-order div { font-size:21px }
     .qh-orders[data-aftermath] { right:198px!important; width:555px!important; top:160px!important }
-    .qh-orders[data-aftermath] :is(.qh-outcome, .qh-consequence, footer button, .qh-battle-orders button, .qh-resolution-list button) { font-size:23px }
+    .qh-orders[data-aftermath] :is(.qh-outcome, .qh-consequence, footer button, .qh-battle-orders button, .qh-resolution-list button) { font-size:var(--qh-caption-size) }
     .qh-orders[data-aftermath] button { min-height:65px }
     .qh-orders[data-aftermath] :is(header p, .qh-report-toggle, .qh-battle-orders small) { font-size:21px }
     .qh-orders[data-aftermath] .qh-battle-orders strong { font-size:26px }
@@ -64,13 +59,14 @@
         right:198px!important;
         width:546px!important;
     }
-    .qh-envoys .qh-audience { height:180px }
-    .qh-decision :is(button, p, .qh-alternative span, footer span) { font-size:23px }
-    .qh-decision :is(.qh-alternative, .qh-targets button), .qh-decision footer button { min-height:66px }
+    .qh-envoys .qh-audience { height:140px }
+    .qh-decision.qh-envoys { top:43%; max-height:64% }
+    .qh-decision :is(button, p, .qh-alternative span, footer span) { font-size:var(--qh-caption-size) }
+    .qh-decision :is(.qh-alternative, .qh-targets button), .qh-decision footer button { min-height:74px; font-size:var(--qh-caption-size) }
 }
 body:has([data-qidahen-touch-landscape]) [data-testid=tutorial-overlay-content] {
-    font-size:12px;
-    line-height:1.45;
+    font-size:15px;
+    line-height:1.4;
 }
 body:has([data-qidahen-touch-landscape]) [data-testid=tutorial-overlay-card] button {
     font-size:13px;

@@ -351,19 +351,20 @@ const buildQidahenPendingActionResolvedEvent = (
         ? applyQidahenBattlePieceSelection(state.core, countSelectedPendingAction, command.payload.selectedPieceIds)
         : countSelectedPendingAction;
 
+    const attackerCavalryPlunder = pendingTargetAction?.plunderSource != null || command.payload.attackerCavalryPlunder === true;
     const awaitingFeignedResponse = pendingTargetAction && buildQidahenFeignedRetreatSelection(state.core, pendingTargetAction,
-        { playerId: command.playerId, attackerCavalryPlunder: command.payload.attackerCavalryPlunder });
+        { playerId: command.playerId, attackerCavalryPlunder });
     const battleRolls = pendingTargetAction?.resolvedBattleRolls ?? (pendingTargetAction && pendingTargetAction.actionId !== 'marriage-subjugation' && pendingTargetAction.battleStep !== 'defender-declaration' && !awaitingFeignedResponse
         ? dependencies.createStructuredBattleRolls(state.core, pendingTargetAction, random, {
             casualtyPieceId: command.payload.casualtyPieceId,
             defenderSortieBattle: (pendingTargetAction.defenderDeclaration?.defenderSortieBattle ?? command.payload.defenderSortieBattle) === true,
             defenderHoldCity: (pendingTargetAction.defenderDeclaration?.defenderHoldCity ?? command.payload.defenderHoldCity) === true,
             defenderCavalryEvasion: command.payload.defenderCavalryEvasion === true,
-            attackerCavalryPlunder: command.payload.attackerCavalryPlunder === true,
+            attackerCavalryPlunder,
         }) : null);
     // 劫掠可能先进入诈败响应，不提前公开战斗快照。
     const battleVisualReport = pendingTargetAction && battleRolls && !battleRolls.damageChoice && !pendingTargetAction.resolvedBattleRolls
-        && !command.payload.attackerCavalryPlunder
+        && !awaitingFeignedResponse && (!attackerCavalryPlunder || battleRolls.stages.length > 0)
         ? buildPublicBattleReport(state.core, pendingTargetAction, battleRolls,
             `${state.sys.matchId ?? ''}:${state.sys.revision ?? 0}:legacy:${pendingTargetAction.battleMode ?? 'field'}`)
         : undefined;
@@ -382,8 +383,8 @@ const buildQidahenPendingActionResolvedEvent = (
             defenderHoldCity: command.payload.defenderHoldCity,
             defenderCavalryEvasion: command.payload.defenderCavalryEvasion,
             defenderCavalryEvasionRegionId: command.payload.defenderCavalryEvasionRegionId,
-            attackerCavalryPlunder: command.payload.attackerCavalryPlunder,
-            attackerCavalryPlunderSource: command.payload.attackerCavalryPlunderSource,
+            attackerCavalryPlunder,
+            attackerCavalryPlunderSource: pendingTargetAction?.plunderSource ?? command.payload.attackerCavalryPlunderSource,
             attackerCasualtyPriority: command.payload.attackerCasualtyPriority,
             defenderCasualtyPriority: command.payload.defenderCasualtyPriority,
             battleRolls, battleVisualReport,

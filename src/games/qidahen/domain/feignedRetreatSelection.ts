@@ -16,6 +16,7 @@ export const buildQidahenFeignedRetreatSelection = (
 ): QidahenFeignedRetreatSelection | null => {
     if (
         payload.attackerCavalryPlunder !== true
+        || pendingTargetAction.plunderSource != null
         || payload.feignedRetreatResponseResolved === true
         || pendingTargetAction.defenderFactionId === 'neutral'
         || !canUseAttackerCavalryPlunder(state, pendingTargetAction)

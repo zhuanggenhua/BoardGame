@@ -73,7 +73,10 @@ const STARTING_FRONTIER_SLOT_IDS: Record<
     south: "ground-south",
   },
   "entrance-hall": {
-    east: "ground-east",
+    north: "entrance-north",
+    // Keep the original slot identity for tutorial commands and saved references.
+    // Direction is determined by the doorway edge, never by the slot id.
+    south: "ground-east",
   },
   "basement-landing": {
     east: "basement-east",

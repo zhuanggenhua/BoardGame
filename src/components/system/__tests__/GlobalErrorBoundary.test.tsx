@@ -164,11 +164,14 @@ describe('GlobalErrorBoundary', () => {
         expect(state).toEqual({ hasError: true, error, errorInfo: null });
     });
 
-    it('stale chunk 渲染错误会触发自动刷新而不是停留在错误页', async () => {
+    it.each([
+        new Error('Failed to fetch dynamically imported module'),
+        new SyntaxError("The requested module './gamepad-2-DnQwQmcG.js' does not provide an export named 'G'"),
+        new SyntaxError("The requested module './log-out-DEM-Qyrm.js' does not provide an export named 'L'"),
+    ])('入口渲染遇到过期模块时触发自动刷新：%s', async (error) => {
         const staleChunkReloadGuard = await import('../../../lib/staleChunkReloadGuard');
         vi.mocked(staleChunkReloadGuard.reloadForStaleChunkOnce).mockReturnValue(true);
 
-        const error = new Error('Failed to fetch dynamically imported module');
         const errorInfo = {
             componentStack: '\n    at MatchRoomWithAudio',
         } as React.ErrorInfo;

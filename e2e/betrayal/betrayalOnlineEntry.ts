@@ -5,10 +5,6 @@ import { createGuestId, getGameServerBaseURL, seedMatchCredentials } from '../he
 export async function openBetrayalOnlineRoom(page: Page, context: BrowserContext, withAi = false) {
     const api = `${getGameServerBaseURL()}/games/betrayal`;
     const guest = createGuestId('betrayal-representative');
-    await context.addInitScript(id => {
-        localStorage.setItem('guest_id', id);
-        sessionStorage.setItem('guest_id', id);
-    }, guest);
     const created = await page.request.post(`${api}/create`, { data: {
         numPlayers: 3, setupData: { guestId: guest, ownerKey: `guest:${guest}`, ownerType: 'guest',
             ...(withAi ? { enableAi: true, seatControllers: {
@@ -33,6 +29,11 @@ export async function openBetrayalOnlineRoom(page: Page, context: BrowserContext
             localStorage.setItem('match_ai_creds_' + id, JSON.stringify(credentials));
         }, { id: matchID, credentials: Object.fromEntries(seats.slice(1).map(s => [s.playerId, s.credentials])) });
     }
+    await context.addInitScript(guests => {
+        const id = guests[new URLSearchParams(location.search).get('playerID') ?? '0'] ?? guests['0'];
+        localStorage.setItem('guest_id', id);
+        sessionStorage.setItem('guest_id', id);
+    }, Object.fromEntries(seats.map(s => [s.playerId, s.guestId])));
     await seedMatchCredentials(page, 'betrayal', matchID, '0', seats[0].credentials);
     await page.goto(`/play/betrayal/match/${matchID}?playerID=0`, { waitUntil: 'domcontentloaded' });
     return { matchId: matchID, seats };

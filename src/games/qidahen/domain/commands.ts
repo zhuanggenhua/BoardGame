@@ -4,7 +4,8 @@ import { canOrder } from './sealedTactics';
 import { reinforcePass, hasCityDefense } from './passDefense';
 import { resolveMarriageChoice } from './marriageDecision';
 import { getDefenderCavalryEvasion } from './pendingBattleCombatSupport';
-import { isQidahenBattlePieceSelectionValid } from './battlePieceSelection';
+import { canUseAttackerCavalryPlunder } from './pendingTargetChoiceOptions';
+import { applyQidahenBattlePieceSelection, isQidahenBattlePieceSelectionValid } from './battlePieceSelection';
 import { getQidahenTurnResolutionFrame } from './turnResolutionOpportunities';
 import { isQidahenTurnChoiceSelectionValid } from './turnResolutionChoices';
 import { QIDAHEN_TURN_RESOLUTION_CHOICE } from './turnResolutionTypes';
@@ -824,6 +825,10 @@ export function validate(
                         || !target || !getDefenderCavalryEvasion(state.core, target, pendingTargetAction, command.payload.defenderCavalryEvasionRegionId)) {
                         return { valid: false, error: 'unknownRegion' };
                     }
+                }
+                if (pendingTargetAction && command.payload.attackerCavalryPlunder && !canUseAttackerCavalryPlunder(state.core,
+                    command.payload.selectedPieceIds ? applyQidahenBattlePieceSelection(state.core, pendingTargetAction, command.payload.selectedPieceIds) : pendingTargetAction)) {
+                    return { valid: false, error: 'unknownAction' };
                 }
                 if (pendingTargetAction && command.payload.selectedPieceIds && !pendingTargetAction.resolvedBattleRolls
                     && !isQidahenBattlePieceSelectionValid(state.core, pendingTargetAction, command.payload.selectedPieceIds)) {

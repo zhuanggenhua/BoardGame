@@ -86,5 +86,5 @@
 .waking-poster { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
 .waking-retry { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; gap:1em;
   align-items:center; justify-content:center; background:#03081099; pointer-events:none }
-.waking-retry button { pointer-events:auto; cursor:pointer; padding:.55em 1.5em; color:var(--gold);
+.waking-retry button { display:inline-flex; align-items:center; gap:.6em; pointer-events:auto; cursor:pointer; padding:.55em 1.5em; color:var(--gold);
   border:1px solid currentColor; background:#030810bd }

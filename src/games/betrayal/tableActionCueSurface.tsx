@@ -8,7 +8,6 @@ import type {
   BetrayalTraitKey,
 } from "./game";
 import {
-  TRAIT_CHOICE_TONE_CLASS,
   TRAIT_LABEL_LOCAL,
 } from "./traitTrackSurface";
 
@@ -101,11 +100,12 @@ export function BetrayalTableActionCueSurface({
 
   return (
     <div
+      data-board-caption-exclusion=""
       className={`pointer-events-none absolute inset-x-0 mx-auto z-50 flex w-[880px] flex-wrap items-center justify-center gap-1.5 px-2 pb-1 pt-1 ${
-        phase === "haunt" ? "top-[204px]" : "top-[86px]"
+        dustHauntTraitSelector ? "bottom-[62px]" : phase === "haunt" ? "top-[204px]" : "top-[86px]"
       }`}
     >
-      {roomFocusLabel ? (
+      {roomFocusLabel && !dustHauntTraitSelector ? (
         <span
           data-testid="betrayal-room-focus-target"
           data-role="status"
@@ -125,14 +125,11 @@ export function BetrayalTableActionCueSurface({
       ) : null}
       {dustHauntTraitSelector ? (
         <div
-          data-manor-options=""
           data-testid="betrayal-dust-trait-selector"
           data-action-id={dustHauntTraitSelector.actionId}
           className="pointer-events-auto inline-flex flex-wrap items-center gap-1.5 rounded-none border-0 bg-transparent px-0 py-0 shadow-none"
         >
-          <span className="px-0 text-[12px] font-semibold text-[#d9c68f]">
-            {t("board.sections.traits")}
-          </span>
+          <span>{t("board.status.dustTestTrait")}</span>
           {dustHauntTraitSelector.choices.map((trait) => {
             const isSelected = dustHauntTraitSelector.selectedTrait === trait;
             return (
@@ -145,11 +142,7 @@ export function BetrayalTableActionCueSurface({
                 data-testid={`${dustHauntTraitSelector.testIdPrefix}-${trait}`}
                 aria-pressed={isSelected}
                 data-selected={isSelected ? "true" : "false"}
-                className={`min-h-[28px] rounded-none border px-2 text-[12px] font-semibold shadow-none transition ${
-                  isSelected
-                    ? TRAIT_CHOICE_TONE_CLASS[trait].selected
-                    : TRAIT_CHOICE_TONE_CLASS[trait].idle
-                }`}
+                className="transition-colors"
               >
                 {TRAIT_LABEL_LOCAL[trait]}
               </button>

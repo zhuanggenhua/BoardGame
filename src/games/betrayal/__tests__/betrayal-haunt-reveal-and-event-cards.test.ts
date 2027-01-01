@@ -520,7 +520,7 @@ it('普通事件投掷无后续选择时自动结算，不生成确认投掷窗�
         expect(core.pendingEventRollResolution).toMatchObject({
             rollId: core.recentRoll?.id,
             sourceTitle: '外星几何',
-            requiredPlayerIds: core.playerIds,
+            requiredPlayerIds: ['0'],
             acknowledgedPlayerIds: [],
             requiresAcknowledgement: false,
         });

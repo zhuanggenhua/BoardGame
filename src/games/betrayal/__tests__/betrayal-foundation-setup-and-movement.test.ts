@@ -224,6 +224,21 @@ it('正式开始剧本后只从共享开局和所选角色配置装配探索者'
         expect(resolveBetrayalOmenCount(core)).toBe(0);
     });
 
+it('入口大厅按版图西接门厅、南北可探索，东侧为窗户', () => {
+    const core = createStartedFirstScenarioCore();
+    const entry = core.rooms.find(room => room.id === 'entrance-hall')!;
+    expect(entry.doorways.map(d => d.edge).sort()).toEqual(['north', 'south', 'west']);
+    expect(entry.connectedRoomIds).toHaveLength(3);
+    for (const [edge, dy, back] of [['north', -1, 'south'], ['south', 1, 'north']] as const) {
+        const slotId = entry.doorways.find(d => d.edge === edge)!.connectsToRoomId;
+        expect(entry.connectedRoomIds).toContain(slotId);
+        expect(core.rooms.find(room => room.id === slotId)).toMatchObject({
+            x: entry.x, y: entry.y + dy, state: 'unexplored',
+            doorways: [expect.objectContaining({ edge: back, connectsToRoomId: entry.id })],
+        });
+    }
+});
+
 it('回合开始按速度锁定移动力，回合中速度变化不刷新本回合移动力', () => {
         let core = createStartedFirstScenarioCore();
         setTestTraitTrack(core, '0', 'speed', [1, 2, 3, 4, 5], 2);
@@ -960,7 +975,7 @@ it('会封死同区域可探索走廊的房间会被掩埋并继续重抽', () =
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
         core.movesRemaining = 2;
         core.rooms = core.rooms
-            .filter((room) => room.id !== 'ground-south' && room.id !== 'ground-east')
+            .filter((room) => !['ground-south', 'ground-east', 'entrance-north'].includes(room.id))
             .map((room) => {
                 if (room.id === 'hallway') {
                     return {
@@ -972,8 +987,8 @@ it('会封死同区域可探索走廊的房间会被掩埋并继续重抽', () =
                 if (room.id === 'entrance-hall') {
                     return {
                         ...room,
-                        connectedRoomIds: room.connectedRoomIds.filter((roomId) => roomId !== 'ground-east'),
-                        doorways: room.doorways.filter((doorway) => doorway.connectsToRoomId !== 'ground-east'),
+                        connectedRoomIds: room.connectedRoomIds.filter((roomId) => roomId === 'hallway'),
+                        doorways: room.doorways.filter((doorway) => doorway.connectsToRoomId === 'hallway'),
                     };
                 }
                 return room;
@@ -1035,7 +1050,7 @@ it('最后一张同区域房间会封死区域时要求先调整已有板块', (
 
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
         core.rooms = core.rooms
-            .filter((room) => room.id !== 'ground-south' && room.id !== 'ground-east')
+            .filter((room) => !['ground-south', 'ground-east', 'entrance-north'].includes(room.id))
             .map((room) => {
                 if (room.id === 'hallway') {
                     return {
@@ -1047,8 +1062,8 @@ it('最后一张同区域房间会封死区域时要求先调整已有板块', (
                 if (room.id === 'entrance-hall') {
                     return {
                         ...room,
-                        connectedRoomIds: room.connectedRoomIds.filter((roomId) => roomId !== 'ground-east'),
-                        doorways: room.doorways.filter((doorway) => doorway.connectsToRoomId !== 'ground-east'),
+                        connectedRoomIds: room.connectedRoomIds.filter((roomId) => roomId === 'hallway'),
+                        doorways: room.doorways.filter((doorway) => doorway.connectsToRoomId === 'hallway'),
                     };
                 }
                 return room;

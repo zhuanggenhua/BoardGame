@@ -5,7 +5,9 @@ import { DOCTOR_STRANGE_TOKEN as TOKEN } from '../../heroes/doctor_strange/const
 export function canPrepareSpell(state: DiceThroneCore, playerId: string, phase: TurnPhase): boolean {
     const player = state.players[playerId];
     return player?.characterId === 'doctor_strange' && state.activePlayerId === playerId
-        && (phase === 'main1' || phase === 'main2') && player.spellPreparedTurn !== state.turnNumber;
+        && (phase === 'main1' || phase === 'main2')
+        && !state.pendingBonusDiceSettlement
+        && player.spellPreparedTurn !== state.turnNumber;
 }
 
 export function isCrimsonBandsBlocking(state: DiceThroneCore, playerId: string, phase: TurnPhase): boolean {

@@ -30,7 +30,6 @@ import {
     resolvePendingBattleMode,
 } from './battleState';
 import {
-    computeQidahenCavalryPlunderCounterPower,
 } from './battleRollMath';
 import { getQidahenEffectivePopulation } from './populationRules';
 import {
@@ -371,9 +370,6 @@ interface QidahenPendingTargetResolutionDependencies {
     ) => QidahenSpecialTroopStack[];
     getSpecialTroopCount: (
         region: Pick<QidahenRuntimeRegion, 'specialTroops'>,
-    ) => number;
-    getCavalryPlunderCounterPower: (
-        region: QidahenRuntimeRegion,
     ) => number;
     getFactionDrawPileCount: (
         state: QidahenCore,
@@ -781,6 +777,7 @@ const resolvePendingCavalryPlunderAction = (
     pendingTargetAction: QidahenPendingTargetAction,
     battleRegion: QidahenRuntimeRegion,
     sourceRegion: Pick<QidahenRuntimeRegion, 'troops' | 'population' | 'specialTroops'> | null,
+    battleRolls: QidahenBattleRolls | null | undefined,
     attackerCavalryPlunder: boolean,
     attackerCavalryPlunderSource: QidahenPlunderSource = 'attacker',
     isCityBattle: boolean,
@@ -790,7 +787,6 @@ const resolvePendingCavalryPlunderAction = (
         | 'isQidahenKoreaRuntimeRegionId'
         | 'getCommittedCavalryTroopStacks'
         | 'getSpecialTroopCount'
-        | 'getCavalryPlunderCounterPower'
         | 'getFactionDrawPileCount'
         | 'drawFromFactionPile'
         | 'addFactionHandCards'
@@ -821,7 +817,10 @@ const resolvePendingCavalryPlunderAction = (
         pendingTargetAction.committedTroops,
         pendingTargetAction.movementProfileId,
     );
-    const committedCavalryTroops = dependencies.getSpecialTroopCount({ specialTroops: committedCavalryStacks });
+    const morale = battleRolls?.attackerMorale;
+    const committedCavalryTroops = morale
+        ? morale.survivingCombatTroops + morale.destroyedTroops
+        : dependencies.getSpecialTroopCount({ specialTroops: committedCavalryStacks });
     if (committedCavalryTroops <= 0) {
         return null;
     }
@@ -830,8 +829,7 @@ const resolvePendingCavalryPlunderAction = (
         modifier.side === 'attacker'
         && modifier.cavalryPlunderCounterDamageDisabled
     )) ?? false;
-    const counterPower = counterDamageDisabled ? 0 : dependencies.getCavalryPlunderCounterPower(battleRegion);
-    const cavalryLoss = counterDamageDisabled ? 0 : Math.min(committedCavalryTroops, Math.ceil(counterPower / 3));
+    const cavalryLoss = morale?.destroyedTroops ?? 0;
     const survivingCavalry = Math.max(0, committedCavalryTroops - cavalryLoss);
     const plunderPopulation = Math.min(survivingCavalry, battleRegion.population);
     const defenderPlunderFactionId = attackerCavalryPlunderSource === 'defender'
@@ -872,7 +870,7 @@ const resolvePendingCavalryPlunderAction = (
         : `抽自己牌堆获得 ${handGain} 张手牌、弃牌堆 +${discardGain}${attackerDeckPlunderHandBonus > 0 ? '（含人物额外摸牌）' : ''}`;
     const counterDamageText = counterDamageDisabled
         ? '打草谷使劫掠部队不受反击伤害'
-        : `先承受守方炮骑反击损失 ${cavalryLoss}`;
+        : `${battleRolls?.summary ?? ""} 炮骑反击后阵亡 ${cavalryLoss}`;
 
     return {
         region: {
@@ -898,6 +896,7 @@ const applyPendingTargetAftermathAdjustments = (
     attackerCasualtyPriority: QidahenCasualtyPriority,
     attackerBattleCasualtyPriority: QidahenBattleCasualtyPriority,
     aftermath: QidahenPendingTargetAftermathState,
+    cavalryPlunder: boolean,
     dependencies: Pick<
         QidahenPendingTargetResolutionDependencies,
         | 'materializeNonSiegedCityActionSourceRegion'
@@ -941,6 +940,8 @@ const applyPendingTargetAftermathAdjustments = (
                 ),
             };
         }
+        // 劫掠时步炮留守，不能按溃退部队移除原地的火炮。
+        if (cavalryPlunder) return nextSnapshot;
         return dependencies.pruneUnsupportedRetreatArtillery(
             nextSnapshot.specialTroops,
             nextSnapshot.troops,
@@ -1236,6 +1237,7 @@ const resolvePendingBattleTargetAction = (
             attackerCasualtyPriority,
             attackerCasualtyPriority,
             aftermath,
+            false,
             dependencies,
         );
         const selectedRegionId = !noDefenderResolution.pendingTargetAction && !noDefenderResolution.postBattleSelection && aftermathAdjustments.selectedRegionId
@@ -1342,6 +1344,7 @@ const resolvePendingBattleTargetAction = (
             pendingTargetAction,
             battleRegion,
             sourceRegion,
+            battleRolls,
             attackerCavalryPlunder,
             attackerCavalryPlunderSource,
             isCityBattle,
@@ -1355,6 +1358,10 @@ const resolvePendingBattleTargetAction = (
             nextHandCards = cavalryPlunderResolution.handCards;
             handLimitDiscardSelection = cavalryPlunderResolution.handLimitDiscardSelection;
             aftermath.sourceTroopLoss = cavalryPlunderResolution.sourceTroopLoss;
+            if (battleRolls?.attackerMorale) {
+                aftermath.attackerForceOutcomes = buildQidahenBattleForceOutcomes(state, pendingTargetAction,
+                    aftermath.sourceTroopLoss, attackerBattleCasualtyPriority, battleRolls.attackerMorale);
+            }
             logText = cavalryPlunderResolution.logText;
             resolvedTargetRegion = cavalryPlunderResolution.region;
         } else {
@@ -1450,9 +1457,12 @@ const resolvePendingBattleTargetAction = (
         attackerCasualtyPriority,
         attackerBattleCasualtyPriority,
         aftermath,
+        attackerCavalryPlunder,
         dependencies,
     );
-    const selectedRegionId = !continuedPendingTargetAction && !postBattleSelection && aftermathAdjustments.selectedRegionId
+    const selectedRegionId = attackerCavalryPlunder && pendingTargetAction.sourceRegionId
+        ? pendingTargetAction.sourceRegionId
+        : !continuedPendingTargetAction && !postBattleSelection && aftermathAdjustments.selectedRegionId
         ? aftermathAdjustments.selectedRegionId
         : pendingTargetAction.targetRuntimeRegionId;
 
@@ -1498,7 +1508,6 @@ export const resolvePendingTargetActionByActionType = (
         isQidahenKoreaRuntimeRegionId,
         getCommittedCavalryTroopStacks,
         getSpecialTroopCount,
-        getCavalryPlunderCounterPower: computeQidahenCavalryPlunderCounterPower,
         getFactionDrawPileCount,
         drawFromFactionPile,
         addFactionHandCards,

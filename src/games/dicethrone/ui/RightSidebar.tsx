@@ -119,7 +119,7 @@ export const RightSidebar = ({
         overflow: 'visible',
     };
     const diceTrayFrameStyle: CSSProperties = {
-        width: buildBoardShellInlineUnitValue(5.8),
+        width: 'max-content',
         overflow: 'visible',
         pointerEvents: 'auto',
     };

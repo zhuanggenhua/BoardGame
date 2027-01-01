@@ -11,12 +11,13 @@ interface Props {
     pending: QidahenPendingTargetAction;
     selectedTroops: number | undefined;
     showSelectionHint: boolean;
+    atLimit?: boolean;
     declaration?: Pick<QidahenCore, 'regions' | 'factions'>;
     battlefield?: Pick<QidahenCore, 'factions' | 'mapTokens' | 'regions' | 'pieces'>;
 }
 
 /** 只展示已投入的攻方和战场所属守方；没有把留守军当成参战军。 */
-export function QidahenBattlePreparation({ pending, selectedTroops, showSelectionHint, battlefield, declaration }: Props) {
+export function QidahenBattlePreparation({ pending, selectedTroops, showSelectionHint, atLimit, battlefield, declaration }: Props) {
     const { t } = useTranslation('game-qidahen');
     const declaring = pending.battleStep === 'defender-declaration';
     const boundary = QIDAHEN_REGION_BOUNDARY_TYPES.find(item => item.id === pending.attackBoundaryType);
@@ -61,7 +62,7 @@ export function QidahenBattlePreparation({ pending, selectedTroops, showSelectio
                 <span aria-hidden="true" className="text-[#c5a060]">→</span>
                 <span>{pending.targetRegionName}</span>
                 <small title={t('board.actions.pendingTarget.battleWidthTitle')}>
-                    {boundary?.label} <span className="sr-only">{t('board.actions.pendingTarget.battleWidthTitle')}</span> {pending.battleWidth}
+                    {boundary?.label} {t('board.actions.pendingTarget.battleWidthTitle')} {pending.battleWidth}
                 </small>
             </div>
             {battlefield && tokens ? <div className="grid grid-cols-2 gap-3 pt-1">
@@ -81,10 +82,10 @@ export function QidahenBattlePreparation({ pending, selectedTroops, showSelectio
             {!battlefield && declaring ? <span className="sr-only">{t('board.battleRoll.defender')} {pending.defenderLabel}</span>
                 : !battlefield ? <div data-testid="qidahen-battle-committed-count">
                     {selectedTroops == null ? t('board.actions.pendingTarget.chooseTroops')
-                        : t('board.actions.pendingTarget.selectedTroopsTitle') + ' ' + selectedTroops + ' / ' + pending.sourceAvailableTroops}
+                        : t('board.actions.pendingTarget.selectedTroopsTitle') + ' ' + selectedTroops + ' · ' + t('board.actions.pendingTarget.sourceAvailable', { count: pending.sourceAvailableTroops })}
                 </div> : null}
             {showSelectionHint && !declaring ? <div className="text-[14px] leading-5 text-[#f3d1a5]" data-testid="qidahen-pending-committed-troops">
-                {t('board.actions.pendingTarget.selectSourceTroops', { region: pending.sourceRegionName })}
+                {atLimit ? t('board.actions.pendingTarget.atLimit') : t('board.actions.pendingTarget.selectSourceTroops', { region: pending.sourceRegionName })}
             </div> : null}
             {pending.tacticModifiers?.length ? (
                 <div className="flex flex-wrap gap-2">

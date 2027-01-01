@@ -443,6 +443,7 @@ export interface QidahenWheelRecruitTrainChoice {
 }
 
 export interface QidahenPendingTargetAction {
+    plunderSource?: QidahenPlunderSource;
     battleReport?: QidahenPublicBattleReport;
     damageChoice?: QidahenDamageChoice;
     eidu?: QidahenTroopKind;

@@ -29,7 +29,7 @@ export function resolveRoomEntitySlots(entityIds: readonly string[], hasGirlToke
     const columns = Math.min(3, Math.ceil(Math.sqrt(ids.length)));
     const rows = Math.ceil(ids.length / columns);
     const gap = 5;
-    const size = Math.max(44, Math.min(76 - ids.length * 2, (156 - gap * (columns - 1)) / columns));
+    const size = Math.max(44, Math.min(ids.length > 2 ? 55 : 72, (146 - gap * (columns - 1)) / columns));
     const height = rows * size + (rows - 1) * gap;
     return new Map(ids.map((id, index) => {
         const row = Math.floor(index / columns);

@@ -27,9 +27,11 @@ export function campaignTutorialActions(page: Page, mobile: boolean) {
         }).toBe(true);
         const box = (await label.boundingBox())!;
         const x=box.x+box.width/2, y=box.y+box.height/2;
-        const blocker = await page.evaluate(({x,y}) => document.elementFromPoint(x,y)
-            ?.closest('[data-testid="tutorial-overlay-card"], [data-testid="fab-menu"], [data-testid="debug-toggle"]')
-            ?.getAttribute('data-testid') ?? null, {x,y});
+        const blocker = await page.evaluate(({x,y}) => {
+            const hit = document.elementFromPoint(x,y)
+            ?.closest('.qh-dispatch, .qh-decision, [data-testid="tutorial-overlay-card"], [data-testid="fab-menu"], [data-testid="debug-toggle"]');
+            return hit ? hit.getAttribute('data-testid') ?? hit.className : null;
+        }, {x,y});
         expect(blocker, '地图标签被遮挡：'+id).toBeNull();
         if (mobile) await page.touchscreen.tap(x,y);
         else await page.mouse.click(x,y);
@@ -66,9 +68,24 @@ export async function playToTacticReveal(page:Page, mobile:boolean, capture:(nam
     await step('upgrade-payment'); await card('deck-ming-10'); await click('action-payment-confirm');
     await option('dispatch'); await pay('deck-ming-11');
     await step('dispatch-source'); await capture('02-调度来源'); await region('15'); await step('dispatch-target');
+    await expect(page.locator('.qh-destination-picker summary')).toHaveText('目的地列表');
     await capture('02a-选地区');
-    await region('7'); await confirm(); await step('dispatch-troops');
+    await region('7');
+    await expect(ui('turn-confirm')).toHaveAccessibleName(/叶赫/);
+    await confirm(); await step('dispatch-troops');
+    await expect(page.locator('.qh-dispatch h2')).toContainText('叶赫');
     await capture('03-出兵');
+    for (const id of ['15', '7']) {
+        const label = page.locator('[data-qh-label="city-region-'+id+'"]').first();
+        await expect(label).toBeInViewport();
+        await expect.poll(() => label.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return [...document.querySelectorAll('.qh-dispatch, [data-testid="tutorial-overlay-card"], .qh-hand')].some(node => {
+                const r = node.getBoundingClientRect();
+                return box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top;
+            });
+        }), '出兵路线被遮挡：'+id).toBe(false);
+    }
     for(const unit of ['步兵','步兵','炮兵']) {
         await press(page.locator('.qh-muster-unit').filter({hasText:unit}).getByText('+',{exact:true}));
     }

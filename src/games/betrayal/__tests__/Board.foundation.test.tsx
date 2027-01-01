@@ -4178,7 +4178,7 @@ describe('Betrayal Board foundation', () => {
         });
 
         const progressStrip = screen.getByTestId('betrayal-dust-progress-strip');
-        expect(progressStrip).toHaveAttribute('data-prompt-placement', 'top');
+        expect(progressStrip).toHaveAttribute('data-prompt-placement', 'left');
         expect(progressStrip).toHaveTextContent('剧本3');
         expect(progressStrip).not.toHaveTextContent(/查阅/);
         expect(progressStrip).toHaveTextContent('灰尘');
@@ -4235,10 +4235,10 @@ describe('Betrayal Board foundation', () => {
             matchData: defaultMatchData.slice(0, 3),
         });
         expect(screen.getByTestId('betrayal-dust-progress-item-own-sickness')).toHaveTextContent('你的疾病');
-        expect(screen.getByTestId('betrayal-dust-progress-item-own-sickness')).toHaveTextContent('1 / 4 / 8');
+        expect(screen.getByTestId('betrayal-dust-progress-item-own-sickness')).toHaveTextContent('1 · 4 · 8');
         expect(screen.getByTestId('betrayal-dust-progress-item-permanent-infection')).toHaveTextContent('永久感染');
-        expect(screen.getByTestId('betrayal-dust-progress-item-permanent-infection')).toHaveTextContent('是');
-        expect(screen.getByTestId('betrayal-board')).not.toHaveTextContent('2 / 3 / 5');
+        expect(screen.getByTestId('betrayal-dust-progress-item-permanent-infection')).toHaveTextContent('已永久感染');
+        expect(screen.getByTestId('betrayal-board')).not.toHaveTextContent('2 · 3 · 5');
         player0Render.unmount();
 
         renderBoard(core, {
@@ -4246,19 +4246,19 @@ describe('Betrayal Board foundation', () => {
             matchData: defaultMatchData.slice(0, 3),
         });
         expect(screen.getByTestId('betrayal-dust-progress-item-own-sickness')).toHaveTextContent('你的疾病');
-        expect(screen.getByTestId('betrayal-dust-progress-item-own-sickness')).toHaveTextContent('2 / 3 / 5');
+        expect(screen.getByTestId('betrayal-dust-progress-item-own-sickness')).toHaveTextContent('2 · 3 · 5');
         expect(screen.getByTestId('betrayal-dust-progress-item-permanent-infection')).toHaveTextContent('永久感染');
-        expect(screen.getByTestId('betrayal-dust-progress-item-permanent-infection')).toHaveTextContent('否');
-        expect(screen.getByTestId('betrayal-board')).not.toHaveTextContent('1 / 4 / 8');
+        expect(screen.getByTestId('betrayal-dust-progress-item-permanent-infection')).toHaveTextContent('未永久感染');
+        expect(screen.getByTestId('betrayal-board')).not.toHaveTextContent('1 · 4 · 8');
         cleanup();
 
         renderBoard(core, {
             playerID: null,
             matchData: defaultMatchData.slice(0, 3),
         });
-        expect(screen.getByTestId('betrayal-dust-progress-item-permanent-infection')).toHaveTextContent('否');
-        expect(screen.getByTestId('betrayal-board')).not.toHaveTextContent('1 / 4 / 8');
-        expect(screen.getByTestId('betrayal-board')).not.toHaveTextContent('2 / 3 / 5');
+        expect(screen.getByTestId('betrayal-dust-progress-item-permanent-infection')).toHaveTextContent('未永久感染');
+        expect(screen.getByTestId('betrayal-board')).not.toHaveTextContent('1 · 4 · 8');
+        expect(screen.getByTestId('betrayal-board')).not.toHaveTextContent('2 · 3 · 5');
     });
 
     it('第一剧本真实图书馆不在 upper-west 时也能显示调查杰克入口', async () => {

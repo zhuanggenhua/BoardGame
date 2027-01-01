@@ -49,6 +49,7 @@ export type BetrayalLatestDiscoveryContinueButtonState = {
   label: string;
   disabled: boolean;
   eventRollReadable?: boolean;
+  roomEffectText?: string;
   pendingCardResolutionId?: string;
   pendingCardResolutionStep?: string;
   cardResolutionConfirmedCount?: number;
@@ -1188,6 +1189,9 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
     }
     if (cardResolutionTotalCount === 1 && !canAdvanceSearch) {
       if (!canCurrentViewerAcknowledgeCardResolution) return t("study.watching");
+      if (pendingCardResolution.index < pendingCardResolution.total && !visibleProcessCard && !pendingPossessionCard) {
+        return t("board.discovery.nextStep");
+      }
       if (visibleProcessCard) return visibleProcessCard.outcome === "gained"
         ? t("study.collect", { name: visibleProcessCard.cardName })
         : t("board.roll.backToBoard");
@@ -1294,6 +1298,7 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
             !canCurrentViewerAcknowledgeCardResolution),
       ),
       eventRollReadable: hasEventResultContext || shouldShowRoll ? isRecentRollReadable : undefined,
+      roomEffectText: pendingCardResolution?.stepKind === "room-effect" ? pendingCardResolution.text : undefined,
       pendingCardResolutionId: pendingCardResolution?.id ?? undefined,
       pendingCardResolutionStep:
         pendingCardResolution && !isSearchFinalAcknowledgement

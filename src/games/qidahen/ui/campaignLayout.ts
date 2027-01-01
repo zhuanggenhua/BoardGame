@@ -179,7 +179,7 @@ export function campaignLayout(
     const political = view === 'control';
     const full = zoom >= (political ? 1.4 : 1.68);
     const detail = (id: string) => zoom >= 2.25 || priority.has(id) || selected === id;
-    // 多目标下令保留候选人口。远景用色块标归属，只给已选目标展开印章。
+    // 人口随地形缩放，远景仅省略次要标注。
     const showSeal = (id: string) => id === selected || (!political && (zoom >= 2.8 || priority.has(id)));
     const tokens = source
         .filter((t) => t.type !== 'control' || !t.regionId || (!allies.has(t.regionId) && showSeal(t.regionId)))
@@ -199,7 +199,7 @@ export function campaignLayout(
     }
     const armies = source.filter(t => t.type === 'army');
     const populations: CampaignPopulation[] = population
-        .filter((p) => zoom >= 1.32 || detail(p.regionId))
+        .filter((p) => (p.count ?? 1) > 0)
         .map((p) => {
             const { feet, radius } = settlePopulation(p, ownership, armies);
             const point = { x: 0, y: 0 };
@@ -272,7 +272,6 @@ export function campaignLayout(
             id: region.id,
             name,
             role: region.mapRole,
-            parentId: region.parentRegionId,
             tier,
             active,
             hasSeal, ally,

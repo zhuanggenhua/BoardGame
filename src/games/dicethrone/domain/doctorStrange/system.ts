@@ -292,7 +292,15 @@ export function createDoctorStrangeSpellSystem(): EngineSystem<DiceThroneCore> {
                 const prepend = (...tasks: SpellTask[]) => { program = { ...program, tasks: [...tasks, ...program.tasks] }; };
                 const core = next.core;
                 const player = core.players[program.playerId];
-                if (task.kind === 'operation') { prepend(...operationTasks(task.operation, core, program, task.values)); continue; }
+                if (task.kind === 'operation') {
+                    // 旧对局可能在奖励骰确认前重复排入同一手牌准备。只消费已完成的同卡请求。
+                    // 额外准备走独立的 prepare 任务，真实缺牌仍由来源区校验拒绝。
+                    if (task.operation === 'prepare-card'
+                        && player.spellPreparedTurn === core.turnNumber
+                        && player.preparedSpells?.some(card => card.id === program.sourceId)) continue;
+                    prepend(...operationTasks(task.operation, core, program, task.values));
+                    continue;
+                }
                 if (task.kind === 'effect') {
                     const generated = buildEffectEvents(core, program, task, timestamp);
                     if (generated.length) return emit(generated);

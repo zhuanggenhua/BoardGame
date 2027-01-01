@@ -34,12 +34,19 @@ export function createSign(name?: string) {
     sign.renderOrder = 10;
     return {
         sign,
-        show(hovered: boolean, state: SceneHighlight | undefined, zoom: number) {
+        show(hovered: boolean, state: SceneHighlight | undefined, zoom: number, camera?: T.OrthographicCamera) {
             sign.visible = name ? hovered : Boolean(state);
             if (!sign.visible) return;
             const size = (name ? 27 : 57) / zoom;
             sign.scale.set((size * w) / h, size, 1);
             sign.position.y = name ? 114 : 0;
+            if (name && camera) {
+                const p = sign.getWorldPosition(new T.Vector3()).project(camera);
+                const x = (1+p.x)*camera.right, y = (1-p.y)*camera.top;
+                const half = sign.scale.x*zoom/2 + 6;
+                sign.visible = x > half && x < camera.right*2-half && y > 24 && y < camera.top*2-28
+                    && !(x-half < 326 && y < 186) && !(x+half > camera.right*2-216 && y < 470);
+            }
             material.color.set(!name && state === 'candidate' ? 0x9fffd2 : 0xffffff);
         },
         dispose() {

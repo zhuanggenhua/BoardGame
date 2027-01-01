@@ -92,14 +92,14 @@ test.describe('山屋惊魂作祟3灰尘疾病编号隐私', () => {
         await dismissHauntRevealCueIfVisible(page);
 
         await expect(page.getByTestId('betrayal-dust-progress-item-own-sickness')).toContainText('你的疾病');
-        await expect(page.getByTestId('betrayal-dust-progress-item-own-sickness')).toContainText('1 / 4 / 8');
+        await expect(page.getByTestId('betrayal-dust-progress-item-own-sickness')).toContainText('1 · 4 · 8');
         await expect(page.getByTestId('betrayal-dust-progress-item-permanent-infection')).toContainText('永久感染');
-        await expect(page.getByTestId('betrayal-dust-progress-item-permanent-infection')).toContainText('是');
-        await expect(page.getByTestId('betrayal-board')).not.toContainText('2 / 3 / 5');
+        await expect(page.getByTestId('betrayal-dust-progress-item-permanent-infection')).toContainText('已永久感染');
+        await expect(page.getByTestId('betrayal-board')).not.toContainText('2 · 3 · 5');
         await expect.poll(() => readDustPrivacyViewState(page)).toMatchObject({
             currentPlayer: '1',
-            ownSicknessText: expect.stringContaining('1 / 4 / 8'),
-            permanentInfectionText: expect.stringContaining('是'),
+            ownSicknessText: expect.stringContaining('1 · 4 · 8'),
+            permanentInfectionText: expect.stringContaining('已永久感染'),
             rawPermanentTraitorPlayerIds: ['0'],
             rawSicknessValuesByPlayerId: {
                 '0': [1, 4, 8],
@@ -116,15 +116,15 @@ test.describe('山屋惊魂作祟3灰尘疾病编号隐私', () => {
         await dismissHauntRevealCueIfVisible(page);
 
         await expect(page.getByTestId('betrayal-dust-progress-item-own-sickness')).toContainText('你的疾病');
-        await expect(page.getByTestId('betrayal-dust-progress-item-own-sickness')).toContainText('2 / 3 / 5');
+        await expect(page.getByTestId('betrayal-dust-progress-item-own-sickness')).toContainText('2 · 3 · 5');
         await expect(page.getByTestId('betrayal-dust-progress-item-permanent-infection')).toContainText('永久感染');
-        await expect(page.getByTestId('betrayal-dust-progress-item-permanent-infection')).toContainText('否');
-        await expect(page.getByTestId('betrayal-board')).not.toContainText('1 / 4 / 8');
+        await expect(page.getByTestId('betrayal-dust-progress-item-permanent-infection')).toContainText('未永久感染');
+        await expect(page.getByTestId('betrayal-board')).not.toContainText('1 · 4 · 8');
         await expect.poll(() => readDustPrivacyViewState(page)).toMatchObject({
             currentPlayer: '1',
-            ownSicknessText: expect.stringContaining('2 / 3 / 5'),
-            permanentInfectionText: expect.stringContaining('否'),
-            boardText: expect.not.stringContaining('1 / 4 / 8'),
+            ownSicknessText: expect.stringContaining('2 · 3 · 5'),
+            permanentInfectionText: expect.stringContaining('未永久感染'),
+            boardText: expect.not.stringContaining('1 · 4 · 8'),
             rawPermanentTraitorPlayerIds: ['0'],
             rawSicknessValuesByPlayerId: {
                 '0': [1, 4, 8],

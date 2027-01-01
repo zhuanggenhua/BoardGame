@@ -1,4 +1,5 @@
 import React from 'react';
+import { QidahenHudScale } from './ui/hudScaleContext';
 
 export interface QidahenBoardLayoutConfig {
     width: number;
@@ -26,6 +27,7 @@ interface StagePlacement {
 interface QidahenBoardMetrics {
     mobileLandscape: boolean;
     hudWidth: number;
+    hudHeight: number;
     scene: StagePlacement;
     hud: StagePlacement;
     mobileEdgePull: number;
@@ -44,14 +46,11 @@ const buildMetrics = (
     const isMobileLandscape = width <= layout.mobileMaxViewportWidth && width > height;
     const hudScale = Math.min(width / layout.width, height / layout.height);
     const sceneScale = Math.max(width / layout.width, height / layout.height);
-    // 横屏手机把剩余宽度给两侧命令栏；地图独立铺满，原有地面投影保持等比。
-    const hudWidth = isMobileLandscape ? width / hudScale : layout.width;
-    const hudLeft = Math.max(0, (width - hudWidth * hudScale) / 2);
-    const hudTop = Math.max(0, (height - layout.height * hudScale) / 2);
-
+    // 地图保持等比覆盖，HUD 的四边始终贴合容器，空余尺寸留给中间地图。
     return {
         mobileLandscape: isMobileLandscape,
-        hudWidth,
+        hudWidth: width / hudScale,
+        hudHeight: height / hudScale,
         scene: {
             scale: sceneScale,
             left: (width - layout.width * sceneScale) / 2,
@@ -59,8 +58,8 @@ const buildMetrics = (
         },
         hud: {
             scale: hudScale,
-            left: hudLeft,
-            top: hudTop,
+            left: 0,
+            top: 0,
         },
         mobileEdgePull: 0,
         mobileTopInset: 0,
@@ -81,7 +80,7 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
         buildMetrics(layout.width, layout.height, layout)
     ));
 
-    React.useEffect(() => {
+    React.useLayoutEffect(() => {
         const element = containerRef.current;
         if (!element) return undefined;
 
@@ -103,8 +102,11 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
     }, [layout]);
 
     const hudStyle = {
+        '--qh-caption-size': Math.min(32, Math.max(17, 12 / metrics.hud.scale)) + 'px',
+        '--qh-bar-height': Math.min(88, Math.max(56, 32 / metrics.hud.scale)) + 'px',
+        '--qh-wheel-scale': Math.min(1.38, Math.max(1, 121 / (242 * metrics.hud.scale))),
         width: metrics.hudWidth,
-        height: layout.height,
+        height: metrics.hudHeight,
         left: metrics.hud.left,
         top: metrics.hud.top,
         color: 'inherit',
@@ -170,7 +172,7 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
                     data-qidahen-layout-mode="desktop"
                     style={hudStyle}
                 >
-                    {hud}
+                    <QidahenHudScale.Provider value={metrics.hud.scale}>{hud}</QidahenHudScale.Provider>
                 </div>
             </div>
         </div>

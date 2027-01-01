@@ -1,5 +1,6 @@
 // e2e-harness-boundary: representative-state
 import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { test, expect } from '../framework';
 import { cleanupDTMatch, closeDebugPanelIfOpen, readyAndStartGame, selectCharacter, setupOnlineMatch, waitForGameBoard } from '../helpers/dicethrone';
@@ -8,13 +9,13 @@ import { readPrivateFeedbackReplaysViaMongoSsh } from '../../.spec/skills/feedba
 import { waitForDiceThroneVisualIdle } from './bonus-dice-flow';
 import { captureEvidenceSourceIdentity } from '../framework/sourceIdentity';
 
-test('选骰完成可提交 反馈现场', async ({ browser }, info) => {
+for (const count of [5, 1]) test(`防御代表态：选${count}骰后${count === 5 ? '完成' : '原确认'}可提交`, async ({ browser }, info) => {
     test.setTimeout(180000);
     const match = await setupOnlineMatch(browser, info.project.use.baseURL as string, { characterSelectionTimeout: 90000 });
     if (!match) throw new Error('房间创建失败');
     const errors: string[] = [];
-    match.hostPage.on('pageerror', error => errors.push(error.message));
-    const out = info.outputPath('astra-done');
+    match.hostPage.on('pageerror', () => errors.push('pageerror'));
+    const out = join(process.env.PW_TASK_ARTIFACT_DIR ?? info.outputDir, 'dice-done', info.testId);
     await mkdir(out, { recursive: true });
     try {
         await match.hostPage.setViewportSize({ width: 1920, height: 959 });
@@ -37,6 +38,10 @@ test('选骰完成可提交 反馈现场', async ({ browser }, info) => {
         root.core.phase = root.sys.phase;
         await injectMatchState(match.matchId, stored, match.hostPage);
         const page = match.hostPage;
+        const capture = (file: string) => page.screenshot({
+            path: join(out, file),
+            mask: [page.getByTestId('hand-area')],
+        });
         const readGame = async () => {
             const current = await getMatchState(match.matchId, page) as any;
             return current.G ?? current;
@@ -59,17 +64,26 @@ test('选骰完成可提交 反馈现场', async ({ browser }, info) => {
         const active=await readGame();
         const start=active.sys.eventStream.entries.at(-1)?.id ?? -1;
         await expect(tray.getByTestId('die-button-0')).toHaveAttribute('data-clickable','true');
-        await page.screenshot({path:out+'/01-before.png'});
-        for(let i=0;i<5;i++){
+        await capture('01-before.png');
+        for(let i=0;i<count;i++){
             const die=tray.getByTestId('die-button-'+i);
             await die.click();
             await expect(die).toHaveAttribute('data-selected','true');
             if(i===0) await expect(hint).not.toHaveText('完成');
         }
-        await expect(hint).toHaveText('完成');
+        if (count === 5) {
+            await expect(hint).toHaveText('完成');
+            await expect(hint).toHaveRole('button');
+        } else {
+            await expect(hint).not.toHaveRole('button');
+        }
         await expect(page.getByTestId('dice-interaction-confirm-button')).toBeEnabled();
-        await page.screenshot({path:out+'/02-done.png'});
-        const target=await hint.evaluate(el=>{
+        await capture('02-done.png');
+        const submit = count === 5 ? hint : page.getByTestId('dice-interaction-confirm-button');
+        // 骰盘与原确认都必须在玩家视口内，不依靠自动滚动或强制点击。
+        await expect(submit).toBeInViewport({ ratio: 1 });
+        if (count === 5) await expect(submit).toBeEnabled();
+        const target=await submit.evaluate(el=>{
             const b=el.getBoundingClientRect();
             const x=b.left+b.width/2,y=b.top+b.height/2;
             const hit=document.elementFromPoint(x,y);
@@ -77,24 +91,30 @@ test('选骰完成可提交 反馈现场', async ({ browser }, info) => {
         });
         console.log('feedback-hit',target);
         await page.mouse.click(target.x,target.y);
-        await page.screenshot({path:out+'/03-click.png'});
+        await capture('03-click.png');
         const result=async()=>{
             const s=await readGame();
-            const events=s.sys.eventStream.entries.filter((e:any)=>e.id>start).map((e:any)=>e.event.type);
-            return {active:s.sys.interaction.current?.data?.sourceId??null,
-                    rerolls:events.filter((name:string)=>name==='DIE_REROLLED').length,
+            const events=s.sys.eventStream.entries.filter((e:any)=>e.id>start).map((e:any)=>e.event);
+            return {active:Boolean(s.sys.interaction.current),
+                    rerolls:events.filter((e:any)=>e.type==='DIE_REROLLED').map((e:any)=>e.payload.dieId).sort(),
                     played:s.core.players['0'].discard.some((card:any)=>card.id==='card-just-this'),
-                    abilities:events.filter((name:string)=>name==='ABILITY_ACTIVATED').length};
+                    abilities:events.filter((e:any)=>e.type==='ABILITY_ACTIVATED').length};
         };
         console.log('feedback-result',await result(),'overlay',await page.getByTestId('board-magnify-overlay').count(),out);
         expect(target.inside).toBe(true);
-        await expect.poll(result).toMatchObject({active:null,rerolls:5,played:true,abilities:0});
+        const expected = {active:false,rerolls:Array.from({length:count},(_,i)=>i),played:true,abilities:0};
+        await expect.poll(result).toEqual(expected);
         await expect(hint).toBeHidden();
         await expect(page.getByTestId('board-magnify-overlay')).toHaveCount(0);
         await waitForDiceThroneVisualIdle(page);
-        await page.screenshot({path:out+'/04-after.png'});
+        expect(await result()).toEqual(expected);
+        await expect(page.getByTestId('board-magnify-overlay')).toHaveCount(0);
+        await capture('04-after.png');
         const sourceIdentity=await captureEvidenceSourceIdentity(page,'dicethrone');
-        await writeFile(out+'/result.json',JSON.stringify({gameId:'dicethrone',evidenceCategory:'independent',target, result:await result(),errors,sourceIdentity},null,2));
+        await writeFile(out+'/result.json',JSON.stringify({gameId:'dicethrone',evidenceCategory:'independent',
+            chainId: info.testId, viewport: page.viewportSize(),
+            action: count === 5 ? '选择五颗骰子并点击完成' : '选择一颗骰子并点击原确认',
+            target, result:await result(),errors,sourceIdentity},null,2));
         expect(errors).toEqual([]);
     } finally {
         await cleanupDTMatch(match);

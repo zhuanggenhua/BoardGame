@@ -49,19 +49,25 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                 </p>
             </header>
             {targeting ? (
-                <div className="qh-destinations">
-                    {input.options.filter(option => input.mapCandidateIds.includes(option.id)).map(option => (
-                        <button
-                            key={option.id}
-                            type="button"
-                            aria-pressed={input.selectedRegionId === option.id}
-                            disabled={option.disabled}
-                            onClick={() => input.toggle(option.id)}
-                        >
-                            {option.label}
-                        </button>
-                    ))}
-                </div>
+                <details className="qh-destination-picker">
+                    <summary>{t('board.turnChoice.dispatchDestinations', { defaultValue: t('board.turnChoice.dispatchChooseDestination') })}</summary>
+                    <div className="qh-destinations">
+                        {input.options.filter(option => input.mapCandidateIds.includes(option.id)).map(option => (
+                            <button
+                                key={option.id}
+                                type="button"
+                                aria-pressed={input.selectedRegionId === option.id}
+                                disabled={option.disabled}
+                                onClick={event => {
+                                    event.currentTarget.closest('details')?.removeAttribute('open');
+                                    input.toggle(option.id);
+                                }}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
+                </details>
             ) : (
                 <div className="qh-muster" data-testid="qidahen-dispatch-lineup">
                     {lineup.map(({ token, piece, pieceIds, trained }) => {
@@ -100,10 +106,10 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                                     type="button"
                                     aria-label={unit}
                                     aria-pressed={count > 0}
-                                    title={unit}
+                                    title={unit + ' · ' + count + '/' + limit}
                                     className="qh-muster-piece"
                                     disabled={limit === 0 && count === 0}
-                                    onClick={() => adjust(count ? 0 : 1)}
+                                    onClick={() => adjust(count >= limit ? 0 : count + 1)}
                                 >
                                     <QidahenArmyBlock
                                         faction={token.faction}

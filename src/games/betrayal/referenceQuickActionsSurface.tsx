@@ -9,6 +9,8 @@ type BetrayalReferenceQuickActionsSurfaceProps = {
   currentExplorerRoomId: string;
   onOpenScenarioReference: () => void;
   onOpenReferenceCards: () => void;
+  flatRooms: boolean;
+  onToggleRoomView: () => void;
   onFocusSelfRoom: () => void;
 };
 
@@ -28,7 +30,7 @@ export function BetrayalReferenceQuickActionsSurface({
   currentExplorerRoomId,
   onOpenScenarioReference,
   onOpenReferenceCards,
-  onFocusSelfRoom,
+  flatRooms, onToggleRoomView, onFocusSelfRoom,
 }: BetrayalReferenceQuickActionsSurfaceProps) {
   const { t } = useTranslation("game-betrayal");
 
@@ -40,13 +42,12 @@ export function BetrayalReferenceQuickActionsSurface({
           onClick={onOpenScenarioReference}
           data-testid="betrayal-open-scenario"
           data-tutorial-id="betrayal-open-scenario"
-          className={`inline-flex h-[40px] min-w-[84px] items-center gap-1.5 rounded-[7px] border border-[#58472f] bg-[linear-gradient(180deg,rgba(25,24,19,0.9),rgba(13,15,12,0.94))] px-2.5 text-[#d8bf81] transition hover:border-[#8b744d] ${
+          className={`inline-flex h-[40px] min-w-0 items-center gap-1.5 rounded-[7px] border border-[#58472f] bg-[linear-gradient(180deg,rgba(25,24,19,0.9),rgba(13,15,12,0.94))] px-2.5 text-[#d8bf81] transition hover:border-[#8b744d] ${
             dimScenarioReferenceButton ? "opacity-[0.72]" : ""
           }`}
           aria-label={scenarioReferenceAccessibleLabel}
           title={scenarioReferenceAccessibleLabel}
         >
-          <BookOpen size={15} />
           <span className="text-[11px] font-semibold tracking-[0.06em]">
             {scenarioReferenceButtonLabel}
           </span>
@@ -57,10 +58,9 @@ export function BetrayalReferenceQuickActionsSurface({
         onClick={onOpenReferenceCards}
         data-testid="betrayal-open-reference"
         data-tutorial-id="betrayal-reference-entry"
-        className="inline-flex h-[40px] min-w-[72px] items-center gap-1.5 rounded-[7px] border border-[#58472f] bg-[linear-gradient(180deg,rgba(25,24,19,0.9),rgba(13,15,12,0.94))] px-2.5 text-[#d8bf81] transition hover:border-[#8b744d]"
+        className="inline-flex h-[40px] min-w-0 items-center gap-1.5 rounded-[7px] border border-[#58472f] bg-[linear-gradient(180deg,rgba(25,24,19,0.9),rgba(13,15,12,0.94))] px-2.5 text-[#d8bf81] transition hover:border-[#8b744d]"
         title={t("board.reference.button")}
       >
-        <BookOpen size={15} />
         <span className="text-[11px] font-semibold tracking-[0.06em]">
           {t("board.reference.button")}
         </span>
@@ -78,6 +78,17 @@ export function BetrayalReferenceQuickActionsSurface({
         aria-label={t("board.rooms.focusSelf")}
       >
         <LocateFixed size={16} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        data-testid="betrayal-toggle-room-view"
+        aria-pressed={flatRooms}
+        aria-label={t(flatRooms ? "board.rooms.showModels" : "board.rooms.showTiles")}
+        title={t(flatRooms ? "board.rooms.showModels" : "board.rooms.showTiles")}
+        onClick={onToggleRoomView}
+        className="h-[40px] min-w-[40px] rounded-[7px] border border-[#58472f] bg-[#10120fef] text-sm font-semibold text-[#efd496] hover:border-[#c2a165]"
+      >
+        {flatRooms ? "3D" : "2D"}
       </button>
     </div>
   );

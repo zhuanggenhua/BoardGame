@@ -140,13 +140,14 @@ function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: Proj
 export function BetrayalScenarioStartOpeningStageSurface({
   label,text,continueLabel,dossierId,onContinue,onPlaybackProgress,
 }:Props) {
+  const {t} = useTranslation("game-betrayal");
   return (
     <HudPortal>
       <div className="crypt-stage" data-testid="betrayal-start-scenario-opening-stage"
         role="dialog" aria-modal="true" aria-label={label}>
         <StoryProjection testId="betrayal-start-scenario-opening-cinematic" onPlaybackProgress={onPlaybackProgress} {...{label,text,dossierId}}
           actionSlot={<button type="button" data-testid="betrayal-start-scenario-opening-continue"
-            onClick={onContinue}>{continueLabel}<ChevronRight size={16} aria-hidden="true"/></button>}
+            onClick={onContinue}>{scenarioFilm(dossierId, "opening") ? t("study.filmSkip") : continueLabel}<ChevronRight size={16} aria-hidden="true"/></button>}
         />
       </div>
     </HudPortal>

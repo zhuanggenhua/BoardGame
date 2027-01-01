@@ -1,6 +1,7 @@
 {
   "title": "七大恨",
   "releaseUi": {
+    "rank": "{{level}}级",
     "defenderMark": "守",
     "troopLevel": "{{troop}} {{level}}级"
   },
@@ -431,6 +432,8 @@
         "actualCommittedTroopsMapFirst": "实际出兵：点击地图上的源地区兵牌切换数量",
         "attackerCasualtyLabel": "攻方承伤",
         "defenderCasualtyLabel": "守方承伤",
+        "atLimit": "已达出兵上限，点已选部队可撤选。",
+        "sourceAvailable": "驻军 {{count}}",
         "selectedTroopsTitle": "出兵部队",
         "chooseTroops": "尚未选择",
         "battleWidthTitle": "战场宽度",
@@ -580,6 +583,7 @@
       "selectedSupport": "已选 {{cards}} 张手牌、{{units}} 支部队",
       "selectedTroops": "已选 {{units}} 支",
       "chooseDispatchTarget": "选择目的地",
+      "dispatchDestinations": "目的地列表",
       "dispatchChooseDestination": "选择目的地以查看路线限制",
       "dispatchCavalryOnly": "该远程路线仅骑兵可达",
       "confirmDispatchRoute": "确认出兵 · 前往{{target}}",
@@ -675,8 +679,8 @@
       "defenderFight": "应战",
       "rearGuard": "断后",
       "rout": "溃退",
-      "cavalryPlunderAttacker": "抽己方牌堆",
-      "cavalryPlunderDefender": "抽守方牌堆",
+      "cavalryPlunderAttacker": "劫掠 · 抽己方牌",
+      "cavalryPlunderDefender": "劫掠 · 抽守方牌",
       "defenderSortie": "出城野战",
       "defenderHoldCity": "守城避战",
       "tacticPass": "不出战术牌",

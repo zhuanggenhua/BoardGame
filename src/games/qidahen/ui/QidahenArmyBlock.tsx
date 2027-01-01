@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import type { QidahenMapToken } from '../domain/types';
@@ -24,6 +25,7 @@ export function QidahenArmyBlock({
     className,
     showcase = false,
 }: Props) {
+    const { t } = useTranslation('game-qidahen');
     const ref = useRef<HTMLCanvasElement>(null);
     const [failed, setFailed] = useState(false);
     const visibleLevel = kind === 'standard' || kind === 'population' ? undefined : level;
@@ -79,7 +81,7 @@ export function QidahenArmyBlock({
             ) : (
                 <span className="qh-insignia">{{ ming: '明', jin: '金', mongol: '蒙', neutral: '兵' }[faction]}</span>
             )}
-            {visibleLevel != null && <span className="qh-rank">{visibleLevel}</span>}
+            {visibleLevel != null && <span className="qh-rank">{t('releaseUi.rank', { level: visibleLevel })}</span>}
         </span>
     );
 }

@@ -139,6 +139,11 @@ export function createBetrayalRoomCamera(
             (viewport.height + insets.top - insets.bottom) / 2 + Math.min(45, viewport.height * .07));
         const start = center.clone();
         const end = start.clone().add(toGround(toScreen(point.x,point.y)).sub(toGround(goal)));
+        // Frame the entire floor when it fits without losing the active explorer.
+        center.copy(end);
+        balanceBoard(true);
+        end.copy(center);
+        center.copy(start);
         const began = performance.now();
         function tick(now: number) {
             const t = reduced ? 1 : MathUtils.clamp((now - began) / 460, 0, 1);
@@ -181,12 +186,44 @@ export function createBetrayalRoomCamera(
         center.add(toGround(from).sub(toGround(to)));
     }
 
+    let footprint: MapScenePoint[] = [];
+    // Constrain the empty margin only while an entire axis fits. Drag remains free.
+    function balanceBoard(onlyWhenFitting = false) {
+        if (!footprint.length || shots.active() || !viewport.width || !viewport.height) return;
+        syncCamera();
+        const pts = footprint.map(p => toScreen(p.x,p.y));
+        const xs = pts.map(p=>p.x), ys = pts.map(p=>p.y);
+        const left = Math.min(...xs), right = Math.max(...xs);
+        const top = Math.min(...ys)-42*camera.zoom, bottom = Math.max(...ys);
+        const {width,height} = viewport;
+        const delta = (a:number,b:number,lo:number,hi:number) => {
+            const space = hi-lo-(b-a);
+            if (space < 0) return onlyWhenFitting ? 0 : MathUtils.clamp(0,hi-b,lo-a);
+            const margin = Math.min(space/2,(hi-lo)*.07);
+            const offset = (lo+hi-a-b)/2;
+            return offset - MathUtils.clamp(offset,-margin,margin);
+        };
+        const dx = delta(left,right,insets.left,width-insets.right);
+        const dy = delta(top,bottom,Math.max(insets.top,70),height-Math.max(insets.bottom,144));
+        if (dx || dy) pan(new Vector2(),new Vector2(dx,dy));
+    }
+    function setFootprint(points: MapScenePoint[]) {
+        if (points.length === footprint.length && points.every((p,i)=>p.x === footprint[i].x && p.y === footprint[i].y)) return;
+        const lostRoom = footprint.some(old => !points.some(p => p.x === old.x && p.y === old.y));
+        footprint = points;
+        if (lostRoom) {
+            balanceBoard();
+            show();
+        }
+    }
+
     function zoomAt(from: Vector2, to: Vector2, ratio: number, turn = 0) {
         const anchor = toGround(from);
         camera.zoom = MathUtils.clamp(camera.zoom * ratio, MIN_ZOOM, Math.max(MAX_ZOOM, camera.zoom));
         bearing += turn;
         syncCamera();
         center.add(anchor.sub(toGround(to)));
+        if (ratio < 1) balanceBoard();
         options.onZoomChange(camera.zoom);
     }
 
@@ -313,7 +350,7 @@ export function createBetrayalRoomCamera(
     host.addEventListener('click', click, true);
 
     return {
-        camera, useBounds, focus, follow, present,
+        camera, useBounds, setFootprint, focus, follow, present,
         dispose() {
             shots.cancel();
             interrupt();

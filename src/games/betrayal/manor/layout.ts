@@ -18,6 +18,7 @@ export function landingX(x: number, z: number, upper: boolean) {
 }
 type Floor = BetrayalRoomNode['floor'];
 export interface ManorView {
+    tiles?: readonly MapSceneSprite[];
     banishment?: { id: string; target: string };
     originId?: string;
     watchedFigure?: string;

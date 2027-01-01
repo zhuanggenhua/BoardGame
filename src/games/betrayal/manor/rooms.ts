@@ -181,11 +181,11 @@ export function buildRoom(
             asset('Passage', arch);
             furniture.push(arch);
             if (entry) {
-                asset('Escritoire', deck, 2.072, -2.564, -0.1);
+                if (!room.markerTokens?.includes('secretPassage')) asset('Escritoire', deck, 2.072, -2.564, -0.1);
                 const recordPlayer = group(deck, 2.57, 0, 2.62, 1.28);
                 asset('Phonograph', recordPlayer);
                 furniture.push(recordPlayer);
-            } else asset('Chair', deck, 2.47, -2.561, -0.247);
+            } else if (!room.markerTokens?.includes('secretPassage')) asset('Chair', deck, 2.47, -2.561, -0.247);
         }
         const local = group(root, 0, 0, 0, (-room.orientationTurns * Math.PI) / 2);
         for (const piece of furniture) local.add(piece);

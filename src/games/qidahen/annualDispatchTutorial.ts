@@ -126,6 +126,10 @@ export function resolveAnnualDispatchTutorialStep(state: MatchState<QidahenCore>
             return { ...step, content: `${TEXT}dispatch-troops-dynamic`, allowedTargets: undefined, recommendedTargets: piece ? [piece.id] : undefined,
                 highlightTarget: QIDAHEN_DISPATCH_ROSTER_ID, highlightFrame: 'none', position: 'top', tooltipArrow: 'anchor',
                 tooltipAnchorTarget: QIDAHEN_DISPATCH_QUANTITY_ANCHOR_ID, tooltipMaxWidth: 240,
+                avoidOverlapSelectors: [...(step.avoidOverlapSelectors ?? []),
+                    '.qh-place-order', '[data-qidahen-dispatch-source="true"]',
+                    '[data-testid^="qidahen-map-guide-route-foreground-"]',
+                    ...[regionId, frame.targetRegionId].filter(Boolean).map(id => '[data-qh-label="' + id + '"]')],
                 compactAvoidOverlapSelectors: [...(step.compactAvoidOverlapSelectors ?? []), ...BATTLE_HUD],
                 ...(step.id === 'dispatch-target' ? { advanceOnEvents: undefined } : {}) };
         }

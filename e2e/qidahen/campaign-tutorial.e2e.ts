@@ -8,6 +8,44 @@ if (process.platform === 'win32' && process.env.PW_QIDAHEN_GPU === 'true') {
     test.use({ launchOptions: { args: ['--enable-gpu', '--use-angle=d3d11'] } });
 }
 
+for (const touch of [false,true]) test.describe(touch ? '触屏横屏' : '桌面分屏', () => {
+test.use({hasTouch:touch,isMobile:touch});
+test('窗口切换时顶栏手牌贴边，教程不挡轮盘', async ({page}, info) => {
+    test.setTimeout(120_000);
+    await setChineseLocale(page);
+    await disableAudio(page);
+    const {step,next,move,option,region,ui} = campaignTutorialActions(page, touch);
+    const sizes = touch ? [[844,390],[740,360]] : [[850,715],[700,714],[1280,720],[1520,680],[768,810]];
+    await page.setViewportSize({width:sizes[0][0],height:sizes[0][1]});
+    await page.goto('/play/qidahen/tutorial',{waitUntil:'domcontentloaded'});
+    await step('frontier-goal');
+    await next(); await step('frontier-target'); await next();
+    await expect(ui('wheel-move-target-move-1-free')).toBeVisible();
+    for (const [width,height] of sizes) {
+        await page.setViewportSize({width,height});
+        await expect.poll(() => page.evaluate(() => {
+            const bounds = (selector:string) => document.querySelector(selector)?.getBoundingClientRect();
+            const bar = bounds('.qh-bar'), hand = bounds('.qh-hand');
+            const wheel = bounds('.qh-wheel'), tip = bounds('[data-testid=tutorial-overlay-card]');
+            const fonts = Array.from(document.querySelectorAll<HTMLElement>('.qh-stat b,.qh-lens .qh-view'), el =>
+                parseFloat(getComputedStyle(el).fontSize) * el.getBoundingClientRect().height / el.offsetHeight);
+            return (bar && hand && wheel && tip && bar.top < 1 && bar.right >= innerWidth - 1
+                && hand.top < innerHeight && hand.bottom >= innerHeight - 1
+                && tip.left >= wheel.right && tip.left - wheel.right <= 26
+                && tip.top < wheel.bottom && tip.bottom > wheel.top && tip.top >= bar.bottom - 1
+                && document.querySelector('[data-testid=tutorial-anchor-arrow]')
+                && fonts.length >= 5 && fonts.every(size => size >= 10.5)) || {fonts,bar,hand,wheel,tip};
+        })).toBe(true);
+        await expect(page.getByTestId('mobile-orientation-game-banner')).toHaveCount(0);
+        const name = 'qidahen-layout-'+width+'x'+height+'.jpg';
+        const dir = process.env.CODEX_ARTIFACT_DIR;
+        await page.screenshot({path:dir ? join(dir,name) : info.outputPath(name),quality:92});
+    }
+    await move(); await option('military-farm'); await region('15');
+    await expect(ui('turn-confirm')).toHaveAccessibleName(/军屯.*辽北/);
+});
+});
+
 for (const [label, width, height] of [['手机横屏',915,412],['小屏',740,360],['桌面',1600,900]] as const) {
 test.describe(label, () => {
     const mobile = label !== '桌面';
@@ -106,6 +144,11 @@ test('七大恨 · 从大明开局打到次年训练并接管原局', async ({pa
         if (name === '05-战后处置') {
             const region = ui('map-region-focus-name');
             const id = await region.getAttribute('data-region-id');
+            await expect.poll(() => page.evaluate(() => {
+                const target = document.querySelector('[data-qh-label="city-region-7"]')?.getBoundingClientRect();
+                const orders = document.querySelector('.qh-orders[data-aftermath]')?.getBoundingClientRect();
+                return !!target && !!orders && target.left > 0 && target.right < orders.left && target.top > 0 && target.bottom < innerHeight;
+            }), '战后叶赫部应在处置栏左侧').toBe(true);
             if (await page.locator(`[data-qh-label="${id}"]`).isVisible()) {
                 await expect(region).toHaveCSS('opacity','0');
             }

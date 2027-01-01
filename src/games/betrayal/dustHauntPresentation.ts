@@ -211,7 +211,7 @@ function buildViewerSicknessProgressItems({
     {
       id: "own-sickness",
       label: t("board.status.hauntDustProgressOwnSicknessLabel"),
-      value: viewerDustSicknessValues.join(" / "),
+      value: viewerDustSicknessValues.join(" · "),
     },
     {
       id: "permanent-infection",

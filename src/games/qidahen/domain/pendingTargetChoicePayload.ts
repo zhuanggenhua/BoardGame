@@ -58,6 +58,8 @@ export const normalizePendingTargetInteractionPayload = (
     }
     const record = value as Record<string, unknown>;
     return {
+        ...(Array.isArray(record.selectedPieceIds) && record.selectedPieceIds.every(id => typeof id === 'string')
+            ? { selectedPieceIds: record.selectedPieceIds } : {}),
         ...(typeof record.casualtyPieceId === 'string' ? { casualtyPieceId: record.casualtyPieceId } : {}),
         ...(typeof record.passShelter === 'string' ? { passShelter: record.passShelter } : {}),
         ...(typeof record.passDefenseIndex === 'number' ? { passDefenseIndex: record.passDefenseIndex } : {}),

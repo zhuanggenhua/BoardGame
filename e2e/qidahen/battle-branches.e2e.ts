@@ -78,8 +78,13 @@ for(const [label,branches] of [
     for (const [title,attacker,defender,choice,outcome] of branches) await test.step(title,async()=>{
         const city=choice==='defender-hold-city'||choice==='defender-sortie';
         const [from,to]=city?['city-region-24','city-region-25']:attacker==='mongol'?['city-region-7','city-region-15']:['city-region-15','city-region-7'];
-        const start=deployment(structuredClone(base),from,to,attacker,defender);
-        const shot=async(name:string)=>page.screenshot({path:info.outputPath(title+'-'+name+'.jpg'),quality:85});
+        const start=deployment(structuredClone(base),from,to,attacker,defender,choice.startsWith('cavalry-evasion:') ? defender : undefined);
+        const shot=async(name:string)=>{
+            const path=getEvidenceScreenshotPath(info,title+'-'+name,{requireChineseName:true,format:'png'});
+            mkdirSync(dirname(path),{recursive:true});
+            await page.screenshot({path,animations:'disabled'});
+            console.log('实机截图',path);
+        };
         const region=(c:QidahenCore,id:string)=>c.regions.find(r=>r.id===id)!;
         const attackRetreat=outcome==='attacker-rear'||outcome==='attacker-rout';
         const retreat=attackRetreat||outcome==='rear-guard'||outcome==='rout';
@@ -127,7 +132,22 @@ for(const [label,branches] of [
         }else{
             if(city) expect((await current()).pendingTargetAction?.battleMode).toBe(outcome==='sortie'?'field':'city');
             await omitTactics(); page=seat(attacker);
-            await page.locator('[data-pending-committed-selectable=true]').last().click();
+            const available = page.locator('[data-pending-committed-selectable=true]');
+            await expect(available).toHaveCount(3);
+            const width = start.core.pendingTargetAction!.battleWidth;
+            const allowed = Math.min(width, 3);
+            for (const i of [1, 0, 2].slice(0, allowed)) {
+                await available.nth(i).click({timeout:10000});
+                await expect(available.nth(i)).toHaveAttribute('data-pending-committed-selected', 'true');
+            }
+            await expect(page.locator('[data-pending-committed-selected=true]')).toHaveCount(allowed);
+            if (allowed < 3) await expect(available).toHaveCount(allowed);
+            if (outcome === 'cavalry-plunder') {
+                expect(allowed).toBe(2);
+                await expect(ui('battle-committed-count')).toContainText('出兵部队 2 · 驻军 3');
+                await expect(ui('pending-committed-troops')).toContainText('已达出兵上限');
+                await shot('骑兵出兵');
+            }
             await resolve(outcome==='cavalry-plunder'?outcome:'');
             await expect.poll(async()=>(await current()).pendingTargetAction?.battleStep).not.toBe('tactics');
             const p=(await current()).pendingTargetAction;
@@ -147,7 +167,20 @@ for(const [label,branches] of [
             expect(region(after,to).controller).toBe(defender);
             expect(after.postBattleSelection).toBeFalsy();
         }else if(outcome==='cavalry-plunder'){
-            expect(region(after,to).population).toBeLessThan(region(start.core,to).population);
+            // 大明步兵无法反击劫掠，蒙古的两枚参战骑兵均须回到原区，另一枚原地留守。
+            expect(region(after,from).troops).toBe(3);
+            expect(region(after,to).population).toBe(Math.max(0, region(start.core,to).population - 2));
+            expect(after.factions[attacker].defeatMarkers).toBe(start.core.factions[attacker].defeatMarkers);
+            const looted = region(start.core,to).population - region(after,to).population;
+            for (let i=0; i<looted; i++) {
+                const pair = (await current()).handLimitDiscardSelection!.candidateCardIds;
+                expect(pair).toHaveLength(2);
+                await ui('hand-card-'+pair[1]).click({timeout:20000});
+                await click('resolve-hand-limit-discard');
+                await expect.poll(async()=>(await current()).handLimitDiscardSelection?.candidateCardIds).not.toEqual(pair);
+                expect((await current()).factions[attacker].discardPile.at(-1)?.id).toBe(pair[0]);
+            }
+            expect(region(await current(),from).troops).toBe(3);
         }else if(outcome==='sortie'&&!after.postBattleSelection){
             expect(region(after,to).controller).toBe(defender);
             expect(after.turnPhase).toBe('action-window');
@@ -268,7 +301,7 @@ for(const touch of [false,true]) test('三方联机 · 暗置翻开与兵种 · 
                         await expect.poll(async()=>(await read()).pendingTargetAction?.tacticWindow).not.toEqual(w);
                     }
                     page=seat(attacker);
-                    await press(page.locator('[data-pending-committed-selectable=true]').last());
+                    for (const i of [0, 1, 2].slice(0, start.core.pendingTargetAction!.battleWidth)) await press(page.locator('[data-pending-committed-selectable=true]').nth(i));
                     await press(ui('resolve-pending-action-cavalry-plunder'));
                     await expect.poll(async()=>(await read()).feignedRetreatSelection?.cardId).toBe(card.id);
                     page=seat(side);

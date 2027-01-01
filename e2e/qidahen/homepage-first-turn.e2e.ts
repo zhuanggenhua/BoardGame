@@ -443,6 +443,11 @@ test.describe('七大恨主页首回合黄金链', () => {
 
         const wheelMoveTarget = page.getByTestId('qidahen-wheel-move-target-move-1-free');
         await expect(wheelMoveTarget).toBeVisible({ timeout: 15000 });
+        await page.keyboard.press('Tab');
+        await wheelMoveTarget.focus();
+        await expect(wheelMoveTarget).toHaveCSS('outline-style','none');
+        await expect(wheelMoveTarget.locator('path')).toHaveCSS('stroke-width','4px');
+        await captureEvidence(page,testInfo,'七大恨-轮盘扇区焦点.png');
         await expect(page.getByTestId('qidahen-map-scale')).toHaveText('101%');
         await captureEvidence(page, testInfo, '七大恨-首页进入并完成首回合-02-进入对局后可操作.png');
         const picker = page.getByTestId('qidahen-wheel-opponent-picker');
@@ -617,7 +622,11 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(page.locator('[data-qh-label][data-map-role="city"]')).toHaveCount(0);
         await expect(page.getByTestId('qidahen-control-map')).toBeVisible();
         await expect(controls).toHaveCount(0);
-        await expect(page.locator('[data-qidahen-map-population]')).toHaveCount(0);
+        const overviewPeople = page.locator('[data-population-model="farmer"]');
+        await expect(overviewPeople.first()).toBeAttached();
+        const populationAtStart = await overviewPeople.evaluateAll(nodes=>nodes.reduce((n,el)=>n+Number(el.getAttribute('data-population')),0));
+        expect(populationAtStart).toBeGreaterThan(0);
+        await expect(field).toHaveAttribute('data-people', String(populationAtStart));
         await captureEvidence(page,testInfo,'七大恨-02-山海全图.png');
         // 查浏览器合成结果，防止画布已有数据，纹理实际未上传。
         const shot = await page.screenshot();
@@ -638,10 +647,11 @@ test.describe('七大恨主页首回合黄金链', () => {
         expect(north[1]-north[2]).toBeGreaterThan(29);
         expect(east[2]-east[0]).toBeGreaterThan(3);
         const inkRevision = await field.getAttribute('data-ink-revision');
-        for (const id of ['city-region-25', 'song-jin']) {
+        for (const [id, parent] of [['city-region-25','蓟镇'], ['song-jin','东江'], ['jinzhou','辽西'], ['city-region-24','辽西']]) {
             const spot = await campaignPoint(page,id);
             await page.mouse.move(spot.x,spot.y,{ steps: 7 });
-            await expect(page.getByTestId('qidahen-map-region-tip')).toContainText(id==='song-jin' ? '皮岛' : '山海关');
+            await expect(page.getByTestId('qidahen-map-region-tip')).toContainText(parent);
+            if (id === 'jinzhou') await captureEvidence(page,testInfo,'七大恨-锦州指向辽西.png');
         }
         expect(inkRevision).toBeTruthy();
         await expect(field).toHaveAttribute('data-ink-revision',inkRevision!);
@@ -737,15 +747,8 @@ test.describe('七大恨主页首回合黄金链', () => {
         await expect(controls.first()).toBeAttached();
         await captureEvidence(page,testInfo,'七大恨-02d-山海关城楼.png');
         await page.mouse.move(934,577);
-        const passage = page.getByTestId('qidahen-runtime-region-graph').locator('line').first();
-        await expect(passage).toBeAttached();
-        const screenWidth=await passage.evaluate((line: SVGLineElement)=>{
-            const matrix = line.getScreenCTM()!;
-            return Math.hypot(matrix.a,matrix.b)*parseFloat(getComputedStyle(line).strokeWidth);
-        });
-        expect(screenWidth).toBeGreaterThan(1);
-        expect(screenWidth).toBeLessThan(3);
-        await captureEvidence(page,testInfo,'七大恨-02d-关口检视相邻通路.png');
+        await expect(page.getByTestId('qidahen-runtime-region-graph')).toHaveCount(0);
+        await captureEvidence(page,testInfo,'七大恨-02d-关口检视.png');
         await page.mouse.down();
         await page.mouse.move(719,528,{steps:18});
         await page.mouse.up();
@@ -758,7 +761,7 @@ test.describe('七大恨主页首回合黄金链', () => {
         await page.getByTestId('qidahen-view-control').click();
         const island=await campaignPoint(page,'song-jin');
         await page.mouse.move(island.x, island.y);
-        await expect(page.getByTestId('qidahen-map-region-tip')).toContainText('皮岛 · 大明', { timeout: 15000 });
+        await expect(page.getByTestId('qidahen-map-region-tip')).toContainText('东江 · 大明', { timeout: 15000 });
         await expect(page.getByTestId('qidahen-map-region-tip')).toContainText('人口');
         const beforeWheelMoveState = await getMatchState(new URL(page.url()).pathname.split('/').pop()!, page);
         const beforeWheelPosition = (beforeWheelMoveState.core as { actionWheelPosition?: string }).actionWheelPosition;

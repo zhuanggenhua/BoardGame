@@ -11,7 +11,7 @@ import { provinceOwnership } from '../ui/printedProvinces';
 import { resolveQidahenPrimaryRuntimeRegionId } from '../domain/regionConfig';
 import { countQidahenControlledRuntimeRegions } from '../domain/victoryResolution';
 import { QidahenDomain } from '../domain';
-import { resolveQidahenMapRegionAtPoint } from '../ui/mapRegionHitTesting';
+import { resolveMapTarget, resolveQidahenMapRegionAtPoint } from '../ui/mapRegionHitTesting';
 import type { RandomFn } from '../../../engine/types';
 import { expandSpecialTroopStacksToCompatPieces, sortCompatPiecesForSelection } from '../domain/troopCompat';
 
@@ -84,7 +84,7 @@ describe('七大恨原版共边分区、地区着色与点选', () => {
         ['song-jin', '皮岛', 'city-region-22', 'city-region-22'],
         ['city-region-24', '宁远', 'city-region-19-liaoxi', 'city-region-19-liaoxi'],
         ['city-region-25', '山海关', 'city-region-28-jizhen', 'city-region-19-liaoxi'],
-    ])('%s %s 字牌的模型位置、城镇通道和父地域命中一致', (id, name, parent, underlying) => {
+    ])('%s %s 城名和地标默认指向父区，只有明确指定城池时单独命中', (id, name, parent, underlying) => {
         const city = QIDAHEN_RUNTIME_REGION_BY_ID.get(id)!;
         expect(city).toMatchObject({ name, mapRole: 'city', parentRegionId: parent });
         const { left, top, width: w, height: h } = city.markerBounds!;
@@ -92,12 +92,14 @@ describe('七大恨原版共边分区、地区着色与点选', () => {
         expect(citySites.find(site => site.id === id)).toMatchObject({ x, y });
         expect(ownership[pixel(x, y)]).toBe(underlying);
         expect(rgba(x, y)[0]).toBe(districtNumber(underlying));
+        expect(resolveMapTarget(id, [])).toBe(parent);
+        expect(resolveMapTarget(id, [id])).toBe(id);
         expect(pick(x, y, [parent])).toBe(parent);
         expect(pick(x, y, [parent, id])).toBe(id);
         for (const [u, v] of [[x, y], [left, top], [left + w - 0.1, top + h - 0.1]]) {
-            expect(pick(u, v)).toBe(id);
+            expect(pick(u, v)).toBe(parent);
             expect(pick(u, v, [id])).toBe(id);
-            expect(rgba(u, v)[3]).toBe(districtNumber(id));
+            expect(rgba(u, v)[3]).toBe(0);
         }
         for (const [u, v] of [[left - 0.1, y], [left + w, y], [x, top - 0.1], [x, top + h]]) {
             expect(pick(u, v)).toBe(ownership[pixel(u, v)]);

@@ -259,6 +259,7 @@
     color:#271506;font-family:KaiTi,STKaiti,"Songti SC",serif;font-weight:900;line-height:1.04;
 }
 .qh-wheel-spot[data-available] {color:#701708}
+.qh-campaign .qh-wheel g[role=button]:focus {outline:none}
 .qh-wheel g[role=button]:focus-visible path {stroke:#791e0d;stroke-width:4}
 /* 教程标记贴合印刷扇区，矩形轮廓会穿过相邻两格的步数印。 */
 .qh-wheel g[data-wheel-primary=true] path {fill:#fff0b4db;stroke:#7d2313;stroke-width:5;paint-order:stroke fill}
@@ -513,6 +514,7 @@ body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-r
     text-shadow: 0 1.2px 2px #15180d, 0 0 5px #15180d;
 }
 .qh-unit-rank {
+    white-space: nowrap;
     position: absolute;
     right: -1px;
     bottom: -2px;
@@ -537,6 +539,8 @@ body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-r
     pointer-events: none;
 }
 .qh-rank {
+    white-space: nowrap;
+    padding-inline: .2em;
     position: absolute;
     right: 8%;
     bottom: 4%;
@@ -1064,7 +1068,7 @@ body:has(.qh-campaign) [data-testid=tutorial-overlay-card] button:enabled:is(:ho
 body:has(.qh-campaign) [data-testid=tutorial-highlight-ring] {
     border:2px solid #ffdb73!important;box-shadow:0 0 0 2px #372011,0 0 16px #ffb133aa!important;border-radius:4px!important;
 }
-@media (max-height:540px) {
+@media (max-height:540px), (max-width:1023px) {
     body:has(.qh-campaign) [data-testid=tutorial-overlay-card] {padding:6px 9px}
     body:has(.qh-campaign) [data-testid=tutorial-overlay-content] {font-size:14px;line-height:1.45;margin-bottom:3px}
 }
@@ -1122,3 +1126,28 @@ body:has(.qh-campaign) [data-testid=tutorial-highlight-ring] {
     top:30px;bottom:auto;left:3px;writing-mode:vertical-rl;letter-spacing:.15em;
     font-size:16px;padding:5px 3px;background:#462719;
 }
+
+/* 全屏棋盘没有页面滚动条，分屏也无需为它留白。 */
+html:has(.qh-campaign) { scrollbar-gutter: auto }
+.qh-campaign :is(.qh-bar,.qh-calendar,.qh-lens) {height:var(--qh-bar-height)!important}
+.qh-campaign :is(.qh-wheel,.qh-korea) {top:calc(var(--qh-bar-height) + 12px)!important}
+.qh-wheel {transform-origin:top left;scale:var(--qh-wheel-scale)}
+.qh-bar .qh-stat, .qh-bar .qh-stat small, .qh-year-toggle, .qh-lens, .qh-lens button {font-size:var(--qh-caption-size)}
+.qh-bar .qh-stat b {font-size:max(20px,var(--qh-caption-size))}
+.qh-suit {font-size:max(15px,calc(var(--qh-caption-size) * .9))}
+@media (max-width: 1320px), (max-height: 740px) {
+    .qh-bar .qh-realm {gap:5px}
+    .qh-bar .qh-realm strong {font-size:max(27px,var(--qh-caption-size))}
+    .qh-bar .qh-losses {font-size:21px}
+    .qh-bar .qh-turn {
+        position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+    }
+    .qh-bar .qh-realm[data-current] strong {color:#ffce69}
+    .qh-bar .qh-year {font-size:min(31px,calc(var(--qh-bar-height) * .4))}
+    .qh-lens button, .qh-lens .qh-view {padding-inline:6px}
+    .qh-lens .qh-camera svg {width:28px;height:28px}
+    .qh-year-toggle {gap:3px;padding-inline:4px}
+    .qh-calendar[data-chronology-expanded=false] .qh-years {display:none}
+}
+
+.qh-place[data-hud-covered] {visibility:hidden}

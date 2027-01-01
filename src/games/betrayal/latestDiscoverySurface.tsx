@@ -23,6 +23,7 @@ type BetrayalLatestDiscoveryContinueButtonState = {
   label: string;
   disabled: boolean;
   eventRollReadable?: boolean;
+  roomEffectText?: string;
   pendingCardResolutionId?: string;
   pendingCardResolutionStep?: string;
   cardResolutionConfirmedCount?: number;
@@ -196,7 +197,7 @@ export function BetrayalLatestDiscoverySurface({
     shouldShowCardFace ||
       (discovery.kind === "event" && panelVisual),
   );
-  const displayedDiscoveryDetail = resolveDisplayedDiscoveryDetail(
+  const displayedDiscoveryDetail = continueButton.roomEffectText ?? resolveDisplayedDiscoveryDetail(
     discovery,
     resolutionSteps,
   )

@@ -50,6 +50,7 @@ import {
 import type { BetrayalMapMoveKind } from "./movementReadModel";
 import { resolveBetrayalMapMoveReachSegments } from "./movementMapPresentation";
 import {
+  roomHoverText,
   resolveRoomEdgeMarkerClass,
   resolveRoomIdentityPresentation,
 } from "./roomPresentation";
@@ -94,6 +95,7 @@ type RoomPlacementOrientationOption =
   BetrayalRoomPlacementPreview["orientationOptions"][number];
 
 export interface BetrayalRoomMapSurfaceProps {
+  flatRooms?: boolean;
   discoveryShot?: boolean;
   rollShot?: boolean;
   sceneTutorialCommands?: readonly string[];
@@ -266,7 +268,7 @@ export interface BetrayalRoomMapSurfaceProps {
 }
 
 export function BetrayalRoomMapSurface({
-  discoveryShot, rollShot,
+  flatRooms, discoveryShot, rollShot,
   sceneTutorialCommands,
   sceneTutorialTargets,
   selectedSceneMonsterMoveId,
@@ -453,6 +455,11 @@ export function BetrayalRoomMapSurface({
     return sceneSprites.filter(sprite => discovered.has(sprite.id));
   }, [sceneSprites, sceneRooms]);
   const reducedSceneMotion = useReducedMotionPreference();
+  const tiles = React.useMemo(() => flatRooms
+    ? resolveBetrayalRoomSceneSprites(
+        [...core.rooms.filter(room => room.floor !== selectedFloor), ...sceneRooms].filter(room => room.state === "discovered"),
+        roomCanvasLayout, locale)
+    : undefined, [flatRooms, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, locale]);
   const manor = React.useMemo(() => {
     const rooms = [...core.rooms.filter(room => room.floor !== selectedFloor), ...sceneRooms];
     const lift = rooms.find(room => room.visualId === "mysticElevator" && room.floor === selectedFloor);
@@ -469,11 +476,11 @@ export function BetrayalRoomMapSurface({
     }
     const target = core.scenarioRuntime.mummy?.mummyMonsterId;
     const banishment = banishedRoll && target ? { id: banishedRoll, target: 'monster:' + target } : undefined;
-    return { banishment, preparing, watchedFigure: watchedPlayer ? "player:" + watchedPlayer : undefined, originId: core.currentExplorer.roomId,
+    return { tiles, banishment, preparing, watchedFigure: watchedPlayer ? "player:" + watchedPlayer : undefined, originId: core.currentExplorer.roomId,
       placement: pendingRoomPlacementPreview ? { id: pendingRoomPlacementPreview.slotId, entrance: resolveOppositeRoomEdge(pendingRoomPlacementPreview.entryEdge) } : undefined,
       rooms, floor: selectedFloor, layout: roomCanvasLayout, passengers, neighbours, trip: sceneMovement.trip,
       drops: sceneMovement.drops, stairs: sceneMovement.stairs, reduced: reducedSceneMotion };
-  }, [watchedPlayer, banishedRoll, core.scenarioRuntime.mummy?.mummyMonsterId, preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
+  }, [tiles, watchedPlayer, banishedRoll, core.scenarioRuntime.mummy?.mummyMonsterId, preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
   const sceneFigures = React.useMemo(() => {
     const figures = new Map<string, SceneFigureAsset>(
       getAllExplorers(core).map(explorer => [`player:${explorer.playerId}`, { id: explorer.explorerId }]),
@@ -481,21 +488,12 @@ export function BetrayalRoomMapSurface({
     figures.set("marker:mummy-girl", { id: "girl-vintage" });
     // CC0, https://3dassets.dev/assets/hollowwick-halloween-gothic-sarcophagus-a4cfb950
     figures.set("marker:mummy-sarcophagus", { id: "marker-sarcophagus" });
-    // 障碍标志使用 CC0 碎石模型，表达通路受阻而不绑定具体事件。
-    // https://3dassets.dev/assets/sunken-city-and-underwater-ruins-rubble-pile-2bfa3df8
     for (const room of visibleRooms) {
-      // CC0 化学实验台：https://3dassets.dev/assets/research-and-crafting-progression-chemistry-test-stand-7be8c6ff
-      if (visibleHauntTokensByRoomId.get(room.id)?.some(token => token.id === `dust-research-token-${room.id}`)) figures.set(`marker:research:${room.id}`, { id: "marker-research" });
       for (const token of visibleHauntTokensByRoomId.get(room.id) ?? []) {
         if (!token.id.startsWith("magic-camera-essence-hero-") || !token.ownerPlayerId) continue;
         const owner = getAllExplorers(core).find(explorer => explorer.playerId === token.ownerPlayerId);
         if (owner) figures.set(`marker:essence:${token.ownerPlayerId}`, { id: owner.explorerId });
       }
-      if (room.markerTokens?.includes("obstacle")) figures.set(`marker:obstacle:${room.id}`, { id: "marker-obstacle" });
-      // CC0 隐藏书柜门：https://3dassets.dev/assets/undercity-sewers-and-thieves-den-hidden-door-bookcase-777cafc3
-      if (room.markerTokens?.includes("secretPassage")) figures.set(`marker:passage:${room.id}`, { id: "marker-secret-passage" });
-      // CC0 烛台祭坛：https://3dassets.dev/assets/medieval-mmo-starter-realm-altar-with-candles-1cd4bbf8
-      if (room.markerTokens?.includes("blessing")) figures.set(`marker:blessing:${room.id}`, { id: "marker-blessing" });
     }
     for (const monster of core.monsters) {
       const definition = inferMonsterDefinitionId(monster);
@@ -588,41 +586,22 @@ export function BetrayalRoomMapSurface({
     const coffinRoom = visibleRooms.find(item =>
       visibleHauntTokensByRoomId.get(item.id)?.some(token => token.id === "mummy-sarcophagus"));
     const coffinRect = coffinRoom ? resolveRoomTileStyle(coffinRoom, roomCanvasLayout) : null;
-    const research: SceneMarker[] = visibleRooms.flatMap(room => {
-      if (!visibleHauntTokensByRoomId.get(room.id)?.some(token => token.id === `dust-research-token-${room.id}`)) return [];
+    const marks: SceneMarker[] = visibleRooms.flatMap(room => {
       const rect = resolveRoomTileStyle(room, roomCanvasLayout);
-      return [{ sprite: {
-        id: `marker:research:${room.id}`, textureUrls: [mummyGirlGlyph],
-        x: rect.left + rect.width - 70, y: rect.top + rect.height - 70,
-        width: 56, height: 56, border: { color: 0xd8c477, width: 1 },
-      }, selectable: false }];
-    });
-    const obstacles: SceneMarker[] = visibleRooms.flatMap(room => {
-      if (!room.markerTokens?.includes("obstacle")) return [];
-      const rect = resolveRoomTileStyle(room, roomCanvasLayout);
-      return [{ sprite: {
-        id: `marker:obstacle:${room.id}`, textureUrls: [mummyGirlGlyph],
-        x: rect.left + 10, y: rect.top + rect.height - 70,
-        width: 60, height: 60, border: { color: 0xb8914f, width: 1 },
-      }, selectable: false }];
-    });
-    const passages: SceneMarker[] = visibleRooms.flatMap(room => {
-      if (!room.markerTokens?.includes("secretPassage")) return [];
-      const rect = resolveRoomTileStyle(room, roomCanvasLayout);
-      return [{ sprite: {
-        id: `marker:passage:${room.id}`, textureUrls: [mummyGirlGlyph],
-        x: rect.left + rect.width - 66, y: rect.top + 8,
-        width: 56, height: 56, border: { color: 0x71b7aa, width: 1 },
-      }, selectable: false }];
-    });
-    const blessings: SceneMarker[] = visibleRooms.flatMap(room => {
-      if (!room.markerTokens?.includes("blessing")) return [];
-      const rect = resolveRoomTileStyle(room, roomCanvasLayout);
-      return [{ sprite: {
-        id: `marker:blessing:${room.id}`, textureUrls: [mummyGirlGlyph],
-        x: rect.left + rect.width - 64, y: rect.top + rect.height - 66,
-        width: 52, height: 52, border: { color: 0xd8cf78, width: 1 },
-      }, selectable: false }];
+      const result: SceneMarker[] = [];
+      function add(kind: NonNullable<SceneMarker["mark"]>["kind"], label: string, x: number, y: number, size: number) {
+        result.push({ mark: { kind, label, roomId: room.id }, selectable: false, sprite: {
+          id: `marker:${kind}:${room.id}`, textureUrls: [],
+          x: rect.left + rect.width * x - size / 2, y: rect.top + rect.height * y - size / 2,
+          width: size, height: size,
+        } });
+      }
+      if (room.markerTokens?.includes("blessing")) add("blessing", t("board.rooms.blessingMarker"), .5, .5, rect.width * .67);
+      if (room.markerTokens?.includes("obstacle")) add("obstacle", t("board.rooms.obstacleMarker"), .23, .54, 50);
+      if (room.markerTokens?.includes("secretPassage")) add("passage", t("board.rooms.secretPassage"), .79, .105, 54);
+      if (visibleHauntTokensByRoomId.get(room.id)?.some(token => token.id === `dust-research-token-${room.id}`))
+        add("research", t("board.hauntTokens.researchToken"), .21, .16, 50);
+      return result;
     });
     // 每名英雄的本质沿用其角色的立体模型，紧贴持有者右后肩上方悬浮并通过光束绑定归属。
     const essences: SceneMarker[] = visibleRooms.flatMap(room =>
@@ -649,7 +628,7 @@ export function BetrayalRoomMapSurface({
     }] : [];
     const room = visibleRooms.find(item => item.id === girlRoomId);
     const girl = room && visibleHauntTokensByRoomId.get(room.id)?.find(token => token.id === "mummy-girl-token");
-    if (!room || !girl || girl.id === movingGirlTokenId) return [...research, ...obstacles, ...passages, ...blessings, ...essences, ...coffin];
+    if (!room || !girl || girl.id === movingGirlTokenId) return [...marks, ...essences, ...coffin];
     const ownerFigureId = girl.ownerPlayerId ? `player:${girl.ownerPlayerId}`
       : girl.status === "held-by-mummy" && mummyMonsterId ? `monster:${mummyMonsterId}` : undefined;
     const roomRect = resolveRoomTileStyle(room, roomCanvasLayout);
@@ -661,7 +640,7 @@ export function BetrayalRoomMapSurface({
     const size = attachment?.size ?? 56;
     const selectable = !girlTransfer && girl.status === "placed" && canPickUpMummyGirlRoomId === room.id &&
       (!sceneTutorialCommands || sceneTutorialCommands.includes(BETRAYAL_COMMANDS.PICK_UP_MUMMY_GIRL));
-    return [...research, ...obstacles, ...passages, ...blessings, ...essences, ...coffin, {
+    return [...marks, ...essences, ...coffin, {
       sprite: {
         id: "marker:mummy-girl",
         textureUrls: [mummyGirlGlyph],
@@ -676,7 +655,7 @@ export function BetrayalRoomMapSurface({
         : tutorialHighlightTarget === "betrayal-mummy-carried-girl" ? "selected" : undefined,
     }];
   }, [visibleRooms, girlRoomId, visibleHauntTokensByRoomId, movingGirlTokenId, girlTransfer, mummyMonsterId,
-    roomCanvasLayout, roomOccupants, roomMonsters, canPickUpMummyGirlRoomId, sceneTutorialCommands, tutorialHighlightTarget, locale]);
+    roomCanvasLayout, roomOccupants, roomMonsters, canPickUpMummyGirlRoomId, sceneTutorialCommands, tutorialHighlightTarget, locale, t]);
 
   return (
     <div className="relative min-h-0 flex-1" data-room-reveal-active={sceneMovement.roomRevealActive}>
@@ -1001,6 +980,12 @@ export function BetrayalRoomMapSurface({
                 tabIndex={0}
                 data-testid={`betrayal-room-${room.id}`}
                 data-scene-room-id={room.id}
+                data-room-tooltip={isDiscovered ? [
+                  roomHoverText(room, t),
+                  visibleHauntTokensByRoomId.get(room.id)?.some(token => token.id === `dust-research-token-${room.id}`)
+                    ? t("board.hauntTokens.researchToken") : null,
+                  canMoveToRoom && moveCost !== undefined ? moveTargetTitle : null,
+                ].filter(Boolean).join("\n") : undefined}
                 data-scene-hint={sceneRoomAllowed && (canMoveToRoom || canExploreRoom)
                   ? canExploreRoom ? t("board.actions.explore") : room.name + (moveCost ? "  −" + moveCost : "")
                   : undefined}
@@ -1057,7 +1042,7 @@ export function BetrayalRoomMapSurface({
                     : pendingEventTargetRooms.length > 0 && !isEventChoiceTargetRoom
                       ? t(room.state === "discovered" ? "board.rooms.invalidEventTarget" : "board.rooms.targetNotDiscovered")
                       : selectedInventoryUseEffectMode === "placeExplorer" && !isInventoryTargetRoom
-                        ? t("board.rooms.targetNotDiscovered") : moveTargetTitle
+                        ? t("board.rooms.targetNotDiscovered") : isDiscovered ? undefined : moveTargetTitle
                 }
                 className="pointer-events-auto relative h-full w-full overflow-visible rounded-[4px] border p-0 text-left transition duration-200 disabled:cursor-default"
                 style={{

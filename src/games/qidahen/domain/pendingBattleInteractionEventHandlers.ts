@@ -15,7 +15,6 @@ import {
 } from './interactionResolutionPayload';
 import {
     resolveQidahenPendingTargetInteractionChoice,
-    resolveQidahenPendingActionFromPayload,
     resolveQidahenPostBattleInteractionChoice,
 } from './pendingBattleFlow';
 import { resolveQidahenRaidAndAmbushChoice } from './raidAndAmbushSelection';
@@ -45,24 +44,12 @@ const resolveQidahenFeignedRetreatInteractionEvent = (
     if (!selection) {
         return null;
     }
-    return resolveQidahenPendingActionFromPayload(
-        {
-            ...state.core,
-            pendingTargetAction: {
-                ...selection.pendingTargetAction,
-            },
-            feignedRetreatSelection: null,
-        },
-        {
-            ...selection.cavalryPlunderPayload,
-            pendingTargetAction: {
-                ...selection.pendingTargetAction,
-            },
-            attackerCavalryPlunder: true,
-            battleRolls: null,
-            feignedRetreatResponseResolved: true,
-        },
-        event.timestamp ?? 0,
+    const pending = { ...selection.pendingTargetAction,
+        plunderSource: selection.cavalryPlunderPayload.attackerCavalryPlunderSource ?? 'attacker' as const };
+    return resolveQidahenPendingTargetInteractionChoice(
+        { ...state.core, pendingTargetAction: pending, feignedRetreatSelection: null },
+        choiceId, selection.cavalryPlunderPayload, event.timestamp ?? 0, context.random,
+        pending, undefined, context.onBattleRolled,
     );
 };
 

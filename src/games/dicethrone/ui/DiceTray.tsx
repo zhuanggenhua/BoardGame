@@ -18,7 +18,7 @@ const DESKTOP_DICE_TRAY_TOKENS = {
     diceSize: dtUnit(4),
     containerClassName: 'flex flex-col items-center shrink-0 relative transition-all duration-300 border',
     containerStyle: {
-        width: dtUnit(5.8),
+        minWidth: dtUnit(5.8),
         padding: dtUnit(0.6),
         borderRadius: dtUnit(1.5),
         gap: dtUnit(0.5),
@@ -32,7 +32,7 @@ const DESKTOP_DICE_TRAY_TOKENS = {
         borderWidth: dtUnit(0.1),
     } satisfies React.CSSProperties,
     shadowClassName: 'hidden',
-    trayInnerClassName: 'flex flex-col items-center justify-center w-full',
+    trayInnerClassName: 'grid grid-flow-col place-items-center',
     trayInnerStyle: {
         gap: dtUnit(0.5),
         padding: dtUnit(0.2),
@@ -194,6 +194,8 @@ export const DiceTray = ({
         : undefined;
     const isAllowedDie = (dieId: number): boolean => !allowedDieIds || allowedDieIds.has(dieId);
     const canToggleDieLock = canInteract && rollCount > 0;
+    // 防御骰与进攻快照共用骰盘，按列排列，保证操作栏仍在棋盘内。
+    const rowCount = Math.min(5, dice.length);
     const diceTrayStyle = isInteractionMode
         ? {
             ...containerStyle,
@@ -307,7 +309,8 @@ export const DiceTray = ({
             />
             <div className={shadowClassName} />
 
-            <div className={trayInnerClassName} style={trayInnerStyle}>
+            <div className={trayInnerClassName}
+                style={{ ...trayInnerStyle, gridTemplateRows: rowCount ? `repeat(${rowCount}, auto)` : undefined }}>
                 {dice.map((die) => {
                     const selected = isSelected(die.id) || (needsTargetValue && modifyResult?.selectedTargetDieId === die.id);
                     const selectedOccurrenceCount = allowRepeatedDieSelection

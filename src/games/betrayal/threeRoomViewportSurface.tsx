@@ -165,8 +165,40 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
                 }
             });
         };
-        const refreshTargets = () => {
+        let hintTimer: number | undefined;
+        let hintKey = "";
+        const cursor = new Vector2();
+        const clearHint = () => {
+            window.clearTimeout(hintTimer);
+            hintKey = "";
+            scene.setTooltipRoom?.();
             if (hintRef.current) hintRef.current.hidden = true;
+        };
+        const showHint = (text: string, point: Vector2, roomId?: string) => {
+            const hint = hintRef.current;
+            const key = roomId + "\n" + text;
+            cursor.copy(point);
+            if (!hint || key === hintKey) return;
+            clearHint();
+            hintKey = key;
+            hint.textContent = text;
+            hintTimer = window.setTimeout(() => {
+                if (interactionBlockedRef.current) return;
+                scene.setTooltipRoom?.(roomId);
+                hint.hidden = false;
+                const w = host.clientWidth, h = host.clientHeight;
+                const box = roomId ? scene.getRoomBounds?.(roomId) : undefined;
+                const x = (1 + cursor.x)*w/2, y = (1 - cursor.y)*h/2;
+                const left = box ? box.min.x*w : x;
+                const right = box ? box.max.x*w : x;
+                const tx = left + right > w ? left-hint.offsetWidth-14 : right+14;
+                const ty = box ? (box.min.y+box.max.y)*h/2-hint.offsetHeight/2 : y-hint.offsetHeight-14;
+                hint.style.left = Math.max(8,Math.min(w-hint.offsetWidth-8,tx))+"px";
+                hint.style.top = Math.max(8,Math.min(h-hint.offsetHeight-8,ty))+"px";
+            }, 300);
+        };
+        const refreshTargets = () => {
+            clearHint();
             controls.clear();
             sceneHighlights.clear();
             const exits = new Set<string>();
@@ -224,7 +256,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             onZoomChange: zoom => callbacks.current.onZoomChange?.(zoom),
             onManualInteraction: () => callbacks.current.onManualCameraInteraction?.(),
             onChange: (width, height) => {
-                if (hintRef.current) hintRef.current.hidden = true;
+                clearHint();
                 const ratio = Math.min(1.6, (window.devicePixelRatio || 1) * host.getBoundingClientRect().width / width);
                 if (width !== displayWidth || height !== displayHeight || ratio !== displayRatio) {
                     displayWidth = width;
@@ -237,7 +269,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
                 publishHitPoints();
             },
             onTapObject: (point, target) => {
-                if (hintRef.current) hintRef.current.hidden = true;
+                clearHint();
                 if (interactionBlockedRef.current) return true;
                 const preview = target instanceof Element && target.closest<HTMLButtonElement>('[data-scene-room-inspect]');
                 if (preview) {
@@ -256,17 +288,13 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
                 return true;
             },
             onHoverObject: (point, target) => {
-                const hit = point && canPickFrom(target) ? pickControl(point) : undefined;
-                const hint = hintRef.current;
-                if (hint) {
-                    const label = interactionBlockedRef.current ? undefined : hit?.button.dataset.sceneHint;
-                    hint.hidden = !label;
-                    if (point && label) {
-                        hint.textContent = label;
-                        hint.style.left = Math.min(90, Math.max(10, (1 + point.x) * 50)) + '%';
-                        hint.style.top = Math.max(9, (1 - point.y) * 50) + '%';
-                    }
-                }
+                const allowed = point && canPickFrom(target);
+                const hit = allowed ? pickControl(point) : undefined;
+                const roomId = allowed ? scene.pickMarkRoom?.(point) ?? scene.pickObject(point, 'room') : undefined;
+                const room = roomId && host.querySelector<HTMLElement>(`[data-scene-room-id="${CSS.escape(roomId)}"]`);
+                const label = room && room.dataset.roomTooltip || hit?.button.dataset.sceneHint;
+                if (point && label) showHint(label, point, roomId);
+                else clearHint();
                 scene.setHovered(hit?.id);
                 host.style.cursor = hit ? 'pointer' : '';
             },
@@ -314,6 +342,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         refreshTargets();
         rendererOwner.current = { camera, scene };
         return () => {
+            clearHint();
             rendererOwner.current = null;
             observer.disconnect();
             cancelAnimationFrame(diagnosticsFrame);
@@ -344,9 +373,16 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
     }, [hostMounted, width, height, fitInsets, fallback, initialZoom, figureRetry]);
 
     React.useLayoutEffect(() => {
+        const discoveredRoomIds = new Set(lightingRooms?.map(room => room.id));
+        const half = ROOM_TILE_SIZE / 2;
+        rendererOwner.current?.camera.setFootprint?.(manor.rooms.flatMap(room => {
+            if (room.floor !== manor.floor || !discoveredRoomIds.has(room.id)) return [];
+            const {x,y} = resolveRoomCenterPoint(room, manor.layout);
+            return [-half,half].flatMap(dx => [-half,half].map(dy => ({x:x+dx,y:y+dy})));
+        }));
         rendererOwner.current?.scene.update({
             manor, sprites, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked,
-            discoveredRoomIds: new Set(lightingRooms?.map(room => room.id)),
+            discoveredRoomIds,
             onMotionComplete, onMotionPhase,
         });
     }, [hostMounted, initialZoom, manor, sprites, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, lightingRooms, onMotionComplete, onMotionPhase, fallback, figureRetry]);
@@ -503,8 +539,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             <span>{t("common:loading")}</span>
         </div>}
         <span hidden ref={hintRef} aria-hidden="true" data-testid="betrayal-scene-hint"
-            style={{transform:'translate(-50%,-150%)'}}
-            className="pointer-events-none absolute z-40 whitespace-nowrap rounded bg-[#090e0bef] px-3 py-1 text-[16px] font-semibold text-[#ffe6ae] shadow-lg" />
+            className="pointer-events-none absolute z-40 w-max max-w-[290px] whitespace-pre-line border-l-2 border-[#d8b271] bg-[#071316f2] px-4 py-2 text-[15px] leading-6 text-[#eee4cc] shadow-lg first-line:text-[18px] first-line:font-bold first-line:text-[#ffe6ae]" />
         <div ref={overlayRef} data-testid="betrayal-room-canvas" inert={!ready} aria-hidden={!ready}
             className="pointer-events-none absolute left-0 top-0"
             style={{ width, height, transformOrigin: '0 0', visibility: ready ? 'visible' : 'hidden' }}

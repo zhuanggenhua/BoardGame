@@ -58,9 +58,10 @@
   box-shadow:0 6px 22px #03060bc9;
 }
 [data-testid=betrayal-inventory-section]:has(button) {
-  border-left:1px solid var(--line-gold);background:linear-gradient(90deg,#0b111de8,transparent);
+  background:radial-gradient(ellipse at bottom left,#071417e6,transparent 83%);
   padding:4px 6px 6px;
 }
+[data-testid=betrayal-inventory-section]:not(:has(button))>div:first-child>div:first-child {visibility:hidden}
 [data-testid=betrayal-inventory-section]>div:first-child>div:first-child{
   letter-spacing:.18em;color:var(--gilt);font-size:13px;
 }
@@ -214,10 +215,6 @@
   background:linear-gradient(115deg,#0a2024f0,#061318ed);border-top:1px solid #c29e64a1;
 }
 [data-testid=betrayal-action-rail] button[data-tutorial-id^="betrayal-action-"]{font-size:18px;min-width:108px}
-[data-testid=betrayal-inventory-section]:has(button){
-  background:linear-gradient(0deg,#061419f5,#0d2528cb);border-top:2px solid #bfa170;
-  padding:7px 12px;
-}
 .manor-loupe{
   position:fixed;z-index:10000;overflow:hidden;pointer-events:none;
   box-shadow:0 12px 45px #000c;outline:2px solid #d8b177;border-radius:7px;
@@ -273,3 +270,27 @@
 [data-resolving=true] [data-tutorial-id=betrayal-action-endTurn] {visibility:hidden;pointer-events:none}
 #betrayal-decks-section [data-haunt-started=true] {background:none;border:0;padding:0;box-shadow:none}
 #betrayal-decks-section [hidden] {display:none}
+
+/* Keep the investigation in the explorer margin and the test beside its action. */
+.manor-dust-ledger {
+  position:absolute; left:32px; top:94px; width:268px; padding:10px 33px 14px 16px;
+  background:linear-gradient(90deg,#091417f5 0%,#091417e8 71%,transparent);
+  color:#e0dac7; font-size:14px; line-height:1.85; font-variant-numeric:tabular-nums;
+}
+.manor-dust-ledger header,.manor-dust-ledger>div {display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.manor-dust-ledger header {color:#c5ac7d;border-bottom:1px solid #cda65d55;margin-bottom:4px;font-size:13px}
+.manor-dust-ledger strong {font-size:21px;letter-spacing:.14em;color:#f6da9b}
+.manor-dust-ledger b {color:#fff0cb;text-align:right}
+.manor-dust-ledger [data-field=own-sickness] b {letter-spacing:.08em}
+.manor-dust-ledger [data-field=permanent-infection] {color:#e4b28a}
+[data-testid=betrayal-dust-trait-selector] {
+  background:linear-gradient(90deg,transparent,#080f13ee 12% 88%,transparent);
+  padding:6px 36px; gap:14px; color:#ebdcc0; font-size:15px;
+}
+[data-testid=betrayal-dust-trait-selector] button {
+  min-height:36px; padding:0 12px; font-size:16px; border:0; border-bottom:2px solid transparent;
+  color:#dbd4c4; background:transparent;
+}
+[data-testid=betrayal-dust-trait-selector] button:is(:hover,[aria-pressed=true]) {
+  color:#ffdc92; border-bottom-color:#d8b16e; background:linear-gradient(transparent,#dbad512b);
+}

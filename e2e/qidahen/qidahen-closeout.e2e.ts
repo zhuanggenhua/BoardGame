@@ -1100,8 +1100,16 @@ test.describe('七大恨新游戏收口', () => {
         await saveScreenshot(page, BASIC_BATTLE_BEFORE);
         await fourthTroop.click();
         await expect(fourthTroop).toHaveAttribute('data-pending-committed-selected', 'true');
-        await expect(page.getByTestId('qidahen-battle-committed-count')).toHaveText('4 / 4');
-        await expect(page.locator('[data-pending-committed-selected="true"]')).toHaveCount(4);
+        const selected = page.locator('[data-pending-committed-selected="true"]');
+        await expect(selected).toHaveCount(1);
+        await expect(page.getByTestId('qidahen-battle-committed-count')).toHaveText('出兵部队 1 · 驻军 4');
+        const remaining = page.locator('[data-pending-committed-selectable="true"][data-pending-committed-selected="false"]');
+        for (let i = 1; i <= 3 && await remaining.count(); i++) {
+            await remaining.first().click();
+            await expect(selected).toHaveCount(i + 1);
+        }
+        await expect(remaining).toHaveCount(0);
+        expect(await selected.count()).toBeGreaterThanOrEqual(2);
         await expect(page.getByTestId('qidahen-battle-preparation')).toContainText('步兵骰子等级+1');
         await expect(page.getByTestId('qidahen-resolve-pending-action')).toBeEnabled();
         await saveScreenshot(page, BASIC_BATTLE);

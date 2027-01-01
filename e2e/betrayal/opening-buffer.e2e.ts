@@ -7,7 +7,20 @@ test.use({ viewport: { width: 1024, height: 576 }, launchOptions: { args: ['--us
 for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 'stone-awakens'], ['upon-reflection', 'mirror-awakens']]) {
     test('开场缓冲与重试 ' + id, async ({ page, context }) => {
         test.setTimeout(160000);
-        await initBetrayalContext(context);
+        await initBetrayalContext(context, { enableAudio: true });
+        if (film === 'mirror-awakens') {
+            await page.addInitScript(() => {
+                const play = HTMLMediaElement.prototype.play;
+                let blocked = false;
+                HTMLMediaElement.prototype.play = function () {
+                    if (!blocked && this instanceof HTMLVideoElement && this.closest('[data-film]')) {
+                        blocked = true;
+                        return Promise.reject(new DOMException('User gesture required', 'NotAllowedError'));
+                    }
+                    return play.call(this);
+                };
+            });
+        }
         await warmBetrayalFrontend(context);
         await openBetrayalOnlineRoom(page, context, true);
         await waitForBetrayalPageReady(page);
@@ -26,6 +39,8 @@ for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 's
         const stage = page.getByTestId('betrayal-start-scenario-opening-cinematic');
         await expect(stage).toHaveAttribute('data-film', film, { timeout: 45000 });
         const video = stage.locator('video');
+        await expect(stage.getByRole('status')).toHaveText('开场动画加载中…');
+        await expect(stage.getByRole('button', { name: '跳过，直接游玩' })).toBeEnabled();
         await expect(stage.locator('.waking-poster')).toBeVisible();
         await expect.poll(() => stage.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
         await expect(stage.locator('.crypt-lines')).toHaveCount(0);
@@ -36,9 +51,19 @@ for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 's
         await expect(stage.locator('.crypt-lines')).toHaveCount(0);
         fail = false;
         await retry.click();
+        if (film === 'mirror-awakens') {
+            const start = stage.getByTestId('betrayal-film-start');
+            await expect(start).toBeVisible({ timeout: 30000 });
+            await expect(video).toHaveJSProperty('currentTime', 0);
+            await expect(video).toHaveJSProperty('muted', false);
+            await expect(stage.locator('.crypt-lines')).toHaveCount(0);
+            await start.click();
+        }
         await expect(stage.locator('.crypt-lines p')).toBeVisible({ timeout: 30000 });
         await expect.poll(() => video.evaluate((v: HTMLVideoElement) =>
             v.videoWidth > 0 && v.currentTime > 0.25 && v.getVideoPlaybackQuality().totalVideoFrames > 0)).toBe(true);
+        await expect.poll(() => video.evaluate((v: HTMLVideoElement) =>
+            !v.muted && v.volume > 0 && (v as HTMLVideoElement & { webkitAudioDecodedByteCount: number }).webkitAudioDecodedByteCount > 0)).toBe(true);
         await expect(stage.locator('.waking-poster')).toHaveCount(0);
         await stage.getByTestId('betrayal-prologue-transcript').click();
         await expect(video).toHaveJSProperty('paused', true);
@@ -48,3 +73,31 @@ for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 's
         await expect(stage).toHaveCount(0);
     });
 }
+
+test('开场缓冲期间直接游玩，跳过不等待下载', async ({ page, context }) => {
+    test.setTimeout(120000);
+    await initBetrayalContext(context, { enableAudio: true });
+    await warmBetrayalFrontend(context);
+    await openBetrayalOnlineRoom(page, context, true);
+    await waitForBetrayalPageReady(page);
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/films/mix2/waking.mp4*', async route => {
+        await waiting;
+        await route.abort();
+    });
+    try {
+        await page.getByTestId('betrayal-character-confirm').click();
+        await page.getByTestId('betrayal-character-scenario-button').click();
+        await page.getByTestId('betrayal-scenario-option-mummy-rampage').click();
+        await page.getByTestId('betrayal-scenario-select-current').click();
+        const stage = page.getByTestId('betrayal-start-scenario-opening-cinematic');
+        await expect(stage.getByRole('status')).toBeVisible({ timeout: 45000 });
+        await stage.getByRole('button', { name: '跳过，直接游玩' }).click();
+        await expect(stage).toHaveCount(0);
+        await expect(page.getByTestId('betrayal-action-endTurn')).toBeEnabled({ timeout: 30000 });
+        await expect(page.locator('video')).toHaveCount(0);
+    } finally {
+        release();
+    }
+});

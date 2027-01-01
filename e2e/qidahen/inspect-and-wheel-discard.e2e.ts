@@ -222,7 +222,7 @@ test.describe('七大恨地点军备详情与轮盘弃牌', () => {
         await expect(mapTip).not.toContainText('接边');
         await expect(mapTip).not.toContainText('暂无');
         await expect(page.locator('[data-testid="qidahen-map-overlay"]')).not.toContainText('海岸/水路');
-        await expect(page.locator('[data-testid="qidahen-runtime-region-graph"]')).not.toContainText('接边');
+        await expect(page.locator('[data-testid="qidahen-runtime-region-graph"]')).toHaveCount(0);
         await mapTip.click();
         await expect(page.locator('[data-testid="qidahen-inspect-overlay"]')).toHaveCount(0);
         await expect(page.locator('[data-testid="qidahen-inspect-region-song-jin"]')).toHaveCount(0);

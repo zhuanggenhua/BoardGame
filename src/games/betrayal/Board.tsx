@@ -733,6 +733,15 @@ export default function BetrayalBoard({
   const completedTutorialUseRabbitFootRollKeyRef = React.useRef<string | null>(
     null,
   );
+  const [flatRooms, setFlatRooms] = React.useState(() => {
+    try { return localStorage.getItem("betrayal.flatRooms") === "true"; }
+    catch { return false; }
+  });
+  const toggleRoomView = () => {
+    setFlatRooms(!flatRooms);
+    try { localStorage.setItem("betrayal.flatRooms", String(!flatRooms)); }
+    catch { /* Storage can be disabled independently of the table. */ }
+  };
   const [selectedRoomMapFloor, setSelectedRoomMapFloor] = React.useState<
     BetrayalRoomNode["floor"]
   >(() => resolveExplorerFloor(baseCore));
@@ -3774,7 +3783,7 @@ export default function BetrayalBoard({
     core.pendingEventRollResolution && isTutorialActive && tutorialStep?.allowedCommands &&
       !tutorialStep.allowedCommands.includes(BETRAYAL_COMMANDS.FINALIZE_EVENT_ROLL),
   );
-  const latestDiscoveryContinueButton = tutorialBlocksEventRollConfirmation
+  const latestDiscoveryContinueButton = isVisualBusy || tutorialBlocksEventRollConfirmation
     ? { ...latestDiscoveryBaseContinueButton, disabled: true }
     : latestDiscoveryBaseContinueButton;
   const shouldShowLatestDiscoverySurface = Boolean(
@@ -7510,7 +7519,7 @@ export default function BetrayalBoard({
                   forceVisible={useDogTrade}
                   phase={core.phase}
                   roomFocusLabel={
-                    shouldShowRoomFocusTargetLabel
+                    shouldShowRoomFocusTargetLabel && (!dustHauntTraitSelector || viewerPlayerId === core.currentPlayer)
                       ? (roomFocusState?.label ?? null)
                       : null
                   }
@@ -7519,7 +7528,7 @@ export default function BetrayalBoard({
                       ? tradeStatusCueState.label
                       : null
                   }
-                  dustHauntTraitSelector={dustHauntTraitSelector}
+                  dustHauntTraitSelector={playerID != null && viewerPlayerId === core.currentPlayer ? dustHauntTraitSelector : null}
                   jackKnowledgeTargets={jackKnowledgeTargets}
                   selectedJackKnowledgeTargetPlayerId={effectiveJackKnowledgeTarget?.playerId ?? null}
                   jackCircleSources={jackCircleSources}
@@ -7566,6 +7575,7 @@ export default function BetrayalBoard({
                 />
 
                 <BetrayalRoomMapSurface
+                  flatRooms={flatRooms}
                   discoveryShot={shouldShowLatestDiscoverySurface && !renderedEventChoice && shouldShowLatestDiscoveryCardFace}
                   rollShot={shouldShowRecentRollReview && !continuousTraitRoll}
                   sceneTutorialCommands={isTutorialActive
@@ -8097,6 +8107,8 @@ export default function BetrayalBoard({
                   currentExplorerRoomId={core.currentExplorer.roomId}
                   onOpenScenarioReference={openScenarioReference}
                   onOpenReferenceCards={openReferenceCards}
+                  flatRooms={flatRooms}
+                  onToggleRoomView={toggleRoomView}
                   onFocusSelfRoom={handleFocusSelfRoom}
                 />
                 <details className="mt-3" open={!monsterMoveTargetRooms?.length}>

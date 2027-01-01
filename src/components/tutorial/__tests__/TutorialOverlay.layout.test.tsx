@@ -12,7 +12,7 @@ vi.mock('../../../core', () => ({ HudPortal: ({ children }: { children: React.Re
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 describe('TutorialOverlay 真实几何变化后的定位', () => {
-    afterEach(() => { cleanup(); document.body.innerHTML = ''; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+    afterEach(() => { viewport.width = 1280; viewport.height = 720; cleanup(); document.body.innerHTML = ''; vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
     it('同一步骤静止时保持位置，保护对象、目标与正文尺寸变化后继续避让', () => {
         let clock = 0;
@@ -123,5 +123,17 @@ describe('TutorialOverlay 真实几何变化后的定位', () => {
         const tipDx = Math.max(0, target.left - tipX, tipX - target.right);
         const tipDy = Math.max(0, target.top - tipY, tipY - target.bottom);
         expect(Math.hypot(tipDx, tipDy)).toBeCloseTo(Math.max(3, Math.hypot(dx, dy) - 18), 2);
+
+        // 横屏分屏下，不指定第二个阅读对象也应贴近箭头所指目标。
+        viewport.width = 850; viewport.height = 715;
+        target = new DOMRect(8, 36, 120, 120);
+        guard = target;
+        header = new DOMRect(0, 0, 850, 32);
+        parent = new DOMRect();
+        tutorial.mockReturnValue({ ...context, currentStep: { ...step, id: 'compact-arrow', tooltipArrow: 'anchor' } });
+        view.rerender(<TutorialOverlay />); tick();
+        expect(box().x - target.right).toBeCloseTo(12);
+        expect(box().y).toBeGreaterThanOrEqual(header.bottom);
+        expect(screen.getByTestId('tutorial-anchor-arrow').querySelector('polygon')).toBeTruthy();
     });
 });

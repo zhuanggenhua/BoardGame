@@ -1,3 +1,4 @@
+import { useCoarsePointer } from '../../hooks/ui/useCoarsePointer';
 import { startTransition, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -154,7 +155,8 @@ export function MobileOrientationGuard({
         ?? (dynamicGameConfig && dynamicGameConfig.gameId === gameId && dynamicGameConfig.kind === routeKind
             ? dynamicGameConfig.entry
             : undefined);
-    const targetOrientation = viewport.width > 0 && (isMobileViewport(viewport.width) || hasNativeMobileRuntime())
+    const touchFirst = useCoarsePointer();
+    const targetOrientation = viewport.width > 0 && ((touchFirst && isMobileViewport(viewport.width)) || hasNativeMobileRuntime())
         ? isHomeEntryRoute(location.pathname) ? 'portrait'
             : gameId && gameConfig ? resolveGameMobileSupport(gameConfig).preferredOrientation ?? null : null
         : null;
@@ -165,7 +167,7 @@ export function MobileOrientationGuard({
     const rotationHint = bannerKind === 'rotate-to-landscape' || bannerKind === 'rotate-to-portrait';
     const bannerKey = bannerKind ? `${location.pathname}:${bannerKind}` : null;
     const activeBannerKind = bannerKey && dismissedBannerKey !== bannerKey
-        && (!rotationHint || (lockResult?.key === attemptKey && lockResult.status === 'failed')) ? bannerKind : null;
+        && (!rotationHint || (attemptKey && lockResult?.key === attemptKey && lockResult.status === 'failed')) ? bannerKind : null;
 
     useEffect(() => {
         if (!gameId || !routeKind || resolvedGameConfig || !loadGameMobileEntry) {

@@ -1,3 +1,4 @@
+import { captionObstacles, createBlessing, createMarkerCaption, type RoomMark } from './manor/roomMark';
 import { createBanishment } from './manor/banishment';
 import { loadManorModel } from './manor/loadModel';
 import { createThresholds } from './manor/thresholds';
@@ -28,7 +29,16 @@ export interface ScenePath {
     kind: 'move' | 'attack';
 }
 
+// Keep tangible clues on the board. Blessing is a room-wide condition.
+const roomMarkModels: Record<RoomMark['kind'], SceneFigureAsset | undefined> = {
+    obstacle: { id: 'marker-obstacle' },
+    passage: { id: 'marker-secret-passage' },
+    research: { id: 'marker-research' },
+    blessing: undefined,
+};
+
 export interface SceneMarker {
+    mark?: RoomMark;
     sprite: MapSceneSprite;
     ownerFigureId?: string;
     selectable: boolean;
@@ -80,6 +90,9 @@ interface SceneNode {
     key: string;
     root: THREE.Group;
     figure?: FigureLevels;
+    caption?: ReturnType<typeof createMarkerCaption>;
+    showCaption?: () => boolean;
+    blessing?: ReturnType<typeof createBlessing>;
     sign?: ReturnType<typeof createSign>;
     rim?: ReturnType<typeof createRoomInteractionRim>;
     hitSurface: Mesh;
@@ -276,6 +289,7 @@ export function createBetrayalThreeScene(
     let paths: readonly ScenePath[] | undefined;
     let highlights = new Map<string, SceneHighlight>();
     let hovered: string | undefined;
+    let tooltipRoom: string | undefined;
     const textures = new Map<string, Promise<THREE.Texture>>();
     const models = new Map<string, Promise<FigureSources>>();
     const progressRing = new THREE.Mesh(
@@ -365,8 +379,30 @@ export function createBetrayalThreeScene(
         if (import.meta.env.DEV && !disposed) console.warn('[Betrayal] Hall lantern unavailable', error);
     });
 
-    function addNode(sprite: MapSceneSprite, asset: SceneFigureAsset | undefined, key: string) {
+    function addNode(sprite: MapSceneSprite, asset: SceneFigureAsset | undefined, key: string, status?: RoomMark): SceneNode {
         const root = new THREE.Group();
+        const caption = status && createMarkerCaption(status);
+        // A new mark announces itself once. Revisit the room to inspect it later.
+        let announcing = !!status;
+        const hideAnnouncement = status && window.setTimeout(() => {
+            announcing = false;
+            renderSoon();
+        }, 2100);
+        const showCaption = () => !!status && tooltipRoom !== status.roomId && announcing;
+        if (caption) root.add(caption.sprite);
+        if (status?.kind === 'blessing' && caption) {
+            const blessing = createBlessing(sprite.width);
+            root.add(blessing.floor);
+            caption.sprite.position.set(-sprite.width*.34, 16, sprite.width*.09);
+            scene.add(root);
+            return { key, root, hitSurface: blessing.floor, blessing, caption, showCaption, materials: [],
+                artwork: Promise.resolve(), artworkReady: true, dispose() {
+                    root.removeFromParent();
+                    window.clearTimeout(hideAnnouncement);
+                    caption.dispose();
+                    blessing.dispose();
+                } };
+        }
         const ownedMeshes: Mesh[] = [];
         const ownedModelGeometries = new Set<THREE.BufferGeometry>();
         if (sprite.id.startsWith('marker:')) root.visible = false;
@@ -432,11 +468,10 @@ export function createBetrayalThreeScene(
         if (rim) root.add(rim);
         let alive = true;
         const node: SceneNode = {
-            key, root, rim, sign, hitSurface: roomBody ?? modelPlaceholder ?? tokenBase ?? modelBase ?? face, modelBase, artworkReady: !entity,
+            key, root, rim, sign, caption, showCaption, hitSurface: roomBody ?? modelPlaceholder ?? tokenBase ?? modelBase ?? face, modelBase, artworkReady: !entity,
             materials: ownedMeshes.map(mesh => materialState(mesh.material)),
-            artwork: !entity ? Promise.resolve() : loadTexture(sprite.textureUrls).then(texture => {
+            artwork: !entity || (marker && asset) ? Promise.resolve() : loadTexture(sprite.textureUrls).then(texture => {
                 if (!alive) return;
-                if (marker && asset) return;
                 node.artworkReady = true;
                 if (node.figure) return;
                 if (frame) {
@@ -451,7 +486,7 @@ export function createBetrayalThreeScene(
                 renderSoon();
             }).catch(error => {
                 if (marker) {
-                    root.visible = false;
+                    root.visible = node.artworkReady;
                     return;
                 }
                 node.artworkReady = true;
@@ -460,6 +495,8 @@ export function createBetrayalThreeScene(
                 alive = false;
                 if (frame) faceMaterial.map?.dispose();
                 sign?.dispose();
+                window.clearTimeout(hideAnnouncement);
+                caption?.dispose();
                 rim?.geometry.dispose();
                 rim?.material.dispose();
                 for (const mesh of ownedMeshes) {
@@ -514,6 +551,15 @@ export function createBetrayalThreeScene(
                     if (!material) {
                         material = mesh.material.clone();
                         if (sprite.id.startsWith('player:') || monster) lightMiniature(material);
+                        if (status && material instanceof THREE.MeshStandardMaterial) {
+                            // GLB miniatures were authored for a neutral studio light.
+                            const oak: Record<string,number> = {stone:0x795034, oak:0x784321, timber:0x482817,
+                                cloth:0x274344, paper:0xc8a675, dark:0x30201a};
+                            if (status.kind === 'passage') material.color.set(oak[material.name] ?? 0x815433);
+                            if (status.kind === 'obstacle') material.color.set(
+                                material.name === 'stone' ? 0x8e7259 : material.name === 'dark' ? 0x514032 : 0x596041);
+                            material.roughness = .93;
+                        }
                         if (isEssence && material instanceof THREE.MeshStandardMaterial) {
                             material.map = null;
                             material.color.set(0xdff9ff);
@@ -556,7 +602,18 @@ export function createBetrayalThreeScene(
             }
             figure.scale.setScalar(scale);
             if (asset.mirrorX) figure.scale.x = -scale;
-            figure.position.y = DISK_HEIGHT + 1;
+            figure.position.y = status ? 1 : DISK_HEIGHT + 1;
+            if (status) {
+                const shade = addMesh(new THREE.CircleGeometry(size * .42, 24).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({color:0x160c06,transparent:true,opacity:.38,depthWrite:false}));
+                shade.position.y = 1.2;
+                shade.scale.z = status.kind === 'passage' ? .53 : .78;
+                if (status.kind === 'obstacle') {
+                    figure.rotation.y = .46;
+                    figure.scale.y *= .67;
+                }
+            }
+            if (caption) caption.sprite.position.y = figure.position.y + modelSize.y * scale + 2;
             const detail = createLevel(source.detail);
             const table = source.table ? createLevel(source.table) : undefined;
             if (table) {
@@ -591,7 +648,7 @@ export function createBetrayalThreeScene(
                 root.visible = true;
             }
             if (modelBase) {
-                modelBase.visible = sprite.id !== 'marker:mummy-sarcophagus' && !sprite.id.startsWith('marker:obstacle:') && !sprite.id.startsWith('marker:passage:') && !sprite.id.startsWith('marker:blessing:') && !sprite.id.startsWith('marker:discovery:') && !sprite.id.startsWith('marker:research:') && !sprite.id.startsWith('marker:essence:');
+                modelBase.visible = sprite.id !== 'marker:mummy-sarcophagus' && !sprite.id.startsWith('marker:obstacle:') && !sprite.id.startsWith('marker:passage:') && !sprite.id.startsWith('marker:discovery:') && !sprite.id.startsWith('marker:research:') && !sprite.id.startsWith('marker:essence:');
                 node.hitSurface = modelBase;
             }
             if (monsterBaseTop) monsterBaseTop.visible = true;
@@ -817,8 +874,10 @@ export function createBetrayalThreeScene(
                 const discovered = discoveredRoomIds.has(sprite.id);
                 const focused = sprite.id === hauntFocusRoomId;
                 paintRoomInteraction(node.rim, discovered ? (focused ? 'selected' : interaction) : undefined);
-                node.sign?.show(!interactionBlocked && (focused || sprite.id === hovered || (presentation.manor.watchedFigure != null && sprite.id === presentation.manor.originId)),
-                    !discovered && thresholds.has(sprite.id) ? undefined : interaction, camera.zoom);
+                const showName = focused || (presentation.manor.watchedFigure != null && sprite.id === presentation.manor.originId);
+                const showRoomTitle = showName && !presentation.markers.some(m => m.mark?.roomId === sprite.id && nodes.get(m.sprite.id)?.showCaption?.());
+                node.sign?.show(!interactionBlocked && showRoomTitle && tooltipRoom !== sprite.id,
+                    !discovered && thresholds.has(sprite.id) ? undefined : interaction, camera.zoom, camera);
             }
             if (node.figure && interaction && opacity > .5) {
                 for (const mesh of activeFigureLevel(node.figure).meshes) figureHighlights.set(mesh, interaction);
@@ -835,6 +894,8 @@ export function createBetrayalThreeScene(
         }
         if (!girlTransfer) girlMotion = undefined;
         let drewGirlTransfer = false;
+        const obstacles = presentation.markers.some(marker => marker.mark)
+            ? captionObstacles(renderer.domElement) : undefined;
         for (const marker of presentation.markers) {
             const node = nodes.get(marker.sprite.id);
             if (!node) continue;
@@ -870,6 +931,11 @@ export function createBetrayalThreeScene(
                 node.root.scale.setScalar(1);
                 if (owner) node.root.position.add(owner.root.position);
             }
+            if (node.caption) {
+                node.caption.sprite.visible = !interactionBlocked && !!node.showCaption?.();
+                if (node.caption.sprite.visible) node.caption.update(camera, node.root.position, obstacles);
+            }
+            if (node.blessing?.update(now, presentation.manor.reduced)) moving = true;
             const state = !interactionBlocked && (hovered === marker.sprite.id ? 'selected' : marker.highlight);
             if (node.artworkReady && state) {
                 if (node.figure) {
@@ -880,6 +946,8 @@ export function createBetrayalThreeScene(
             }
         }
         manor.syncShadows();
+        const tiles = String(manor.tileCount());
+        if (renderer.domElement.dataset.roomTiles !== tiles) renderer.domElement.dataset.roomTiles = tiles;
         lighting.render();
         outlines.render(scene, camera, figureHighlights);
         if (impactTarget && renderer.domElement.dataset.lastImpactTarget !== impactTarget) {
@@ -912,6 +980,7 @@ export function createBetrayalThreeScene(
         combatRevision = next.combatRevision;
         presentation = next;
         manor.update(next.manor);
+        manor.syncTiles(loadTexture, renderSoon);
         thresholds.update(next.manor, exits);
         if (paths !== next.paths) {
             paths = next.paths;
@@ -926,14 +995,15 @@ export function createBetrayalThreeScene(
             nodes.delete(id);
         }
         for (const sprite of sprites) {
-            const model = next.figures.get(sprite.id);
-            const key = JSON.stringify([next.manor.rooms.find(room => room.id === sprite.id)?.name, next.discoveredRoomIds.has(sprite.id), sprite.textureUrls, sprite.frame, sprite.width, sprite.height, sprite.border, model]);
+            const status = next.markers.find(item => item.sprite.id === sprite.id)?.mark;
+            const model = status ? roomMarkModels[status.kind] : next.figures.get(sprite.id);
+            const key = JSON.stringify([next.manor.rooms.find(room => room.id === sprite.id)?.name, next.discoveredRoomIds.has(sprite.id), sprite.textureUrls, sprite.frame, sprite.width, sprite.height, sprite.border, model, status]);
             const existing = nodes.get(sprite.id);
             if (existing?.key === key) continue;
             const previousGirlPosition = sprite.id === 'marker:mummy-girl' && existing
                 ? existing.root.position.clone() : undefined;
             existing?.dispose();
-            const nextNode = addNode(sprite, model, key);
+            const nextNode = addNode(sprite, model, key, status);
             if (previousGirlPosition) nextNode.root.position.copy(previousGirlPosition);
             nodes.set(sprite.id, nextNode);
         }
@@ -1030,6 +1100,32 @@ export function createBetrayalThreeScene(
             highlights = next;
             renderSoon();
         },
+        pickMarkRoom(ndc?: THREE.Vector2) {
+            let roomId: string | undefined;
+            if (ndc && presentation) {
+                raycaster.setFromCamera(ndc, camera);
+                for (const {sprite,mark} of presentation.markers) {
+                    if (!mark) continue;
+                    const node = nodes.get(sprite.id);
+                    if (!node?.artworkReady) continue;
+                    const model = node.figure ? activeFigureLevel(node.figure).object : node.hitSurface;
+                    if (raycaster.intersectObject(model,true).length || raycaster.intersectObject(node.hitSurface,false).length) {
+                        roomId = mark.roomId;
+                        break;
+                    }
+                }
+            }
+            return roomId;
+        },
+        setTooltipRoom(id?: string) {
+            if (id === tooltipRoom) return;
+            tooltipRoom = id;
+            renderSoon();
+        },
+        getRoomBounds(id: string) {
+            const room = nodes.get(id);
+            return room?.rim ? projectBounds(room.hitSurface) : undefined;
+        },
         setHovered(id: string | undefined) {
             if (id === hovered) return;
             hovered = id;
@@ -1038,7 +1134,7 @@ export function createBetrayalThreeScene(
         hasFigure(id: string) { return (id.startsWith('player:') || id.startsWith('monster:')) && nodes.has(id); },
         getMarkerScreenBounds(id: string) {
             const node = nodes.get(id);
-            return node?.artworkReady ? projectBounds(node.hitSurface) : undefined;
+            return node?.artworkReady ? projectBounds(node.figure ? activeFigureLevel(node.figure).object : node.hitSurface) : undefined;
         },
         getFigureScreenBounds(id: string) {
             const node = nodes.get(id);

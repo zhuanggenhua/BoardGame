@@ -9,7 +9,7 @@ function acceptTraining(state: QidahenCore, regionId?: string) {
     }
     return state;
 }
-import { resolveBattle } from './helpers/paymentSelectionHarness';
+import { diceSequence, resolveBattle } from './helpers/paymentSelectionHarness';
 import { describe, expect, it } from 'vitest';
 import { QidahenDomain } from '../domain';
 
@@ -416,12 +416,14 @@ it('衮楚克图吉在场时，骑兵劫掠自己牌堆会每人口额外多摸 
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '1',
             payload: { attackerCavalryPlunder: true },
-        });
+        }, diceSequence(1));
 
-        expect(resolved.factions.mongol.handCount).toBe(core.factions.mongol.handCount + 4);
+        expect(resolved.regions.find(region => region.id === 'city-region-17')?.troops).toBe(3);
+        expect(resolved.regions.find(region => region.id === 'city-region-19')?.population).toBe(0);
+        expect(resolved.factions.mongol.handCount).toBe(core.factions.mongol.handCount + 6);
         expect(resolved.factions.mongol.discardPileCount).toBe(core.factions.mongol.discardPileCount);
-        expect(resolved.factions.mongol.drawPileCount).toBe(core.factions.mongol.drawPileCount - 4);
-        expect(resolved.actionLog[0]?.text).toContain('获得 4 张手牌');
+        expect(resolved.factions.mongol.drawPileCount).toBe(core.factions.mongol.drawPileCount - 6);
+        expect(resolved.actionLog[0]?.text).toContain('获得 6 张手牌');
     });
 
 it('绰克图台吉在场时会把外喀尔喀部视为蒙古无标记本土，不能再对其执行外交', () => {

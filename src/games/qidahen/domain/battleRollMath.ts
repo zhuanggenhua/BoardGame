@@ -936,8 +936,9 @@ const rollBattleStage = (
     cityBattle: boolean,
     cursor: DamageCursor,
     battlePriority: { phase: QidahenBattleRollPhase; side: QidahenBattleUnitSide; note: string } | null,
+    plundering: boolean,
 ) => {
-    const stageAttackerUnits = buildBattleStageUnits(pendingTargetAction, takeBattleUnits(attackerUnits, pendingTargetAction.battleWidth), phase, 'attacker', cityBattle);
+    const stageAttackerUnits = plundering ? [] : buildBattleStageUnits(pendingTargetAction, takeBattleUnits(attackerUnits, pendingTargetAction.battleWidth), phase, 'attacker', cityBattle);
     const stageDefenderUnits = buildBattleStageUnits(pendingTargetAction, takeBattleUnits(defenderUnits, pendingTargetAction.battleWidth), phase, 'defender', cityBattle);
     // 蓟镇火炮只参加炮击，不占关内名额，也不承受关内战损。
     const reserve = cityBattle && phase === 'artillery' ? getPassReserve(state, pendingTargetAction) : null;
@@ -993,19 +994,13 @@ const buildBattleRollSummary = (stages: QidahenBattleRolls['stages'], cityBattle
     return `战斗掷骰（${cityBattle ? '城战' : '野战'}）：${stageTexts.join('；')}。攻方造成 ${attackerDamage} 损伤，守方造成 ${defenderDamage} 损伤。`;
 };
 
-export const computeQidahenCavalryPlunderCounterPower = (
-    targetRegion: Pick<QidahenCore['regions'][number], 'controller' | 'troops' | 'specialTroops'>,
-): number => buildCombatUnits(targetRegion)
-    .filter((unit) => unit.troopKind === 'artillery' || unit.troopKind === 'cavalry')
-    .reduce((sum, unit) => sum + unit.level * unit.count, 0);
-
 export const createQidahenStructuredBattleRolls = (
     state: QidahenCore,
     pendingTargetAction: QidahenPendingTargetAction,
     random: RandomFn,
     options: QidahenStructuredBattleRollOptions,
 ): QidahenBattleRolls | null => {
-    if (options.defenderCavalryEvasion || options.attackerCavalryPlunder) {
+    if (options.defenderCavalryEvasion) {
         return null;
     }
     if (pendingTargetAction.actionId !== 'raid' && pendingTargetAction.actionId !== 'wheel-dispatch' && pendingTargetAction.actionId !== 'drive-tiger') {
@@ -1075,7 +1070,12 @@ export const createQidahenStructuredBattleRolls = (
     defenderUnits = individualUnits(defenderUnits);
 
     const cityBattle = battleMode === 'city';
-    const phases: QidahenBattleRollPhase[] = cityBattle
+    // 劫掠骑兵只承受炮击与骑兵反击，未参与的步炮留在出发地。
+    const plundering = options.attackerCavalryPlunder && !cityBattle;
+    if (plundering) attackerUnits = attackerUnits.filter(unit => unit.troopKind === 'cavalry');
+    const protectedRaid = plundering && pendingTargetAction.tacticModifiers?.some(modifier =>
+        modifier.side === 'attacker' && modifier.cavalryPlunderCounterDamageDisabled);
+    const phases: QidahenBattleRollPhase[] = protectedRaid ? [] : plundering ? ['artillery', 'cavalry'] : cityBattle
         ? ['artillery', 'melee']
         : ['artillery', 'cavalry', 'infantry'];
     const priorities = [
@@ -1097,12 +1097,12 @@ export const createQidahenStructuredBattleRolls = (
         const livingAttackers = attackerUnits.filter((unit) => unit.level > 0);
         const livingDefenders = defenderUnits.filter((unit) => unit.level > 0);
         if (!livingAttackers.some((unit) => unit.troopKind !== 'artillery')
-            || !livingDefenders.some((unit) => unit.troopKind !== 'artillery')) break;
+            || (!plundering && !livingDefenders.some((unit) => unit.troopKind !== 'artillery'))) break;
         const priority = priorities.find(p=>p?.phase===phase);
         const battlePriority = priority && !priorities.some(p=>p?.phase===phase && p.side!==priority.side)
             ? priority : null;
         const { hitAttackers, hitDefenders, ...stage } = rollBattleStage(replay, state, pendingTargetAction,
-            phase, livingAttackers, livingDefenders, cityBattle, cursor, battlePriority);
+            phase, livingAttackers, livingDefenders, cityBattle, cursor, plundering ? null : battlePriority, plundering);
         if (cursor.next) break;
         const previous = [...attackerUnits, ...defenderUnits];
         attackerUnits = attackerUnits.map(u => u.level > 0 ? hitAttackers.units.shift()! : u);

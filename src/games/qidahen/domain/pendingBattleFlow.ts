@@ -1,3 +1,4 @@
+import { applyQidahenBattlePieceSelection } from './battlePieceSelection';
 import { shelterInPass } from './passDefense';
 import { reinforcePass } from './passDefense';
 import { resolveMarriageChoice } from './marriageDecision';
@@ -230,9 +231,10 @@ export const resolveQidahenPendingActionFromPayload = (
     }
     payload = { ...payload, ...pendingTargetAction.defenderDeclaration };
     if (payload.battleRolls?.damageChoice) {
-        return { ...state, pendingTargetAction: { ...pendingTargetAction, damageChoice: payload.battleRolls.damageChoice } };
+        return { ...state, pendingTargetAction: { ...pendingTargetAction, damageChoice: payload.battleRolls.damageChoice,
+            ...(payload.attackerCavalryPlunder ? { plunderSource: payload.attackerCavalryPlunderSource ?? 'attacker' } : {}) } };
     }
-    if (pendingTargetAction.battleStep === 'tactics' && !pendingTargetAction.resolvedBattleRolls && payload.battleRolls) {
+    if (!payload.attackerCavalryPlunder && pendingTargetAction.battleStep === 'tactics' && !pendingTargetAction.resolvedBattleRolls && payload.battleRolls) {
         const attackerWins = payload.battleRolls.attackerMorale.survivingCombatTroops > payload.battleRolls.defenderMorale.survivingCombatTroops;
         const loserSurvivors = attackerWins
             ? payload.battleRolls.defenderMorale.survivingCombatTroops : payload.battleRolls.attackerMorale.survivingCombatTroops;
@@ -326,7 +328,7 @@ export const resolveQidahenPendingTargetInteractionChoice = (
         state,
         getQidahenPendingTargetActionForCore,
     );
-    const pendingTargetAction = currentPendingTargetAction?.resolvedBattleRolls
+    const counted = currentPendingTargetAction?.resolvedBattleRolls
         ? currentPendingTargetAction
         : currentPendingTargetAction
         ? dependencies.applyRequestedCommittedTroops(
@@ -336,7 +338,10 @@ export const resolveQidahenPendingTargetInteractionChoice = (
         )
         : null;
 
-    const payload = { ...requestedPayload, ...pendingTargetAction?.defenderDeclaration };
+    const pendingTargetAction = counted && requestedPayload.selectedPieceIds
+        ? applyQidahenBattlePieceSelection(state, counted, requestedPayload.selectedPieceIds) : counted;
+    const payload = { ...requestedPayload, ...pendingTargetAction?.defenderDeclaration,
+        ...(pendingTargetAction?.plunderSource ? { attackerCavalryPlunder: true, attackerCavalryPlunderSource: pendingTargetAction.plunderSource } : {}) };
     const awaitingFeignedResponse = pendingTargetAction && buildQidahenFeignedRetreatSelection(state, pendingTargetAction,
         { playerId: state.currentPlayer, attackerCavalryPlunder: payload.attackerCavalryPlunder });
     const battleRolls = pendingTargetAction?.resolvedBattleRolls ?? (pendingTargetAction && pendingTargetAction.actionId !== 'marriage-subjugation' && pendingTargetAction.battleStep !== 'defender-declaration' && !awaitingFeignedResponse
@@ -367,7 +372,7 @@ export const resolveQidahenPendingTargetInteractionChoice = (
         defenderCasualtyPriority: payload.defenderCasualtyPriority,
         battleRolls,
     }, timestamp, dependencies);
-    if (pendingTargetAction && battleRolls && !battleRolls.damageChoice && !pendingTargetAction.resolvedBattleRolls && !result.feignedRetreatSelection) {
+    if (pendingTargetAction && battleRolls && (!payload.attackerCavalryPlunder || battleRolls.stages.length > 0) && !battleRolls.damageChoice && !pendingTargetAction.resolvedBattleRolls && !result.feignedRetreatSelection) {
         onBattleRolled?.(pendingTargetAction, battleRolls);
     }
     return result;

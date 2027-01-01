@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { eventRegionTarget, isAttackPreview } from './domain/eventRegionTarget';
 import { canOrder } from './domain/sealedTactics';
 import { DecisionHeading, DecisionOptions } from './ui/CampaignDecision';
@@ -87,6 +88,7 @@ import {
     getQidahenHandCardBadgeKind,
 } from './domain/handCardIdentity';
 import { getActionChoiceById } from './domain/factionActionWindow';
+import { getQidahenBattleSelectablePieces, isQidahenBattlePieceSelectionValid } from './domain/battlePieceSelection';
 import { applyRequestedCommittedTroops } from './domain/pendingBattleCommittedTroops';
 import {
     buildQidahenMapTroopSnapshot,
@@ -148,20 +150,16 @@ import {
     QIDAHEN_MAP_WIDTH,
 } from './ui/mapRegions';
 import {
-    getQidahenDirectedPassage,
     getQidahenPrintedRegionIdsForRuntimeRegionId,
     getQidahenRuntimeRegionIdsForPrintedRegionId,
-    QIDAHEN_REGION_GRAPH_EDGES,
     QIDAHEN_REGION_GRAPH_NODE_BY_ID,
     getQidahenRuntimeRegionAnchorTargetPoint,
     QIDAHEN_RUNTIME_REGION_BY_ID,
-    getQidahenBoundaryTypeMeta,
-    type QidahenPassageBoundaryType,
 } from './ui/mapGraph';
 import { renderRegionOwnershipOverlay, type RegionMaskOverlayToneKey } from './ui/regionMaskOverlay';
 import { getQidahenMapSelectionCandidateIds } from './ui/mapSelectionCandidates';
 import { getQidahenMaintenanceContextRegionIds } from './ui/turnContextRegions';
-import { resolveQidahenMapRegionAtPoint, renderQidahenCitySelectionFeedback } from './ui/mapRegionHitTesting';
+import { resolveQidahenMapRegionAtPoint, resolveMapTarget } from './ui/mapRegionHitTesting';
 import {
     getQidahenRuntimeRegionBounds,
     type QidahenRuntimeRegionBounds,
@@ -176,6 +174,8 @@ import { useCampaignOrbit } from './ui/MapViewportControls';
 import { CampaignMap, type CampaignView } from './ui/CampaignMap';
 import { QIDAHEN_AUDIO_CONFIG, QIDAHEN_SOUNDS } from './audio.config';
 import { QIDAHEN_MANIFEST } from './manifest';
+import { campaignFocusFrame, readCampaignObstacles, updateCampaignLabelVisibility } from './ui/campaignSafeArea';
+import { QidahenHudScale } from './ui/hudScaleContext';
 import { QidahenBoardShell, type QidahenBoardLayoutConfig } from './QidahenBoardShell';
 import { MapViewportControls } from './ui/MapViewportControls';
 import { getQidahenHudWheelPlacement } from './ui/mapWheelPlacement';
@@ -212,23 +212,6 @@ const QIDAHEN_PIXI_MAP_SCENE_REGIONS = QIDAHEN_MAP_REGION_SHAPES.map((shape) => 
     id: shape.id,
     polygon: shape.polygon.map(([x, y]) => ({ x, y })),
 }));
-const QIDAHEN_PASSAGE_BOUNDARY_TYPE_IDS: ReadonlySet<QidahenPassageBoundaryType> = new Set([
-    'plain',
-    'mountain',
-    'river',
-    'coast',
-    'wall-convex',
-    'wall-flat',
-    'city',
-    'shanhaiguan',
-]);
-
-const asQidahenPassageBoundaryType = (value: string | null | undefined): QidahenPassageBoundaryType | null => (
-    value && QIDAHEN_PASSAGE_BOUNDARY_TYPE_IDS.has(value as QidahenPassageBoundaryType)
-        ? value as QidahenPassageBoundaryType
-        : null
-);
-
 type QidahenGuidePoint = { x: number; y: number };
 type QidahenGuideBounds = {
     left: number;
@@ -517,16 +500,6 @@ const shouldRevealQidahenMapArmyToken = (
 };
 
 // 镜头取景范围不能用来决定翻牌，留守部队和城外另一支军队可能也在该范围内。
-const BOUNDARY_TYPE_RUNTIME_COLORS: Record<string, string> = {
-    plain: 'rgba(218,175,83,0.82)',
-    mountain: 'rgba(118,151,130,0.9)',
-    river: 'rgba(83,151,188,0.9)',
-    coast: 'rgba(74,144,201,0.9)',
-    'wall-convex': 'rgba(168,103,51,0.9)',
-    'wall-flat': 'rgba(184,128,74,0.9)',
-    city: 'rgba(184,65,45,0.92)',
-    shanhaiguan: 'rgba(210,194,121,0.9)',
-};
 
 const polarToPoint = (center: number, radius: number, angleDeg: number) => {
     const radians = (angleDeg * Math.PI) / 180;
@@ -537,7 +510,7 @@ const polarToPoint = (center: number, radius: number, angleDeg: number) => {
 };
 
 // 两端留出放大和扇形旋转的空间。超常手牌仍保留可点击的牌边。
-const getQidahenHandCardOverlapPx = (count: number, width = CARD_DIMENSIONS.hand.width): number =>
+const getQidahenHandCardOverlapPx = (count: number, width: number = CARD_DIMENSIONS.hand.width): number =>
     count <= 1 ? 0 : Math.max(64 - width, Math.floor((HAND_DOCK_WIDTH - 96 - width) / (count - 1)) - width - 4);
 
 const resolveViewerFactionId = (
@@ -1137,7 +1110,7 @@ const MapToken: React.FC<{
                         padding: `0 ${2 * tokenScale}px`, fontSize: 9 * tokenScale, lineHeight: `${10 * tokenScale}px` }}>×{stackSize}</span>
             </span> : null}
             {isArmyToken && onTerrain ? (
-                showLevel && revealFront && unitLevel != null ? <span className="qh-unit-rank" style={{ fontSize: 8 * tokenScale }}>{unitLevel}</span> : null
+                showLevel && revealFront && unitLevel != null ? <span className="qh-unit-rank" style={{ fontSize: 8 * tokenScale }}>{t('releaseUi.rank', { level: unitLevel })}</span> : null
             ) : isArmyToken ? (
                 <QidahenArmyBlock faction={token.faction} className="qh-field-piece"
                     kind={revealFront && token.troopKind ? token.troopKind : 'standard'}
@@ -1247,6 +1220,7 @@ const MapSceneLayer: React.FC<{
     grantPardonMapChoices: QidahenGrantPardonSelection['choices'];
     internalDispatchSelection: QidahenInternalDispatchSelection | null;
     pendingTargetAction: QidahenCore['pendingTargetAction'];
+    raidPieces?: { candidates: string[]; selected: string[]; toggle: (id: string) => void };
     pendingCommittedTroops?: number;
     onSelectPendingCommittedTroops?: (committedTroops: number) => void;
     onTogglePincerAdvanceTroop?: (choiceId: string) => void;
@@ -1282,7 +1256,7 @@ const MapSceneLayer: React.FC<{
     onViewportChange: (viewport: QidahenMapViewport) => void;
     locale?: string;
     onSelectRegion: (regionId: string, tokenId?: string) => void;
-}> = ({ core, perspectiveFactionId, mapHitTestingDisabled = false, mapPlaybackLocked = false, watchingOrder, orderClock, dragOrbit, engagement, wheelDispatchSelection, grantPardonSelection, grantPardonMapChoices, internalDispatchSelection, pendingTargetAction, pendingCommittedTroops, onSelectPendingCommittedTroops, onTogglePincerAdvanceTroop, onResolveInstigateDefection, onResolveWuzhenChaoha, tutorialStepId, tutorialHighlightsResultFeedback, tutorialGuideTargetRegionId, tutorialRegionFocus, tutorialMapTokenFocusId = null, hasHandPaymentOption, mapSelectionCandidateIds, diplomacyRegionIds = [], contextRegionIds = [], maintenanceFortificationId = null, readyArmies = [], turnDispatchSourceRegionId = null, choosingDispatchSource = false, battleProtectedRegionIds: battleProtectedRegionIdsProp, turnSelectablePieceIds: turnSelectablePieceIdsProp, turnSelectableTokenIds: turnSelectableTokenIdsProp, turnUnitLevels, turnSelectedPieceIds: turnSelectedPieceIdsProp, turnSelectedRegionId = null, turnSelectedRegionIds: selectedRegions, turnSelectedTokenIds = [], tutorialRecommendedPieceIds: tutorialRecommendedPieceIdsProp, onMapFocusBoundsChange, compactRegionTip, campaignView, orbit, viewport, onViewportChange, locale, onSelectRegion }) => {
+}> = ({ core, perspectiveFactionId, mapHitTestingDisabled = false, mapPlaybackLocked = false, watchingOrder, orderClock, dragOrbit, engagement, wheelDispatchSelection, grantPardonSelection, grantPardonMapChoices, internalDispatchSelection, pendingTargetAction, raidPieces, pendingCommittedTroops, onSelectPendingCommittedTroops, onTogglePincerAdvanceTroop, onResolveInstigateDefection, onResolveWuzhenChaoha, tutorialStepId, tutorialHighlightsResultFeedback, tutorialGuideTargetRegionId, tutorialRegionFocus, tutorialMapTokenFocusId = null, hasHandPaymentOption, mapSelectionCandidateIds, diplomacyRegionIds = [], contextRegionIds = [], maintenanceFortificationId = null, readyArmies = [], turnDispatchSourceRegionId = null, choosingDispatchSource = false, battleProtectedRegionIds: battleProtectedRegionIdsProp, turnSelectablePieceIds: turnSelectablePieceIdsProp, turnSelectableTokenIds: turnSelectableTokenIdsProp, turnUnitLevels, turnSelectedPieceIds: turnSelectedPieceIdsProp, turnSelectedRegionId = null, turnSelectedRegionIds: selectedRegions, turnSelectedTokenIds = [], tutorialRecommendedPieceIds: tutorialRecommendedPieceIdsProp, onMapFocusBoundsChange, compactRegionTip, campaignView, orbit, viewport, onViewportChange, locale, onSelectRegion }) => {
     const { t } = useTranslation('game-qidahen');
     const { t: tCommon } = useTranslation('common');
     const battleProtectedRegionIds = useStableMapIds(battleProtectedRegionIdsProp);
@@ -1408,10 +1382,11 @@ const MapSceneLayer: React.FC<{
         return new Set(visualMapTokens.filter(token => choiceTokenIds.has(token.id)
             || token.id === tutorialMapTokenFocusId || (token.pieceId != null && selectablePieces.has(token.pieceId))
             || (pendingCommittedSelectionActive && pendingTargetAction?.battleStep !== 'retreat'
-                && token.regionId === pendingCommittedSourceRegionId && (token.troopIndex ?? 0) >= 1
-                && (token.troopIndex ?? 0) <= activeCommittedMax)).map(token => token.id));
+                && token.regionId === pendingCommittedSourceRegionId && (raidPieces
+                    ? raidPieces.candidates.includes(token.pieceId ?? '')
+                    : (token.troopIndex ?? 0) >= 1 && (token.troopIndex ?? 0) <= activeCommittedMax))).map(token => token.id));
     }, [visualMapTokens, choiceTokenIds, tutorialMapTokenFocusId, turnSelectablePieceIds,
-        pendingCommittedSelectionActive, pendingTargetAction?.battleStep, pendingCommittedSourceRegionId, activeCommittedMax]);
+        pendingCommittedSelectionActive, pendingTargetAction?.battleStep, pendingCommittedSourceRegionId, activeCommittedMax, raidPieces]);
     const expandedRegions = React.useMemo(() => {
     const result = new Set([turnDispatchSourceRegionId, pendingTargetAction?.sourceRegionId, wheelDispatchSelection?.sourceRegionId,
         ...battleProtectedRegionIds].filter((id): id is string => !!id));
@@ -1534,6 +1509,24 @@ const MapSceneLayer: React.FC<{
         new Map(core.regions.flatMap(r=>r.diplomacyMarkerSide==='friendly' && r.diplomacyMarkerFaction ? [[r.id,r.diplomacyMarkerFaction] as const] : []))) : null,
         [terrain, layoutLens, mapTokens, core.regions, regionObjectLayout.populations, runtimeRegionOwnership, campaignView, priorityKey, turnSelectedRegionId]);
     const projected = React.useMemo(() => layout ? panCampaignLayout(layout, lens) : null, [layout, lens]);
+    React.useLayoutEffect(() => {
+        if (!projected) return;
+        const root = document.querySelector<HTMLElement>('[data-testid="qidahen-map-layer"]');
+        if (!root) return;
+        const priority = new Set(priorityKey.split('|'));
+        const refresh = () => updateCampaignLabelVisibility(root, priority);
+        refresh();
+        const observer = new ResizeObserver(refresh);
+        observer.observe(root);
+        for (const {node} of readCampaignObstacles()) observer.observe(node);
+        window.addEventListener('resize', refresh);
+        window.addEventListener('tutorial-overlay-layout', refresh);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('tutorial-overlay-layout', refresh);
+            window.removeEventListener('resize', refresh);
+        };
+    }, [projected, priorityKey]);
     const populationPlacements = projected?.populations ?? regionObjectLayout.populations;
     const displayTokens = projected?.tokens ?? mapTokens;
     const [hoveredArmy, setHoveredArmy] = React.useState<string | null>(null);
@@ -1805,7 +1798,6 @@ const MapSceneLayer: React.FC<{
         if (lastOverlayKey.current === key) return;
         lastOverlayKey.current = key;
         renderRegionOwnershipOverlay(canvas, runtimeRegionIdByPixel, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT, toneByRegionId);
-        renderQidahenCitySelectionFeedback(canvas, mapSelectionCandidateIds, turnSelectedRegionIds.length ? turnSelectedRegionIds : selectedRegionId, tutorialRegionFocus?.regionId ?? null);
         refreshScene.current?.();
     }, [
         terrain, campaignView,
@@ -1883,8 +1875,8 @@ const MapSceneLayer: React.FC<{
         const label = projected?.labels.find(l => point.x >= l.left && point.x <= l.left + l.w
             && Math.abs(point.y - l.y) <= l.h / 2);
         if (label) {
-            if (!mapSelectionCandidateIds.length || mapSelectionCandidateIds.includes(label.id)) return label.id;
-            if (label.role === 'city' && label.parentId && mapSelectionCandidateIds.includes(label.parentId)) return label.parentId;
+            const target = resolveMapTarget(label.id, mapSelectionCandidateIds);
+            if (!mapSelectionCandidateIds.length || mapSelectionCandidateIds.includes(target)) return target;
         }
         const hit = terrain ? pickGround(lens, point) : point;
         const x = Math.floor(hit.x), y = Math.floor(hit.y);
@@ -1985,13 +1977,13 @@ const MapSceneLayer: React.FC<{
             if (!intent.regionId && regionTipHoverLockRef.current) {
                 return;
             }
-            setHoveredRegionId(intent.regionId);
+            setHoveredRegionId(intent.regionId ? resolveMapTarget(intent.regionId, mapSelectionCandidateIds) : null);
             return;
         }
         if (intent.type === 'select-region') {
-            onSelectRegion(intent.regionId);
+            onSelectRegion(resolveMapTarget(intent.regionId, mapSelectionCandidateIds));
         }
-    }, [onSelectRegion]);
+    }, [onSelectRegion, mapSelectionCandidateIds]);
 
     const tipAnchor = focusedRegion ? projectQidahenMapPointToStage(project({
         x: focusedRegion.x * QIDAHEN_MAP_WIDTH,
@@ -2003,7 +1995,6 @@ const MapSceneLayer: React.FC<{
         ACTIONS_DOCK_LEFT - MAP_REGION_TIP_WIDTH - MAP_REGION_TIP_ACTION_GAP,
         Math.max(tipTop < 222 ? 548 : tipTop < 390 ? 338 : 18, tipAnchor.x + 18),
     ) : 0;
-    const focusRuntimeRegionIds = new Set(focusedRegion?.runtimeRegionIds ?? []);
     const runtimeRegionsById = new Map(
         core.regions
             .filter((region) => !region.isLogicalRegion)
@@ -2019,35 +2010,7 @@ const MapSceneLayer: React.FC<{
             .map((runtimeRegionId) => runtimeRegionsById.get(runtimeRegionId))
             .filter((region): region is NonNullable<typeof region> => region != null)
         : [];
-    // SVG 在地图父级的 CSS 缩放之下。邻接关系只用细虚线，给军令箭头留出层级。
     const lineUnit = terrain ? 1 / (MAP_COVER_SCALE * viewport.zoom) : 1;
-    const runtimeGraphEdges = QIDAHEN_REGION_GRAPH_EDGES
-        .filter((edge) => focusRuntimeRegionIds.has(edge.from) || focusRuntimeRegionIds.has(edge.to))
-        .map((edge) => {
-            const renderFromId = focusRuntimeRegionIds.has(edge.to) && !focusRuntimeRegionIds.has(edge.from)
-                ? edge.to
-                : edge.from;
-            const renderToId = renderFromId === edge.from ? edge.to : edge.from;
-            const directedPassage = getQidahenDirectedPassage(edge, renderFromId, renderToId);
-            const fromRuntimeRegion = runtimeRegionsById.get(renderFromId);
-            const stateBoundaryType = asQidahenPassageBoundaryType(fromRuntimeRegion?.boundaryTypeByRegionId[renderToId]);
-            const stateTravelCost = fromRuntimeRegion?.travelCostByRegionId[renderToId];
-            const stateBattleWidth = fromRuntimeRegion?.movementCostByRegionId[renderToId];
-            const statePassage = stateBoundaryType && typeof stateTravelCost === 'number' && typeof stateBattleWidth === 'number'
-                ? {
-                    boundaryType: stateBoundaryType,
-                    boundaryLabel: getQidahenBoundaryTypeMeta(stateBoundaryType).label,
-                    travelCost: stateTravelCost,
-                    battleWidth: stateBattleWidth,
-                }
-                : null;
-            const fromNode = QIDAHEN_REGION_GRAPH_NODE_BY_ID.get(renderFromId);
-            const toNode = QIDAHEN_REGION_GRAPH_NODE_BY_ID.get(renderToId);
-            const from = getQidahenRuntimeRegionAnchorTargetPoint(renderFromId) ?? fromNode?.center ?? fromNode?.seed ?? null;
-            const to = getQidahenRuntimeRegionAnchorTargetPoint(renderToId) ?? toNode?.center ?? toNode?.seed ?? null;
-            return from && to ? { edge, from, to, directedPassage: statePassage ?? directedPassage } : null;
-        })
-        .filter((item): item is NonNullable<typeof item> => item !== null);
     const getRegionPoint = (regionId: string | null | undefined) => {
         if (!regionId) {
             return null;
@@ -2540,7 +2503,7 @@ const MapSceneLayer: React.FC<{
             && token.regionId === pendingCommittedSourceRegionId
             && typeof token.troopIndex === 'number'
             && token.troopIndex >= 1
-            && token.troopIndex <= activeCommittedMax);
+            && (raidPieces ? raidPieces.candidates.includes(token.pieceId ?? '') : token.troopIndex <= activeCommittedMax));
         const grantPardonSourceSelectable = token.type === 'army'
             && grantPardonSelection?.targetRegionId != null
             && grantPardonSelection.opponentFactionId != null
@@ -2555,7 +2518,7 @@ const MapSceneLayer: React.FC<{
         const dispatchSource = token.type === 'army' && token.faction === currentFactionId
             && !!token.regionId && token.regionId === (choosingDispatchSource ? turnSelectedRegionId : turnDispatchSourceRegionId);
         const tutorialRecommended = formalPieceSelectable && token.pieceId != null && tutorialRecommendedPieceIds.includes(token.pieceId);
-        const pendingCommittedSelected = formalPieceSelectable || formalPieceSelected ? formalPieceSelected : pendingExactPieceIds.length > 0 ? !battleUsesSeparateLineup && pendingExactPieceIds.includes(token.pieceId ?? '') : pendingCommittedSelectable && (token.troopIndex ?? 0) <= pendingCommittedSelectedCount;
+        const pendingCommittedSelected = formalPieceSelectable || formalPieceSelected ? formalPieceSelected : pendingExactPieceIds.length > 0 ? !battleUsesSeparateLineup && pendingExactPieceIds.includes(token.pieceId ?? '') : pendingCommittedSelectable && (raidPieces ? raidPieces.selected.includes(token.pieceId ?? '') : (token.troopIndex ?? 0) <= pendingCommittedSelectedCount);
         const pincerAdvanceSelected = pincerAdvanceChoice != null && core.pincerAdvanceSelection?.selectedChoiceIds.includes(pincerAdvanceChoice.id);
         const emphasis = pendingCommittedSelected || grantPardonSourceSelected || pincerAdvanceSelected ? 'selected' as const
             : hoveredArmy === token.id ? 'hover' as const
@@ -2644,7 +2607,7 @@ const MapSceneLayer: React.FC<{
                             onSelectGrantPardonSource={onSelectRegion}
                             pendingCommittedSelectable={pendingCommittedSelectable}
                             pendingCommittedSelected={pendingCommittedSelected}
-                            onSelectPendingCommittedTroops={formalPieceSelectable ? () => onSelectRegion(token.regionId!, token.id) : handleSelectPendingCommittedTroopsFromMap}
+                            onSelectPendingCommittedTroops={formalPieceSelectable ? () => onSelectRegion(token.regionId!, token.id) : raidPieces && token.pieceId ? () => raidPieces.toggle(token.pieceId!) : handleSelectPendingCommittedTroopsFromMap}
                             pincerAdvanceSelectable={pincerAdvanceChoice != null}
                             pincerAdvanceSelected={pincerAdvanceSelected}
                             onTogglePincerAdvanceTroop={onTogglePincerAdvanceTroop}
@@ -2749,7 +2712,11 @@ const MapSceneLayer: React.FC<{
             if(routeLayer.current)routeLayer.current.style.transform='';
             if(start.next){
                 if(start.next.yaw===orbit.yaw && start.next.tilt===orbit.tilt)motion.current?.(null);
-                else dragOrbit(start.next);
+                else {
+                    // 原始输入可以在下一帧前再次按下。仅在松手时同步提交，下一次拖动从刚结束的角度开始。
+                    const next = start.next;
+                    flushSync(() => dragOrbit(next));
+                }
             }
             else if(event.type === 'pointerup' && start.mask===2 && turnDispatchSourceRegionId && !mapHitTestingDisabled){
                 const id=getRegionFromPointer(event);
@@ -2911,36 +2878,6 @@ const MapSceneLayer: React.FC<{
                             strokeDasharray={route.tone === 'red' ? `${12 * lineUnit} ${10 * lineUnit}` : undefined}
                         />
                     ))}
-                    <g data-testid="qidahen-runtime-region-graph">
-                        {runtimeGraphEdges.map(({ edge, from, to, directedPassage }) => {
-                            const boundaryType = directedPassage?.boundaryType ?? edge.boundaryType;
-                            const battleWidth = directedPassage?.battleWidth ?? edge.battleWidth;
-                            const color = BOUNDARY_TYPE_RUNTIME_COLORS[boundaryType] ?? BOUNDARY_TYPE_RUNTIME_COLORS.plain;
-                            return (
-                                <g
-                                    key={edge.id}
-                                    data-testid={`qidahen-runtime-region-edge-${edge.id}`}
-                                    data-boundary-type={boundaryType}
-                                    data-battle-width={battleWidth}
-                                >
-                                    <line
-                                        x1={project(from).x}
-                                        y1={project(from).y}
-                                        x2={project(to).x}
-                                        y2={project(to).y}
-                                        stroke={color}
-                                        strokeWidth={terrain ? 1.9 * lineUnit : 5}
-                                        strokeLinecap="round"
-                                        strokeDasharray={terrain
-                                            ? `${(boundaryType === 'coast' ? 2 : 6) * lineUnit} ${5 * lineUnit}`
-                                            : boundaryType === 'coast' ? '9 9' : undefined}
-                                        opacity={mapSelectionGuide ? 0.06 : terrain ? 0.76 : 0.9}
-                                        vectorEffect={terrain ? undefined : 'non-scaling-stroke'}
-                                    />
-                                </g>
-                            );
-                        })}
-                    </g>
                     {mapSelectionGuideDrawsRoute && !tutorialRegionFocus ? (
                         <g data-testid="qidahen-map-selection-guide" data-qidahen-map-guide-layer="background">
                             {mapSelectionGuide.candidates.map((candidate) => {
@@ -3725,6 +3662,8 @@ const ActionsZone: React.FC<{
 
 
 
+    raidCanPlunder?: boolean;
+    raidAtLimit?: boolean;
     pendingCommittedTroops?: number;
     onSelectPendingCommittedTroops: (committedTroops: number) => void;
     onResolvePendingAction: (choiceValue: QidahenPendingTargetChoiceValue, attackerCasualtyPriority?: QidahenCasualtyPriority, defenderCasualtyPriority?: QidahenCasualtyPriority, committedTroops?: number) => void;
@@ -3740,7 +3679,7 @@ const ActionsZone: React.FC<{
     onResolveWheelRecruitTrainChoice: (choiceId: string) => void;
     onReturnToWheel?: () => void;
     isTutorialCommandAllowed?: (commandType: string, targetId?: string) => boolean;
-}> = ({ pointFor, core, retreatTarget, canRespondToBattle, sealedLabel, marriageSelectedCount, battlePresentation, primaryStageMode, isTutorialActive, tutorialStepId, tutorialInfoStepActive, tutorialHighlightTarget, tutorialAllowedTargets, tutorialRecommendedTargets, tutorialHighlightsSeasonSummary, actionPaymentPreviewVisible, handLimitDiscardSelection, internalDispatchSelection, recruitSelection, grantPardonSelection, maShiTradeSelection, khanEdictSelection, diplomacySelection, driveTigerConsentSelection,  wheelDispatchSelection, pendingTargetAction, postBattleSelection, onExecuteAction, onSelectRegion, onResolveRecruitChoice, onResolveGrantPardonChoice, selectedGaoDiChoiceId, onResolveGaoDiDispatch, selectedInternalDispatchChoiceId, onResolveInternalDispatch, onClearInternalDispatchChoice, onResolveMaShiTradeChoice, onResolveKhanEdictChoice, onResolveDiplomacyChoice, onResolveDriveTigerConsent,    pendingCommittedTroops, onSelectPendingCommittedTroops, onResolvePendingAction, selectedTacticCard = null, onPlaySelectedTacticCard, onClearSelectedTacticCard, onResolvePincerAdvance, onCancelPincerAdvance, onResolveInfantryCavalryCombined, onCancelInstigateDefection, onCancelWuzhenChaoha, onResolvePostBattleDecision, onResolveWheelRecruitTrainChoice, onReturnToWheel, isTutorialCommandAllowed }) => {
+}> = ({ pointFor, core, raidCanPlunder, raidAtLimit, retreatTarget, canRespondToBattle, sealedLabel, marriageSelectedCount, battlePresentation, primaryStageMode, isTutorialActive, tutorialStepId, tutorialInfoStepActive, tutorialHighlightTarget, tutorialAllowedTargets, tutorialRecommendedTargets, tutorialHighlightsSeasonSummary, actionPaymentPreviewVisible, handLimitDiscardSelection, internalDispatchSelection, recruitSelection, grantPardonSelection, maShiTradeSelection, khanEdictSelection, diplomacySelection, driveTigerConsentSelection,  wheelDispatchSelection, pendingTargetAction, postBattleSelection, onExecuteAction, onSelectRegion, onResolveRecruitChoice, onResolveGrantPardonChoice, selectedGaoDiChoiceId, onResolveGaoDiDispatch, selectedInternalDispatchChoiceId, onResolveInternalDispatch, onClearInternalDispatchChoice, onResolveMaShiTradeChoice, onResolveKhanEdictChoice, onResolveDiplomacyChoice, onResolveDriveTigerConsent,    pendingCommittedTroops, onSelectPendingCommittedTroops, onResolvePendingAction, selectedTacticCard = null, onPlaySelectedTacticCard, onClearSelectedTacticCard, onResolvePincerAdvance, onCancelPincerAdvance, onResolveInfantryCavalryCombined, onCancelInstigateDefection, onCancelWuzhenChaoha, onResolvePostBattleDecision, onResolveWheelRecruitTrainChoice, onReturnToWheel, isTutorialCommandAllowed }) => {
     const { animationComplete, isPendingAnimation } = useTutorial();
     React.useEffect(() => {
         if (isPendingAnimation && battlePresentation.rolls && !battlePresentation.active) animationComplete();
@@ -4142,7 +4081,7 @@ const ActionsZone: React.FC<{
                             ? retreatTarget ? t('board.reselectRetreat') : t('board.chooseRetreat')
                             : t('board.waitForDefender')}</strong>
                     ) : showBattlePreparation ? (
-                        <QidahenBattlePreparation declaration={pendingTargetChoiceOptions.length === 1 && !showBattleLineup ? core : undefined} pending={pendingTargetAction} selectedTroops={pendingCommittedTroops} battlefield={showBattleLineup ? core : undefined} showSelectionHint={canRespondToBattle && !pendingTargetAction.forceCommitments?.some(force => force.selectedSpecialPieceIds?.length) && (!isTutorialActive || tutorialStepId !== 'resolve-battle')} />
+                        <QidahenBattlePreparation atLimit={raidAtLimit} declaration={pendingTargetChoiceOptions.length === 1 && !showBattleLineup ? core : undefined} pending={pendingTargetAction} selectedTroops={pendingCommittedTroops} battlefield={showBattleLineup ? core : undefined} showSelectionHint={canRespondToBattle && !pendingTargetAction.forceCommitments?.some(force => force.selectedSpecialPieceIds?.length) && (!isTutorialActive || tutorialStepId !== 'resolve-battle')} />
                     ) : (<>
                     <div className="text-[16px] text-[#fff3d6]">
                         {getQidahenFriendlyPendingTargetTitle(pendingTargetAction)}
@@ -4319,7 +4258,9 @@ const ActionsZone: React.FC<{
                                     : choice.id === 'rout'
                                         ? '所有幸存部队降低1级，降至0级才移除'
                                         : choice.id.startsWith('cavalry-plunder-')
-                                                ? null
+                                                ? !raidCanPlunder ? '先选择骑兵' : choice.id === 'cavalry-plunder-attacker'
+                                                    ? '受炮骑反击后撤回，每掠 1 人抽 2 留 1'
+                                                    : '受炮骑反击后撤回，每掠 1 人抽 1 张'
                                                 : choice.id === 'defender-hold-city'
                                                     ? '守军收入城内，直接进入城战'
                                                     : choice.id === 'defender-sortie'
@@ -4332,7 +4273,7 @@ const ActionsZone: React.FC<{
                                         type="button"
                                         data-testid={getPendingTargetChoiceTestId(choice.id)}
                                         data-tutorial-id={getPendingTargetChoiceTestId(choice.id)}
-                                        disabled={!canRespondToBattle || (choice.id === 'marriage-pay' && marriageSelectedCount !== pendingTargetAction.defenderPayCost) || (needsRaidTroopSelection && (choice.id === 'fight' || choice.id.startsWith('cavalry-plunder-')))}
+                                        disabled={!canRespondToBattle || (choice.id.startsWith('cavalry-plunder-') && !raidCanPlunder) || (choice.id === 'marriage-pay' && marriageSelectedCount !== pendingTargetAction.defenderPayCost) || (needsRaidTroopSelection && (choice.id === 'fight' || choice.id.startsWith('cavalry-plunder-')))}
                                         className={`inline-flex min-h-[40px] items-center justify-center rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 ${isFight ? 'w-full min-h-[46px]' : consequence ? 'flex-col items-start' : ''}`}
                                         onClick={() => onResolvePendingAction(choice.value, 'highest-level', 'highest-level', pendingTargetAction.resolvedBattleRolls || pendingTargetAction.battleStep === 'defender-declaration' ? undefined : pendingCommittedTroops)}
                                         style={{
@@ -4692,6 +4633,7 @@ const HandZone: React.FC<{
     onPreviewActionFromHandCard,
     onMagnifyCard,
 }) => {
+    const hudScale = React.useContext(QidahenHudScale);
     const handDockRef = React.useRef<HTMLDivElement>(null);
     React.useLayoutEffect(() => {
         if (!guidedHandCardId) return;
@@ -4715,8 +4657,11 @@ const HandZone: React.FC<{
         && (!handLimitDiscardSelection?.remainingPlunderPairs || handLimitDiscardSelection.candidateCardIds.includes(card.id)));
     const handDockWidth = HAND_DOCK_WIDTH;
     const handDockMaxWidth = 'calc(100% - 364px)';
-    const handCardWidth = CARD_DIMENSIONS.hand.width;
-    const handCardHeight = CARD_DIMENSIONS.hand.height;
+    // 牌越多越要留出每张牌的可点击边缘，稀疏时利用空余宽度提高可读性。
+    const cardScale = Math.max(1, Math.min(1.34, 96 / (CARD_DIMENSIONS.hand.width * hudScale),
+        (HAND_DOCK_WIDTH - 64 - 68 * (currentHandCards.length - 1)) / CARD_DIMENSIONS.hand.width));
+    const handCardWidth = Math.round(CARD_DIMENSIONS.hand.width * cardScale);
+    const handCardHeight = Math.round(CARD_DIMENSIONS.hand.height * cardScale);
     const multiSelectMode = actionPaymentPreviewVisible || handLimitDiscardSelection != null || turnChoiceCardIds.length > 0;
     const handCardSelectedLift = HAND_CARD_SELECTED_LIFT;
     const bottomDockHeight = handCardHeight * 1.5 + handCardSelectedLift + Math.ceil(handCardHeight * (HAND_CARD_SELECTED_SCALE - 1)) + 8;
@@ -4754,7 +4699,7 @@ const HandZone: React.FC<{
                 />
             </div>
             <div
-                className={`pointer-events-none absolute left-1/2 flex items-end justify-start overflow-x-auto overflow-y-hidden`}
+                className={`pointer-events-none absolute left-1/2 flex items-end justify-start no-scrollbar overflow-x-auto overflow-y-hidden`}
                 ref={handDockRef}
                 data-testid="qidahen-hand-zone"
                 data-tutorial-id="qidahen-hand-zone"
@@ -5178,7 +5123,24 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
         pendingTargetAction,
         turnInput.active, turnInput.selectedRegionId,
     ]);
-    const [pendingCommittedTroops, setPendingCommittedTroops] = React.useState<number | undefined>(pendingTargetAction?.actionId === 'raid' ? undefined : pendingTargetAction?.committedTroops);
+    const [raidIds, setRaidIds] = React.useState<string[]>([]);
+    const raidCandidates = React.useMemo(() => pendingTargetAction?.actionId === 'raid'
+        && !pendingTargetAction.damageChoice && !pendingTargetAction.resolvedBattleRolls
+        && pendingTargetAction.battleStep !== 'defender-declaration'
+        && !pendingTargetAction.forceCommitments?.some(force => force.selectedSpecialPieceIds?.length)
+        ? getQidahenBattleSelectablePieces(core, pendingTargetAction) : [], [core, pendingTargetAction]);
+    const raidPieces = React.useMemo(() => !pendingTargetAction || !raidCandidates.length ? undefined : ({
+        candidates: raidCandidates.filter(piece => raidIds.includes(piece.id)
+            || isQidahenBattlePieceSelectionValid(core, pendingTargetAction, [...raidIds, piece.id])).map(piece => piece.id),
+        selected: raidIds,
+        toggle: (id: string) => setRaidIds(previous => {
+            if (previous.includes(id)) return previous.filter(item => item !== id);
+            const next = [...previous, id];
+            return isQidahenBattlePieceSelectionValid(core, pendingTargetAction, next) ? next : previous;
+        }),
+    }), [core, pendingTargetAction, raidCandidates, raidIds]);
+    const [committedCount, setPendingCommittedTroops] = React.useState<number | undefined>(pendingTargetAction?.actionId === 'raid' ? undefined : pendingTargetAction?.committedTroops);
+    const pendingCommittedTroops = raidPieces ? raidIds.length || undefined : committedCount;
 
     const wheelDispatchPaymentPending = isQidahenWheelDispatchPaymentPending(core);
     const wheelRecruitTrainPaymentPending = isQidahenWheelRecruitTrainPaymentPending(core);
@@ -5293,6 +5255,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
     const activePostBattleInteractionId = postBattleSelectionFromInteraction ? activeInteraction?.id ?? null : null;
 
     React.useEffect(() => {
+        setRaidIds([]);
         setPendingCommittedTroops(pendingTargetAction?.actionId === 'raid' ? undefined : pendingTargetAction?.committedTroops);
     }, [
         pendingTargetAction?.actionId,
@@ -5469,6 +5432,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
         const interactionMergedValue = pendingTargetAction?.damageChoice || choiceId.startsWith('tactic-') ? {} : {
             ...(choiceId === 'marriage-pay' ? { marriageCardIds: marriageIds } : {}),
             ...(committedTroops != null ? { committedTroops } : {}),
+            ...(raidPieces && raidIds.length && (choiceId === 'fight' || choiceId.startsWith('cavalry-plunder-')) ? { selectedPieceIds: raidIds } : {}),
             ...(attackerCasualtyPriority ? { attackerCasualtyPriority } : {}),
             ...(defenderCasualtyPriority ? { defenderCasualtyPriority } : {}),
         };
@@ -5488,7 +5452,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
             QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             Object.keys(legacyPayload).length > 0 ? legacyPayload : {},
         );
-    }, [activePendingTargetInteractionId, dispatch, pendingTargetAction, runtimeDispatch, marriageIds]);
+    }, [activePendingTargetInteractionId, dispatch, pendingTargetAction, runtimeDispatch, marriageIds, raidPieces, raidIds]);
 
     const resolveRecruitChoice = React.useCallback((choiceId: QidahenRecruitChoice['id']) => {
         if (!activeRecruitInteractionId || !recruitSelection) {
@@ -6066,34 +6030,47 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
 
     React.useEffect(() => {
         if(watching || following.current)return;
+        const dispatchRoute = !battleFocusKey && turnInput.step === 'dispatch-troops' && turnInput.dispatchSourceRegionId && turnInput.dispatchTargetRegionId
+            ? [turnInput.dispatchSourceRegionId, turnInput.dispatchTargetRegionId] : null;
         const targetIds = autoFocusMapTargetRegionIdsKey ? autoFocusMapTargetRegionIdsKey.split('|') : [];
-        if (!autoFocusMapTargetKey || (!tutorialMapRegionFocusId && targetIds.length === 0)) {
+        // 战后仍在原地图上做决定，保留两端地名，给右侧处置栏让位。
+        const route = core.postBattleSelection && !battlePresentation.active
+            ? [...new Set([...targetIds, core.postBattleSelection.targetRuntimeRegionId])] : dispatchRoute;
+        if (!route && (!autoFocusMapTargetKey || (!tutorialMapRegionFocusId && targetIds.length === 0))) {
             if (activeAutoFocusKeyRef.current) setMapViewport(playerViewport.current);
             activeAutoFocusKeyRef.current = null;
             return;
         }
         const focusKey = battleFocusKey ?? tutorialRegionFocus?.regionId ?? autoFocusMapTargetRegionIdsKey;
-        if (focusKey && mapFocusBounds?.focusKey !== focusKey) {
+        if (!route && focusKey && mapFocusBounds?.focusKey !== focusKey) {
             return;
         }
         const fitViewport = () => {
             if (!battlePresentation.active && manuallyAdjustedScopeRef.current === manualViewportScope) return;
+            const hud = readCampaignObstacles();
             const requestKey = JSON.stringify({
+                insets: hud.map(({rect}) => [rect.left, rect.top, rect.right, rect.bottom]),
                 target: autoFocusMapTargetKey, width: window.innerWidth, height: window.innerHeight,
-                unitChoice: turnInput.pieceIds.length > 0, bounds: mapFocusBounds,
+                route, unitChoice: turnInput.pieceIds.length > 0, bounds: mapFocusBounds,
             });
             if (activeAutoFocusKeyRef.current === requestKey) return;
             let viewport: QidahenMapViewport | null = null;
-            if (mapFocusBounds) {
+            if (mapFocusBounds || route) {
                 const mapRect = document.querySelector('[data-testid="qidahen-map-layer"]')?.getBoundingClientRect();
                 if (!mapRect || mapRect.width <= 0 || mapRect.height <= 0) return;
                 const scaleX = STAGE_WIDTH / mapRect.width;
                 const scaleY = STAGE_HEIGHT / mapRect.height;
-                const focusOptions = { region: mapFocusBounds,
+                const frame = campaignFocusFrame(mapRect, hud, hasDecisionMap || !!route || turnInput.step === 'dispatch-target');
+                const points = (route ?? (hasDecisionMap ? targetIds : [])).map(getTopLevelGuideRegionMapPoint).filter((p):p is GroundPoint=>p!=null);
+                const xs = points.map(p=>p.x), ys = points.map(p=>p.y);
+                const anchorBounds = points.length ? { left:Math.min(...xs)-36, top:Math.min(...ys)-32,
+                    width:Math.max(...xs)-Math.min(...xs)+72, height:Math.max(...ys)-Math.min(...ys)+64 } : null;
+                const region = route ? anchorBounds : mapFocusBounds;
+                if (!region) return;
+                const focusOptions = { region,
                     visibleRect: {
-                        left: Math.max(0, -mapRect.left) * scaleX, top: Math.max(0, -mapRect.top) * scaleY,
-                        width: (Math.min(window.innerWidth, mapRect.right) - Math.max(0, mapRect.left)) * scaleX,
-                        height: (Math.min(window.innerHeight, mapRect.bottom) - Math.max(0, mapRect.top)) * scaleY,
+                        left: frame.left * scaleX, top: frame.top * scaleY,
+                        width: frame.width * scaleX, height: frame.height * scaleY,
                     },
                     mapOrigin: { x: MAP_COVER_LEFT, y: MAP_COVER_TOP }, mapScale: MAP_COVER_SCALE,
                     padding: 8 * Math.max(scaleX, scaleY), reservedLabelHeight: 24 * scaleY,
@@ -6105,19 +6082,13 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                         : battleFocusKey || tutorialRegionFocus || tutorialMapTokenFocusId || getQidahenFortificationGeometry(turnInput.maintenanceFortificationId)
                         ? 1.82 : targetIds.length > 1 ? 1 : 1.82,
                     mapSize: { width: QIDAHEN_MAP_WIDTH, height: QIDAHEN_MAP_HEIGHT } };
-                if (hasDecisionMap) {
-                    const rect = focusOptions.visibleRect;
+                if (hasDecisionMap || route) {
                     // 侧栏、轮盘、手牌均不属于可点击区域。以地名锚点为界，不要求整块领土入镜。
-                    const anchors = targetIds.map(getTopLevelGuideRegionMapPoint).filter((p):p is GroundPoint=>p!=null);
-                    const xs = anchors.map(p=>p.x), ys = anchors.map(p=>p.y);
-                    if (anchors.length) viewport = focusQidahenMapRegion({
-                        ...focusOptions, mapSize: undefined, preferredZoom: 1.45,
-                        visibleRect: {left:rect.left+230, top:rect.top+110, width:rect.width-806, height:rect.height-365},
-                        region:{ left:Math.min(...xs)-36, top:Math.min(...ys)-32,
-                            width:Math.max(...xs)-Math.min(...xs)+72, height:Math.max(...ys)-Math.min(...ys)+64 },
+                    if (anchorBounds) viewport = focusQidahenMapRegion({
+                        ...focusOptions, mapSize: undefined, preferredZoom: 1.45, region: anchorBounds,
                     });
                 }
-                if (viewport && viewport.zoom < .85) {
+                if (!route && viewport && viewport.zoom < .85) {
                     viewport = buildQidahenFocusedMapViewportForPoints(targetIds.map(getTopLevelGuideRegionMapPoint)
                         .filter((p): p is GroundPoint => !!p), .85);
                     if (viewport) viewport = clampManualMapViewport({...viewport,panX:viewport.panX - 185});
@@ -6148,10 +6119,11 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
             });
         };
         fitViewport();
-        if (!focusKey) return;
+        if (!focusKey && !route) return;
         const observer = new ResizeObserver(fitViewport);
         const mapLayer = document.querySelector('[data-testid="qidahen-map-layer"]');
         if (mapLayer) observer.observe(mapLayer);
+        for (const {node} of readCampaignObstacles()) observer.observe(node);
         let resizeFrame = 0;
         const fitAfterResize = () => {
             cancelAnimationFrame(resizeFrame);
@@ -6163,8 +6135,8 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
             window.removeEventListener('resize', fitAfterResize);
             cancelAnimationFrame(resizeFrame);
         };
-    }, [watching, hasDecisionMap, displayCore.mapTokens, tutorialMapTokenFocusId, battleFocusKey, battlePresentation.active, battlePresentation.identity, core.postBattleSelection, autoFocusMapTargetKey, autoFocusMapTargetRegionIdsKey, tutorialMapRegionFocusId, manualViewportScope, tutorialStep?.content,
-        tutorialRegionFocus?.regionId, mapFocusBounds, getTopLevelGuideRegionMapPoint, turnInput.pieceIds.length, turnInput.dispatchSourceRegionId,
+    }, [watching, hasDecisionMap, turnInput.step, displayCore.mapTokens, tutorialMapTokenFocusId, battleFocusKey, battlePresentation.active, battlePresentation.identity, core.postBattleSelection, autoFocusMapTargetKey, autoFocusMapTargetRegionIdsKey, tutorialMapRegionFocusId, manualViewportScope, tutorialStep?.content,
+        tutorialRegionFocus?.regionId, mapFocusBounds, getTopLevelGuideRegionMapPoint, turnInput.pieceIds.length, turnInput.dispatchSourceRegionId, turnInput.dispatchTargetRegionId,
         wheelDispatchSelection?.sourceRegionId, core.gaoDiDispatchSelection?.sourceRegionId,
         internalDispatchSelection?.sourceRegionId, grantPardonSelection?.sourceRegionId]);
 
@@ -6241,6 +6213,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 grantPardonMapChoices={grantPardonMapChoices}
                 internalDispatchSelection={internalDispatchSelection}
                 pendingTargetAction={pendingTargetAction}
+                raidPieces={raidPieces}
                 pendingCommittedTroops={pendingCommittedTroops}
                 onSelectPendingCommittedTroops={setPendingCommittedTroops}
                 onTogglePincerAdvanceTroop={togglePincerAdvanceTroop}
@@ -6486,6 +6459,8 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 recommendedIds={isTutorialActive ? tutorialStep?.recommendedTargets ?? tutorialStep?.allowedTargets : undefined} /> : null}
 
             {(!eventDecision || pendingTargetAction) && !regularTroopPlacementActive && !turnInput.active && !battlePresentation.active ? <ActionsZone
+                raidAtLimit={!!raidPieces && raidIds.length > 0 && raidPieces.candidates.length === raidIds.length && raidCandidates.length > raidIds.length}
+                raidCanPlunder={!raidPieces || raidCandidates.some(piece => raidIds.includes(piece.id) && piece.troopKind === 'cavalry')}
                 pointFor={getTopLevelGuideRegionPoint}
                 core={core}
                 battlePresentation={battlePresentation}

@@ -32,7 +32,8 @@ export function roomWalls(
         const side = k.group(root, v.x * half, 0, v.y * half, (-index * Math.PI) / 2);
         sides.push(side);
         const link = room.doorways.find((d) => d.edge === edge && !d.leadsToFloor);
-        const doorway = !!link || upper || landing || entry;
+        const doorway = !!link || upper || landing;
+        const windowBay = (stairs && v.x < 0) || (entry && v.x > 0 && !link);
 
         const wood = cellar ? k.iron : k.dark;
         const cut = k.group(root, side.position.x, 0, side.position.z, side.rotation.y);
@@ -45,7 +46,7 @@ export function roomWalls(
         }
         const style = cellar
             ? 'stone'
-            : stairs && v.x < 0
+            : windowBay
               ? 'window'
               : stairs
                 ? 'stairs'
@@ -59,8 +60,7 @@ export function roomWalls(
             (link ? 'door' : doorway ? 'barred' : 'solid');
         if (asset && (stairs || entry || hall)) {
             const body = k.group(side);
-            const window = stairs && v.x < 0;
-            asset(doorway ? 'DoorBay' : window ? 'WestWindow' : 'SolidBay', body);
+            asset(doorway ? 'DoorBay' : windowBay ? 'WestWindow' : 'SolidBay', body);
             for (const sign of [-1, 1]) {
                 const width = doorway ? 2.4 : 3.6;
                 const x = sign * (half - width / 2);
@@ -69,7 +69,7 @@ export function roomWalls(
                 if (doorway && !operable) k.box(cut, k.red, sign * 0.59, 0.375, 0, 1.17, 0.75, 0.14);
                 k.sconce(body, sign * 1.695, 2.09, 0.24, false);
             }
-            if (window) k.moonlight(body, 1.19, 0, 2.45);
+            if (windowBay) k.moonlight(body, 1.19, 0, 2.45);
             if (doorway) {
                 const pivots = [-1, 1].map((sign) => {
                     const hinge = k.group(side, sign * 1.18, 0, 0);
@@ -150,9 +150,9 @@ export function roomWalls(
         } else k.wall(body, -half, half, cellar);
         for (const s of [-1, 1]) {
             k.sconce(body, s * 1.62, 1.97, 0.1, false);
-            if (!cellar && style !== 'armory' && (!stairs || v.x === 0)) k.picture(body, s * 2.56, 2.43, 1.06, 1.54);
+            if (!cellar && !windowBay && style !== 'armory' && (!stairs || v.x === 0)) k.picture(body, s * 2.56, 2.43, 1.06, 1.54);
         }
-        if (stairs && v.x < 0) k.windowBay(body, 0, 1.18, 1, 1.46);
+        if (windowBay) k.windowBay(body, 0, 1.18, 1, 1.46);
         if (cellar) for (const h of [3.64, 3.94]) k.rod(body, k.iron, [-half, h, 0.19], [half, h, 0.19], 0.082);
         k.batch(body);
         cache.set(key, { face: side.clone(), cut: cut.clone() });

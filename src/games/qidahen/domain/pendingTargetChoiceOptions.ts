@@ -1,3 +1,4 @@
+import { getPendingActionSourceForceSnapshot } from './battleState';
 import { hasCityDefense, getPassChoices, shelterChoices } from './passDefense';
 import { marriagePieces } from './marriageDecision';
 import { getPlunderOpponentDeck } from './plunderDeck';
@@ -6,7 +7,7 @@ import {
     isQidahenCityRuntimeRegion,
     isQidahenKoreaRuntimeRegionId,
 } from './regionConfig';
-import { countCompatTroopsByKind } from './troopCompat';
+import { countCompatTroopsByKind, expandSpecialTroopStacksToCompatPieces } from './troopCompat';
 import {
     buildPendingTargetAttackerCavalryPlunderChoiceValue,
     buildPendingTargetDefenderCavalryEvasionChoiceValue,
@@ -75,10 +76,17 @@ export const canUseAttackerCavalryPlunder = (
     if (pending.movementProfileId === 'infantry' || pending.movementProfileId === 'dispatch-infantry') {
         return false;
     }
-    const sourceRegion = core.regions.find((region) => !region.isLogicalRegion && region.id === pending.sourceRegionId);
+    const sourceRegion = getPendingActionSourceForceSnapshot(core, pending);
     if (!sourceRegion) {
         return false;
     }
+    const exact = pending.forceCommitments?.filter(force => force.selectedSpecialPieceIds?.length);
+    if (exact?.length) return exact.some(force => {
+        const region = exact.length === 1 && pending.forceCommitments?.length === 1 ? sourceRegion
+            : getPendingActionSourceForceSnapshot(core, { ...pending, sourceRegionId: force.sourceRegionId, attackerPositionRegionId: force.sourceRegionId, forceCommitments: [force] });
+        return region && expandSpecialTroopStacksToCompatPieces(region.specialTroops)
+            .some(piece => piece.troopKind === 'cavalry' && force.selectedSpecialPieceIds!.includes(piece.id));
+    });
     const cavalryCount = countCompatTroopsByKind(sourceRegion.specialTroops, 'cavalry');
     return Math.min(cavalryCount, pending.committedTroops) > 0;
 };

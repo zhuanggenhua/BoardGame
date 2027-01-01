@@ -73,6 +73,12 @@
     width: 410px;
     max-width: 38%;
 }
+.qh-destination-picker summary {
+    cursor: pointer;
+    color: #f3d79d;
+    padding-block: .45em;
+}
+.qh-destination-picker summary:focus-visible {outline: 2px solid #ffdb82}
 .qh-muster,
 .qh-destinations {
     max-height: 328px;

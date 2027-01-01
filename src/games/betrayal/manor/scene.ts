@@ -114,6 +114,7 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
                 room.floor,
                 room.visualId,
                 room.orientationTurns,
+                room.markerTokens?.includes('secretPassage'),
                 room.doorways.map((d) => [d.edge, d.connectsToRoomId && connected.has(d.connectsToRoomId)]),
             ]);
             let section = sections.get(room.id);
@@ -153,7 +154,7 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
         const { floor, trip } = view;
         for (const shadow of contacts) shadow.visible = false;
         nextContact = 0;
-        lighting.tick(now, view.reduced, sections.has('hallway') && floor !== 'basement');
+        lighting.tick(now, view.reduced, !view.tiles && sections.has('hallway') && floor !== 'basement');
 
         moveOffset.setScalar(0);
         let riding = false;
@@ -299,7 +300,60 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
         }
     }
     let lastCut = '';
+    // The tile is a second surface on the same room. Keep the model visible while
+    // its atlas is loading and share its floor, culling, placement and lift pose.
+    const tiles = new Map<string, {key: string; mesh: T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>}>();
+    function syncTiles(load: (urls: readonly string[]) => Promise<T.Texture>, redraw: () => void) {
+        const wanted = new Set(view.tiles?.map(s => s.id));
+        for (const [id, {mesh}] of tiles) {
+            if (wanted.has(id)) continue;
+            mesh.removeFromParent();
+            mesh.geometry.dispose();
+            mesh.material.dispose();
+            tiles.delete(id);
+        }
+        for (const sprite of view.tiles ?? []) {
+            const section = sections.get(sprite.id);
+            const frame = sprite.frame;
+            if (!section || !frame) continue;
+            const key = JSON.stringify([sprite.textureUrls, frame]);
+            const tile = tiles.get(sprite.id);
+            if (tile?.key === key) continue;
+            if (tile) {
+                tile.mesh.removeFromParent();
+                tile.mesh.geometry.dispose();
+                tile.mesh.material.dispose();
+            }
+            const geometry = new T.PlaneGeometry(half*2, half*2).rotateX(-Math.PI/2);
+            const uv = geometry.getAttribute('uv');
+            for (let i=0; i<uv.count; i++) {
+                uv.setXY(i, frame.x + uv.getX(i)*frame.width, 1-frame.y-(1-uv.getY(i))*frame.height);
+            }
+            const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({toneMapped:false}));
+            mesh.visible = false;
+            house.add(mesh);
+            tiles.set(sprite.id, {key, mesh});
+            void load(sprite.textureUrls).then(texture => {
+                if (tiles.get(sprite.id)?.mesh !== mesh) return;
+                mesh.material.map = texture;
+                mesh.material.needsUpdate = true;
+                redraw();
+            }).catch(error => console.warn('Room artwork unavailable',sprite.id,error));
+        }
+    }
+
     function syncShadows() {
+        for (const sprite of view.tiles ?? []) {
+            const section = sections.get(sprite.id);
+            const mesh = tiles.get(sprite.id)?.mesh;
+            if (!mesh || !mesh.material.map) continue;
+            mesh.visible = !!section?.root.visible;
+            if (!mesh.visible || !section) continue;
+            mesh.position.copy(section.root.position);
+            if (view.trip?.roomId === sprite.id) mesh.position.y += moveOffset.y/unit;
+            mesh.rotation.y = section.root.rotation.y - (sprite.rotation ?? 0);
+            section.root.visible = false;
+        }
         // The light is static. Refresh only when the set of visible meshes changes.
         const hidden: number[] = [];
         for (const { root, balustrade, cutaway, blockers } of sections.values()) {
@@ -329,6 +383,8 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
             renderer.shadowMap.needsUpdate = true;
         },
         installLamp: lighting.install,
+        syncTiles,
+        tileCount: () => Array.from(tiles.values()).filter(tile => tile.mesh.visible).length,
         syncShadows,
         update,
         prepare,
@@ -339,6 +395,7 @@ export function createManor(scene: T.Scene, renderer: T.WebGLRenderer) {
             lighting.dispose();
             sun.shadow.dispose();
             scene.remove(ambient, house, sun, sun.target, sky);
+            tiles.clear();
             sections.clear();
         },
     };

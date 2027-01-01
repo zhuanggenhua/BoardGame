@@ -57,6 +57,10 @@ type TutorialTooltipStyles = {
   anchorArrowPoints?: string;
 };
 
+const unscaleBounds = (rect: {left:number;right:number;top:number;bottom:number}, scale:number) => ({
+  left: rect.left / scale, top: rect.top / scale, right: rect.right / scale, bottom: rect.bottom / scale,
+});
+
 const getAnchorArrowPoints = (
   tooltip: { left: number; top: number; right: number; bottom: number },
   target: { left: number; top: number; right: number; bottom: number },
@@ -200,6 +204,12 @@ export const TutorialOverlay: React.FC = () => {
     arrowClass: "",
     placement: "hidden",
   });
+  // 浮层通过 portal 渲染，地图需要在位置提交后重新排布地名。
+  useEffect(() => {
+    const notify = () => window.dispatchEvent(new Event('tutorial-overlay-layout'));
+    notify();
+    return () => { notify(); };
+  }, [tooltipStyles, positionedStepId, currentStep?.id, isActive]);
   const isMobileViewport =
     viewport.width > 0 && viewport.width <= MOBILE_MAX_VIEWPORT_WIDTH;
   const isCompactTutorialLayout =
@@ -495,7 +505,7 @@ export const TutorialOverlay: React.FC = () => {
               );
             })()
           : false;
-        const isAnchoredCompactStep = Boolean(currentStep.tooltipAnchorTarget && compactTargetBounds);
+        const isAnchoredCompactStep = Boolean((currentStep.tooltipAnchorTarget || currentStep.tooltipArrow === 'anchor') && compactTargetBounds);
         const adjustedCompactCandidates: Array<{
           placement: string;
           style: React.CSSProperties;
@@ -532,6 +542,15 @@ export const TutorialOverlay: React.FC = () => {
             { placement: 'top', left: anchoredAlignX, top: compactTargetBounds.top - estimatedHeight - anchorGap },
             { placement: 'bottom', left: anchoredAlignX, top: compactTargetBounds.bottom + anchorGap },
           ];
+          for (const spec of anchoredSpecs.slice()) {
+            if (spec.placement !== 'right' && spec.placement !== 'left') continue;
+            for (const obstacle of protectedRegionRects) {
+              for (const top of [obstacle.bottom + protectedGap, obstacle.top - estimatedHeight - protectedGap]) {
+                if (top < compactTargetBounds.bottom && top + estimatedHeight > compactTargetBounds.top)
+                  anchoredSpecs.push({ ...spec, top });
+              }
+            }
+          }
           for (const spec of anchoredSpecs) {
             const left = clampNumber(spec.left, safeArea.left + compactPanel.edgeInset, viewportWidth - safeArea.right - compactPanel.edgeInset - scaledWidth);
             const top = clampNumber(spec.top, safeArea.top + compactPanel.edgeInset, viewportHeight - safeArea.bottom - compactPanel.edgeInset - estimatedHeight);
@@ -614,10 +633,12 @@ export const TutorialOverlay: React.FC = () => {
               return a.protectedOverlap - b.protectedOverlap;
             if (a.overlap !== b.overlap) return a.overlap - b.overlap;
             if (isAnchoredCompactStep) {
-              if (a.edgeDistance !== b.edgeDistance)
-                return a.edgeDistance - b.edgeDistance;
+              // 同在短箭头范围内时优先遵循设计方向，避免贴障碍的 8px 候选抢走 12px 正常锚点。
+              const distance = Math.max(18, a.edgeDistance) - Math.max(18, b.edgeDistance);
+              if (distance) return distance;
               if (a.preferencePenalty !== b.preferencePenalty)
                 return a.preferencePenalty - b.preferencePenalty;
+              if (a.edgeDistance !== b.edgeDistance) return a.edgeDistance - b.edgeDistance;
               if (a.centerDistancePenalty !== b.centerDistancePenalty)
                 return a.centerDistancePenalty - b.centerDistancePenalty;
               return a.index - b.index;
@@ -633,7 +654,7 @@ export const TutorialOverlay: React.FC = () => {
             return a.index - b.index;
           });
         const explicitVerticalCandidate =
-          protectedRegionRects.length === 0 &&
+          !isAnchoredCompactStep && protectedRegionRects.length === 0 &&
           (preferredPlacement === "top" || preferredPlacement === "bottom")
             ? compactCandidates.find(
                 (candidate) => candidate.placement === preferredPlacement,
@@ -664,6 +685,14 @@ export const TutorialOverlay: React.FC = () => {
           style: offsetCompactStyle,
           arrowClass: "hidden",
           placement: chosenCompactCandidate.placement,
+          // 候选框在屏幕坐标中，箭头在缩放前的面板内绘制。
+          // 被迫远离锚点时，短箭头会指向中间无关的地图对象。
+          anchorArrowPoints: currentStep.tooltipArrow === 'anchor' && compactTargetBounds && rankedCompactCandidates[0]?.edgeDistance <= 26
+            ? getAnchorArrowPoints(
+                unscaleBounds(chosenCompactCandidate.bounds, compactPanel.panelScale),
+                unscaleBounds(compactTargetBounds, compactPanel.panelScale),
+              )
+            : undefined,
         });
         return;
       }
@@ -1142,6 +1171,7 @@ export const TutorialOverlay: React.FC = () => {
       {/* 提示框弹窗 - requireAction 时不拦截点击，让用户与游戏 UI 交互 */}
       <div
         ref={tooltipRef}
+        data-tutorial-layout=""
         className={`${currentStep.requireAction || isBottomConfirmStep ? "pointer-events-none" : "pointer-events-auto"} flex flex-col items-center absolute transition-opacity duration-150`}
         style={{
           ...tooltipStyles.style,

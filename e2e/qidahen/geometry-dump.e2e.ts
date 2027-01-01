@@ -641,7 +641,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         await expect(page.locator('[data-testid="qidahen-map-hitmap-canvas"]')).toBeVisible();
         await expect(page.locator('[data-testid="qidahen-map-region-mask-overlay"]')).toBeVisible();
         await clickMapRegion(page, 'songjin');
-        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('皮岛 · 大明');
+        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('东江 · 大明');
         await expect(page.locator('[data-testid="qidahen-player-float"]')).toBeVisible();
         await expect(page.locator('[data-testid="qidahen-player-ming"]')).toBeVisible();
         await expect(page.locator('[data-testid="qidahen-player-mongol"]')).toBeVisible();
@@ -733,8 +733,8 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         await page.locator('[data-testid="qidahen-action-payment-cancel"]').click();
         await expect(page.locator('[data-testid="qidahen-action-payment-panel"]')).toHaveCount(0);
         await clickMapRegion(page, 'jinzhou');
-        await expect(page.locator('[data-testid="qidahen-map-layer"]')).toHaveAttribute('data-map-selected', 'jinzhou');
-        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('锦州 · 后金');
+        await expect(page.locator('[data-testid="qidahen-map-layer"]')).toHaveAttribute('data-map-selected', 'city-region-19-liaoxi');
+        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('辽西 · 大明');
         await expect(wheelTip).toBeHidden();
         await page.locator('[data-testid="qidahen-wheel-move-target-move-2-one-opponent"]').hover();
         await expect(wheelTip).toBeVisible();
@@ -746,7 +746,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
 
         await saveScreenshot(page, BOARD_SCREENSHOT);
         await clickMapRegion(page, 'songjin');
-        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('皮岛 · 大明');
+        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('东江 · 大明');
         await expect(page.locator('[data-testid="qidahen-map-region-movement-preview"]')).toContainText('调度可达');
         await saveScreenshot(page, MOVEMENT_PREVIEW_SCREENSHOT);
         assertNoFatalFrontendErrors([{ label: 'qidahen-map-hud-desktop', diagnostics }]);
@@ -834,7 +834,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         await expect(page.locator('[data-testid="qidahen-player-jin"]')).toContainText('12/10');
 
         await clickMapRegion(page, 'jinzhou');
-        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('锦州 · 后金');
+        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('辽西 · 大明');
         await dispatchHarnessCommand(page, {
             type: 'EXECUTE_ACTION',
             playerId: '0',
@@ -854,7 +854,7 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         expect(shanhaiguan?.controller).toBe('ming');
         expect(shanhaiguan?.troops).toBe(3);
         await clickMapRegion(page, 'shanhaiguan');
-        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('山海关 · 大明');
+        await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('蓟镇 · 大明');
         await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).not.toContainText('兵力');
         await expect(mapArmyTokensInRegion(page, 'city-region-25')).toHaveCount(3);
 
@@ -1775,7 +1775,7 @@ test('只截图第一步选择参与部队高亮', async ({ page }) => {
     });
 
     await clickMapRegion(page, 'songjin');
-    await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('皮岛 · 大明');
+    await expect(page.locator('[data-testid="qidahen-map-region-tip"]')).toContainText('东江 · 大明');
     await page.locator('[data-testid="qidahen-wheel-move-target-move-3-all-opponents"]').click();
     await confirmWheelDispatchPayment(page);
     await expect(page.locator('[data-testid="qidahen-map-selection-banner"]')).toContainText('选择参与部队');

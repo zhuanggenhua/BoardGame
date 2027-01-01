@@ -360,6 +360,10 @@ test.describe('井字棋竖屏 board-shell 适配', () => {
         }
     });
 
+});
+
+test.describe('井字棋移动设备方向切换', () => {
+    test.use({ hasTouch: true, isMobile: true });
     test('横屏只显示方向提示，切回竖屏保留当前棋局', async ({ page, game }) => {
         await setChineseLocale(page);
         await disableTutorial(page);

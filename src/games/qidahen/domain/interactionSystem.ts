@@ -1,3 +1,5 @@
+import { applyQidahenBattlePieceSelection, isQidahenBattlePieceSelectionValid } from './battlePieceSelection';
+import { canUseAttackerCavalryPlunder } from './pendingTargetChoiceOptions';
 import { stageBeile } from './characterConflictState';
 import { eiduKinds } from './battleRollMath';
 import { syncTactics } from './sealedTactics';
@@ -91,10 +93,23 @@ export function createQidahenResponseValidationSystem(): EngineSystem<QidahenCor
             const pending = state.core.pendingTargetAction;
             // 兵种、转降对象、守城方式、承伤棋子只能来自本次服务端候选项。
             if (payload.mergedValue && typeof payload.mergedValue === 'object') {
+                const raid = pending?.actionId === 'raid' && !pending.resolvedBattleRolls && !pending.damageChoice
+                    && pending.battleStep !== 'defender-declaration' && !pending.forceCommitments?.some(f => f.selectedSpecialPieceIds?.length)
+                    && (payload.optionId === 'fight' || payload.optionId?.startsWith('cavalry-plunder-'));
                 const allowed = pending?.damageChoice ? [] : [
+                    ...(raid ? ['selectedPieceIds'] : []),
                     'committedTroops', 'attackerCasualtyPriority', 'defenderCasualtyPriority',
                     ...(payload.optionId === 'marriage-pay' ? ['marriageCardIds'] : []),
                 ];
+                if ('selectedPieceIds' in payload.mergedValue) {
+                    const { selectedPieceIds: ids, committedTroops } = normalizePendingTargetInteractionPayload(payload.mergedValue);
+                    if (!raid || !pending || !ids || ids.length !== committedTroops
+                        || !isQidahenBattlePieceSelectionValid(state.core, pending, ids)
+                        || (payload.optionId?.startsWith('cavalry-plunder-') && !canUseAttackerCavalryPlunder(state.core,
+                            applyQidahenBattlePieceSelection(state.core, pending, ids)))) {
+                        return { halt: true, error: 'unknownAction' };
+                    }
+                }
                 if (Object.keys(payload.mergedValue).some(key => !allowed.includes(key))) {
                     return { halt: true, error: 'unknownAction' };
                 }

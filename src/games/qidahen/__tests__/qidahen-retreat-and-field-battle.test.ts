@@ -2024,12 +2024,29 @@ it('结构化攻方骑兵可在旱灾区域按真实人口劫掠并按存活骑�
             return region;
         });
 
+        // 一次有效反击只削减一级士气，只有一级骑兵才会阵亡。
+        for (const level of [2, 1]) {
+            const scenario = structuredClone(core);
+            const source = scenario.regions.find(region => region.id === 'city-region-16')!;
+            source.specialTroops![0].level = level;
+            const hit = resolveBattle(scenario, {
+                type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
+                playerId: '0',
+                payload: { attackerCavalryPlunder: true },
+            }, diceSequence(3));
+            const home = hit.regions.find(region => region.id === source.id)!;
+            expect(home.specialTroops?.flatMap(stack => Array(stack.count).fill(stack.level)).sort())
+                .toEqual(level === 2 ? [1, 2, 2] : [1, 1]);
+            expect(home.troops).toBe(level === 2 ? 3 : 2);
+            expect(hit.regions.find(region => region.id === 'city-region-14')?.population).toBe(level === 2 ? 0 : 1);
+        }
+
         let resolved = resolveBattle(core, {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { attackerCavalryPlunder: true },
-        });
-        for (let pair = 0; pair < 2; pair++) {
+        }, diceSequence(1));
+        for (let pair = 0; pair < 3; pair++) {
             const offered = resolved.handLimitDiscardSelection!.candidateCardIds;
             expect(offered).toHaveLength(2);
             resolved = resolveQidahenHandLimitDiscardInteractionChoice(resolved, [offered[1]], pair);
@@ -2042,7 +2059,7 @@ it('结构化攻方骑兵可在旱灾区域按真实人口劫掠并按存活骑�
         expect(resolved.regions.find((region) => region.id === 'city-region-14')).toMatchObject({
             controller: 'jin',
             troops: 1,
-            population: 1,
+            population: 0,
             specialTroops: [
                 {
                     id: 'jin-cavalry-lv2',
@@ -2056,25 +2073,25 @@ it('结构化攻方骑兵可在旱灾区域按真实人口劫掠并按存活骑�
         });
         expect(resolved.regions.find((region) => region.id === 'city-region-16')).toMatchObject({
             controller: 'ming',
-            troops: 2,
+            troops: 3,
             specialTroops: [
                 {
                     id: 'ming-cavalry-lv2',
                     label: '大明骑兵',
                     faction: 'ming',
                     troopKind: 'cavalry',
-                    count: 2,
+                    count: 3,
                     level: 2,
                 },
             ],
         });
-        expect(resolved.factions.ming.handCount).toBe(core.factions.ming.handCount + 2);
-        expect(resolved.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount + 2);
-        expect(resolved.factions.ming.drawPileCount).toBe(core.factions.ming.drawPileCount - 4);
+        expect(resolved.factions.ming.handCount).toBe(core.factions.ming.handCount + 3);
+        expect(resolved.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount + 3);
+        expect(resolved.factions.ming.drawPileCount).toBe(core.factions.ming.drawPileCount - 6);
         expect(resolved.factions.jin.defeatMarkers).toBe(0);
         expect(resolved.actionLog[0]?.text).toContain('骑兵劫掠');
-        expect(resolved.actionLog[0]?.text).toContain('损失 1');
-        expect(resolved.actionLog[0]?.text).toContain('劫掠 2 人口');
+        expect(resolved.actionLog[0]?.text).toContain('阵亡 0');
+        expect(resolved.actionLog[0]?.text).toContain('劫掠 3 人口');
     });
 
 it('打草谷战斗劫掠层底座会让骑兵劫掠不受守方反击伤害', () => {
@@ -2387,30 +2404,30 @@ it('结构化攻方骑兵劫掠可选择抽守方普通牌堆', () => {
             type: QIDAHEN_COMMANDS.RESOLVE_PENDING_ACTION,
             playerId: '0',
             payload: { attackerCavalryPlunder: true, attackerCavalryPlunderSource: 'defender' },
-        });
+        }, diceSequence(1));
 
         expect(resolved.turnPhase).toBe('action-window');
         expect(resolved.postBattleSelection).toBeNull();
         expect(resolved.selectedRegionId).toBe('city-region-16');
-        expect(resolved.regions.find((region) => region.id === 'city-region-14')?.population).toBe(1);
+        expect(resolved.regions.find((region) => region.id === 'city-region-14')?.population).toBe(0);
         expect(resolved.regions.find((region) => region.id === 'city-region-16')).toMatchObject({
-            troops: 2,
+            troops: 3,
             specialTroops: [
                 {
                     id: 'ming-cavalry-lv2',
                     label: '大明骑兵',
                     faction: 'ming',
                     troopKind: 'cavalry',
-                    count: 2,
+                    count: 3,
                     level: 2,
                 },
             ],
         });
-        expect(resolved.factions.ming.handCount).toBe(core.factions.ming.handCount + 2);
+        expect(resolved.factions.ming.handCount).toBe(core.factions.ming.handCount + 3);
         expect(resolved.factions.ming.discardPileCount).toBe(core.factions.ming.discardPileCount);
-        expect(resolved.factions.jin.drawPileCount).toBe(core.factions.jin.drawPileCount - 2);
-        expect(factionHandCards(resolved, 'ming')).toHaveLength(factionHandCards(core, 'ming').length + 2);
-        expect(resolved.actionLog[0]?.text).toContain('抽后金牌堆获得 2 张手牌');
+        expect(resolved.factions.jin.drawPileCount).toBe(core.factions.jin.drawPileCount - 3);
+        expect(factionHandCards(resolved, 'ming')).toHaveLength(factionHandCards(core, 'ming').length + 3);
+        expect(resolved.actionLog[0]?.text).toContain('抽后金牌堆获得 3 张手牌');
         expect(resolved.actionLog[0]?.text).not.toContain('弃牌堆 +');
     });
 
