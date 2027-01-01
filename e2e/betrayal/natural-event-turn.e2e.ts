@@ -1,3 +1,4 @@
+import { GameTestContext } from '../framework/GameTestContext';
 import { expect, test, type Page } from "@playwright/test";
 import type { BetrayalCore } from "../../src/games/betrayal/game";
 import {
@@ -319,7 +320,7 @@ test("礼拜堂事件与房间奖励连续结算后，AI 自动交还真人操�
   test.setTimeout(300000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await initBetrayalContext(context);
-  await page.goto("/play/betrayal?players=3&seat0=human&seat1=local-ai&seat2=local-ai&playerID=0");
+  await new GameTestContext(page).openTestGame("betrayal", { players: 3, seat0: "human", seat1: "local-ai", seat2: "local-ai", playerID: "0" }, 90000);
   await waitForBetrayalPageReady(page);
   const ui = (id: string) => page.getByTestId("betrayal-" + id);
   await ui("character-confirm").click();

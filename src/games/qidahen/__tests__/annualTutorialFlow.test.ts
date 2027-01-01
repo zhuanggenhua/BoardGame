@@ -68,7 +68,7 @@ describe('连续年度教程正式管线', () => {
                 expect(getQidahenTurnResolutionFrame(state)?.metadata.qidahenTurn.step).toBe('await-fact');
                 send(TUTORIAL_COMMANDS.BIND_MANIFEST, { manifest: QIDAHEN_ANNUAL_TUTORIAL });
                 expect(state.sys.tutorial.step?.id).toBe('maintenance-second-card');
-                expect(state.sys.interaction.current?.playerId).toBe('0');
+                expect(getCurrentInteractionSummary(state).playerId).toBe('0');
                 continue;
             }
             visited.push(step.id);
@@ -76,7 +76,7 @@ describe('连续年度教程正式管线', () => {
                 const before = state.core.handCards.map(card => card.id);
                 send(TUTORIAL_COMMANDS.RESTART_STEP);
                 expect(getQidahenTurnResolutionFrame(state)?.metadata.qidahenTurn.step).toBe('maintenance');
-                expect(state.sys.interaction.current?.playerId).toBe('0');
+                expect(getCurrentInteractionSummary(state).playerId).toBe('0');
                 expect(state.core.handCards.map(card => card.id)).toEqual(before);
             }
             if (step.aiActions?.length) {

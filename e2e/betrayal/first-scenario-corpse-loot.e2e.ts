@@ -1,3 +1,4 @@
+import { GameTestContext } from '../framework/GameTestContext';
 import { expect, test } from '@playwright/test';
 import {
     assertNoFatalFrontendErrors,
@@ -79,7 +80,7 @@ test('同房间交易可从房间拖动、右键旋转并点击棋子或队友�
     await initBetrayalContext(context);
     await page.setViewportSize({ width: 1600, height: 900 });
     await warmBetrayalFrontend(context);
-    await page.goto('/play/betrayal?players=3&seat0=human&seat1=human&seat2=human', {waitUntil: 'domcontentloaded'});
+    await new GameTestContext(page).openTestGame('betrayal', { players: 3, seat0: 'human', seat1: 'human', seat2: 'human' }, 90000);
     await waitForBetrayalPageReady(page);
     const core = createExchangeReadyRuntimeCore();
     core.recommendedAction = 'move';
