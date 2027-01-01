@@ -978,24 +978,27 @@ it('上古旧宅按官方锁定文本选择速度或力量检定、目标板块�
             { core, sys: {} as never },
             createBetrayalCommand(BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { trait: 'speed' }),
         );
-        expect(missingTarget.valid).toBe(false);
+        expect(missingTarget.valid).toBe(true);
 
         core = applyBetrayalCommand(
             core,
             BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE,
             '0',
-            { trait: 'speed', targetRoomId: 'upper-landing' },
+            { trait: 'speed' },
             100,
             createBetrayalScriptedRandom(3, 3, 3, 3, 3),
         );
 
-        expect(core.pendingEventChoice).toBeNull();
+        expect(core.pendingEventChoice?.sourceTitle).toBe('上古旧宅');
         expect(core.latestDiscovery?.detail).toContain('速度检定 10');
         expect(core.latestDiscovery?.detail).toContain('放置到任意板块');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { targetRoomId: 'upper-landing' });
+        expect(core.pendingEventChoice).toBeNull();
         expect(core.latestDiscovery?.detail).toContain('放置到上层起始点');
         expect(core.currentExplorer.roomId).toBe('upper-landing');
         expect(core.turnEndedByDiscovery).toBe(true);
-        core = acknowledgeSingleEventEffectResolution(core, '上古旧宅', '放置到上层起始点');
+        expect(core.latestDiscovery?.placementOnlyRoomId).toBe('upper-landing');
+        expect(core.pendingCardResolutionQueue).toEqual([]);
 
         core = createStartedFirstScenarioCore();
         core.drawOrder = ['event'];
@@ -1024,6 +1027,11 @@ it('上古旧宅按官方锁定文本选择速度或力量检定、目标板块�
             createBetrayalScriptedRandom(2, 2, 2, 2),
         );
 
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0',
+            { trait: 'might' }, 100, createBetrayalScriptedRandom(2, 2, 2, 2));
+        expect(core.pendingEventChoice?.sourceTitle).toBe('上古旧宅');
+        expect(core.latestDiscovery?.detail).toContain('力量检定 4');
+        expect(core.latestDiscovery?.detail).toContain('放置到任意地面层板块，并受到 1 点通用伤害');
         const invalidUpperTarget = BetrayalDomain.validate(
             { core, sys: {} as never },
             createBetrayalCommand(BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', {
@@ -1038,13 +1046,11 @@ it('上古旧宅按官方锁定文本选择速度或力量检定、目标板块�
             core,
             BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE,
             '0',
-            { trait: 'might', targetRoomId: 'hallway', traits: ['might'] },
+            { targetRoomId: 'hallway', traits: ['might'] },
             100,
             createBetrayalScriptedRandom(2, 2, 2, 2),
         );
 
-        expect(core.latestDiscovery?.detail).toContain('力量检定 4');
-        expect(core.latestDiscovery?.detail).toContain('放置到任意地面层板块，并受到 1 点通用伤害');
         expect(core.latestDiscovery?.detail).toContain('放置到门厅');
         expect(core.latestDiscovery?.detail).toContain('通用伤害 1（力量）');
         expect(core.currentExplorer.roomId).toBe('hallway');
@@ -1080,6 +1086,11 @@ it('上古旧宅按官方锁定文本选择速度或力量检定、目标板块�
             createBetrayalScriptedRandom(2, 2),
         );
 
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0',
+            { trait: 'speed' }, 100, createBetrayalScriptedRandom(2, 2));
+        expect(core.pendingEventChoice?.sourceTitle).toBe('上古旧宅');
+        expect(core.latestDiscovery?.detail).toContain('速度检定 2');
+        expect(core.latestDiscovery?.detail).toContain('放置到任意地下室板块，并受到 1 点精神伤害');
         const invalidGroundTarget = BetrayalDomain.validate(
             { core, sys: {} as never },
             createBetrayalCommand(BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', {
@@ -1093,13 +1104,11 @@ it('上古旧宅按官方锁定文本选择速度或力量检定、目标板块�
             core,
             BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE,
             '0',
-            { trait: 'speed', targetRoomId: 'basement-landing' },
+            { targetRoomId: 'basement-landing' },
             100,
             createBetrayalScriptedRandom(2, 2),
         );
 
-        expect(core.latestDiscovery?.detail).toContain('速度检定 2');
-        expect(core.latestDiscovery?.detail).toContain('放置到任意地下室板块，并受到 1 点精神伤害');
         expect(core.latestDiscovery?.detail).toContain('放置到地下室起始点');
         expect(core.currentExplorer.roomId).toBe('basement-landing');
         expectPendingDamageForTest(core, {
@@ -1616,7 +1625,9 @@ it('新增配置事件的待选择效果可以通过玩家指令完成最小结�
         expect(core.pendingEventChoice).toBeNull();
         expect(core.currentExplorer.roomId).toBe('hallway');
         expect(core.latestDiscovery?.detail).toContain('放置到门厅');
-        core = acknowledgeSingleEventEffectResolution(core, '地狱蝙蝠', '放置到门厅');
+        expect(core.latestDiscovery?.placementOnlyRoomId).toBe('hallway');
+        expect(core.pendingCardResolutionQueue).toEqual([]);
+        expect(core.turnEndedByDiscovery).toBe(true);
 
         core = exploreConfiguredEventByName('断手');
         const brokenHandInventoryBefore = core.currentExplorer.inventory.length;
@@ -1661,7 +1672,7 @@ it('新增配置事件的待选择效果可以通过玩家指令完成最小结�
             core,
             BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE,
             '0',
-            { trait: 'knowledge', traits: ['might'] },
+            { trait: 'knowledge' },
             100,
             createBetrayalScriptedRandom(3, 3, 3, 3),
         );
@@ -1676,7 +1687,9 @@ it('新增配置事件的待选择效果可以通过玩家指令完成最小结�
         expect(core.pendingEventChoice).toBeNull();
         expect(core.currentExplorer.roomId).toBe('upper-landing');
         expect(core.latestDiscovery?.detail).toContain('放置到上层起始点');
-        core = acknowledgeSingleEventEffectResolution(core, '秘密升降机', '放置到上层起始点');
+        expect(core.latestDiscovery?.placementOnlyRoomId).toBe('upper-landing');
+        expect(core.pendingCardResolutionQueue).toEqual([]);
+        expect(core.turnEndedByDiscovery).toBe(true);
 
         core = exploreConfiguredEventByName('神秘液体');
         const mysteryTraitPositionsBefore = {
@@ -1722,7 +1735,9 @@ it('新增配置事件的待选择效果可以通过玩家指令完成最小结�
         expect(core.pendingEventChoice).toBeNull();
         expect(core.currentExplorer.roomId).toBe('hallway');
         expect(core.latestDiscovery?.detail).toContain('放置到门厅');
-        core = acknowledgeSingleEventEffectResolution(core, '一声呼救', '放置到门厅');
+        expect(core.latestDiscovery?.placementOnlyRoomId).toBe('hallway');
+        expect(core.pendingCardResolutionQueue).toEqual([]);
+        expect(core.turnEndedByDiscovery).toBe(true);
     });
 
 it('新增配置事件的房间目标会按卡面范围拒绝非法板块', () => {
@@ -2667,12 +2682,15 @@ it('新增配置事件的剩余可配置分支会按规则写入状态', () => {
             core,
             BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE,
             '0',
-            { trait: 'sanity', traits: ['might'] },
+            { trait: 'sanity' },
             100,
             createBetrayalScriptedRandom(1),
         );
-        expect(core.pendingEventChoice).toBeNull();
         expect(core.recentRoll?.trait).toBe('sanity');
+        expect(core.pendingEventChoice?.sourceTitle).toBe('佳馔满桌');
+        expect(traitTrackPositionTotal(core, '0', ['might', 'speed'])).toBe(feastFailurePhysicalBefore);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { traits: ['might'] });
+        expect(core.pendingEventChoice).toBeNull();
         expect(traitTrackPositionTotal(core, '0', ['might', 'speed'])).toBe(feastFailurePhysicalBefore - 1);
         expect(core.latestDiscovery?.detail).toContain('通用伤害 1（力量）');
 

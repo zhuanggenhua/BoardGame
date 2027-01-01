@@ -179,12 +179,13 @@ export function useSceneMovement({ core, watchedPlayer, entries, rollbackRevisio
             const center = resolveRoomCenterPoint(targetRoom, layout);
             const target = laterSameEntity ? { x: center.x - targetSprite.width / 2, y: center.y - targetSprite.height / 2 } : targetSprite;
             const watched = watchedPlayer != null && fact.entityId === 'player:' + watchedPlayer;
+            const quickStep = watched && !stairs && fact.eventType === 'EXPLORER_MOVED';
             const sprite: MapSceneSprite = {
                 ...targetSprite, x: target.x, y: target.y,
                 motion: { id: `${rollbackRevision}:${fact.id}`, from: prior ? { x: prior.x, y: prior.y } : { x: target.x, y: target.y },
                     kind: !prior ? 'fade' : fact.kind,
-                    durationMs: reducedMotion ? 0 : stairs ? 1450 : watched ? 740 : fact.eventType === 'TURN_ENDED' ? 700 : 300,
-                    landingDurationMs: reducedMotion ? 0 : watched ? 420 : LANDING_FEEDBACK_MS,
+                    durationMs: reducedMotion ? 0 : stairs ? 1450 : quickStep ? 300 : watched ? 740 : fact.eventType === 'TURN_ENDED' ? 700 : 300,
+                    landingDurationMs: reducedMotion ? 0 : quickStep ? 120 : watched ? 420 : LANDING_FEEDBACK_MS,
                     arcHeight: reducedMotion ? 0 : 16 },
             };
             (additions.get(fact.entityId) ?? (additions.set(fact.entityId, []), additions.get(fact.entityId)!)).push({

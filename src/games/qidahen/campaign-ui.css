@@ -272,7 +272,7 @@ body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-r
 .qh-wheel-actions {pointer-events:auto;width:242px;margin:5px 0 0 -5px; font-weight:bold;
     background:linear-gradient(90deg,#0f2022f5 0%,#142526eb 79%,#14252600);padding:3px 18px 3px 5px}
 .qh-wheel-actions:empty {display:none}
-.qh-wheel-actions button {width:100%;min-height:42px; display:flex;justify-content:center;align-items:center;gap:9px;
+.qh-wheel-actions button {width:100%;min-height:54px; display:flex;justify-content:center;align-items:center;gap:9px;
     color:#ffedc8;font-size:16px;border-bottom:1px solid #c89d5759; text-shadow:0 1px 2px #000;}
 .qh-wheel-actions button b {font:700 23px Georgia;color:#f4c97e;width:26px}
 .qh-wheel-actions small {margin-left:auto;font-size:14px;color:#e5d4ae}
@@ -302,7 +302,7 @@ body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-r
     box-shadow: 0 3px 6px #1118;
 }
 .qh-hand {
-    gap: 4px;
+    gap: 0;
 }
 .qidahen-hand-card {
     box-shadow: 0 -2px 12px #090c098c;
@@ -394,7 +394,7 @@ body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-r
     padding:6px 38px;font-size:18px; text-shadow:0 2px 2px #000;
 }
 .qh-map-order button {
-    pointer-events:auto;border-block:1px solid #daab72;min-height:42px;
+    pointer-events:auto;border-block:1px solid #daab72;min-height:54px;font-size:1.12em;
     padding:0 18px;background:linear-gradient(#ad4127,#762116);font-weight:700;
 }
 .qh-map-order button:disabled {opacity:.6;pointer-events:none}
@@ -700,6 +700,10 @@ body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-r
     font:700 14px/1.15 'SimSun',serif; letter-spacing:.12em; pointer-events:none;
     clip-path:polygon(0 0,100% 0,100% 100%,50% 89%,0 100%);
 }
+/* 多选时牌面抬起仍保留原来的左右命中次序，避免已选牌吞掉下一张。 */
+.qh-hand[data-multiselect] .qidahen-hand-card:is(:hover,:has(:focus-visible)) {
+    z-index: var(--qidahen-card-order);
+}
 .qh-hand .qidahen-hand-card {
     transition:translate .16s ease,transform .16s ease !important;
 }
@@ -788,8 +792,8 @@ body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-r
 .qh-commands:empty {display:none}
 .qh-commands h3 {font:700 15px/2 'SimSun',serif;color:#e9c482;letter-spacing:.18em}
 .qh-command {
-    display:flex;align-items:center;gap:12px;min-height:44px;padding:0 9px;
-    border-top:1px solid #cbab7550;font:700 18px 'SimSun',serif;
+    display:flex;align-items:center;gap:12px;min-height:54px;padding:0 9px;
+    border-top:1px solid #cbab7550;font:700 21px 'SimSun',serif;
     transition:background-color .12s, color .12s;
 }
 .qh-command small {display:flex;gap:5px;align-items:center;margin-left:auto;font:700 17px Georgia;color:#ffdfa1}
@@ -1151,3 +1155,20 @@ html:has(.qh-campaign) { scrollbar-gutter: auto }
 }
 
 .qh-place[data-hud-covered] {visibility:hidden}
+
+.qh-map-order.qh-maintain {width:max-content;max-width:78%;font-size:21px}
+.qh-maintain button:last-child,.qh-maintain:has([data-guided]) button:not([data-guided]) {background:#253934}
+.qh-maintain button[data-guided] {background:linear-gradient(#a13b23,#742213);color:#fff5d4}
+.qh-payment[data-discard] [aria-live=polite] {font-size:21px;color:#ffdd92!important;font-weight:700}
+[data-qidahen-touch-landscape] .qh-payment[data-discard] [aria-live=polite] {font-size:30px}
+[data-qidahen-touch-landscape] [data-hand-interaction-kind="hand-limit"] {width:900px}
+[data-qidahen-touch-landscape] .qh-payment[data-discard] button[data-testid] {min-height:78px;font-size:31px;padding-inline:24px}
+.qh-payment[data-discard] span:first-child {font-size:22px;color:#ffe2a6!important}
+[data-qidahen-touch-landscape] .qh-payment[data-discard] span:first-child {font-size:30px}
+.qh-payment [role=status],.qh-payment [data-testid$="selected-count"],.qh-payment [data-testid$="status"] {font-size:19px;font-weight:700}
+.qh-payment button[data-testid] {min-height:54px;font-size:20px}
+.qh-dispatch.qh-command-sheet footer {flex-wrap:wrap;gap:6px}
+.qh-dispatch.qh-command-sheet footer button {min-height:50px;font-size:17px;white-space:nowrap;padding-inline:10px}
+.qh-dispatch.qh-command-sheet header p {font-size:18px;color:#ffe2a6}
+[data-qidahen-touch-landscape] .qh-map-order.qh-maintain {font-size:28px}
+[data-qidahen-touch-landscape] .qh-payment :is(button[data-testid],[data-testid$="selected-count"],[data-testid$="status"]) {font-size:29px}

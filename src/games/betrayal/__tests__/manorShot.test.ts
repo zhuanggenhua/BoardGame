@@ -48,6 +48,20 @@ describe('洋馆特写', () => {
         batch.forEach(cb => cb(performance.now() + ms));
     }
 
+    it('AI 特写中回到自己，平滑恢复原缩放、俯角和朝向', () => {
+        const { track, read } = setup();
+        track.play({ ...loot, kind: 'follow' }, 1600, 900);
+        advance();
+        const close = read();
+        expect(track.returnTo({x: 42, y: 105})).toBe(true);
+        expect(read()).toEqual(close);
+        advance(220);
+        expect(read().zoom).toBeLessThan(close.zoom);
+        expect(read().zoom).toBeGreaterThan(home.zoom);
+        advance();
+        expect(read()).toEqual({...home, x: 42, z: 105});
+    });
+
     it('放置、翻牌连续取景，保留最初的手动视角', () => {
         const { track, read } = setup();
         track.play({ ...duel, kind: 'threshold', key: 'door' }, 1600, 900);

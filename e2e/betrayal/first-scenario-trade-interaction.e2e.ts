@@ -760,7 +760,7 @@ test.describe('山屋惊魂首剧本交易交互', () => {
         await page.getByTestId('betrayal-action-trade').click();
         await expect(page.getByTestId('betrayal-trade-flow-banner'), '主动点交易后必须出现交易流程提示').toBeVisible();
         await expect(page.getByTestId('betrayal-trade-flow-banner')).toHaveAttribute('data-trade-progress-visible', 'status-only');
-        await expect(page.getByTestId('betrayal-trade-banner-status')).toContainText('点同房间队友');
+        await expect(page.getByTestId('betrayal-trade-banner-status')).toContainText('选择同房间的队友');
         await expect(page.locator('[data-testid="betrayal-trade-flow-banner"] [data-testid="betrayal-trade-flow-item-step"]'), '顶部横幅不能复写对象选择步骤').toHaveCount(0);
         await assertTradeTargetUsesMapToken(page);
         await saveScreenshot(page, MANUAL_TRADE_ENTRY_SCREENSHOT);

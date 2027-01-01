@@ -1,10 +1,11 @@
+import { resolveInventoryEffectId } from './possessionEffects';
 import React from 'react';
 import { useVisualEventStream } from '../../components/game/framework/hooks/useVisualEventStream';
 import type { EventStreamEntry } from '../../engine/types';
 import type { BetrayalEvent } from './events';
 import type { SceneCombatMotion } from './threeRoomScene';
 
-export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion: boolean, rollbackRevision = 0, attackReady = true) {
+export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion: boolean, rollbackRevision = 0, attackReady = true, fire?: () => void) {
     const [motions, setMotions] = React.useState<SceneCombatMotion[]>([]);
     const motion = motions[0];
     const previousRevision = React.useRef(rollbackRevision);
@@ -33,17 +34,18 @@ export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion:
                 });
             } else if (event.type === 'HAUNT_ATTACK_RESOLVED'
                 && (event.payload.defenderPlayerId || event.payload.defenderMonsterId)) {
+                const weapon = resolveInventoryEffectId(event.payload.weaponCardId ?? '');
                 nextMotions.push({
                     id: `${rollbackRevision}:${entry.id}`, kind: 'attack',
                     contact: (event.payload.damageToAttacker ?? 0) > 0 ? 'source'
                         : event.payload.outcome === 'no-damage' ? 'none' : 'target',
-                    projectile: /^gun(?:-|$)/.test(event.payload.weaponCardId ?? '') ? 'bullet'
-                        : /^(crossbow)(?:-\d+)?$/.test(event.payload.weaponCardId ?? '') ? 'bolt' : undefined,
+                    projectile: weapon === 'gun' ? 'bullet'
+                        : weapon === 'crossbow' ? 'bolt' : undefined,
                     sourceId: `player:${event.payload.attackerPlayerId}`,
                     targetId: event.payload.defenderMonsterId
                         ? `monster:${event.payload.defenderMonsterId}`
                         : `player:${event.payload.defenderPlayerId}`,
-                    durationMs: reducedMotion ? 0 : 1100,
+                    durationMs: reducedMotion ? 0 : weapon === 'gun' ? 620 : 1100,
                 });
             } else if (event.type === 'MUMMY_ATTACK_REWARD_RESOLVED' && event.payload.choice === 'steal') {
                 nextMotions.push({
@@ -57,6 +59,14 @@ export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion:
         }
         if (revisionChanged || nextMotions.length) setMotions(current => revisionChanged ? nextMotions : [...current, ...nextMotions]);
     }, [entries, consumeNew, resetToLatest, reducedMotion, rollbackRevision]);
+
+    const fired = React.useRef<SceneCombatMotion | undefined>(undefined);
+    React.useLayoutEffect(() => {
+        if (attackReady && motion?.projectile === 'bullet' && fired.current !== motion) {
+            fired.current = motion;
+            fire?.();
+        }
+    }, [motion, attackReady, fire]);
 
     React.useEffect(() => {
         if (!motion) return;

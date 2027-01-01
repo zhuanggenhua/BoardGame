@@ -25,3 +25,14 @@ export async function expectArmyOutline(token: Locator, state: 'candidate' | 'se
         return boundaryPixels(await page.screenshot({ clip }), colors[state]);
     }, { timeout: 15000 }).toBeGreaterThan(8);
 }
+
+/** 只剩地名时背景是平滑棕色渐变。检测中间地图区域的地表纹理，排除轮盘和底栏。 */
+export async function expectCampaignSurface(image: Buffer) {
+    const { data, info } = await sharp(image).removeAlpha().resize(320, 180, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
+    let textured = 0;
+    for (let y = 45; y < 135; y++) for (let x = 80; x < 260; x++) {
+        const index = (y * info.width + x) * info.channels;
+        if (Math.abs(data[index + 1] - data[index + 1 + info.channels]) >= 5) textured++;
+    }
+    expect(textured / (180 * 90), '中部地图应有连续地形细节，不能只剩地名').toBeGreaterThan(0.12);
+}

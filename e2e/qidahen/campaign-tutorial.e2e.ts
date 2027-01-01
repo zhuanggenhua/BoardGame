@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {join} from 'node:path';
-import {campaignTutorialActions,playToTacticReveal} from './campaignTutorialActions';
-import {expectArmyOutline} from './campaignSelectionPixels';
+import {campaignTutorialActions,playThroughDiscard,playToTacticReveal} from './campaignTutorialActions';
+import {expectArmyOutline, expectCampaignSurface} from './campaignSelectionPixels';
 import {setChineseLocale, disableAudio, attachPageDiagnostics, assertNoFatalFrontendErrors} from '../helpers/common';
 
 if (process.platform === 'win32' && process.env.PW_QIDAHEN_GPU === 'true') {
@@ -52,6 +52,18 @@ test.describe(label, () => {
     const viewport = {width,height};
     test.use({viewport,hasTouch:mobile,isMobile:mobile});
 
+test('年中弃牌可自由改选并确认', async ({page}, info) => {
+    test.setTimeout(210_000);
+    await setChineseLocale(page);
+    await disableAudio(page);
+    await playThroughDiscard(page,mobile, async name => {
+        if (name !== '02b-自选第五张') return;
+        const scratch = process.env.CODEX_ARTIFACT_DIR;
+        const path = scratch ? join(scratch,'qidahen-campaign',label,name+'.png') : info.outputPath(name+'.png');
+        await page.screenshot({path});
+    });
+});
+
 if (mobile) test('触屏出兵 · 数量可读、增减可撤回', async ({page}, info) => {
     test.setTimeout(300_000);
     await setChineseLocale(page);
@@ -96,7 +108,8 @@ test('七大恨 · 从大明开局打到次年训练并接管原局', async ({pa
         // 默认只保留失败用例的 outputPath，验收成功的媒体交给本轮临时目录管理。
         const scratch = process.env.CODEX_ARTIFACT_DIR;
         const path = scratch ? join(scratch,'qidahen-campaign', label, name+'.png') : info.outputPath(name+'.png');
-        await page.screenshot({path});
+        const surface = await page.screenshot({path});
+        if (['07-新年','07c-锦州'].includes(name)) await expectCampaignSurface(surface);
         const wheel = ui('action-wheel-asset');
         const labels = wheel.locator('[data-testid^="qidahen-wheel-sector-label-"]');
         await expect(labels).toHaveCount(10);
@@ -161,13 +174,26 @@ test('七大恨 · 从大明开局打到次年训练并接管原局', async ({pa
     await click('post-battle-choice-occupy');
     await expect(ui('post-battle-choice-occupy')).toHaveAttribute('aria-pressed','true');
     await click('post-battle-confirm'); await option('finish-slot');
-    await step('diplomacy-move'); await move(); await option('diplomacy'); await capture('06-外交'); await click('diplomacy-target-city-region-2'); await confirm();
+    await step('diplomacy-move'); await move(); await option('diplomacy'); await capture('06-外交'); await region('2'); await confirm();
     await option('finish-diplomacy'); await option('hire'); await pay('deck-ming-12');
     await region('1'); await confirm(); await option('finish-slot'); await option('skip-hand');
     await step('new-year'); await expect(page.getByTestId('tutorial-next-button')).toBeEnabled({timeout:30_000}); await capture('07-新年'); await next(); await option('maintain');
-    await pay('deck-ming-13'); await pay('deck-ming-14');
+    await expect(ui('turn-confirm')).toHaveText('确认弃牌');
+    await pay('deck-ming-13');
+    await expect(ui('turn-hand-payment')).toContainText('还需弃 1 张');
+    await pay('deck-ming-14');
     for (const id of ['jinzhou','ningyuan','inner-wall','outer-wall']) {
-        await step('abandon-'+id); await option('abandon');
+        await step('abandon-'+id); await expect(ui('turn-option-abandon')).toBeInViewport();
+        if (id === 'jinzhou') {
+            await option('abandon');
+            await step('abandon-ningyuan');
+            await press(page.getByTestId('tutorial-previous-button'));
+            await step('abandon-jinzhou');
+            await expect(ui('turn-option-abandon')).toBeEnabled();
+            await expect(ui('turn-choice')).toContainText('维护锦州');
+            await capture('07c-锦州');
+        }
+        await option('abandon');
     }
     for(let i=15;i<=22;i++) {
         await expect(ui('army-region-magnify')).toBeHidden();

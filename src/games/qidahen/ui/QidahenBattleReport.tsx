@@ -1,3 +1,4 @@
+import { defenseCalculation } from './battleCalculation';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QidahenBattleRolls } from '../domain/types';
@@ -24,7 +25,7 @@ export function QidahenBattleReport({ battleRolls, compact = false }: { battleRo
                                 return (
                                     <p key={side}>
                                         {t(`board.battleRoll.${side}`)}：{rolls.map(roll => roll.raw === roll.value ? `${roll.raw}` : `${roll.raw}→${roll.value}`).join(' / ') || '—'}
-                                        {' · '}{t('board.battleRoll.total', { total })}{' · '}{t('board.battleRoll.inflictedDamage', { damage })}
+                                        {' · '}{t('board.battleRoll.total', { total })}{defenseCalculation(stage, side) && ' · ' + defenseCalculation(stage, side)}{' · '}{t('board.battleRoll.inflictedDamage', { damage })}
                                     </p>
                                 );
                             }

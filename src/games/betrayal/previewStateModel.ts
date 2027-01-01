@@ -1,3 +1,4 @@
+import { resolveCorpseLootTargets } from "./deathStateReadModel";
 import type {
   BetrayalCore,
   BetrayalRoomNode,
@@ -221,6 +222,15 @@ export function resolveNextPreviewStateAfterCoreChange(
     previousState.selectedTradeGiveCardIds.length > 0 ||
     previousState.selectedDogTradeCardIds.length > 0 ||
     previousState.selectedTradeReturnCardIds.length > 0;
+  const corpse = previousState.selectedTradeTargetPlayerId == null ? undefined :
+    resolveCorpseLootTargets(core).find(target => target.playerId === previousState.selectedTradeTargetPlayerId);
+  if (corpse && !core.pendingTradeAgreement) {
+    return {
+      ...nextInitialState, tradeSelectionTouched: true, selectedTradeTargetPlayerId: corpse.playerId,
+      selectedCorpseLootCardId: corpse.inventory.some(card => card.id === previousState.selectedCorpseLootCardId)
+        ? previousState.selectedCorpseLootCardId : null,
+    };
+  }
   if (core.recommendedAction === "trade" || hasActiveTradeDraft) {
     if (
       core.pendingTradeAgreement ||

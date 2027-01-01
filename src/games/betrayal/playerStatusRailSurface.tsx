@@ -1,3 +1,4 @@
+import { SideMark } from "./publicSide";
 import { useState } from "react";
 import { Eye, Maximize2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -71,6 +72,7 @@ type BetrayalTeammateListSurfaceProps = {
   currentExplorerRoomId: string;
   observedExplorerPlayerId: string;
   activeTradeTargets: BetrayalExplorerSummary[];
+  isTradeOrLootTargetSelectionActive?: boolean;
   corpseLootTargets: BetrayalExplorerSummary[];
   dogTradeTargets: BetrayalExplorerSummary[];
   healTargetPlayerIds?: ReadonlySet<string>;
@@ -314,6 +316,7 @@ export function BetrayalObservedExplorerPanelSurface({
               >
                 {playerName}
               </div>
+              <SideMark playerId={explorer.playerId} />
               {modeTagLabel ? (
                 <span
                   data-testid="betrayal-observed-mode-tag"
@@ -625,7 +628,8 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
           if (
             state.isHealTarget ||
             state.isAttackTarget ||
-            state.isSicknessExchangeTarget
+            state.isSicknessExchangeTarget ||
+            (props.isTradeOrLootTargetSelectionActive && (state.isTradeCandidate || state.isCorpseLootCandidate))
           ) {
             props.onSelectTarget(explorer);
             return;
@@ -687,6 +691,7 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
                   <div className="betrayal-hud-readable-name truncate text-sm font-medium text-[#f1e8d4]">
                     {playerName}
                   </div>
+                  <SideMark playerId={explorer.playerId} traitorOnly />
                   {statusVisible ? (
                     <span
                       data-player-status-tone={statusTone}
@@ -794,6 +799,7 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
                 <div className="betrayal-hud-readable-name truncate text-[14px] font-medium tracking-[0.04em] text-[#efe5cf]">
                   {playerName}
                 </div>
+                <SideMark playerId={explorer.playerId} traitorOnly />
                 {statusVisible ? (
                   <span
                     data-player-status-tone={statusTone}

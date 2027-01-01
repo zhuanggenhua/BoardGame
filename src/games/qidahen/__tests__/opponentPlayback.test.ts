@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MatchState } from '../../../engine/types';
 import { createInitialCore } from '../domain/initialCoreSetup';
 import type { QidahenCore } from '../domain/types';
-import { blockOrders, describeOpponentSteps, useOpponentPlayback } from '../ui/opponentPlayback';
+import { placementChanges, blockOrders, describeOpponentSteps, useOpponentPlayback } from '../ui/opponentPlayback';
 import { QIDAHEN_SOUNDS } from '../audio.config';
 
 const playSound = vi.hoisted(() => vi.fn());
@@ -16,6 +16,17 @@ const start = ():QidahenCore => {
 };
 const board = (core:QidahenCore)=>({core,sys:{}} as MatchState<QidahenCore>);
 afterEach(()=>{cleanup();vi.useRealTimers();});
+
+describe('本方建设反馈', () => {
+    it('同一地区增兵、开垦按真实增量入场，同状态重绘不重播', () => {
+        const before = start();
+        const r = before.regions.find(region => !region.isLogicalRegion)!;
+        const after = { ...before, regions: before.regions.map(region => region === r ? { ...region, population: region.population + 2 } : region),
+            mapTokens: [...before.mapTokens, { id: 'new', regionId: r.id, x: 0, y: 0, faction: 'ming' as const, type: 'army' as const }] };
+        expect(placementChanges(before, after)).toMatchObject({ census: { [r.id]: 2 }, blocks: [{ to: r.id, count: 1 }] });
+        expect(placementChanges(after, structuredClone(after))).toBeUndefined();
+    });
+});
 
 describe('对手回合旁观',()=>{
     it('暗兵调令关联真实起终点，同量异地增减不能猜成调兵',()=>{

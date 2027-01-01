@@ -39,7 +39,6 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
     const ctx = ink.getContext('2d')!;
     const overlay = new T.CanvasTexture(ink);
     const ground = createCampaignGround(overlay),
-        architecture = createCampaignLandmarks(new Set(ruins.split('|'))),
         forest = createWoodland();
     // 蒙版可能晚于首帧到达。WebGL 2 纹理第一次上传即固定尺寸。
     const field = new T.DataTexture(new Uint8Array(W * H * 4), W, H);
@@ -60,6 +59,7 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
     rim.position.set(3, -6, 4);
     const sky = new T.HemisphereLight(0xd1eafa, 0xc5a175, 1.65);
     sky.position.set(0, 0, 1);
+    let architecture = createCampaignLandmarks(new Set(ruins.split('|')));
     scene.add(ground, architecture, forest, sun, rim, sky);
     // 军棋单独清深度。沿用同一投影和地表高度，后排旗帜不会被前景山体或树冠截断。
     const armyScene = new T.Scene(),
@@ -235,11 +235,12 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
                 const y0=T.MathUtils.lerp(f.y,m.y,smooth);
                 const floor=campaignTerrain().altitude(x0,y0);
                 const scale=enter?Math.min(1,t*4):leave?Math.min(1,(1-t)*3):1;
-                const lift=enter ? .88*(1-smooth) : leave ? .68*smooth : arc*.42;
-                model.position.set(x0,-y0,floor+radius+f.size*lift);
+                const lift=enter ? 1.28*(1-smooth) : leave ? .68*smooth : arc*.42;
+                const spread = enter ? (m.index - (m.count - 1) / 2) * f.size * .72 * (1 - smooth) : 0;
+                model.position.set(x0 + spread,-y0,floor+radius+f.size*lift);
                 model.scale.setScalar(radius*scale);
                 if(m.turns)model.rotateZ(m.turns*Math.PI*.5*smooth);
-                shadow.position.set(x0+f.size*.09,-y0+f.size*.055,floor+.1);
+                shadow.position.set(x0+spread+f.size*.09,-y0+f.size*.055,floor+.1);
                 shadow.scale.set(f.size*1.32*scale,f.size*.72*scale,1);
                 shadow.visible=model.visible=scale>.001&&!(m.split&&t===0)&&!(m.merge&&t===1);
             }
@@ -253,6 +254,8 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
             delete canvas.dataset.order;
             delete canvas.dataset.pose;
         }
+        if (clock && Object.keys(clock.census).length) canvas.dataset.censusProgress = time.toFixed(3);
+        else delete canvas.dataset.censusProgress;
         let index = 0;
         for (const { feet, radius, regionId } of population) {
             const change = clock?.census[regionId] ?? 0;
@@ -261,11 +264,13 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
                 const { x, y } = feet[slot];
                 const floor = campaignTerrain().altitude(x, y);
                 const moving = slot >= feet.length - Math.abs(change);
-                const t = moving ? (change > 0 ? time : 1 - time) : 1;
+                const delay = change > 1 ? .32 * (slot - feet.length + change) / (change - 1) : 0;
+                const phase = T.MathUtils.clamp((time - delay) / (change > 1 ? .68 : 1), 0, 1);
+                const t = moving ? (change > 0 ? phase : 1 - time) : 1;
                 const size = radius * Math.min(1, t * 3);
                 model.rotation.set(Math.PI / 2, 0, yaw - .26, 'ZXY');
                 model.scale.setScalar(size);
-                model.position.set(x, -y, floor + size * .96 + radius * 2 * (1 - t) ** 2);
+                model.position.set(x, -y, floor + size * .96 + radius * 4.5 * (1 - t) ** 2);
                 shadow.position.set(x + size * .11, -y + size * .08, floor + .1);
                 shadow.scale.set(size * 2.3, size * 1.62, 1);
             }
@@ -279,6 +284,16 @@ export function mountCampaignScene(canvas: HTMLCanvasElement, ruins: string) {
     }
     return {
         draw,
+        setRuins(next: string) {
+            if (next === ruins) return;
+            const updated = createCampaignLandmarks(new Set(next.split('|')));
+            scene.remove(architecture);
+            architecture.geometry.dispose();
+            architecture.material.dispose();
+            architecture = updated;
+            scene.add(architecture);
+            ruins = next;
+        },
         setClock(value:typeof clock){clock=value;},
         updateArmy,
         updatePopulation,

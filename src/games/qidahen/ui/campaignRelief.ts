@@ -177,10 +177,11 @@ if(region>.5 && w>-.9){
      frontier=max(frontier,across.a*smoothstep(.075,.18,distance(across.rgb,dye.rgb)));
    }
  }
- float weight=mix(.56,.35,overview);
+ float weight=mix(1.05,1.4,overview);
  float line=1.-smoothstep(0.,1.1+weight,d);
- float inside=mix(.52,.28,overview);
- col=mix(col,vec3(.23,.154,.098),inside*line);
+ float inside=mix(.83,.72,overview);
+ col=mix(col,vec3(.18,.116,.066),inside*line);
+ col=mix(col,vec3(.99,.86,.61),.36*smoothstep(1.,1.85,d)*(1.-smoothstep(1.85,3.2,d)));
  col=mix(col,vec3(1.,.968,.81),frontier*(1.-smoothstep(.58,1.5,d))*.97);
  col=mix(col,dye.rgb*.37,frontier*smoothstep(.75,1.55,d)*(1.-smoothstep(1.7,3.5,d))*.98);
  if(targeting<.5 && region==hoverRegion){

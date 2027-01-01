@@ -12,23 +12,32 @@ const visibleSteps = new Set<string>([
 ]);
 
 /** Keep the board still for movement. Only an existing result dock can wait for input. */
+export function movementDelay(entries: EventStreamEntry[]) {
+  return entries.some(({event}) => visibleSteps.has(event.type) &&
+    event.type !== EVENTS.EXPLORER_MOVED && event.type !== EVENTS.MONSTER_MOVED) ? 2000 : 420;
+}
+
 export function useAiPlayback(
   entries: EventStreamEntry[],
   pause: ((paused: boolean) => void) | undefined,
   resultId: string | null | undefined,
   announcing = false,
   readable = true,
+  roomEffectText?: string,
 ) {
   const [playback, setPlayback] = useState<{
-    cursor: number; enabled: boolean; playing?: number; read?: string;
+    cursor: number; enabled: boolean; playing?: number; duration?: number; read?: string;
   }>(() => ({ cursor: entries.at(-1)?.id ?? -1, enabled: !!pause }));
   const delta = computeEventStreamDelta(entries, playback.cursor);
   if (delta.nextLastSeenId !== playback.cursor || !!pause !== playback.enabled) {
     const reset = !pause || delta.shouldReset;
+    const visible = delta.newEntries.some(({event}) => visibleSteps.has(event.type));
     setPlayback({
       ...playback, cursor: delta.nextLastSeenId, enabled: !!pause,
-      playing: reset ? undefined : delta.newEntries.some(({event}) => visibleSteps.has(event.type))
+      playing: reset ? undefined : visible
         ? delta.nextLastSeenId : playback.playing,
+      duration: visible
+        ? movementDelay(delta.newEntries) : playback.duration,
       read: reset ? undefined : playback.read,
     });
   }
@@ -36,16 +45,18 @@ export function useAiPlayback(
   useLayoutEffect(() => {
     if (playing == null) return;
     const timer = window.setTimeout(() => setPlayback(current =>
-      current.playing === playing ? { ...current, playing: undefined } : current), 2000);
+      current.playing === playing ? { ...current, playing: undefined } : current), playback.duration);
     return () => window.clearTimeout(timer);
-  }, [playing]);
+  }, [playing, playback.duration]);
+  // 独立房间奖励通常只有一行，加减属性无需重复停留整张事件牌的时长。
+  const readMs = roomEffectText ? Math.min(8000, Math.max(4000, roomEffectText.length * 300)) : 8000;
   const waiting = pause && resultId && resultId !== read;
   useLayoutEffect(() => {
     if (!waiting || !readable || announcing) return;
     const timer = window.setTimeout(() => setPlayback(current =>
-      ({ ...current, read: resultId, playing: undefined })), 8000);
+      ({ ...current, read: resultId, playing: undefined })), readMs);
     return () => window.clearTimeout(timer);
-  }, [waiting, resultId, readable, announcing]);
+  }, [waiting, resultId, readable, announcing, readMs]);
   const held = announcing || playing != null || !!waiting;
   useLayoutEffect(() => {
     if (!pause || !held) return;

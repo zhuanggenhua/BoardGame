@@ -325,3 +325,27 @@ test.describe('山屋惊魂木乃伊横行叛徒行动真实入口', () => {
         assertNoFatalFrontendErrors([{ label: 'betrayal-mummy-rampage-traitor-ring', diagnostics }]);
     });
 });
+
+test('公开阵营在英雄和叛徒席位可辨识', async ({ page, context }) => {
+    test.setTimeout(240000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({width: 1600, height: 900});
+    await warmBetrayalFrontend(context);
+    const {core, traitorId} = createMummyTraitorActionCore();
+    const hero = core.otherExplorers[0].playerId;
+    for (const viewer of [hero, traitorId]) {
+        await page.goto(HUMAN_TRAITOR_TEST_URL.replace('playerID=2', 'playerID=' + viewer), {waitUntil:'domcontentloaded'});
+        await waitForBetrayalPageReady(page);
+        await injectCore(page, core);
+        const self = page.getByTestId('betrayal-observed-explorer-panel');
+        await expect(self.locator('.manor-side')).toHaveText(viewer === hero ? '英雄' : '叛徒');
+        if (viewer === hero) {
+            await expect(page.getByTestId('betrayal-bottom-teammate-' + traitorId)).toContainText('叛徒');
+        }
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-map-resource-status','ready',{timeout:60000});
+        const flag = page.getByTestId('betrayal-traitor-flag');
+        if (viewer === hero) await expect(flag).toHaveCount(0);
+        else await expect(flag).toBeVisible();
+        await saveScreenshot(page, 'evidence/betrayal-sides/' + (viewer === hero ? 'hero' : 'traitor') + '.jpg', {waitMs:1800,prepare:false});
+    }
+});

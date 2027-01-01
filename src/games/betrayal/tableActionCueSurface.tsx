@@ -236,7 +236,7 @@ export function BetrayalTableActionCueSurface({
           className="pointer-events-auto inline-flex flex-wrap items-center gap-1 rounded-none border-0 bg-transparent px-0 py-0 shadow-none"
         >
           <span className="px-0 text-[11px] font-semibold text-[#d9c68f]">
-            {t("board.players.corpse")}
+            {t("board.status.lootTarget", { player: selectedCorpseLootTarget.displayName })}
           </span>
           {selectedCorpseLootTarget.inventory.map((card: BetrayalInventoryCard) => {
             const isSelectedLootCard = selectedCorpseLootCardId === card.id;

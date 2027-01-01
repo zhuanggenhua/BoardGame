@@ -25,6 +25,7 @@ export type BetrayalBoardActionItemsInput = {
   hasPendingPlayerAgreement: boolean;
   canStartExploreSelection: boolean;
   hasCorpseLootTargets: boolean;
+  lootSelection?: "select" | "ready";
   tradeSelectionReady: boolean;
   shouldStartDustSicknessExchange: boolean;
   isDustSicknessExchangeMode: boolean;
@@ -79,6 +80,7 @@ export function resolveBetrayalBoardActionItems({
   hasPendingPlayerAgreement,
   canStartExploreSelection,
   hasCorpseLootTargets,
+  lootSelection,
   tradeSelectionReady,
   shouldStartDustSicknessExchange,
   isDustSicknessExchangeMode,
@@ -158,7 +160,7 @@ export function resolveBetrayalBoardActionItems({
     {
       id: "trade",
       label: hasCorpseLootTargets
-        ? t("board.actions.loot")
+        ? t(lootSelection === "ready" ? "board.actions.takeLoot" : "board.actions.loot")
         : tradeSelectionReady && !hasPendingPlayerAgreement
           ? t("board.actions.sendTradeRequest")
           : shouldStartDustSicknessExchange
@@ -167,7 +169,7 @@ export function resolveBetrayalBoardActionItems({
               : t("board.actions.exchangeSickness")
             : t("board.actions.trade"),
       disabled: hasCorpseLootTargets
-        ? hasPendingPlayerAgreement
+        ? hasPendingPlayerAgreement || lootSelection === "select"
         : hasPendingPlayerAgreement
           ? true
           : shouldStartDustSicknessExchange

@@ -40,7 +40,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
             statusTestId = 'qidahen-turn-selected-count';
             selectedCardsTestId = 'qidahen-turn-selected-card-summary';
             confirmTestId = 'qidahen-turn-confirm';
-            confirmLabel = t('board.turnChoice.confirm');
+            if (!interaction.discard) confirmLabel = t('board.turnChoice.confirm');
             title = interaction.title;
             status = interaction.selectedUnits.length > 0
                 ? t('board.turnChoice.selectedSupport', { cards: interaction.selectedCount, units: interaction.selectedUnits.length })
@@ -118,13 +118,9 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
                 onConfirm = actions.onResolveHandLimitDiscard;
                 break;
             }
-            title = t('board.handInteraction.handLimitTitle', {
-                factionName: interaction.selection.factionName, defaultValue: '{{factionName}} · 检查手牌上限',
-            });
-            status = t('board.handInteraction.handLimitStatus', {
-                ...interaction.selection, selected: interaction.selectedCount,
-                defaultValue: '手牌 {{handCount}}/{{handLimit}} · 需弃 {{requiredDiscardCount}} · 已择 {{selected}}',
-            });
+            title = '弃牌至 ' + interaction.selection.handLimit + ' 张';
+            status = interaction.canConfirm ? '已选足，确认弃牌' :
+                '还需点选 ' + (interaction.selection.requiredDiscardCount - interaction.selectedCount) + ' 张手牌';
             onConfirm = actions.onResolveHandLimitDiscard;
             break;
         case 'sun-yuanhua':
@@ -151,6 +147,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
         <div
             className="pointer-events-auto absolute left-1/2 z-[75] w-[740px] max-w-[calc(100%-400px)]"
             data-testid="qidahen-hand-interaction-tray"
+            data-tutorial-id="qidahen-hand-interaction-tray"
             data-hand-interaction-kind={interaction.kind}
             data-hand-interaction-action={interaction.kind === 'action' ? interaction.action.id : undefined}
             style={{
@@ -161,6 +158,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
             <div
                 key={interaction.kind} className="qh-payment flex items-center justify-between gap-4 border px-6 py-3 backdrop-blur-md"
                 data-testid={panelTestId}
+                data-discard={(interaction.kind === 'hand-limit' || (interaction.kind === 'turn-resolution' && interaction.discard)) || undefined}
                 data-tutorial-id={interaction.kind === 'wheel-recruit-train' ? panelTestId : undefined}
                 data-ui-anchor="bottom-hand"
                 style={{
@@ -173,9 +171,9 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
             >
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[14px] font-bold tracking-[0.04em]" style={{ color: '#dfba7a' }}>{title}</span>
+                        <span className="text-[19px] font-bold tracking-[0.04em]" style={{ color: '#dfba7a' }}>{title}</span>
                         <span className="text-[12.5px]" style={{ color: 'rgba(122,94,48,0.85)' }}>·</span>
-                        <span className="text-[13px] font-semibold" data-testid={statusTestId} style={{ color: '#decaa3' }}>
+                        <span className="text-[13px] font-semibold" aria-live="polite" data-testid={statusTestId} style={{ color: '#decaa3' }}>
                             {status}
                         </span>
                     </div>

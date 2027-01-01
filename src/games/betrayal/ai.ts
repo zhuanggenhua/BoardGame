@@ -378,15 +378,7 @@ function expandEffectPayloads(
                 seeds,
             );
         case 'chooseTraitRoll':
-            return seeds.flatMap((payload) => effect.allowedTraits.flatMap((trait) => {
-                const traitPayload = { ...payload, trait };
-                return uniquePayloads([
-                    traitPayload,
-                    ...effect.branches.flatMap((branch) => (
-                        expandEffectPayloads(core, branch.effect, [traitPayload])
-                    )),
-                ]);
-            }));
+            return seeds.flatMap((payload) => effect.allowedTraits.map((trait) => ({ ...payload, trait })));
         case 'allTraitChecks':
             return expandEffectPayloads(core, effect.allPassEffect, seeds);
         case 'optionalEventRoll': {

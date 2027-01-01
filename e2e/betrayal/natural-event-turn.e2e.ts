@@ -7,6 +7,7 @@ import {
   resolveExplorableRoomSlots,
 } from "../../src/games/betrayal/roomDiscoveryModel";
 import {
+  clickBetrayalSceneFigure,
   initBetrayalContext,
   saveScreenshot,
   setHarnessRandomQueue,
@@ -312,4 +313,36 @@ test("自然开局探索事件后 AI 自主行动并交回真人", async ({ page
   assertNoFatalFrontendErrors([
     { label: "betrayal-natural-event-turn", diagnostics },
   ]);
+});
+
+test("礼拜堂事件与房间奖励连续结算后，AI 自动交还真人操作", async ({ page, context }) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await initBetrayalContext(context);
+  await page.goto("/play/betrayal?players=3&seat0=human&seat1=local-ai&seat2=local-ai&playerID=0");
+  await waitForBetrayalPageReady(page);
+  const ui = (id: string) => page.getByTestId("betrayal-" + id);
+  await ui("character-confirm").click();
+  await ui("start-scenario-opening-continue").click();
+  await expect(ui("room-grid")).toHaveAttribute("data-visible-explorer-models", "3", { timeout: 30000 });
+  await clickBetrayalSceneFigure(ui("room-entrance-north"));
+  await ui("room-placement-confirm").click();
+  await ui("event-choice-trait-knowledge").click();
+  await expect(ui("event-choice-damage-traits")).toHaveCount(0);
+  await ui("event-choice-confirm").click();
+  await ui("discovery-continue").click();
+  const end = ui("action-endTurn");
+  await end.click();
+  await expect.poll(async () => (await readCore(page)).pendingCardResolutionQueue?.some(
+    step => step.stepKind === "room-effect" && step.discoveryTitle === "禁忌知识" && step.text?.includes("礼拜堂"),
+  ), { timeout: 90000 }).toBe(true);
+  const rewardAt = Date.now();
+  console.log("礼拜堂房间效果已入队");
+  await page.waitForFunction(() => (window as HarnessWindow).__BG_TEST_HARNESS__?.state?.get?.().core?.currentPlayer === "0",
+    undefined, { timeout: 20000, polling: 100 });
+  expect((await readCore(page)).pendingCardResolutionQueue).toEqual([]);
+  console.log("礼拜堂交还回合耗时(ms)", Date.now() - rewardAt);
+  await expect(end).toBeEnabled();
+  await end.click();
+  await expect.poll(async () => (await readCore(page)).currentPlayer).not.toBe("0");
 });

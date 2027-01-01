@@ -10,14 +10,13 @@
     "resume": "Resume",
     "pause": "Pause",
     "seek": "Prologue position",
-    "filmLoading": "Loading opening cinematic…",
+    "filmLoading": "Loading cinematic…",
     "filmPlay": "Play cinematic",
-    "threshold": " · A vision at the door",
     "enterHall": "Enter the hall",
     "previousCaption": "Previous line",
     "nextCaption": "Next line",
     "arrival": {
-      "mummyRampage": "The knocker jolts in your hand. The vow fades, but sand clings to your fingers. Together you step into the hall.",
+      "mummyRampage": "The oath echoes from inside the house. You and your companions step into the hall.",
       "bloodFromStone": "Your friends open the door. You blink. The statues are gone. Stone scrapes against the floor deep inside the hall.",
       "uponReflection": "The door glass catches your faces. You step into the hall. For a heartbeat your reflection stays outside."
     },
@@ -331,7 +330,9 @@
       "holdingLabel": "Holding",
       "currentTraitsLabel": "Current Traits",
       "dangerZone": "Low danger",
-      "teammatesLabel": "Teammates"
+      "heroSide": "Hero",
+      "traitorSide": "Traitor",
+      "teammatesLabel": "Players"
     },
     "mobile": {
       "selectedLabel": "Selected",
@@ -449,8 +450,8 @@
       "hauntDustProgressExchangeAvailable": "ready",
       "hauntDustProgressExchangeUnavailable": "same room needed",
       "selected": "Selected",
-      "lootTarget": "Loot {{player}}'s corpse",
-      "lootTargetsAvailable": "Lootable corpses: {{count}}",
+      "lootTarget": "Choose one item from {{player}}",
+      "lootTargetsAvailable": "Belongings available ({{count}})",
       "noTradeTargets": "No teammate is in the same room",
       "turnHintMove": "Reach: {{targets}}",
       "turnHintExplore": "Tap a doorway marked ? to explore ({{floor}} floor)",
@@ -950,7 +951,8 @@
       "sendTradeRequest": "Confirm Proposal",
       "cancelSicknessExchange": "Cancel Exchange",
       "exchangeSickness": "Exchange Sickness",
-      "loot": "Loot",
+      "loot": "Inspect belongings",
+      "takeLoot": "Take item",
       "use": "Use",
       "learnAboutJack": "Study Jack",
       "studyExorcism": "Study Circle",

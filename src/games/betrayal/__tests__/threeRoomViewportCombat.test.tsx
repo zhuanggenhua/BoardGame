@@ -11,6 +11,7 @@ const sceneController = {
 vi.mock('three', async () => {
     const actual = await vi.importActual<typeof import('three')>('three');
     class MockWebGLRenderer {
+        domElement = document.createElement('canvas');
         outputColorSpace = '';
         capabilities = { getMaxAnisotropy: () => 1 };
         setPixelRatio = vi.fn();

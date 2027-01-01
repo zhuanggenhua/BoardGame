@@ -16,6 +16,7 @@ describe('骰点、防御与士气分别结算', () => {
         ];
         const result = consumeQidahenBattleRollTotal(army, 10, unit => unit.troopKind === 'infantry' ? 4 : 3);
         expect(result.damage).toBe(2);
+        expect(result.defenses).toEqual([4, 4]);
         expect(result.units.map(unit => unit.level)).toEqual([1, 2]);
         expect(army.map(unit => unit.level)).toEqual([3, 2]);
     });

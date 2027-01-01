@@ -25,7 +25,7 @@ export interface CampaignStep {
     card?: QidahenCore['handCards'][number]['previewRef'];
 }
 
-export type BlockOrder = { faction:QidahenFactionId; from?:string; to?:string; count:number; turns?:number };
+export type BlockOrder = { arrivals?: string[]; faction:QidahenFactionId; from?:string; to?:string; count:number; turns?:number };
 export type OrderClock = { progress:()=>number; playing:boolean; blocks:BlockOrder[]; census:Record<string,number> };
 
 // 背面 ID 只在本区内有效。仅用已提交的调令关联两地，异地征兵与减员不能猜成行军。
@@ -69,6 +69,59 @@ export function blockOrders(before:QidahenCore,next:QidahenCore):BlockOrder[] {
 const delta = (n:number) => (n>0?'+':'−')+Math.abs(n);
 const inSetup = (c:QidahenCore) => !!(c.scenarioVote || c.factionSelection
     || c.pendingScenarioCharacterChoices.length || c.pendingScenarioArmamentChoices.length);
+
+// 本方命令不进入对手回放队列。只根据正式兵牌和人口变化播放，镜头重排不触发。
+export function placementChanges(before: QidahenCore, after: QidahenCore) {
+    const previous = new Map(before.regions.map(r => [r.id, r.population]));
+    const census: Record<string, number> = {};
+    for (const r of after.regions) {
+        const count = r.population - (previous.get(r.id) ?? r.population);
+        if (!r.isLogicalRegion && count > 0) census[r.id] = count;
+    }
+    const existing = new Set(before.pieces.map(p => p.id));
+    const blocks = blockOrders(before, after).filter(b => !b.from && b.to).map(b => ({
+        ...b, arrivals: after.pieces.filter(p => p.regionId === b.to && p.faction === b.faction && !existing.has(p.id)).map(p => p.id),
+    }));
+    return blocks.length || Object.keys(census).length ? { blocks, census } : undefined;
+}
+
+export function usePlacementClock(core: QidahenCore, enabled: boolean) {
+    const previous = React.useRef(core);
+    const [clock, setClock] = React.useState<OrderClock>();
+    const rollback = useEventStreamRollback();
+    const seq = React.useRef(rollback.seq);
+    React.useLayoutEffect(() => {
+        const before = previous.current;
+        previous.current = core;
+        const reset = seq.current !== rollback.seq && rollback.watermark !== null;
+        seq.current = rollback.seq;
+        if (!enabled || reset || inSetup(before) || inSetup(core) || before.currentYearIndex > core.currentYearIndex
+            || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            setClock(undefined);
+            return;
+        }
+        if (before === core) return;
+        const change = placementChanges(before, core);
+        if (!change) return;
+        let start: number | undefined;
+        setClock({ ...change, playing: true, progress: () => {
+            const now = performance.now();
+            start ??= now;
+            return Math.min(1, (now - start) / 880);
+        } });
+    }, [core, enabled, rollback.seq, rollback.watermark]);
+    React.useEffect(() => {
+        if (!clock) return;
+        let id: number;
+        const finish = () => {
+            if (clock.progress() >= 1) setClock(undefined);
+            else id = requestAnimationFrame(finish);
+        };
+        id = requestAnimationFrame(finish);
+        return () => cancelAnimationFrame(id);
+    }, [clock]);
+    return enabled ? clock : undefined;
+}
 
 function incomingOrder(next:QidahenCore,viewer:string|null):CampaignStep | undefined {
     const p=next.pendingTargetAction;

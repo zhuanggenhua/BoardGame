@@ -885,11 +885,11 @@ test.describe('七大恨 Board 地图交互与 HUD 布局', () => {
         const recruit = page.getByTestId('qidahen-recruit-choice-level-2-troops');
         await recruit.click();
         await expect(recruit).toBeHidden();
-        const returns = page.locator('[data-testid^="qidahen-recruit-choice-return:"]');
-        for (let i = 0; i < 3 && await returns.count(); i++) {
+        const returns = page.locator('[data-qidahen-map-piece-id][data-pending-committed-selectable=true]');
+        for (let i = 0; i < 6 && await returns.count(); i++) {
             const id = await returns.first().getAttribute('data-testid');
             await returns.first().click();
-            await expect(page.getByTestId(id!)).toBeHidden();
+            await expect(page.getByTestId(id!)).not.toHaveAttribute('data-pending-committed-selectable','true');
         }
         await expect(returns).toHaveCount(0);
         await page.locator('[data-testid="qidahen-wheel-move-target-move-1-free"]').click();

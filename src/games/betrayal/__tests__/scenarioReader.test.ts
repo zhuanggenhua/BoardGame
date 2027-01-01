@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { BetrayalCore } from "../game";
-import { resolveActiveHauntDossier, resolveEndgameHauntDossier, resolveScenarioReaderOpenPlan } from "../scenarioReader";
+import { publicTraitorId, resolveActiveHauntDossier, resolveEndgameHauntDossier, resolveScenarioReaderOpenPlan } from "../scenarioReader";
 
 const createHauntCore = (
   overrides: Partial<BetrayalCore> = {},
@@ -31,7 +31,25 @@ const createHauntCore = (
   }) as BetrayalCore;
 
 describe("Betrayal scenario reader open plan", () => {
-  it("作祟首次打开私密英雄阅读流程时先停在开场过场", () => {
+  it("阵营只在公开作祟后随实际叛徒变化，旧席位不残留", () => {
+    const core = createHauntCore();
+    expect(publicTraitorId(core)).toBe("1");
+    core.scenarioRuntime.traitorPlayerId = "0";
+    expect(publicTraitorId(core)).toBe("0");
+    expect(publicTraitorId({...core, phase:"preHaunt"})).toBeNull();
+    for (const teamModel of ["hidden-traitor","no-traitor","free-for-all"] as const) {
+      core.scenarioRuntime.hauntTraitorResolution!.teamModel = teamModel;
+      expect(publicTraitorId(core)).toBeNull();
+    }
+  });
+  it("木乃伊揭示时英雄直接读目标，叛徒保留独立剧情", () => {
+    const core = createHauntCore();
+    Object.assign(core.scenarioRuntime, { hauntCardNumber: 1, hauntScenarioCardId: "mummy-rampage" });
+    const options = { mode: "hauntReveal" as const, hasOpeningSection: true, bookSpreadCount: 1 };
+    expect(resolveScenarioReaderOpenPlan(core, "0", options).includeOpeningStage).toBe(false);
+    expect(resolveScenarioReaderOpenPlan(core, "1", options).includeOpeningStage).toBe(true);
+  });
+  it("默认剧本揭晓后直接进入英雄目标页", () => {
     const plan = resolveScenarioReaderOpenPlan(createHauntCore(), "0", {
       mode: "hauntReveal",
       hasOpeningSection: true,
@@ -40,7 +58,7 @@ describe("Betrayal scenario reader open plan", () => {
 
     expect(plan).toMatchObject({
       scope: "heroes",
-      includeOpeningStage: true,
+      includeOpeningStage: false,
       initialBookSpreadIndex: 0,
       bookSpreadCount: 1,
     });

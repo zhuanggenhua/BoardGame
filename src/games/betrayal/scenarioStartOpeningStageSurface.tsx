@@ -67,15 +67,14 @@ function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: Proj
     let frame=0, last=0, previous=-1;
     function failed() { setUnavailable(true);cancelAnimationFrame(frame); }
     function resize() { previous=-1; }
-    function resetClock() { last=0; }
     function render(now:number) {
       if(!scene) return;
-      if (run.current && !document.hidden && last) {
+      if (run.current && last) {
         playhead.current=Math.min(1,playhead.current+(now-last)/duration);
       }
       // Initial shader compilation may block the first paint. Give the first
       // subtitle its full interval once the opening frame is on screen.
-      last=document.hidden || previous<0 ? 0 : now;
+      last=previous<0 ? 0 : now;
       const progress=reduced ? .64:playhead.current;
       if(progress!==previous){
         try{ scene.draw(progress); } catch { failed();return; }
@@ -89,12 +88,10 @@ function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: Proj
       frame=requestAnimationFrame(render);
     } catch { failed(); }
     node.addEventListener("webglcontextlost",failed);
-    document.addEventListener("visibilitychange",resetClock);
     window.addEventListener("resize",resize);
     return ()=>{
       cancelAnimationFrame(frame);
       window.removeEventListener("resize",resize);
-      document.removeEventListener("visibilitychange",resetClock);
       node.removeEventListener("webglcontextlost",failed);
       scene?.dispose();
     };

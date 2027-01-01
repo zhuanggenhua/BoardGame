@@ -1,3 +1,4 @@
+import { getQidahenTurnResolutionFrame } from './domain/turnResolutionOpportunities';
 import type { TutorialAiAction, TutorialManifest, TutorialStepSnapshot as TutorialStep } from '../../engine/types';
 import type { QidahenCore } from './domain/types';
 import { resolveAnnualBranchTutorialStep } from './annualBranchTutorial';
@@ -39,8 +40,13 @@ const repeatedOthers = (id: string, aiActions: TutorialAiAction[], equivalentSte
 
 /** 正式萨尔浒开局的一局连续课程。固定合法洗牌与骰序，所有中途变化都走正式命令。 */
 export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
-    id: 'basic-opening', revision: 30, numPlayers: 3,
-    stepValidator: (state, step) => validateAnnualFarmTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? validateAnnualDiplomacyTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? validateAnnualDispatchTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? (step.id === 'training-practice'
+    id: 'basic-opening', revision: 31, numPlayers: 3,
+    canCheckpoint: state => getQidahenTurnResolutionFrame(state as import('../../engine/types').MatchState<QidahenCore>)?.metadata.qidahenTurn.step !== 'await-fact',
+    stepValidator: (state, step) => validateAnnualFarmTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? validateAnnualDiplomacyTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? validateAnnualDispatchTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? (['upgrade-card','upgrade-payment','upgrade-confirm'].includes(step.id)
+        ? step.id === 'upgrade-card'
+            ? (state.core as QidahenCore).handCards.some(c => c.faction === 'ming' && c.cardKind === 'armament' && c.status !== 'disabled')
+            : (state.core as QidahenCore).confirmedActionId === 'upgrade-armament'
+        : step.id === 'training-practice'
         ? Boolean((state.core as QidahenCore).wheelRecruitTrainProgress)
         : validateAnnualSeasonTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? true),
     resolveStep: (state, step) => resolveAnnualHandActionTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, resolveAnnualDispatchTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>,
@@ -60,7 +66,7 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         createAnnualFarmTutorialStep(),
         info('midyear', 'qidahen-wheel-sector-label-wheel-midyear', { position: 'right', tooltipAnchorTarget: 'qidahen-action-wheel', highlightFrame: 'none', aiDelayMs: 1000, aiActions: [...emptyTurn('1'), freeMove('2'), response('finish-slot', '2'), response('skip-hand', '2')], autoAdvanceAfterAi: false }),
         action('hand-limit', SYS, 'SYS_INTERACTION_RESOLVED', 'qidahen-hand-zone', { sourceId: 'qidahen:hand-limit-discard' }, {
-            position: 'top', allowedTargets: ['hand-1', 'deck-ming-5', 'deck-ming-6', 'deck-ming-7', 'deck-ming-8', 'deck-ming-9'],
+            position: 'top', tooltipAnchorTarget: 'qidahen-hand-interaction-tray',
         }),
         moveStep('battle-move'),
         choice('upgrade-card', 'menu', ['hand-card:deck-ming-4'], 'qidahen-hand-card-deck-ming-4', { position: 'top', tooltipAnchorTarget: 'qidahen-hand-card-deck-ming-4', highlightFrame: 'none' }),
@@ -128,7 +134,7 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
             : step.id === 'upgrade-card' ? 'qidahen-hand-guide-deck-ming-4' : undefined;
         const anchored = { ...step, highlightTarget: target, tooltipAnchorTarget: handAnchor ?? step.tooltipAnchorTarget,
             ...(step.highlightTarget === 'qidahen-hand-zone' || step.id === 'upgrade-card'
-                ? { avoidOverlapSelectors: ['[data-testid="qidahen-hand-interaction-tray"]', '[data-testid="qidahen-hand-row"]'], tooltipMaxWidth: step.id === 'upgrade-card' ? 260 : step.id === 'hand-limit' ? 300 : 380, tooltipArrow: 'anchor' as const } : {}),
+                ? { avoidOverlapSelectors: ['[data-qidahen-hand-card-selected=true]', '[data-testid="qidahen-hand-interaction-tray"]', '[data-testid="qidahen-hand-row"]'], tooltipMaxWidth: step.id === 'upgrade-card' ? 260 : step.id === 'hand-limit' ? 300 : 380, tooltipArrow: 'anchor' as const } : {}),
         };
         const framed = step.highlightTarget === 'qidahen-hand-zone' || step.id === 'finish'
             ? { ...anchored, highlightFrame: 'none' as const } : anchored;

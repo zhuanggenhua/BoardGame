@@ -51,6 +51,7 @@ export function resolveBetrayalEntitySceneSprites(
     movingExplorerPlayerId?: string | null,
     movingMonsterId?: string | null,
     girlRoomId?: string | null,
+    traitorId?: string | null,
 ): MapSceneSprite[] {
     return rooms.flatMap(room => {
         const occupants = occupantsByRoom[room.id] ?? [];
@@ -71,7 +72,7 @@ export function resolveBetrayalEntitySceneSprites(
                     y: rect.top + slot.y,
                     width: slot.size * 66 / 72, height: slot.size,
                     clipPolygon: EXPLORER_TOKEN_SILHOUETTE,
-                    border: { color: explorer.playerId === currentPlayerId ? 0x8af05f : 0xf5cc48, width: 3 },
+                    border: { color: explorer.playerId === traitorId ? 0xa42e36 : explorer.playerId === currentPlayerId ? 0x8af05f : 0xf5cc48, width: 3 },
                     imageFit: 'cover' as const, imageScale: 1.16,
                 }];
             }),

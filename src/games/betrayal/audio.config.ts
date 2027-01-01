@@ -1,3 +1,4 @@
+import { resolveInventoryEffectId } from './possessionEffects';
 import type { BetrayalUseEffectSeed } from './scenarioConfig';
 import type { AudioEvent, AudioRuntimeContext, GameAudioConfig, SoundKey } from '../../lib/audio/types';
 import type { BetrayalCore } from './game';
@@ -39,6 +40,8 @@ export const BETRAYAL_TURN_BELL_KEY =
 
 export const BETRAYAL_HAUNT_KEY =
     foley('system.computers_machinery_sound_fx_pack_vol.foley_and_impacts.rattling.wood_rattling_003');
+export const BETRAYAL_GUN_KEY =
+    'combat.guns_sound_fx_pack.38_spl_revolver.gunshots.38_spl_revolver_gunshot_a_001';
 export const BETRAYAL_ATTACK_KEY =
     foley('combat.general.mini_games_sound_effects_and_music_pack.body_hit.sfx_body_hit_generic_small_1');
 export const BETRAYAL_SCENARIO_PAGE_TURN_KEY =
@@ -168,7 +171,7 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
     criticalSounds: [
         ...BETRAYAL_FOOTSTEP_KEYS,
         BETRAYAL_HAUNT_KEY,
-        BETRAYAL_ATTACK_KEY,
+        BETRAYAL_ATTACK_KEY, BETRAYAL_GUN_KEY,
         BETRAYAL_SCENARIO_PAGE_TURN_KEY,
         BETRAYAL_SELECT_EXPLORER_KEY,
         BETRAYAL_CONFIRM_EXPLORER_KEY,
@@ -250,6 +253,9 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
             case 'HAUNT_TRIGGERED':
                 return BETRAYAL_HAUNT_KEY;
             case 'HAUNT_ATTACK_RESOLVED':
+                // Gunfire is synchronized to the shot after dice settle.
+                return resolveInventoryEffectId((event.payload as { weaponCardId?: string } | undefined)?.weaponCardId ?? '') === 'gun'
+                    ? null : BETRAYAL_ATTACK_KEY;
             case 'DYNAMITE_ATTACK_RESOLVED':
             case 'MONSTER_DAMAGE_RESOLVED':
             case 'MONSTER_ATTACK_HERO_RESOLVED':

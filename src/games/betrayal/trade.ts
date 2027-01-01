@@ -557,6 +557,7 @@ export function resolveBetrayalTradeDraftReadModel({
         selectedTradeReturnCardIds.length > 0 ||
         hasSelectedCorpseLootTarget;
     const isTradeDraftActive = Boolean(
+        activeTradeTargets.length > 0 &&
         !hasPendingTradeAgreement &&
         !hasPendingSicknessExchange &&
         !hasPendingMummyReward &&

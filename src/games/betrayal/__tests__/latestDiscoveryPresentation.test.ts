@@ -34,6 +34,64 @@ const entry = (
 });
 
 describe('latest discovery presentation', () => {
+  it('AI 礼拜堂奖励不能等待已撤下的禁忌知识骰盘', () => {
+    const core = {
+      playerIds: ['0', '1', '2'], currentPlayer: '2', currentExplorer: { inventory: [], roomId: 'chapel' },
+      latestDiscovery: discovery('event', '禁忌知识'), latestDiscoveryOwnerPlayerId: '2',
+      activityLog: [], turnEndedByDiscovery: true,
+      recentRoll: { id: 'roll', playerId: '2', kind: 'eventTraitCheck', sourceTitle: '禁忌知识',
+        dice: [1, 0, 2, 1, 1], consumedRabbitFootCardIds: [] },
+      pendingCardResolutionQueue: [{ id: 'chapel', playerId: '2', requiredPlayerIds: ['2'],
+        acknowledgedPlayerIds: [], deckKind: 'event', stepKind: 'room-effect',
+        discoveryTitle: '禁忌知识', cardName: '房间效果：礼拜堂，神志 +1', text: '房间效果：礼拜堂，神志 +1' }],
+    } as unknown as BetrayalCore;
+    const selection = resolveBetrayalLatestDiscoverySelectionPresentation({ core,
+      currentEntry: buildLatestDiscoveryDisplayEntry(core), queue: [],
+      dismissedLatestDiscoveryKey: null, dismissedLatestDiscoveryKeys: new Set(),
+    });
+    const options = {
+      core, selection, dismissedLatestDiscoveryKey: null, dismissedRecentRollId: null,
+      viewerPlayerId: '0', inventoryActionPlayerId: '0', hasRecentRollModifier: false,
+      isConfirmedExorciseRoll: false, pendingEventChoice: null,
+      shouldShowHauntRevealCue: false, shouldPauseHauntBoardActions: false,
+      scenarioReaderOpen: false, shouldShowScenarioStartOpening: false,
+      latestDiscoverySearchRevealIndex: 0,
+      eventRollConfirmation: { requiredPlayerIds: [], acknowledgedPlayerIds: [], confirmedCount: 0, totalCount: 0, viewerHasAcknowledged: false, canViewerAcknowledge: false },
+      isRecentRollReadable: false, t: (key: string) => key,
+    };
+    const panel = resolveBetrayalLatestDiscoveryPanelPresentation(options);
+    expect(panel.shouldShowRoll).toBe(false);
+    expect(panel.continueButton.pendingCardResolutionId).toBe('chapel');
+    expect(panel.continueButton.eventRollReadable).toBeUndefined();
+  });
+
+  it('纯放置落位后直接回到棋盘，不重复展示卡面或骰盘', () => {
+    const core = {
+      playerIds: ['0'], currentExplorer: { inventory: [], roomId: 'salon' },
+      latestDiscovery: { ...discovery('event', '一声呼救'), placementOnlyRoomId: 'salon', detail: '放置到沙龙' },
+      latestDiscoveryOwnerPlayerId: '0', activityLog: [], turnEndedByDiscovery: true,
+      pendingCardResolutionQueue: [],
+    } as unknown as BetrayalCore;
+    const selection = resolveBetrayalLatestDiscoverySelectionPresentation({ core,
+      currentEntry: buildLatestDiscoveryDisplayEntry(core), queue: [],
+      dismissedLatestDiscoveryKey: null, dismissedLatestDiscoveryKeys: new Set(),
+    });
+    const options = {
+      core, selection, dismissedLatestDiscoveryKey: null, dismissedRecentRollId: null,
+      viewerPlayerId: '0', inventoryActionPlayerId: '0', hasRecentRollModifier: false,
+      isConfirmedExorciseRoll: false, pendingEventChoice: null,
+      shouldShowHauntRevealCue: false, shouldPauseHauntBoardActions: false,
+      scenarioReaderOpen: false, shouldShowScenarioStartOpening: false,
+      latestDiscoverySearchRevealIndex: 0,
+      eventRollConfirmation: { requiredPlayerIds: [], acknowledgedPlayerIds: [], confirmedCount: 0, totalCount: 0, viewerHasAcknowledged: false, canViewerAcknowledge: false },
+      isRecentRollReadable: true, t: (key: string) => key,
+    };
+    const panel = resolveBetrayalLatestDiscoveryPanelPresentation(options);
+    expect(panel.shouldAutoReturnAfterLatestDiscovery).toBe(true);
+    expect(panel.shouldShow).toBe(false);
+    expect(panel.shouldShowRecentRollReview).toBe(false);
+  });
+
   it('四项检定奖励已确认后自动回桌，不因保留末次骰子结果再弹确认', () => {
     const core = {
       playerIds: ['0'], currentExplorer: { inventory: [] },

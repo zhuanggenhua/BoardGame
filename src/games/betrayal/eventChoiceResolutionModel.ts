@@ -50,7 +50,6 @@ import {
 import { isBetrayalOptionalHauntRollRuntimeSupported } from './scenarioConfig';
 import { canUseBetrayalTraitorPowers } from './traitorPowerRules';
 import {
-    resolveNonCombatTraitCheckValue,
     rollEventTraitCheckWithDice,
 } from './traitRollModel';
 import type {
@@ -96,16 +95,6 @@ export interface BetrayalEventChoiceResolvedPayload {
     logText: string;
 }
 
-function resolveChooseTraitRollPreviewEffect(
-    core: BetrayalCore,
-    effect: Extract<UseEffectProfile, { mode: 'chooseTraitRoll' }>,
-    selectedTrait: BetrayalTraitKey,
-): UseEffectProfile {
-    const previewRollTotal = resolveNonCombatTraitCheckValue(core, core.currentExplorer, selectedTrait);
-    const previewBranch = resolveEventBranch(effect.branches, previewRollTotal);
-    return applyChosenTraitToEffect(cloneUseEffect(previewBranch.effect), selectedTrait);
-}
-
 function applyEventChoiceSelections(
     core: BetrayalCore,
     effect: UseEffectProfile,
@@ -119,7 +108,6 @@ function applyEventChoiceSelections(
 
 function eventEffectNeedsFollowUpChoice(effect: UseEffectProfile): boolean {
     return effectHasUnresolvedTraitChoice(effect)
-        || effectHasUnresolvedGeneralDamageChoice(effect)
         || effectNeedsAdjacentRoomChoice(effect)
         || effectNeedsRoomTargetChoice(effect);
 }
@@ -297,30 +285,6 @@ export function validateBetrayalEventChoiceResolution(
     if (pending.effect.mode === 'chooseTraitRoll') {
         if (!payload.trait || !pending.effect.allowedTraits.includes(payload.trait)) {
             return { valid: false, error: '该事件必须选择一个有效属性。' };
-        }
-        const previewEffect = resolveChooseTraitRollPreviewEffect(core, pending.effect, payload.trait);
-        if (
-            effectNeedsRoomTargetChoice(previewEffect)
-            && (!payload.targetRoomId || !effectAllowsRoomTargetChoice(core, previewEffect, payload.targetRoomId))
-        ) {
-            return { valid: false, error: '该事件必须选择一个有效目标板块。' };
-        }
-        if (
-            effectNeedsAdjacentRoomChoice(previewEffect)
-            && (!payload.targetRoomId || !effectAllowsAdjacentRoomChoice(core, payload.targetRoomId))
-        ) {
-            return { valid: false, error: '该事件必须选择一个已发现的相邻板块。' };
-        }
-        if (
-            effectHasUnresolvedGeneralDamageChoice(previewEffect)
-            && !effectAllowsGeneralDamageTraits(
-                previewEffect,
-                payload.traits,
-                core.currentExplorer,
-                { allowSkull: core.phase === 'haunt' },
-            )
-        ) {
-            return { valid: false, error: '该事件必须选择足够的受伤属性。' };
         }
         return { valid: true };
     }
@@ -595,6 +559,11 @@ function resolveMaterializedChoicePayload(
             kind: 'event',
             title: pending.sourceTitle,
             summary,
+            ...(accepted && !detailPrefix && payload.targetRoomId && (
+                eventEffect.mode === 'placeExplorerInDiscoveredRoomByFloor'
+                || eventEffect.mode === 'placeExplorerInAdjacentRoom'
+            ) && eventEffect.targetRoomId === payload.targetRoomId
+                ? { placementOnlyRoomId: payload.targetRoomId } : {}),
             detail: detailPrefix ? `${detailPrefix}；${effectLabel}` : effectLabel,
             tone: toneOverride ?? (isWarningEventEffect(eventEffect) ? 'warning' : 'accent'),
         },
@@ -749,57 +718,18 @@ export function resolveBetrayalEventChoiceResolvedPayload(
         };
     }
     if (pending.effect.mode === 'chooseTraitRoll') {
-        const selectedTrait = payload.trait!;
-        const rollResult = rollEventTraitCheckWithDice(random, core.currentExplorer, selectedTrait, core);
-        const rollTotal = rollResult.total;
-        const eventBranch = resolveEventBranch(pending.effect.branches, rollTotal);
-        const selectedEffect = applyEventChoiceSelections(core, cloneUseEffect(eventBranch.effect), {
-            ...payload,
-            trait: selectedTrait,
-        });
-        const eventEffect = materializeEventEffect(
-            selectedEffect,
-            random,
-            core.currentExplorer,
-            core,
-            { materializeRandomResults: false },
+        const trait = payload.trait!;
+        return resolveTraitRollEventChoicePayload(
+            core, pending, { trait }, playerId, actor.displayName, random, timestamp,
+            {
+                mode: 'traitRoll', trait, recommendedAction: pending.effect.recommendedAction,
+                // 重掷可能切换分支，奖励始终对应玩家最初选择的检定属性。
+                branches: pending.effect.branches.map(branch => ({
+                    ...branch, effect: applyChosenTraitToEffect(branch.effect, trait),
+                })),
+            },
+            pending.effect.prompt, `选择${TRAIT_LABEL[trait]}`,
         );
-        const effectLabel = formatEffectLabel(eventEffect);
-        const rollLabel = `${TRAIT_LABEL[selectedTrait]}检定`;
-        return {
-            playerId,
-            sourceTitle: pending.sourceTitle,
-            accepted: true,
-            eventEffect,
-            deathPrevention: undefined,
-            eventRoll: {
-                kind: 'trait',
-                trait: selectedTrait,
-                total: rollTotal,
-                label: eventBranch.label,
-                eventDescription: pending.eventDescription,
-                rollLabel,
-                dice: rollResult.dice,
-                passiveBonus: rollResult.passiveBonus,
-                branchThresholds: pending.effect.branches.map((branch) => {
-                    const branchSnapshotEffect = branch.label === eventBranch.label
-                        ? selectedEffect
-                        : branch.effect;
-                    return {
-                        ...branch,
-                        effect: cloneUseEffect(branchSnapshotEffect),
-                    };
-                }),
-            },
-            discovery: {
-                kind: 'event',
-                title: pending.sourceTitle,
-                summary: pending.effect.prompt,
-                detail: `${rollLabel} ${rollTotal}：${eventBranch.label}；${effectLabel}`,
-                tone: isWarningEventEffect(eventEffect) ? 'warning' : 'accent',
-            },
-            logText: `${actor.displayName}选择${TRAIT_LABEL[selectedTrait]}：${pending.sourceTitle}（${rollLabel} ${rollTotal}，${effectLabel}）`,
-        };
     }
     if (pending.effect.mode === 'allTraitChecks') {
         if (
@@ -968,11 +898,7 @@ export function resolveBetrayalEventChoiceResolvedPayload(
             false,
         );
     }
-    if (
-        effectHasUnresolvedTraitChoice(pending.effect)
-        || effectNeedsAdjacentRoomChoice(pending.effect)
-        || effectNeedsRoomTargetChoice(pending.effect)
-    ) {
+    if (eventEffectNeedsFollowUpChoice(pending.effect)) {
         const allTraitChecksPassed = pending.allTraitCheckProgress?.results.length
             ? pending.allTraitCheckProgress.results.every((result) => result.passed)
             : false;
@@ -1040,9 +966,7 @@ export function resolveBetrayalEventChoiceResolvedPayload(
     const rollTotal = rollResult.total;
     const eventBranch = resolveEventBranch(pending.effect.roll.branches, rollTotal);
     const selectedEffect = applyEventChoiceSelections(core, cloneUseEffect(eventBranch.effect), payload);
-    const unresolvedSelectedEffect = effectHasUnresolvedTraitChoice(selectedEffect)
-        || effectNeedsAdjacentRoomChoice(selectedEffect)
-        || effectNeedsRoomTargetChoice(selectedEffect);
+    const unresolvedSelectedEffect = eventEffectNeedsFollowUpChoice(selectedEffect);
     const eventRoll: BetrayalEventRollPayload = {
         kind: 'dice',
         total: rollTotal,

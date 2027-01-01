@@ -1,3 +1,4 @@
+import { recruitSupply } from './troopSupply';
 import { getQidahenTrainableTroopPieces } from './wheelRecruitTrain';
 import {
     isQidahenLogicalRuleRegionId,
@@ -176,6 +177,10 @@ export const buildRecruitSelectionFromRegionSemantics = (
             troopDelta: 2,
         },
     ];
+    for (const choice of choices) {
+        const { required, capacity } = recruitSupply(state, factionId, choice);
+        if (required) choice.detail = `同类上限 ${capacity} 支。先撤回 ${required} 支，${targetRegionName} 建立 ${choice.troopDelta} 支，全军净增 ${choice.troopDelta - required} 支。`;
+    }
 
     return {
         targetRegionId: targetRegion.id,

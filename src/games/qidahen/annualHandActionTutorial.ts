@@ -28,7 +28,7 @@ export function resolveAnnualHandActionTutorialStep(state: MatchState<QidahenCor
     if (!current || current.playerId === actor) {
         const recruit = getQidahenRecruitSelectionForCore(state.core, current);
         if (recruit?.replacement) {
-            return { ...base, hideOverlay: false, content: '兵牌数量有限。选择要撤下的同类部队，选够后在目标地区重新建立。',
+            return { ...base, hideOverlay: false, content: '点击描边兵棋，每次撤回一支。选足后，新军在征召地区集结。',
                 recommendedTargets: undefined, highlightFrame: 'none', highlightTarget: 'qidahen-recruit-selection',
                 tooltipAnchorTarget: 'qidahen-recruit-selection' };
         }

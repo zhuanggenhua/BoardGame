@@ -90,7 +90,14 @@ export function createShotTrack(read: () => Pose, write: (pose: Pose) => void) {
         current = undefined;
         home = undefined;
     }
-    return { play, cancel, active: () => !!home, resize: (w: number, h: number) => {
+    function returnTo(point: MapScenePoint) {
+        if (!home) return false;
+        if (current) yielded = current.key;
+        current = undefined;
+        move({ ...home, x: point.x, z: point.y }, 460, true);
+        return true;
+    }
+    return { play, cancel, returnTo, active: () => !!home, resize: (w: number, h: number) => {
         if (current) play(current, w, h);
     } };
 }

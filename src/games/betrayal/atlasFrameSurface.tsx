@@ -114,7 +114,11 @@ function RevealImage({asset, locale, style, alt, onFallback, testId, className}:
   React.useEffect(() => {
     if (!urls[index]) onFallback?.();
   }, [index, urls, onFallback]);
-  if (!urls[index]) return null;
+  // 快速翻牌不阻塞结算。候选图全部失败时仍保留卡名，并交由共享组件在网络恢复后重试。
+  if (!urls[index]) return <OptimizedImage src={asset} locale={locale} alt={alt}
+    data-testid={testId} data-asset-src={asset} style={style}
+    className={className ?? "absolute left-0 top-0 max-w-none select-none"}
+    loading="eager" placeholder={false} draggable={false} />;
   return <img src={urls[index]} alt={alt} draggable={false}
     data-testid={testId} data-asset-src={asset}
     className={className ?? "absolute left-0 top-0 max-w-none select-none"}

@@ -28,7 +28,7 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
     const constraint = input.dispatchConstraint;
     const totalLimit = Math.min(input.dispatchLimit, constraint?.unitCap ?? input.dispatchLimit);
     const back = input.options.find(option => option.id === 'back');
-    const targetName = targeting ? input.options.find(option => option.id === input.selectedRegionId)?.label : undefined;
+    const targetName = targeting ? input.dispatchTargetName : undefined;
 
     return (
         <section
@@ -40,35 +40,17 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
         >
             <header data-tutorial-id={targeting ? undefined : QIDAHEN_DISPATCH_QUANTITY_ANCHOR_ID}>
                 <h2 id="qidahen-dispatch-title">
-                    {regionName}{!targeting && input.dispatchTargetName ? ` → ${input.dispatchTargetName}` : ''}
+                    {regionName}{input.dispatchTargetName ? ` → ${input.dispatchTargetName}` : ''}
                 </h2>
                 <p aria-live="polite">
-                    {targeting ? t('board.turnChoice.dispatchChooseDestination') : constraint
+                    {targeting ? !constraint ? '在地图上选择目的地' : constraint.friendly ? '友方调度' :
+                        [constraint.boundaryLabel === '河流' ? '渡河' : constraint.boundaryLabel, '步骑上限 ' + constraint.battleWidth,
+                         constraint.unitCap != null ? '总上限 ' + constraint.unitCap : '炮兵不占宽度', constraint.cavalryOnly && '仅骑兵'].filter(Boolean).join(' · ') : constraint
                         ? `${constraint.friendly ? t('board.turnChoice.friendlyDispatch') : t('board.turnChoice.dispatchWidth', { boundary: constraint.boundaryLabel, width: constraint.battleWidth })} · ${selectedCount}/${totalLimit}`
                         : t('board.turnChoice.dispatchSelectionCount', { units: selectedCount, limit: totalLimit })}
                 </p>
             </header>
-            {targeting ? (
-                <details className="qh-destination-picker">
-                    <summary>{t('board.turnChoice.dispatchDestinations', { defaultValue: t('board.turnChoice.dispatchChooseDestination') })}</summary>
-                    <div className="qh-destinations">
-                        {input.options.filter(option => input.mapCandidateIds.includes(option.id)).map(option => (
-                            <button
-                                key={option.id}
-                                type="button"
-                                aria-pressed={input.selectedRegionId === option.id}
-                                disabled={option.disabled}
-                                onClick={event => {
-                                    event.currentTarget.closest('details')?.removeAttribute('open');
-                                    input.toggle(option.id);
-                                }}
-                            >
-                                {option.label}
-                            </button>
-                        ))}
-                    </div>
-                </details>
-            ) : (
+            {!targeting && (
                 <div className="qh-muster" data-testid="qidahen-dispatch-lineup">
                     {lineup.map(({ token, piece, pieceIds, trained }) => {
                         const selected = pieceIds.filter(id => selectedIds.has(id));
@@ -169,8 +151,8 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                 {(!targeting || targetName) && (
                     <button type="button" data-testid="qidahen-turn-confirm" data-tutorial-id="qidahen-turn-confirm"
                         className="qh-commit" disabled={!input.canConfirm} onClick={input.confirm}>
-                        {targeting ? t('board.turnChoice.confirmDispatchTarget', { target: targetName })
-                            : t('board.turnChoice.confirmDispatchRoute', { target: input.dispatchTargetName })}
+                        {targeting ? '选择部队'
+                            : '确认出兵'}
                     </button>
                 )}
             </footer>

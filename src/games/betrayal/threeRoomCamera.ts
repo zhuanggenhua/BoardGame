@@ -34,6 +34,7 @@ export function createBetrayalRoomCamera(
     let tilt = INITIAL_TILT;
     let dragging = false;
     let rotating = false;
+    let secondary = false;
     let suppressClick = false;
     let inspectTimer = 0;
     let consumeInspectClick = false;
@@ -131,7 +132,7 @@ export function createBetrayalRoomCamera(
         glide = 0;
     }
 
-    function follow(point: MapScenePoint, reduced: boolean) {
+    function follow(point: MapScenePoint, reduced: boolean, explicit = false) {
         if (shots.active()) return;
         interrupt();
         if (!viewport.width) return;
@@ -141,7 +142,7 @@ export function createBetrayalRoomCamera(
         const end = start.clone().add(toGround(toScreen(point.x,point.y)).sub(toGround(goal)));
         // Frame the entire floor when it fits without losing the active explorer.
         center.copy(end);
-        balanceBoard(true);
+        if (!explicit) balanceBoard(true);
         end.copy(center);
         center.copy(start);
         const began = performance.now();
@@ -154,10 +155,16 @@ export function createBetrayalRoomCamera(
         tick(began);
     }
 
-    function focus(point: MapScenePoint, explicit: boolean) {
+    function focus(point: MapScenePoint, explicit: boolean, smooth = false) {
         if (!viewport.width) return;
         interrupt();
         if (shots.active() && !explicit) return;
+        if (explicit && smooth) {
+            if (shots.returnTo(point)) return;
+            shots.cancel();
+            follow(point, false, true);
+            return;
+        }
         shots.cancel(true);
         const current = toScreen(point.x, point.y);
         const left = insets.left + 48;
@@ -236,7 +243,8 @@ export function createBetrayalRoomCamera(
         if (!pointers.size) {
             suppressClick = false;
             dragging = false;
-            rotating = event.button === 2 || event.button === 1 || (event.button === 0 && (event.shiftKey || event.altKey));
+            secondary = event.button === 2;
+            rotating = secondary || event.button === 1 || (event.button === 0 && (event.shiftKey || event.altKey));
             if (event.pointerType === 'touch') {
                 const target = event.target;
                 inspectTimer = window.setTimeout(() => {
@@ -285,7 +293,7 @@ export function createBetrayalRoomCamera(
                 : 0;
             zoomAt(from, to, Math.max(8, after.length()) / Math.max(8, before.length()), angle);
         } else if (rotating) {
-            bearing -= screenDelta.x * .007;
+            bearing += screenDelta.x * (secondary ? .007 : -.007);
             tilt = MathUtils.clamp(tilt + screenDelta.y * .004, .02, 1.38);
         } else {
             pan(previous, next);
@@ -340,13 +348,14 @@ export function createBetrayalRoomCamera(
     };
     host.ownerDocument.addEventListener('pointerdown', clearInspectClick, true);
     host.ownerDocument.addEventListener('click', blockReleaseClick, true);
-    host.addEventListener('pointerdown', pointerDown);
-    host.addEventListener('pointermove', pointerMove);
-    host.addEventListener('pointerup', pointerEnd);
-    host.addEventListener('pointercancel', pointerEnd);
+    host.addEventListener('pointerdown', pointerDown, true);
+    host.addEventListener('pointermove', pointerMove, true);
+    host.addEventListener('pointerup', pointerEnd, true);
+    host.addEventListener('pointercancel', pointerEnd, true);
     host.addEventListener('pointerleave', pointerLeave);
     host.addEventListener('wheel', wheel, { passive: false });
     host.addEventListener('contextmenu', preventMenu, true);
+    host.addEventListener('dragstart', preventMenu, true);
     host.addEventListener('click', click, true);
 
     return {
@@ -357,13 +366,14 @@ export function createBetrayalRoomCamera(
             cancelInspect();
             host.ownerDocument.removeEventListener('pointerdown', clearInspectClick, true);
             host.ownerDocument.removeEventListener('click', blockReleaseClick, true);
-            host.removeEventListener('pointerdown', pointerDown);
-            host.removeEventListener('pointermove', pointerMove);
-            host.removeEventListener('pointerup', pointerEnd);
-            host.removeEventListener('pointercancel', pointerEnd);
+            host.removeEventListener('pointerdown', pointerDown, true);
+            host.removeEventListener('pointermove', pointerMove, true);
+            host.removeEventListener('pointerup', pointerEnd, true);
+            host.removeEventListener('pointercancel', pointerEnd, true);
             host.removeEventListener('pointerleave', pointerLeave);
             host.removeEventListener('wheel', wheel);
             host.removeEventListener('contextmenu', preventMenu, true);
+            host.removeEventListener('dragstart', preventMenu, true);
             host.removeEventListener('click', click, true);
         },
     };

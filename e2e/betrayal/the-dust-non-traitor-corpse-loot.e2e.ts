@@ -4,7 +4,6 @@ import {
     attachPageDiagnostics,
 } from '../helpers/common';
 import {
-    clickBetrayalSceneFigure,
     createDustNonTraitorCorpseLootRuntimeCore,
     initBetrayalContext,
     injectCore,
@@ -100,9 +99,8 @@ test('灰尘非叛徒死亡后保留遗物并能从真实页面搜尸', async ({
     await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('剧本3');
     await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('灰尘');
     await expect(page.getByTestId('betrayal-status-chip')).toContainText('达里尔·海拉');
-    await expect(page.getByTestId('betrayal-action-trade'), '灰尘非叛徒尸体同房时，主动作入口应是搜尸').toContainText('搜尸');
-    await expect(page.getByTestId('betrayal-trade-status')).toContainText(/可搜刮|尸体/i);
-    await expect(page.getByTestId('betrayal-room-occupant-target-outline-hallway-1')).toHaveAttribute('data-highlight-shape', 'pentagon');
+    await expect(page.getByTestId('betrayal-action-trade'), '灰尘非叛徒尸体同房时，主动作入口应是搜尸').toContainText('查看遗物');
+    await expect(page.getByTestId('betrayal-trade-status')).toContainText(/可拾取遗物/i);
     await expect.poll(() => readDustCorpseLootState(page)).toMatchObject({
         currentPlayer: '2',
         currentExplorerId: '2',
@@ -118,7 +116,7 @@ test('灰尘非叛徒死亡后保留遗物并能从真实页面搜尸', async ({
 
     await page.getByTestId('betrayal-action-trade').click();
     await expect(page.getByTestId('betrayal-room-latest-feedback')).not.toContainText(/拿走了/);
-    await clickBetrayalSceneFigure(page.getByTestId('betrayal-room-occupant-hallway-1'));
+    await expect(page.getByTestId('betrayal-room-occupant-target-outline-hallway-1')).toHaveAttribute('data-highlight-shape', 'pentagon');
     await expect(page.getByTestId('betrayal-corpse-loot-card-selector')).toBeVisible();
     await page.getByTestId('betrayal-corpse-loot-card-map').click();
     await expect(page.getByTestId('betrayal-corpse-loot-card-map')).toHaveClass(/underline/);

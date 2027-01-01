@@ -13,6 +13,25 @@ function stageBlocks(before:readonly FieldFigure[],after:readonly FieldFigure[],
     const staged=[...after];
     for(const order of orders){
         const {from,to,faction,count,turns}=order;
+        if (order.arrivals && to) {
+            const slots = after.filter(f => f.region === to && f.faction === faction);
+            const arrivals = slots.filter(f => f.pieceId && order.arrivals?.includes(f.pieceId));
+            // 增援并入旧兵堆时保留下层兵牌。新堆只绘制移动中的棋子，避免先闪现终态。
+            const destinations = arrivals.length ? arrivals : slots.slice(-1);
+            let remaining = count;
+            for (const dest of destinations) {
+                const n = dest === destinations.at(-1) ? remaining : 1;
+                const merge = (dest.count ?? 1) > n;
+                if (!merge && staged.includes(dest)) staged.splice(staged.indexOf(dest), 1);
+                for (let i = 0; i < n; i++) staged.push({ ...dest, travel: {
+                    kind: 'raise', x: dest.x, y: dest.y, turns: 0, index: count - remaining + i,
+                    count, split: false, merge,
+                } });
+                remaining -= n;
+                if (!remaining) break;
+            }
+            continue;
+        }
         const start=from?before.find(f=>f.region===from&&f.faction===faction):undefined;
         const end=to?after.find(f=>f.region===to&&f.faction===faction):undefined;
         if((from&&!start)||(to&&!end))continue;
@@ -153,6 +172,12 @@ export function CampaignMap({
         .filter((f) => f.ruined)
         .map((f) => f.id)
         .join('|');
+    const latestRuins = React.useRef(ruins);
+    latestRuins.current = ruins;
+    React.useLayoutEffect(() => {
+        scene.current?.setRuins(ruins);
+        scene.current?.draw(latest.current.lens);
+    }, [ruins]);
     const field = React.useMemo(() => (ownership ? districtField(ownership) : null), [ownership]);
     const currentDisplay = React.useRef({ field, hoveredId, view, targets });
     currentDisplay.current = { field, hoveredId, view, targets };
@@ -317,7 +342,7 @@ export function CampaignMap({
                 const { mountCampaignScene } = await import('./campaignScene');
                 if (disposed) return;
                 scene.current?.dispose();
-                scene.current = mountCampaignScene(canvas, ruins);
+                scene.current = mountCampaignScene(canvas, latestRuins.current);
                 if (!scene.current) {
                     fallback(true);
                     return;
@@ -327,7 +352,9 @@ export function CampaignMap({
                 scene.current.updatePopulation(latest.current.population);
                 scene.current.setEngagement(combat.current, latest.current.lens);
                 scene.current.updateInk(ink?.current, feedback?.current);
+                // 初始/恢复帧必须在宣布就绪前完成，避免只有地名和手牌先出现。
                 paint();
+                scene.current.draw(liveLens.current ?? latest.current.lens);
                 fallback(false);
             } catch (error) {
                 if (disposed) return;
@@ -337,18 +364,22 @@ export function CampaignMap({
         };
         const resize = new ResizeObserver(requestDraw);
         resize.observe(canvas);
+        document.addEventListener('visibilitychange', requestDraw);
+        window.addEventListener('pageshow', requestDraw);
         canvas.addEventListener('webglcontextlost', lost);
         canvas.addEventListener('webglcontextrestored', start);
         void start();
         return () => {
             disposed = true;
             resize.disconnect();
+            document.removeEventListener('visibilitychange', requestDraw);
+            window.removeEventListener('pageshow', requestDraw);
             canvas.removeEventListener('webglcontextlost', lost);
             canvas.removeEventListener('webglcontextrestored', start);
             scene.current?.dispose();
             scene.current = null;
         };
-    }, [redraw, ruins, onUnavailable, ink, feedback, paint, requestDraw]);
+    }, [redraw, onUnavailable, ink, feedback, paint, requestDraw]);
     return (
         <>
             <canvas

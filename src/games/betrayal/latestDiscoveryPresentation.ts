@@ -913,7 +913,8 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
       !core.pendingEventRollResolution &&
       (core.pendingCardResolutionQueue?.length ?? 0) === 0 &&
       core.turnEndedByDiscovery &&
-      (isSpiderAdjacentRoomResolutionDiscovery(core.latestDiscovery) ||
+      ((core.latestDiscovery?.placementOnlyRoomId && core.latestDiscovery.placementOnlyRoomId === core.currentExplorer.roomId) ||
+        isSpiderAdjacentRoomResolutionDiscovery(core.latestDiscovery) ||
         Boolean(
           core.latestDiscovery?.kind === "event" &&
           core.recentAllTraitCheck?.sourceTitle === core.latestDiscovery.title &&
@@ -1297,7 +1298,8 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
             !canAdvanceSearch &&
             !canCurrentViewerAcknowledgeCardResolution),
       ),
-      eventRollReadable: hasEventResultContext || shouldShowRoll ? isRecentRollReadable : undefined,
+      // 后续房间结算没有骰盘，不能等待上一条事件的骰子动画。
+      eventRollReadable: shouldShowRoll || core.pendingEventRollResolution ? isRecentRollReadable : undefined,
       roomEffectText: pendingCardResolution?.stepKind === "room-effect" ? pendingCardResolution.text : undefined,
       pendingCardResolutionId: pendingCardResolution?.id ?? undefined,
       pendingCardResolutionStep:

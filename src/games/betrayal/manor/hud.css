@@ -70,3 +70,25 @@
   @keyframes arrival-glow{from{transform:scaleX(.3);opacity:.5}to{transform:scaleX(1)}}
 }
 [data-preparing-table=true]{opacity:0;pointer-events:none}
+
+/* Public sides follow the same insignia on the table and on the rails. */
+.manor-side {
+  display:inline-flex; flex:none; align-items:center; vertical-align:middle; gap:4px;
+  font-family:inherit; font-weight:700; font-size:13px; line-height:1.25;
+  letter-spacing:.06em; white-space:nowrap; color:#a7dfcb;
+}
+.manor-side[data-side=traitor] {color:#ff9583}
+[data-testid=betrayal-status-chip] .manor-side {margin-right:10px}
+.manor-pennant {
+  position:absolute; z-index:12; transform:translate(-50%,calc(-100% - 13px));
+  pointer-events:none; user-select:none; filter:drop-shadow(0 2px 3px #000c);
+}
+.manor-pennant .manor-side {
+  background:linear-gradient(100deg,#621820,#922831 50%,#621820);
+  padding:4px 10px 5px; color:#ffebc9; border-top:1px solid #e39669;
+  clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);
+}
+.manor-pennant::after {
+  content:""; position:absolute; left:50%; top:100%; transform:translateX(-50%);
+  border:5px solid transparent; border-top-color:#f3bc87;
+}

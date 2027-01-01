@@ -1,3 +1,4 @@
+import { discardQidahenHandCards } from '../domain/handCardState';
 import { chooseReplacements } from './helpers/recruitSupply';
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -26,6 +27,8 @@ const initial = (): MatchState<QidahenCore> => ({
 describe('连续年度教程正式管线', () => {
     const recruitRegions = ['city-region-1', 'city-region-15', 'jinzhou', 'city-region-22', 'song-jin', 'city-region-24', 'city-region-25', 'city-region-27', 'city-region-28-jizhen', 'city-region-28', 'city-region-30', 'city-region-31', 'city-region-32', 'city-region-33', 'city-region-15-liaodong', 'city-region-19-liaoxi', 'xuan-fu'];
     const cases: Array<[string, string, string?]> = recruitRegions.flatMap(region => ['level-2-troops', 'level-4-chuanbing'].map((choice): [string, string] => [region, choice]));
+    cases.push(['city-region-15', 'level-2-troops', 'discard-guided']);
+    cases.push(['city-region-15', 'level-2-troops', 'discard-twenty']);
     cases.push(['city-region-15', 'level-2-troops', 'remove-farm']);
     cases.push(['city-region-15-liaodong', 'level-2-troops', 'zero-hand']);
     cases.push(['city-region-15', 'level-2-troops', 'early-finish']);
@@ -54,10 +57,28 @@ describe('连续年度教程正式管线', () => {
             expect(result.success, JSON.stringify({ step: state.sys.tutorial.step?.id, type, payload, error: result.error })).toBe(true);
             state = result.state;
         };
-        send(TUTORIAL_COMMANDS.START, { manifest: QIDAHEN_ANNUAL_TUTORIAL });
+        // 旧版本会把支付和自动维护之间的暂态保存为锦州检查点。
+        let legacy = variation === 'discard-guided';
+        send(TUTORIAL_COMMANDS.START, { manifest: legacy ? { ...QIDAHEN_ANNUAL_TUTORIAL, canCheckpoint: undefined } : QIDAHEN_ANNUAL_TUTORIAL });
         for (let guard = 0; state.sys.tutorial.active && guard < 130; guard += 1) {
             const step = state.sys.tutorial.step!;
+            if (legacy && step.id === 'abandon-jinzhou') {
+                legacy = false;
+                send(TUTORIAL_COMMANDS.RESTART_STEP);
+                expect(getQidahenTurnResolutionFrame(state)?.metadata.qidahenTurn.step).toBe('await-fact');
+                send(TUTORIAL_COMMANDS.BIND_MANIFEST, { manifest: QIDAHEN_ANNUAL_TUTORIAL });
+                expect(state.sys.tutorial.step?.id).toBe('maintenance-second-card');
+                expect(state.sys.interaction.current?.playerId).toBe('0');
+                continue;
+            }
             visited.push(step.id);
+            if (step.id === 'abandon-jinzhou') {
+                const before = state.core.handCards.map(card => card.id);
+                send(TUTORIAL_COMMANDS.RESTART_STEP);
+                expect(getQidahenTurnResolutionFrame(state)?.metadata.qidahenTurn.step).toBe('maintenance');
+                expect(state.sys.interaction.current?.playerId).toBe('0');
+                expect(state.core.handCards.map(card => card.id)).toEqual(before);
+            }
             if (step.aiActions?.length) {
                 for (const command of step.aiActions) send(command.commandType, command.payload, command.playerId, true);
                 send(TUTORIAL_COMMANDS.AI_CONSUMED, { stepId: step.id, ...(step.aiBatchId ? { batchId: step.aiBatchId } : {}) });
@@ -131,9 +152,23 @@ describe('连续年度教程正式管线', () => {
             }
             if (step.infoStep) { send(TUTORIAL_COMMANDS.NEXT, { reason: 'manual' }); continue; }
             let command = step.allowedCommands?.[0];
-            let targets = step.allowedTargets ?? [];
+            let targets = step.allowedTargets ?? step.recommendedTargets ?? [];
+            if (step.id === 'hand-limit') {
+                expect(step.allowedTargets).toBeUndefined();
+                if (variation === 'discard-twenty') {
+                    expect(state.core.factions.ming.handCount).toBe(20);
+                    expect(targets).toHaveLength(5);
+                    expect(targets).not.toContain('deck-ming-11');
+                    targets = [...targets.slice(0, 4), 'deck-ming-11'];
+                }
+                if (variation === 'discard-guided') targets = ['deck-ming-4','deck-ming-10','deck-ming-11','deck-ming-13','deck-ming-14','hand-1'];
+            }
             if (step.id === 'opening-farm-cycle') {
                 const frame = getQidahenTurnResolutionFrame(state)!.metadata.qidahenTurn;
+                // 复现少留一张手牌、年中实收后恰好 20 张的局面。
+                if (variation === 'discard-twenty' && frame.step === 'menu' && openingHandStage > 0) {
+                    state = { ...state, core: { ...state.core, ...discardQidahenHandCards(state.core, ['hand-1']) } };
+                }
                 if (frame.step === 'menu') { command = INTERACTION_COMMANDS.RESPOND; targets = [!farmDone ? 'military-farm' : !reclaimDone ? 'reclaim' : openingHandStage === 0 ? 'hand-action:recruit' : 'finish-slot']; }
                 else if (frame.step === 'farm-target') { command = INTERACTION_COMMANDS.RESPOND; targets = ['city-region-15']; farmDone = true; }
                 else if (frame.step === 'reclaim-targets') { command = INTERACTION_COMMANDS.RESPOND; targets = ['city-region-15-liaodong']; reclaimDone = true; }
@@ -264,8 +299,9 @@ describe('连续年度教程正式管线', () => {
             if (state.sys.tutorial.pendingAnimationAdvance) send(TUTORIAL_COMMANDS.ANIMATION_COMPLETE);
             if (step.id === 'upgrade-card') {
                 expect(state.core.confirmedActionId).toBe('upgrade-armament');
-                expect(state.core.selectedHandActionCardId).toBe('deck-ming-4');
-                expect(state.core.selectedPaymentCardIds).toEqual(['deck-ming-4']);
+                if (variation === 'discard-guided') expect(state.core.selectedHandActionCardId).not.toBe('deck-ming-4');
+                else expect(state.core.selectedHandActionCardId).toBe('deck-ming-4');
+                expect(state.core.selectedPaymentCardIds).toEqual([state.core.selectedHandActionCardId]);
                 expect(state.core.factionActionUsed).toBe(false);
             }
             if (step.id === 'occupy') {

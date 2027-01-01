@@ -59,7 +59,7 @@ describe('年度教程开局的合法替代路线', () => {
             }
             if (step.infoStep) { send(TUTORIAL_COMMANDS.NEXT, { reason: 'manual' }); continue; }
             let command = step.allowedCommands?.[0];
-            let targets = step.allowedTargets ?? [];
+            let targets = step.allowedTargets ?? step.recommendedTargets ?? [];
             if (step.id === 'opening-farm-cycle') {
                 const frame = getQidahenTurnResolutionFrame(state)!.metadata.qidahenTurn;
                 if (frame.step === 'menu') { command = INTERACTION_COMMANDS.RESPOND; targets = [!farmDone ? 'military-farm' : !reclaimDone ? 'reclaim' : handStage === 0 ? 'hand-action:recruit' : 'finish-slot']; }

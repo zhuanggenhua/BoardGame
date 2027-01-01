@@ -1,3 +1,5 @@
+import { PublicTraitor, SideMark } from "./publicSide";
+import { publicTraitorId } from "./scenarioReader";
 import { AudioManager } from "../../lib/audio/AudioManager";
 import "./manor/hud.css";
 import { FirstRuleHint } from "./manor/FirstRuleHint";
@@ -79,6 +81,7 @@ import {
   type BetrayalHelpingHandsTrollHandAttackOption,
 } from "./hauntAttackRewardReadModel";
 import { resolveBloodFromStoneSetupPlacementPlan } from "./bloodFromStoneSetupReadModel";
+import { BETRAYAL_GUN_KEY } from "./audio.config";
 import { resolveCorpseLootTargets } from "./deathStateReadModel";
 import { resolveBetrayalMonsterRelationToExplorer } from "./entityRelationModel";
 import { resolveBetrayalHauntRevealProtocol } from "./hauntSetupModel";
@@ -520,7 +523,7 @@ export default function BetrayalBoard({
     (!isMultiplayer || playerID != null) && (actorController?.type === "local-ai" ||
       actorController?.type === "remote-ai" || (isTutorialMode && isTutorialActive && !!tutorialStep?.aiActions?.length));
   const { turnIntroKey, dismissTurnIntro } = useBetrayalTurnIntro({
-    announceOpponent: watchingAi,
+    announceOpponent: false,
     phase: baseCore.phase,
     currentPlayer: baseCore.currentPlayer,
     viewerPlayerId,
@@ -996,7 +999,7 @@ export default function BetrayalBoard({
         )
       : null) ?? viewerExplorer;
   const isObservingOtherExplorer =
-    observedExplorer.playerId !== core.currentExplorer.playerId;
+    observedExplorer.playerId !== viewerExplorer.playerId;
   const inspectedExplorer =
     allExplorers.find(
       (explorer) => explorer.playerId === inspectedExplorerPlayerId,
@@ -1123,7 +1126,7 @@ export default function BetrayalBoard({
     (playerId: string) => {
       setInspectedExplorerPlayerId(null);
       clearSelectedInventoryInteraction();
-      if (playerId === core.currentExplorer.playerId) {
+      if (playerId === viewerExplorer.playerId) {
         observationReturnPlayerIdRef.current = null;
         setObservedExplorerPlayerId(null);
         focusExplorerRoom(null);
@@ -1142,24 +1145,18 @@ export default function BetrayalBoard({
     },
     [
       clearSelectedInventoryInteraction,
-      core.currentExplorer.playerId,
+      viewerExplorer.playerId,
       focusExplorerRoom,
       observedExplorerPlayerId,
     ],
   );
   const handleFocusSelfRoom = React.useCallback(() => {
-    const selfRoom = core.rooms.find(
-      (room) => room.id === core.currentExplorer.roomId,
-    );
-    if (!selfRoom) {
-      return;
-    }
     observationReturnPlayerIdRef.current = null;
     setObservedExplorerPlayerId(null);
-    focusRoomOnMap(selfRoom.id, {
-      panTarget: `betrayal-explorer-figure-token-${core.currentExplorer.playerId}`,
-    });
-  }, [core.currentExplorer.playerId, core.currentExplorer.roomId, core.rooms, focusRoomOnMap]);
+    focusExplorerRoom(null);
+    if (watchingAi) setRoomMapManualCameraOwned(true);
+  }, [focusExplorerRoom, watchingAi]);
+
   const referencePages = React.useMemo(
     () => resolveReferencePages(core, ASSETS.playerReference),
     [core],
@@ -3541,6 +3538,7 @@ export default function BetrayalBoard({
   const combatMotion = useSceneCombatMotion(
     getEventStreamEntries(G), reducedCombatMotion, rollbackRevision,
     isRoomViewportReady && (core.recentRoll?.kind !== "attackRoll" || isAttackImpactReady),
+    () => playSound(BETRAYAL_GUN_KEY),
   );
   const attackImpactPresentationKey =
     core.recentRoll?.kind === "attackRoll" && isAttackImpactReady
@@ -5457,6 +5455,15 @@ export default function BetrayalBoard({
       selectedTradeReturnCardIds,
       selectedTradeTargetPlayerId,
     });
+    if (!tradeActionCommand && !selectedTradeTarget && !selectedCorpseLootTarget && corpseLootTargets.length) {
+      setPreviewState(previous => ({
+        ...previous, interactionMode: "default", tradeSelectionTouched: true,
+        selectedTradeTargetPlayerId: corpseLootTargets[0].playerId,
+        selectedCorpseLootCardId: null,
+        selectedTradeGiveCardIds: [], selectedTradeReturnCardIds: [], selectedDogTradeCardIds: [],
+      }));
+      return;
+    }
     if (selectedCorpseLootTarget && !tradeActionCommand) {
       setPreviewState((previousState) => ({
         ...previousState,
@@ -6500,7 +6507,8 @@ export default function BetrayalBoard({
       turnEndedByDiscovery: core.turnEndedByDiscovery,
       hasPendingPlayerAgreement,
       canStartExploreSelection,
-      hasCorpseLootTargets,
+      hasCorpseLootTargets: hasCorpseLootTargets && !selectedTradeTarget && !shouldStartDustSicknessExchange,
+      lootSelection: selectedCorpseLootTarget ? selectedCorpseLootCardId ? "ready" : "select" : undefined,
       tradeSelectionReady,
       shouldStartDustSicknessExchange,
       isDustSicknessExchangeMode,
@@ -6659,13 +6667,14 @@ export default function BetrayalBoard({
     !canCurrentViewerAcknowledgeCardResolution && !eventRollConfirmation.canViewerAcknowledge &&
     (core.pendingEventRollResolution?.playerId ?? latestDiscoveryPendingCardResolution?.playerId) === core.currentPlayer
       ? core.pendingEventRollResolution?.rollId ?? latestDiscoverySurfacePresentationId : null;
-  const showTurnIntro = !!turnIntroKey && !shouldShowScenarioStartOpening && (watchingAi || !isVisualBusy);
+  const showTurnIntro = !!turnIntroKey && !shouldShowScenarioStartOpening && !watchingAi && !isVisualBusy;
   const watchedRoll = !watchedResult && shouldShowRecentRollReview && !continuousTraitRoll &&
     !canAdvanceRoll && !rollModifierActionSlot && core.recentRoll?.playerId === core.currentPlayer
       ? core.recentRoll?.id : null;
   const advancePlayback = useAiPlayback(getEventStreamEntries(G), pauseOpponent, watchedResult ?? watchedRoll,
-    watchingAi && showTurnIntro, !isVisualBusy && (watchedRoll ? isCoreRecentRollReadable :
-      latestDiscoveryContinueButton.eventRollReadable !== false));
+    false, !isVisualBusy && (watchedRoll ? isCoreRecentRollReadable :
+      latestDiscoveryContinueButton.eventRollReadable !== false),
+    watchedResult ? latestDiscoveryContinueButton.roomEffectText : undefined);
 
   if (baseCore.phase === "characterSelect") {
     return (
@@ -6886,6 +6895,7 @@ export default function BetrayalBoard({
   return (
     <UndoProvider value={undoProviderValue}>
       {opening}
+      <PublicTraitor.Provider value={publicTraitorId(core)}>
       <PreparedStage.Provider value={stage}>
       <div
         ref={node => { if (node) node.inert = !!opening; }}
@@ -6913,11 +6923,10 @@ export default function BetrayalBoard({
         {showTurnIntro ? (
           <BetrayalTurnIntroSurface
             key={turnIntroKey}
-            opponent={watchingAi}
-            title={watchingAi ? t("board.turnIntro.opponent", { name: core.currentExplorer.displayName }) : t("board.turnIntro.title")}
+            title={t("board.turnIntro.title")}
             skipLabel={t("board.turnIntro.skip")}
             portraitAsset={core.currentExplorer.tokenAsset}
-            actorLabel={watchingAi ? core.rooms.find(room => room.id === core.currentExplorer.roomId)?.name : core.currentExplorer.displayName}
+            actorLabel={core.currentExplorer.displayName}
             subtitle={t("board.status.movesRemaining", { count: core.movesRemaining })}
             locale={effectiveLocale}
             onComplete={dismissTurnIntro}
@@ -6989,6 +6998,7 @@ export default function BetrayalBoard({
                 >
                 <div className="text-right">
                   <div className="text-[11px] uppercase tracking-[0.24em] text-[#b99b5f]">
+                    <SideMark playerId={core.currentPlayer} traitorOnly />
                     {watchingAi ? resolvePlayerName(core.currentPlayer, core.currentExplorer.displayName, matchData) : t("board.hud.turnLabel")}
                   </div>
                   <div className="mt-0.5 text-[16px] font-semibold uppercase tracking-[0.12em] text-[#f0d29a]">
@@ -7068,7 +7078,7 @@ export default function BetrayalBoard({
                 abilityText={leftRailAbilityText}
                 locale={effectiveLocale}
                 matchData={matchData}
-                isObservingOtherExplorer={leftRailExplorer.playerId !== core.currentExplorer.playerId}
+                isObservingOtherExplorer={leftRailExplorer.playerId !== viewerExplorer.playerId}
                 isMobileViewport={useViewportAnchoredHud}
                 mode={
                   isInlineDamageAllocationActive
@@ -7115,10 +7125,10 @@ export default function BetrayalBoard({
                           ...previousState,
                           selectedInventoryTargetPlayerId: null,
                         }));
-                        setObservedExplorerPlayerId(null);
+                        handleFocusSelfRoom();
                       }
                     : isObservingOtherExplorer
-                      ? () => setObservedExplorerPlayerId(null)
+                      ? handleFocusSelfRoom
                       : undefined
                 }
               />
@@ -7130,12 +7140,13 @@ export default function BetrayalBoard({
                 <div className="grid gap-1.5">
                   <BetrayalTeammateListSurface
                     variant="compact"
-                    explorers={core.otherExplorers}
+                    explorers={allExplorers.filter(explorer => explorer.playerId !== viewerExplorer.playerId)}
                     rooms={core.rooms}
-                    currentExplorerRoomId={core.currentExplorer.roomId}
+                    currentExplorerRoomId={viewerExplorer.roomId}
                     observedExplorerPlayerId={observedExplorer.playerId}
                     activeTradeTargets={activeTradeTargets}
                     corpseLootTargets={corpseLootTargets}
+                    isTradeOrLootTargetSelectionActive={viewerPlayerId === core.currentPlayer && isTradeOrLootTargetSelectionActive}
                     dogTradeTargets={dogTradeTargets}
                     healTargetPlayerIds={healTargetPlayerIdSet}
                     selectedHealTargetPlayerId={selectedInventoryTargetPlayerId}
@@ -7524,7 +7535,7 @@ export default function BetrayalBoard({
                       : null
                   }
                   tradeStatusCueLabel={
-                    tradeStatusCueState && !isTradeDraftActive
+                    tradeStatusCueState && !isTradeDraftActive && !selectedCorpseLootTarget
                       ? tradeStatusCueState.label
                       : null
                   }
@@ -8118,12 +8129,13 @@ export default function BetrayalBoard({
                   <div className="mt-2 grid gap-1.5">
                     <BetrayalTeammateListSurface
                       variant="sidebar"
-                      explorers={core.otherExplorers}
+                      explorers={allExplorers.filter(explorer => explorer.playerId !== viewerExplorer.playerId)}
                       rooms={core.rooms}
-                      currentExplorerRoomId={core.currentExplorer.roomId}
+                      currentExplorerRoomId={viewerExplorer.roomId}
                       observedExplorerPlayerId={observedExplorer.playerId}
                       activeTradeTargets={activeTradeTargets}
                       corpseLootTargets={corpseLootTargets}
+                      isTradeOrLootTargetSelectionActive={viewerPlayerId === core.currentPlayer && isTradeOrLootTargetSelectionActive}
                       dogTradeTargets={dogTradeTargets}
                       healTargetPlayerIds={healTargetPlayerIdSet}
                       selectedHealTargetPlayerId={selectedInventoryTargetPlayerId}
@@ -8240,6 +8252,7 @@ export default function BetrayalBoard({
         ) : null}
       </div>
       </PreparedStage.Provider>
+      </PublicTraitor.Provider>
     </UndoProvider>
   );
 }

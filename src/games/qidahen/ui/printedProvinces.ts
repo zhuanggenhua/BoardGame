@@ -22,6 +22,10 @@ const edge=(a:Province,b:Province,...line:Line)=>{
     return line;
 };
 const river=(a:Province,b:Province,...line:Line)=>rivers.push(edge(a,b,...line));
+export function sharedRiver(a?:string|null,b?:string|null) {
+    if (!a || !b) return;
+    return outlines.get(a)?.find(line => rivers.includes(line) && outlines.get(b)?.includes(line));
+}
 const outer=QIDAHEN_FORTIFICATION_GEOMETRY['outer-wall'].points;
 const inner=QIDAHEN_FORTIFICATION_GEOMETRY['inner-wall'].points;
 function wall(a:Province,b:Province,points:typeof outer,from:number,to:number) {

@@ -215,6 +215,8 @@ export interface QidahenBattleRoll {
 }
 
 interface QidahenBattleRollStage {
+    /** 按受击顺序公开每次消耗的防御值，旧战报没有该字段。 */
+    defensesPaid?: { attacker: number[]; defender: number[] };
     priorityNote?: string | null;
     /** 当段实际降级的公开棋子，零表示本段溃散。 */
     losses?: Record<string, number>;

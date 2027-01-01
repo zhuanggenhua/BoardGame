@@ -39,7 +39,10 @@ function harness() {
 
 describe('连续年度教程生命周期', () => {
     it('支付与多选弃牌说明显式贴近当前教学手牌', () => {
-        for (const [id, cardId] of [['hand-limit', 'hand-1'], ['upgrade-payment', 'deck-ming-10']]) {
+        const discard = QIDAHEN_ANNUAL_TUTORIAL.steps.find(step => step.id === 'hand-limit');
+        expect(discard?.allowedTargets).toBeUndefined();
+        expect(discard?.tooltipAnchorTarget).toBe('qidahen-hand-interaction-tray');
+        for (const [id, cardId] of [['upgrade-payment', 'deck-ming-10']]) {
             const step = QIDAHEN_ANNUAL_TUTORIAL.steps.find(candidate => candidate.id === id);
             expect(step?.tooltipAnchorTarget).toBe(`qidahen-hand-guide-${cardId}`);
         }

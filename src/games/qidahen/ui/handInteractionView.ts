@@ -17,7 +17,7 @@ type PaymentCards = {
 };
 
 export type QidahenHandInteractionView =
-    | (PaymentCards & { kind: 'turn-resolution'; title: string; selectedUnits: Array<{ label: string; level: number; regionName: string }> })
+    | (PaymentCards & { kind: 'turn-resolution'; discard?: boolean; title: string; selectedUnits: Array<{ label: string; level: number; regionName: string }> })
     | (PaymentCards & { kind: 'wheel-dispatch' })
     | (PaymentCards & { kind: 'wheel-recruit-train'; extraTraining: boolean })
     | (PaymentCards & {
@@ -48,10 +48,10 @@ export const resolveQidahenHandInteraction = (
     actionPaymentPreviewVisible: boolean,
     handLimitDiscardSelection: QidahenHandLimitDiscardSelection | null,
     selectedHandLimitCardIds: readonly string[],
-    turnInput?: Pick<ReturnType<typeof useQidahenTurnInput>, 'active' | 'cardIds' | 'selectedCardIds' | 'selectedPieceIds' | 'canConfirm' | 'title'>,
+    turnInput?: Pick<ReturnType<typeof useQidahenTurnInput>, 'active' | 'cardIds' | 'selectedCardIds' | 'selectedPieceIds' | 'canConfirm' | 'title'> & { step?: string },
 ): QidahenHandInteractionView | null => {
     if (turnInput?.active && turnInput.cardIds.length > 0) return {
-        kind: 'turn-resolution', title: turnInput.title, canConfirm: turnInput.canConfirm,
+        kind: 'turn-resolution', discard: turnInput.step === 'maintenance-payment' || turnInput.step === 'chronology-payment', title: turnInput.title, canConfirm: turnInput.canConfirm,
         selectedCount: turnInput.selectedCardIds.length,
         selectedCardLabels: turnInput.selectedCardIds.map(id => core.handCards.find(card => card.id === id)!.label),
         selectedUnits: turnInput.selectedPieceIds.map(id => {

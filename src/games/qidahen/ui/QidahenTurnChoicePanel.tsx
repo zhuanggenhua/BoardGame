@@ -22,6 +22,15 @@ export function QidahenTurnChoicePanel({ input, dock, inline = false, locale, on
     const buttonOptions = input.options.filter(option => !input.mapCandidateIds.includes(option.id) && !input.cardIds.includes(option.id) && !input.pieceIds.includes(option.id));
     const showConfirm = input.options.some(option => !input.isDirectChoice(option.id))
         && (!buttonOptions.some(option => input.isDirectChoice(option.id)) || input.selectedIds.length > 0);
+    if (input.step === 'maintenance') {
+        return <section className="qh-map-order qh-maintain" data-testid="qidahen-turn-choice" data-turn-step={input.step}>
+            <strong>{input.title}</strong>
+            {buttonOptions.map(o => <button type="button" key={o.id} data-testid={'qidahen-turn-option-'+o.id}
+                data-tutorial-id={'qidahen-turn-option-'+o.id} data-guided={input.recommendedDecision === o.id || undefined}
+                disabled={!input.canAct || o.disabled}
+                onClick={() => input.choose(o.id)}>{o.label}</button>)}
+        </section>;
+    }
     if (input.diplomacy) {
         const { actor, history, preview } = input.diplomacy;
         const finish = buttonOptions.find(o => o.id === 'finish-diplomacy');
@@ -36,12 +45,7 @@ export function QidahenTurnChoicePanel({ input, dock, inline = false, locale, on
             </div>
             <header><h2>{t('board.turnChoice.diplomacy')}</h2><small>{input.title.replace(/^外交（(.+)）$/, '$1')}</small></header>
             {history.length > 0 && <p data-testid="qidahen-diplomacy-history" role="status">✓ {history.join('　✓ ')}</p>}
-            <div className="qh-targets">
-                {input.options.filter(o => input.mapCandidateIds.includes(o.id)).map(o =>
-                    <button type="button" key={o.id} disabled={!input.canAct || o.disabled}
-                        aria-pressed={input.selectedIds.includes(o.id)}
-                        data-testid={'qidahen-diplomacy-target-' + o.id} onClick={() => input.toggle(o.id)}>{o.label}</button>)}
-            </div>
+
             <div className="qh-relations" key={preview?.name} aria-label={preview?.name} aria-live="polite">{preview ? <>
                 <div className="qh-treaty">
                     {preview.beforeImage && <OptimizedImage src={preview.beforeImage} alt="" />}

@@ -234,7 +234,7 @@ export function resolveBetrayalMonsterAttackHeroResolvedPayload(
     const resultText = monsterRoll === heroRoll
         ? '双方都没有受伤'
         : damageToHero > 0
-            ? `造成 ${damageToHero} 点 ${damageKind} damage`
+            ? `造成 ${damageToHero} 点 ${damageKind === 'physical' ? '物理伤害' : '精神伤害'}`
             : (monsterDamageOutcome?.logLabel ?? `承受 ${damageToMonster} 点伤害`);
     return {
         playerId: command.playerId,

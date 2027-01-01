@@ -171,7 +171,12 @@ export function buildQidahenTurnChoice(core: QidahenCore, data: QidahenTurnResol
                 option('abandon', '放弃维护', { kind: 'maintenance', fortificationId: fortification.id, cardIds: [], maintain: false }),
             ], 'ming');
         }
-        case 'maintenance-payment': return cardChoices(`选择维护手牌（已选${computeQidahenSelectedPaymentValue(cards('ming'), data.paymentCardIds)}）`, 'ming', ids => ({ kind: 'select-payment-card', cardId: ids[0] }), data.paymentCardIds);
+        case 'maintenance-payment': {
+            const wall = core.fortifications[data.maintenanceIndex];
+            const cost = getQidahenFortificationMaintenanceCost(core, wall.id);
+            const paid = computeQidahenSelectedPaymentValue(cards('ming'), data.paymentCardIds);
+            return cardChoices(`维护${wall.label} · 还需弃 ${cost - paid} 张`, 'ming', ids => ({ kind: 'select-payment-card', cardId: ids[0] }), data.paymentCardIds);
+        }
         case 'upkeep': {
             const task = data.upkeepTasks[data.upkeepIndex];
             if (!task) return null;

@@ -244,9 +244,9 @@ export function resolveBetrayalPreviewStateAfterExplorerTargetSelection(
           previousState.selectedTradeTargetPlayerId === action.playerId
             ? previousState.selectedTradeReturnCardIds
             : [],
-        selectedCorpseLootCardId: action.isCorpseLootTarget
-          ? null
-          : previousState.selectedCorpseLootCardId,
+        selectedCorpseLootCardId: null,
+        selectedTradeGiveCardIds: action.isCorpseLootTarget ? [] : previousState.selectedTradeGiveCardIds,
+        selectedDogTradeCardIds: action.isCorpseLootTarget ? [] : previousState.selectedDogTradeCardIds,
         tradeSelectionTouched: true,
       };
     case "selectInventoryTargetPlayer":

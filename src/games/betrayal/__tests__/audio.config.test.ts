@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { AudioEvent } from '../../../lib/audio/types';
 import {
     BETRAYAL_ATTACK_KEY,
+    BETRAYAL_GUN_KEY,
     BETRAYAL_AUDIO_CONFIG,
     BETRAYAL_BGM_HAUNT_KEY,
     BETRAYAL_BGM_PRE_HAUNT_KEY,
@@ -56,6 +57,7 @@ const configuredKeys = [
     ...BETRAYAL_FOOTSTEP_KEYS,
     BETRAYAL_HAUNT_KEY,
     BETRAYAL_ATTACK_KEY,
+    BETRAYAL_GUN_KEY,
     BETRAYAL_SCENARIO_PAGE_TURN_KEY,
     BETRAYAL_SELECT_EXPLORER_KEY,
     BETRAYAL_CONFIRM_EXPLORER_KEY,
@@ -93,6 +95,7 @@ describe('山屋惊魂音频配置', () => {
         expect(resolveKey({ type: 'EVENT_ROLLED', payload: { eventEffect: { mode: 'fixedDamage', amount: 2 } } })).toBe(BETRAYAL_EXORCISE_FAILURE_KEY);
         expect(resolveKey({ type: 'EVENT_ROLLED', payload: { deathPrevention: { prevented: true } } })).toBe(MANOR_SFX.gain);
         expect(resolveKey({ type: 'HAUNT_ATTACK_RESOLVED' })).toBe(BETRAYAL_ATTACK_KEY);
+        expect(resolveKey({ type: 'HAUNT_ATTACK_RESOLVED', payload: { weaponCardId: 'gun-1' } })).toBeNull();
     });
 
     it('selects registered Kenney variants by the fixed room artwork, with a neutral hard-ground fallback', () => {

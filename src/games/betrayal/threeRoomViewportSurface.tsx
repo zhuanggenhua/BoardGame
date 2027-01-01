@@ -1,3 +1,4 @@
+import { PublicTraitor, SideMark } from './publicSide';
 import { resolveRoomCenterPoint, ROOM_TILE_SIZE } from './roomMapModel';
 import { landings, type ManorView } from './manor/layout';
 import React from 'react';
@@ -39,6 +40,8 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         focusTarget, focusMode, manualCameraOwned, onZoomChange, onManualCameraInteraction,
         onMotionComplete, onMotionPhase, children, ariaLabel,
     } = shared;
+    const traitorId = React.useContext(PublicTraitor);
+    const pennant = React.useRef<HTMLDivElement>(null);
     const [fallback, setFallback] = React.useState(() => typeof WebGL2RenderingContext === 'undefined');
     const [ready, setReady] = React.useState(false);
     const [figureError, setFigureError] = React.useState(false);
@@ -328,7 +331,15 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
                 scene.completePendingGirlTransfer();
                 setFallback(true);
             }
-        }, import.meta.env.VITE_E2E_LOCAL_ASSETS_ONLY === 'true' ? publishHitPoints : undefined, () => { setFigureError(true); refreshTargets(); }, stage);
+        }, import.meta.env.VITE_E2E_LOCAL_ASSETS_ONLY === 'true' ? publishHitPoints : undefined, () => { setFigureError(true); refreshTargets(); }, stage, () => {
+            const flag = pennant.current;
+            if (!flag) return;
+            const bounds = scene.getFigureScreenBounds(flag.dataset.figure!);
+            flag.hidden = !bounds;
+            if (!bounds) return;
+            flag.style.left = ((bounds.min.x + bounds.max.x) * 50) + '%';
+            flag.style.top = (bounds.headY * 100) + '%';
+        });
         const observer = new MutationObserver(refreshTargets);
         observer.observe(overlay, { subtree: true, childList: true, attributes: true,
             attributeFilter: ['data-scene-door', 'data-scene-highlight', 'data-scene-figure-id', 'data-scene-room-id', 'data-visual-transition-anchor-hidden', 'tabindex', 'disabled'] });
@@ -513,8 +524,8 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         if (!ready || !camera || !focusPoint || (consumedFocus.current && consumedFocus.current.key === focusKey)) return;
         consumedFocus.current = { key: focusKey };
         if (focusMode !== 'explicit' && manualCameraOwned) return;
-        camera.focus(focusPoint, focusMode === 'explicit');
-    }, [ready, focusKey, focusPoint, focusMode, manualCameraOwned]);
+        camera.focus(focusPoint, focusMode === 'explicit', !manor.reduced);
+    }, [ready, focusKey, focusPoint, focusMode, manualCameraOwned, manor.reduced]);
 
     if (fallback) return <div className="relative h-full min-h-0 w-full">
         <BetrayalPixiRoomViewport key={manor.floor} ref={forwardedRef} {...shared} />
@@ -532,7 +543,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         data-map-resource-status="loading"
         data-room-focus-pan-target={focusTarget ?? undefined}
         className="relative h-full min-h-0 w-full overflow-hidden"
-        style={{ touchAction: 'none' }}
+        style={{ touchAction: 'none', userSelect: 'none' }}
     >
         {!ready && !figureError && <div className="manor-arrival" role="status"
             style={{backgroundImage: `linear-gradient(#05131b70,#030b11c9),url("${scenarioArt()}")`}}>
@@ -544,6 +555,12 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             className="pointer-events-none absolute left-0 top-0"
             style={{ width, height, transformOrigin: '0 0', visibility: ready ? 'visible' : 'hidden' }}
         >{children}</div>
+        {traitorId && !manor.neighbours.has('player:' + traitorId) &&
+          sprites.some(sprite => sprite.id === 'player:' + traitorId) &&
+          <div key={traitorId} ref={pennant} hidden className="manor-pennant"
+            data-figure={'player:' + traitorId} data-testid="betrayal-traitor-flag">
+            <SideMark playerId={traitorId} />
+        </div>}
         {figureError && <div role="alert" className="absolute left-3 bottom-20 z-50 flex items-center gap-3 rounded border border-amber-500 bg-black/90 px-4 py-2 text-sm text-amber-100">
             {t('figureLoadError.message')}
             <button type="button" className="rounded border border-amber-400 px-2 py-1" onClick={() => { setFigureError(false); setReady(false); setFigureRetry(value => value + 1); }}>{t('figureLoadError.retry')}</button>

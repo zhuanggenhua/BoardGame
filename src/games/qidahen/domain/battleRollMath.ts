@@ -979,6 +979,7 @@ const rollBattleStage = (
         attackerTotal,
         defenderTotal,
         hitDefenders, hitAttackers,
+        defensesPaid: { attacker: hitDefenders.defenses, defender: hitAttackers.defenses },
         attackerDamage: hitDefenders.damage,
         defenderDamage: hitAttackers.damage,
         priorityNote: battlePriority?.phase === phase ? battlePriority.note : null,

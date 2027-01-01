@@ -555,6 +555,8 @@ export interface TutorialManifest {
      * 注意：函数不可序列化，不会存入 TutorialState。
      */
     stepValidator?: (state: MatchState<unknown>, step: TutorialStepSnapshot) => boolean;
+    /** 领域自动结算尚未完成时推迟快照，恢复旧进度时排除同类中间帧。 */
+    canCheckpoint?: (state: MatchState<unknown>) => boolean;
     /** 根据正式对局状态解析当前步骤；函数不序列化，恢复时由绑定的 manifest 重建。 */
     resolveStep?: (state: MatchState<unknown>, step: TutorialStepSnapshot) => TutorialStepSnapshot;
     /** Select one course branch from a successfully completed visible step. */

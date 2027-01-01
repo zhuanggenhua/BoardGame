@@ -30,7 +30,7 @@ import {
 } from './helpers/firstScenarioRuntimeHarness';
 
 describe('Betrayal first scenario runtime - combat weapons and items', () => {
-it('英雄攻击叛徒时应按对攻差值造成 physical damage，平手无伤害，Knowledge of Jack 只在此时加成', () => {
+it('英雄攻击叛徒时应按对攻差值造成 物理伤害，平手无伤害，Knowledge of Jack 只在此时加成', () => {
         let tieCore = createCrimsonJackHauntCore();
         tieCore = applyBetrayalCommand(tieCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         tieCore = applyBetrayalCommand(tieCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
@@ -519,7 +519,7 @@ it('指环只能作为攻击武器显式使用，双方改用神志对攻并造�
 
         expect(core.usedCardIdsThisTurn).toContain('ring');
         expect(core.activityLog[0]?.text).toContain('使用指环');
-        expect(core.activityLog[0]?.text).toContain('mental damage');
+        expect(core.activityLog[0]?.text).toContain('精神伤害');
         expect(core.pendingDamageAllocation).toMatchObject({
             sourceTitle: '攻击',
             damageKind: 'mental',

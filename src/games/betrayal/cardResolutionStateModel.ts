@@ -150,7 +150,7 @@ function collapseSameScreenOmenResolutionSteps(
 }
 
 export function withEventChoiceResolutionStep(discovery: BetrayalDiscoverySummary): BetrayalDiscoverySummary {
-    if (discovery.kind !== 'event' || discovery.resolutionSteps?.length) {
+    if (discovery.kind !== 'event' || discovery.placementOnlyRoomId || discovery.resolutionSteps?.length) {
         return discovery;
     }
     const discoveryText = [discovery.summary, discovery.detail].join(' ');

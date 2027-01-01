@@ -1,3 +1,6 @@
+import { getQidahenHandLimitDiscardSelectionForCore } from './domain/interactionSelectionAccessors';
+import { getQidahenTurnResolutionFrame } from './domain/turnResolutionOpportunities';
+import { buildQidahenTurnChoice } from './domain/turnResolutionChoices';
 import type { MatchState, TutorialStepSnapshot } from '../../engine/types';
 import type { QidahenCore } from './domain/types';
 import { getQidahenRecruitTrainMapInput } from './ui/recruitTrainMapInput';
@@ -58,11 +61,40 @@ export function resolveAnnualBranchTutorialStep(state: MatchState<QidahenCore>, 
     }
     const farm = core.pieces.find(piece => piece.faction === 'ming' && piece.sourceStackId.startsWith('ming-farm-') && piece.troopKind === 'infantry');
     const tokenFor = (id: string) => core.mapTokens.find(token => token.pieceId === id)?.id;
-    if ((step.id === 'hand-limit' || step.id === 'recovery-hand-limit') && core.handLimitDiscardSelection) {
-        const preference = ['hand-1', 'deck-ming-5', 'deck-ming-6', 'deck-ming-7', 'deck-ming-8', 'deck-ming-9'];
-        const candidates = core.handLimitDiscardSelection.candidateCardIds;
-        const chosen = [...preference.filter(id => candidates.includes(id)), ...candidates.filter(id => !preference.includes(id))].slice(0, core.handLimitDiscardSelection.requiredDiscardCount);
-        return { ...step, allowedTargets: chosen };
+    if (step.id === 'hand-limit' || step.id === 'recovery-hand-limit') {
+        const limit = getQidahenHandLimitDiscardSelectionForCore(core, state.sys.interaction?.current);
+        if (!limit) return step;
+        const prefer = ['hand-1', 'deck-ming-5', 'deck-ming-6', 'deck-ming-7', 'deck-ming-8', 'deck-ming-9'];
+        const ids = limit.candidateCardIds;
+        const recommendedTargets = [...new Set([...prefer.filter(id => ids.includes(id)), ...ids])]
+            .slice(0, limit.requiredDiscardCount);
+        return { ...step, allowedTargets: undefined, recommendedTargets, tooltipAnchorTarget: 'qidahen-hand-interaction-tray' };
+    }
+    // 玩家可以弃掉原定教学牌。后续引导只指向此时仍在手中的合法牌。
+    if (step.id === 'upgrade-payment') {
+        const cards = core.handCards.filter(c => c.faction === 'ming' && c.status !== 'disabled' && c.id !== core.selectedHandActionCardId);
+        const card = cards.find(c => c.id === 'deck-ming-10') ?? cards.find(c => c.cardKind !== 'tactic') ?? cards[0];
+        if (card) return { ...step, allowedTargets: undefined, recommendedTargets: [card.id],
+            highlightTarget: 'qidahen-hand-card-' + card.id, tooltipAnchorTarget: 'qidahen-hand-guide-' + card.id,
+            advanceOnEvents: [{ type: 'PAYMENT_CARD_SELECTED' }] };
+    }
+    if (['upgrade-card', 'dispatch-payment', 'maintenance-first-card', 'maintenance-second-card'].includes(step.id)) {
+        const frame = getQidahenTurnResolutionFrame(state)?.metadata.qidahenTurn;
+        const choices = frame && buildQidahenTurnChoice(core, frame);
+        const candidates = choices?.candidates.filter(c => !c.disabled).map(c => c.id) ?? [];
+        const preferred = step.allowedTargets?.[0];
+        if (frame?.step === 'maintenance-payment' && step.id.startsWith('maintenance-')) {
+            const recommended = preferred && candidates.includes(preferred) ? preferred : candidates[0];
+            return { ...step, allowedTargets: undefined, recommendedTargets: recommended ? [recommended] : [],
+                tooltipAnchorTarget: 'qidahen-hand-interaction-tray' };
+        }
+        if (preferred && candidates.includes(preferred)) return step;
+        const upgrade = step.id === 'upgrade-card';
+        const card = core.handCards.find(c => c.faction === 'ming' && (!upgrade || c.cardKind === 'armament')
+            && candidates.includes(upgrade ? 'hand-card:' + c.id : c.id));
+        if (card) return { ...step, allowedTargets: [upgrade ? 'hand-card:' + card.id : card.id],
+            content: upgrade ? '选择「' + card.label + '」进行研发。' : step.content,
+            highlightTarget: 'qidahen-hand-card-' + card.id, tooltipAnchorTarget: 'qidahen-hand-guide-' + card.id };
     }
     if (step.id === 'training-move' && state.sys.tutorial.selectedBranch === 'recovery') return { ...step,
         content: 'game-qidahen:tutorial.annual.steps.training-move-recovery',

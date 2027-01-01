@@ -136,7 +136,7 @@ export function BetrayalDeckStatusRailSurface({
         }}
       />
 
-      <div
+      {!hauntRisk.hauntStarted && <div
         data-testid="betrayal-haunt-risk-status"
         data-tutorial-id="betrayal-haunt-risk-status"
         data-haunt-started={hauntRisk.hauntStarted ? "true" : "false"}
@@ -232,7 +232,7 @@ export function BetrayalDeckStatusRailSurface({
         </div>
       </div>
 
-      <details className="manor-discard" data-testid="betrayal-discard">
+      }<details className="manor-discard" data-testid="betrayal-discard">
         <summary>
           {t("board.sections.discard")}
           <span>{discardItems.reduce((sum, pile) => sum + pile.count, 0)}</span>

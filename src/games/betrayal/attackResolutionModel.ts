@@ -66,7 +66,7 @@ export function resolveBetrayalHauntAttackCommandEvents(
                 ? null
                 : resolveAttackWeaponEffect(attacker, command.payload.weaponCardId);
             const attackDamageKind = weaponEffect?.damageKind ?? 'physical';
-            const attackDamageLabel = `${attackDamageKind} damage`;
+            const attackDamageLabel = attackDamageKind === 'physical' ? '物理伤害' : '精神伤害';
             if (command.payload.target === 'dynamite-room') {
                 const dynamiteCard = resolveDynamiteInventoryCard(attacker, command.payload.weaponCardId);
                 const targetRoom = command.payload.targetRoomId

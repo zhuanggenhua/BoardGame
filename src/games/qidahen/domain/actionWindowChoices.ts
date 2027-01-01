@@ -1,5 +1,5 @@
 import { stageEventSupply } from './eventSupply';
-import { placementSupply, returnTroopsToSupply } from './troopSupply';
+import { placementSupply, recruitSupply, returnTroopsToSupply } from './troopSupply';
 import { buildPaymentState, syncFactionActionWindow } from './factionActionWindow';
 import { getCurrentFactionId } from './factionTurnAccessors';
 import { resolveQidahenGrantPardonExecution } from './grantPardonExecution';
@@ -153,13 +153,7 @@ export const resolveQidahenRecruitInteractionChoice = (
     const picked = selection.choices.find(item => item.id === choiceId);
     if (!picked) return state;
     const choice = selection.replacement?.choice ?? picked;
-    const ordinary = placementSupply(state,currentFactionId,false,choice.troopDelta);
-    const { candidates, capacity } = choice.id === 'level-2-troops' ? ordinary : {
-        candidates: state.pieces.filter(p => p.faction === currentFactionId && p.troopClass !== 'auxiliary'
-            && (choice.id === 'level-4-chuanbing' ? p.label.includes('川兵') : p.troopKind === 'artillery')),
-        capacity: choice.id === 'level-4-chuanbing' ? 4 : 10,
-    };
-    const required = Math.max(0, candidates.length + choice.troopDelta - capacity);
+    const { candidates, required } = recruitSupply(state, currentFactionId, choice);
     const returned = selection.replacement ? [...selection.replacement.returned, picked.id.slice('return:'.length)] : [];
     if (returned.length < required) {
         return { ...state, recruitSelection: {

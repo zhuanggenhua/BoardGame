@@ -1,6 +1,6 @@
 import { collapseCompatPiecesToSpecialTroopStacks, expandSpecialTroopStacksToCompatPieces } from './troopCompat';
 import { getRegularTroopKindForFaction } from './troopStacks';
-import type { QidahenCore, QidahenFactionId, QidahenSpecialTroopStack } from './types';
+import type { QidahenCore, QidahenFactionId, QidahenRecruitChoice, QidahenSpecialTroopStack } from './types';
 
 // 规则 p8。川兵是独立的四枚，不占明军普通步兵库存。
 export const troopLimits = {
@@ -23,6 +23,19 @@ export function troopStock(core: QidahenCore, faction: QidahenFactionId, kind: Q
     const capacity = troopLimits[faction][category][kind] + assigned;
     const required = Math.min(count, Math.max(0, candidates.length + count - capacity));
     return { candidates, required, capacity };
+}
+
+/** 选兵前展示的代价与结算从同一份在场兵牌计算。 */
+export function recruitSupply(state: QidahenCore, faction: QidahenFactionId, choice: QidahenRecruitChoice) {
+    if (choice.id === 'level-2-troops') {
+        const { candidates, capacity } = placementSupply(state, faction, false, choice.troopDelta);
+        return { candidates, capacity, required: Math.max(0, candidates.length + choice.troopDelta - capacity) };
+    }
+    const chuan = choice.id === 'level-4-chuanbing';
+    const candidates = state.pieces.filter(p => p.faction === faction && p.troopClass !== 'auxiliary'
+        && (chuan ? p.label.includes('川兵') : p.troopKind === 'artillery'));
+    const capacity = chuan ? 4 : troopLimits.ming.regular.artillery;
+    return { candidates, capacity, required: Math.max(0, candidates.length + choice.troopDelta - capacity) };
 }
 
 export function returnTroopsToSupply(core: QidahenCore, ids: string[]) {

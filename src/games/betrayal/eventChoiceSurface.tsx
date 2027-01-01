@@ -309,7 +309,7 @@ export function BetrayalEventChoiceSurface({
                   </div>
                 ) : null}
                 <div
-                  className="custom-scrollbar flex max-h-[240px] min-h-0 flex-col overflow-y-auto pr-1"
+                  className={showDamageChoice ? "grid gap-3" : "custom-scrollbar flex max-h-[240px] min-h-0 flex-col overflow-y-auto pr-1"}
                 >
                   {visibleTraitChoices.length > 0 ? (
                     <div

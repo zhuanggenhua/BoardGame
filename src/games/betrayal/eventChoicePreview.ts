@@ -35,24 +35,12 @@ export function resolveEventTraitChoices(
 }
 
 export function resolveEventPreviewEffect(
-  core: BetrayalCore,
+  _core: BetrayalCore,
   effect: UseEffectProfile,
-  selectedTrait: BetrayalTraitKey | null,
+  _selectedTrait: BetrayalTraitKey | null,
 ): UseEffectProfile | null {
-  if (effect.mode !== "chooseTraitRoll") {
-    return effect;
-  }
-  if (!selectedTrait || !effect.allowedTraits.includes(selectedTrait)) {
-    return null;
-  }
-  const previewTotal = core.currentExplorer.traits[selectedTrait];
-  return (
-    [...effect.branches]
-      .sort((left, right) => right.min - left.min)
-      .find((branch) => previewTotal >= branch.min)?.effect ??
-    effect.branches[effect.branches.length - 1]?.effect ??
-    null
-  );
+  // 属性值决定骰数，只有掷骰后才知道是否需要分配伤害或选择房间。
+  return effect.mode === "chooseTraitRoll" ? null : effect;
 }
 
 export function resolveEventTargetRooms(

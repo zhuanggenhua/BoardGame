@@ -617,14 +617,15 @@ it.each([
 
         if (choicePayload) {
             expect(core.pendingEventChoice?.sourceTitle).toBe(eventName);
-            core = applyBetrayalCommand(
-                core,
-                BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE,
-                '1',
-                choicePayload,
-                101,
-                createBetrayalScriptedRandom(...choiceRandoms),
-            );
+            const random = createBetrayalScriptedRandom(...choiceRandoms);
+            if (eventName === '上古旧宅') {
+                const { trait, ...followUp } = choicePayload;
+                core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '1', { trait }, 101, random);
+                expect(core.pendingEventChoice?.sourceTitle).toBe(eventName);
+                core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '1', followUp, 102, random);
+            } else {
+                core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '1', choicePayload, 101, random);
+            }
         }
 
         expect(core.latestDiscovery?.detail).toContain(expectedDetail);

@@ -172,11 +172,12 @@ const appendTutorialCheckpoint = <TCore>(
 const restoreTutorialCheckpoint = <TCore>(
     state: MatchState<TCore>,
     currentStep = false,
+    recoverEarlier = false,
 ): MatchState<TCore> | undefined => {
     const tutorial = state.sys.tutorial;
     const checkpoints = tutorial.checkpoints ?? [];
     // 旧快照/状态预置缺当前可见节点时，交给既有manifest回退路径。
-    if (!checkpoints.some(checkpoint => checkpoint.stepIndex === tutorial.stepIndex)
+    if (!recoverEarlier && !checkpoints.some(checkpoint => checkpoint.stepIndex === tutorial.stepIndex)
         && (currentStep || !isHiddenTutorialAutomationStep(tutorial.step))) return undefined;
     const previousCheckpoints = checkpoints.filter(checkpoint => currentStep
         ? checkpoint.stepIndex <= tutorial.stepIndex : checkpoint.stepIndex < tutorial.stepIndex);
@@ -351,7 +352,7 @@ const buildManifestFromState = (
         closeOnGameOver: tutorial.manifestCloseOnGameOver,
         continueWithLocalAiAfterCompletion: tutorial.manifestContinueWithLocalAiAfterCompletion,
         randomPolicy: tutorial.manifestRandomPolicy,
-        ...(fallbackManifest?.id === tutorial.manifestId ? { resolveStep: fallbackManifest.resolveStep } : {}),
+        ...(fallbackManifest?.id === tutorial.manifestId ? { resolveStep: fallbackManifest.resolveStep, canCheckpoint: fallbackManifest.canCheckpoint } : {}),
     };
 };
 
@@ -484,10 +485,9 @@ const transitionTutorialStep = <TCore>(
         route:tutorial.route,
         ...(skippedStepIds.length > 0 ? { skippedStepIds } : {}),
     };
-    const nextState = appendTutorialCheckpoint(
-        applyTutorialState(state, nextTutorial),
-        randomCursor,
-    );
+    const entered = applyTutorialState(state, nextTutorial);
+    // 自动结算尚有事件等待归约时，暂不记录无法重入的中间帧。
+    const nextState = manifest.canCheckpoint?.(entered) === false ? entered : appendTutorialCheckpoint(entered, randomCursor);
     return {
         state: nextState,
         events: [...events, createStepChangedEvent(prevIndex, nextIndex, nextTutorial.step, timestamp)],
@@ -621,7 +621,17 @@ export function createTutorialSystem<TCore>(): EngineSystem<TCore> {
                 activeManifestById.set(manifest.id, manifest);
                 activeStepValidator = manifest.stepValidator;
                 activeBranchSelector=manifest.selectBranch;
-                const reboundState = bindManifestToExistingTutorialState(state, manifest);
+                // 已保存的旧教程可能在自动结算中途被回退。只恢复完整检查点，不重放支付命令。
+                const resumable = manifest.canCheckpoint;
+                const valid = resumable ? state.sys.tutorial.checkpoints?.filter(item => resumable(item.state as MatchState<unknown>)) : undefined;
+                let source = state;
+                if (valid && valid.length !== state.sys.tutorial.checkpoints?.length) {
+                    source = applyTutorialState(state, { ...state.sys.tutorial, checkpoints: valid });
+                }
+                if (resumable && !resumable(state)) {
+                    source = restoreTutorialCheckpoint(source, true, true) ?? source;
+                }
+                const reboundState = bindManifestToExistingTutorialState(source, manifest);
                 const reboundWithCheckpoint = reboundState.sys.tutorial.checkpoints?.length
                     ? reboundState
                     : appendTutorialCheckpoint(reboundState, random.getCursor?.());
@@ -859,6 +869,12 @@ export function createTutorialSystem<TCore>(): EngineSystem<TCore> {
                     );
                 }
                 const manifest = resolveActiveManifest(tutorial);
+                if (manifest?.canCheckpoint && step && !isHiddenTutorialAutomationStep(step)
+                    && !tutorial.checkpoints?.some(item => item.stepIndex === tutorial.stepIndex)
+                    && manifest.canCheckpoint(currentState)) {
+                    currentState = appendTutorialCheckpoint(currentState, random.getCursor?.());
+                    tutorial = currentState.sys.tutorial;
+                }
                 const originalStep = tutorial.steps?.find(item => item.id === step?.id);
                 if (manifest?.resolveStep && originalStep) {
                     let resolved = resolveTutorialStep(currentState, manifest, { ...tutorial, step: originalStep });

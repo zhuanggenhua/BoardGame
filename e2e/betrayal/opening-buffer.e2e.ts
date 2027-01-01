@@ -8,6 +8,7 @@ for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 's
     test('开场缓冲与重试 ' + id, async ({ page, context }, info) => {
         test.setTimeout(160000);
         await initBetrayalContext(context, { enableAudio: true });
+        if (film === 'waking') await page.emulateMedia({ reducedMotion: 'reduce' });
         if (film === 'mirror-awakens') {
             await page.addInitScript(() => {
                 const play = HTMLMediaElement.prototype.play;
@@ -57,7 +58,8 @@ for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 's
             await expect(video).toHaveJSProperty('currentTime', 0);
             await expect(video).toHaveJSProperty('muted', false);
             await expect(stage.locator('.crypt-lines')).toHaveCount(0);
-            await start.click();
+            await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+            await expect(start).toHaveCount(0);
         }
         await expect(stage.locator('.crypt-lines p')).toBeVisible({ timeout: 30000 });
         await expect.poll(() => video.evaluate((v: HTMLVideoElement) =>
@@ -65,7 +67,28 @@ for (const [id, film] of [['mummy-rampage', 'waking'], ['blood-from-a-stone', 's
         await expect.poll(() => video.evaluate((v: HTMLVideoElement) =>
             !v.muted && v.volume > 0 && (v as HTMLVideoElement & { webkitAudioDecodedByteCount: number }).webkitAudioDecodedByteCount > 0)).toBe(true);
         await expect(stage.locator('.waking-poster')).toHaveCount(0);
+        if (film === 'waking') {
+            const before = await video.evaluate((v: HTMLVideoElement) => {
+                Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+                document.dispatchEvent(new Event('visibilitychange'));
+                return v.currentTime;
+            });
+            await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(before + 0.3);
+            await video.evaluate((v: HTMLVideoElement) => {
+                v.pause(); // Simulate the OS suspending media, without clicking pause.
+                Reflect.deleteProperty(document, 'hidden');
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await expect(video).toHaveJSProperty('paused', false);
+            const pause = stage.getByTestId('betrayal-prologue-play');
+            await stage.hover();
+            await pause.click();
+            await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+            await expect(video).toHaveJSProperty('paused', true);
+            await pause.click();
+        }
         await stage.getByTestId('betrayal-prologue-transcript').click();
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
         await expect(video).toHaveJSProperty('paused', true);
         await stage.getByTestId('betrayal-prologue-transcript').click();
         await expect(video).toHaveJSProperty('paused', false);

@@ -1,3 +1,4 @@
+import { PublicTraitor } from "./publicSide";
 import React from "react";
 import { AnimatePresence } from "framer-motion";
 import { BetrayalFloorScene } from "./floorSceneSurface";
@@ -442,10 +443,11 @@ export function BetrayalRoomMapSurface({
         doorways: selectedRoomOrientationOption?.doorways ?? pendingRoomPlacementPreview.room.doorways,
       } : room)
     : visibleRooms, [visibleRooms, pendingRoomPlacementPreview, selectedRoomOrientationTurns, selectedRoomOrientationOption]);
+  const traitorId = React.useContext(PublicTraitor);
   const sceneSprites = React.useMemo(
     () => [...resolveBetrayalRoomSceneSprites(sceneRooms, roomCanvasLayout, locale),
-      ...resolveBetrayalEntitySceneSprites(visibleRooms, roomOccupants, roomMonsters, roomCanvasLayout, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId)],
-    [visibleRooms, sceneRooms, roomCanvasLayout, locale, roomOccupants, roomMonsters, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId],
+      ...resolveBetrayalEntitySceneSprites(visibleRooms, roomOccupants, roomMonsters, roomCanvasLayout, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId, traitorId)],
+    [visibleRooms, sceneRooms, roomCanvasLayout, locale, roomOccupants, roomMonsters, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId, traitorId],
   );
   const sceneMovement = useSceneMovement({ core, watchedPlayer, entries: eventEntries, rollbackRevision,
     rooms: visibleRooms, layout: roomCanvasLayout, locale, sprites: sceneSprites,
@@ -470,7 +472,7 @@ export function BetrayalRoomMapSurface({
     const neighbours = new Map<string, { sprite: (typeof sceneSprites)[number]; elevation: number }>();
     for (const lower of lowerStoreys(rooms, selectedFloor)) {
       for (const sprite of resolveBetrayalEntitySceneSprites(lower.rooms, roomOccupants, roomMonsters, roomCanvasLayout, locale,
-        core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId)) {
+        core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId, traitorId)) {
         neighbours.set(sprite.id, { sprite, elevation: lower.elevation });
       }
     }
@@ -480,7 +482,7 @@ export function BetrayalRoomMapSurface({
       placement: pendingRoomPlacementPreview ? { id: pendingRoomPlacementPreview.slotId, entrance: resolveOppositeRoomEdge(pendingRoomPlacementPreview.entryEdge) } : undefined,
       rooms, floor: selectedFloor, layout: roomCanvasLayout, passengers, neighbours, trip: sceneMovement.trip,
       drops: sceneMovement.drops, stairs: sceneMovement.stairs, reduced: reducedSceneMotion };
-  }, [tiles, watchedPlayer, banishedRoll, core.scenarioRuntime.mummy?.mummyMonsterId, preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
+  }, [tiles, watchedPlayer, banishedRoll, core.scenarioRuntime.mummy?.mummyMonsterId, preparing, core.currentExplorer.roomId, pendingRoomPlacementPreview, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId, traitorId]);
   const sceneFigures = React.useMemo(() => {
     const figures = new Map<string, SceneFigureAsset>(
       getAllExplorers(core).map(explorer => [`player:${explorer.playerId}`, { id: explorer.explorerId }]),

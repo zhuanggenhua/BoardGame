@@ -2449,7 +2449,7 @@ test.describe('七大恨新游戏收口', () => {
         await expect(page.locator('[data-testid="qidahen-diplomacy-selection"]')).toContainText('轮盘外交/雇佣');
         await expect(page.locator('[data-testid="qidahen-diplomacy-selection"]')).toContainText('外交目标');
         await expect(page.locator('[data-testid="qidahen-diplomacy-selection"]')).toContainText('邻近 山海关');
-        await expect(page.locator('[data-testid^="qidahen-diplomacy-target-"]')).toHaveCount(4);
+        await expect(page.locator('[data-qh-label][data-order=candidate], [data-qh-label][data-order=selected]')).toHaveCount(4);
         await expect(page.locator('[data-testid="qidahen-map-guide-hit-target-city-region-24"][data-action="select-region"]')).toBeVisible();
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('外交目标必须与己方控制区相邻');
         await page.locator('[data-testid="tutorial-next-button"]').click();

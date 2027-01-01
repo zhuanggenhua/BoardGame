@@ -42,8 +42,9 @@ export function useQidahenTurnInput(state: MatchState<QidahenCore>, playerId: st
         || allowedTargets.includes(state.core.handCards.find(card => card.id === id)?.cardDefId ?? ''))
         && (!data?.multi || allowedTargets.every(id => ids.includes(id)));
     const turn = frame?.metadata.qidahenTurn;
-    const dispatchConstraint = turn?.sourceRegionId && turn.targetRegionId
-        ? getQidahenDispatchTroopsConstraint(state.core, turn.factionId, turn.sourceRegionId, turn.targetRegionId) : undefined;
+    const routeId = step === 'dispatch-target' ? selectedIds.find(id => mapCandidateIds.includes(id)) : turn?.targetRegionId;
+    const dispatchConstraint = turn?.sourceRegionId && routeId
+        ? getQidahenDispatchTroopsConstraint(state.core, turn.factionId, turn.sourceRegionId, routeId) : undefined;
     const troopsCanReach = step !== 'dispatch-troops' || !turn || getQidahenDispatchDraftTargets(state.core, turn.factionId, turn.sourceRegionId!, selectedIds).some(target => target.regionId === turn.targetRegionId);
     const toggle = (id: string) => {
         if (!canAct || !options.some(option => option.id === id && !option.disabled)) return;
@@ -115,12 +116,12 @@ export function useQidahenTurnInput(state: MatchState<QidahenCore>, playerId: st
         };
     })();
     const actorName = active ? Object.values(state.core.factions).find(faction => faction.playerId === current?.playerId)?.name : undefined;
-    return { active, canAct, step, clear, diplomacy, selectedRegionIds, min, max, maintenanceFortificationId, actorName, title: active ? data.title : '', options, handOptions, handActionCardIds, chooseHandCard, selectedIds, mapCandidateIds, cardIds, pieceIds,
+    return { active, canAct, step, clear, diplomacy, recommendedDecision: tutorialStep?.allowedTargets?.[0], selectedRegionIds, min, max, maintenanceFortificationId, actorName, title: active ? data.title : '', options, handOptions, handActionCardIds, chooseHandCard, selectedIds, mapCandidateIds, cardIds, pieceIds,
         dispatchEligiblePieceIds, dispatchLimit: Math.min(max, dispatchEligiblePieceIds.length), dispatchConstraint, setDispatchQuantity, troopsCanReach,
         committedPieceIds: step === 'dispatch-target' ? frame?.metadata.qidahenTurn.selectedPieceIds ?? [] : [],
         dispatchSourceRegionId: step === 'dispatch-troops' || step === 'dispatch-target' ? frame?.metadata.qidahenTurn.sourceRegionId ?? null : null,
         dispatchTargetRegionId: turn?.targetRegionId ?? null,
-        dispatchTargetName: state.core.regions.find(region => region.id === turn?.targetRegionId)?.name,
+        dispatchTargetName: state.core.regions.find(region => region.id === routeId)?.name,
         season: frame?.metadata.qidahenTurn.season ?? null, choose, isDirectChoice,
         yearOpening: active && frame?.metadata.qidahenTurn.season === 'new-year'
             && frame.metadata.qidahenTurn.yearCharacterIndex >= 0

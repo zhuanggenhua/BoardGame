@@ -35,6 +35,8 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   const { t } = useTranslation("game-betrayal");
   React.useEffect(() => AudioManager.scopeBgmMix(() => 0), []);
   const captions = React.useMemo(() => filmCaptions(film, text), [film, text]);
+  // 叛徒卷前段复用了英雄开场，直接从独有的誓言末句进入，保留原字幕时间轴。
+  const startAt = film === "traitor" ? 35.3 : 0;
   const screen = React.useRef<HTMLVideoElement>(null);
   const opening = variant === "opening";
   const src = getDirectAssetPath(`betrayal/${filmAssetKey(film)}.mp4`);
@@ -67,12 +69,12 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
       }
     };
   }, [attempt, opening, src]);
-  const resumeAfterReading = React.useRef(false);
+  const manuallyPaused = React.useRef(false);
   const [index, show] = React.useState(0);
   const [page, setPage] = React.useState(0);
   const [reading, read] = React.useState(false);
-  const [paused, pause] = React.useState(() =>
-    window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+  const [paused, pause] = React.useState(false);
+  const [blocked, setBlocked] = React.useState(false);
   const failed = stage === "failed";
   const started = stage === "started";
   const [ended, finish] = React.useState(false);
@@ -99,6 +101,8 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     }
   }, [stage, opening]);
   function retry() {
+    manuallyPaused.current = false;
+    setBlocked(false);
     setStage("loading");
     pause(false);
     finish(false);
@@ -111,7 +115,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
   const arriving = ended && !!onArrival;
   React.useEffect(() => {
     if (!arriving || !onArrival) return;
-    const timer = window.setTimeout(onArrival, 3800);
+    const timer = window.setTimeout(onArrival, 2200);
     return () => window.clearTimeout(timer);
   }, [arriving, onArrival]);
   const transcriptText = captions.map(c => c.line).join(" ");
@@ -125,7 +129,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     video.volume = AudioManager.masterVolume * AudioManager.sfxVolume;
     if (AudioManager.muted && !video.muted) video.muted = true;
   }, [captions, film]);
-  async function play(video: HTMLVideoElement) {
+  const play = React.useCallback(async (video: HTMLVideoElement) => {
     video.volume = AudioManager.masterVolume * AudioManager.sfxVolume;
     if (AudioManager.muted) video.muted = true;
     try {
@@ -135,12 +139,13 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
       // A browser can require a new user gesture after downloading. Never
       // restart muted or advance the captions behind the permission prompt.
       if (error instanceof DOMException && error.name === "NotAllowedError") {
+        setBlocked(true);
         pause(true);
       } else if (!(error instanceof DOMException && error.name === "AbortError")) {
         setStage("failed");
       }
     }
-  }
+  }, []);
   React.useEffect(() => {
     const video = screen.current!;
     if (stage !== "loading") return;
@@ -151,23 +156,26 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     return () => window.clearTimeout(timeout);
   }, [stage, checkBuffer, opening]);
   React.useEffect(() => {
-    if (stage !== "ready" || paused || reading) return;
-    if (document.hidden) pause(true);
-    else void play(screen.current!);
-  }, [stage, paused, reading]);
+    const video = screen.current!;
+    if ((stage !== "ready" && stage !== "started") || reading || ended) return;
+    // Keep playing in the background. A browser suspension is not a user pause.
+    const resume = () => {
+      if (!manuallyPaused.current && video.paused && !video.ended) void play(video);
+    };
+    const onVisible = () => { if (!document.hidden) resume(); };
+    if (stage === "ready") resume();
+    window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [stage, reading, ended, play]);
   React.useEffect(() => {
     const video = screen.current!;
-    const suspend = () => {
-      if (document.hidden) {
-        video.pause();
-        pause(true);
-      }
-    };
-    document.addEventListener("visibilitychange", suspend);
-    return () => {
-      document.removeEventListener("visibilitychange", suspend);
-      video.pause();
-    };
+    return () => video.pause();
   }, []);
   React.useLayoutEffect(() => {
     if (started && !reading) sync(screen.current!);
@@ -179,21 +187,22 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
       return;
     }
     if (ended) {
-      video.currentTime = 0;
+      video.currentTime = startAt;
     } else if (!video.paused) {
+      manuallyPaused.current = true;
       video.pause();
       sync(video);
       return;
     }
+    manuallyPaused.current = false;
     void play(video);
   }
   function transcript() {
     const video = screen.current!;
     if (!reading) {
       setPage(index);
-      resumeAfterReading.current = !video.paused;
       video.pause();
-    } else if (resumeAfterReading.current) void play(video);
+    } else if (started && !ended && !manuallyPaused.current) void play(video);
     read(!reading);
   }
   return (
@@ -202,17 +211,18 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
       data-relic={film === "waking" ? "scarab" : dossierId} data-reading={reading} data-film-stage={stage} data-vow={started && !reading && cue.vow}>
       <video ref={screen} playsInline preload="auto" aria-hidden="true"
         poster={poster} src={opening ? undefined : src}
+        onLoadedMetadata={e => { if (startAt) e.currentTarget.currentTime = startAt; }}
         onLoadedData={e => checkBuffer(e.currentTarget)} onProgress={e => checkBuffer(e.currentTarget)}
         onCanPlay={e => checkBuffer(e.currentTarget)} onCanPlayThrough={e => checkBuffer(e.currentTarget)}
         onPlaying={() => setStage("started")}
-        onPlay={() => pause(false)} onPause={e => { pause(true); sync(e.currentTarget); }}
+        onPlay={() => { setBlocked(false); pause(false); }} onPause={e => { pause(true); sync(e.currentTarget); }}
         onTimeUpdate={e => { sync(e.currentTarget); onPlaybackProgress?.(e.currentTarget.currentTime); }} onSeeking={e => sync(e.currentTarget)}
         onVolumeChange={e => mute(e.currentTarget.muted)}
         onEnded={() => finish(true)} onError={() => setStage("failed")} />
       {!started && <img className="waking-poster" src={poster} alt="" />}
-      {!reading && !started && !failed && (opening || (stage === "ready" && paused)) && (
+      {!reading && !started && !failed && (opening || (stage === "ready" && blocked)) && (
         <div className="waking-retry" role="status">
-          {stage === "ready" && paused
+          {stage === "ready" && blocked
             ? <button type="button" data-testid="betrayal-film-start" onClick={toggle}>
                 <Play aria-hidden="true" size={18}/>{t("study.filmPlay")}
               </button>
@@ -228,7 +238,7 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
           <img src={scenarioArt()} alt="" />
           <p>{t("study.arrival." + dossierId)}</p>
         </div>
-      ) : <div className="crypt-rule"><i/><b>{label}{onArrival && t("study.threshold")}</b></div>}
+      ) : <div className="crypt-rule"><i/><b>{label}</b></div>}
       {ended && !arriving && !reading && <div className="waking-title">
         <i aria-hidden="true" />
         {t(`board.haunts.${dossierId}.title`)}

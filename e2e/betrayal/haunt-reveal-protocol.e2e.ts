@@ -165,8 +165,13 @@ async function expectScenarioReaderOpenedForRevealTransition(page: Parameters<ty
         scenarioReaderDialog,
         '页面从恶兆前同步到作祟揭示状态时必须承接一次剧本阅读',
     ).toBeVisible();
-    await expect(scenarioReaderDialog.getByTestId('betrayal-scenario-opening-stage')).toBeVisible();
-    await expect(scenarioReaderDialog.getByTestId('betrayal-scenario-opening-cinematic')).toBeVisible();
+    const scope = await scenarioReaderDialog.getByTestId('betrayal-scenario-objective-page').getAttribute('data-scenario-reader-scope');
+    if (scope === 'heroes' && expectedText.test('木乃伊横行')) {
+        await expect(scenarioReaderDialog.getByTestId('betrayal-scenario-opening-cinematic')).toHaveCount(0);
+    } else {
+        await expect(scenarioReaderDialog.getByTestId('betrayal-scenario-opening-stage')).toBeVisible();
+        await expect(scenarioReaderDialog.getByTestId('betrayal-scenario-opening-cinematic')).toBeVisible();
+    }
     await expect(scenarioReaderDialog).toContainText(expectedText);
     await expect(
         page.getByTestId('betrayal-recent-roll-panel'),

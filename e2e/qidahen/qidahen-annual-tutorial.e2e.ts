@@ -134,7 +134,7 @@ for(const {name,width,height} of [{name:'desktop',width:1920,height:1080},{name:
                     await region('15');await expect(ui('recruit-choice-level-2-troops')).toBeVisible();await capture('recruit-troops');
                     await click('recruit-choice-level-2-troops');
                     for(const origin of ['dongjiang','baoding','jizhen','yansui']) {
-                        await click('recruit-choice-return:ming-post-sarhu-1619-'+origin+'-regular-infantry-lv1__compat__1');
+                        await press(page.locator('[data-qidahen-map-piece-id="ming-post-sarhu-1619-'+origin+'-regular-infantry-lv1__compat__1"]'));
                     }
                     await expect.poll(()=>troops('city-region-15')).toBe(before+6);
                 });
@@ -200,8 +200,8 @@ for(const {name,width,height} of [{name:'desktop',width:1920,height:1080},{name:
                 await capture('battle-finish');await action('战后收尾',()=>option('finish-slot'));
                 await step('diplomacy-move');await action('前进到外交',move);
                 await action('外交',async()=>{
-                    await option('diplomacy');await expect(ui('diplomacy-target-city-region-2')).toBeEnabled();
-                    await capture('diplomacy-target');await click('diplomacy-target-city-region-2');await confirm();
+                    await option('diplomacy');await expect(page.locator('[data-qh-label="city-region-2"]')).toBeVisible();
+                    await capture('diplomacy-target');await region('2');await confirm();
                     await capture('diplomacy-finish');await option('finish-diplomacy');
                 });
                 await capture('hire-action');
@@ -237,17 +237,10 @@ for(const {name,width,height} of [{name:'desktop',width:1920,height:1080},{name:
                         if(label==='upkeep-yehe'){
                             const selected=()=>page.locator('[data-qidahen-hand-card-selected=true]').evaluateAll(els=>els.map(el=>el.getAttribute('data-testid')));
                             const current=await selected();
-                            const scroll=async(direction:string)=>{
-                                const control=ui('hand-scroll-'+direction);
-                                for(let i=0;i<16&&await control.isVisible()&&await control.isEnabled();i++){
-                                    const pos=await ui('hand-zone').evaluate(el=>el.scrollLeft);
-                                    await press(control);await expect.poll(()=>ui('hand-zone').evaluate(el=>el.scrollLeft)).not.toBe(pos);
-                                }
-                            };
-                            await scroll('right');
-                            await expect(ui('hand-row').locator('[data-testid^="qidahen-hand-card-shell-"]').last()).toBeInViewport();
-                            await capture('hand-scroll-end');expect(await selected()).toEqual(current);
-                            await scroll('left');expect(await selected()).toEqual(current);
+                            await expect(page.locator('[data-testid^="qidahen-hand-scroll-"]')).toHaveCount(0);
+                            expect(await ui('hand-zone').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+                            await capture('hand-fit');
+                            expect(await selected()).toEqual(current);
                             expect((await state()).cards).toEqual(before.cards);
                         }
                         await confirm();

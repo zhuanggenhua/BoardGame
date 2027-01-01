@@ -34,7 +34,8 @@ export const applyQidahenBattleDamage = <T extends MoraleUnit>(
 export function consumeQidahenBattleRollTotal<T extends MoraleUnit>(
     units: readonly T[], total: number, defenseOf: (unit: T) => number, artilleryFirst = false,
     choose?: (eligible: T[], remaining: number, point: number) => T,
-): { units: T[]; damage: number } {
+): { units: T[]; damage: number; defenses: number[] } {
+    const defenses: number[] = [];
     let next = units.map(unit => ({ ...unit }));
     let remaining = Math.max(0, total);
     let damage = 0;
@@ -48,11 +49,12 @@ export function consumeQidahenBattleRollTotal<T extends MoraleUnit>(
         const target = tied.length > 1 && choose ? choose(tied, remaining, damage) : tied[0];
         const defense = defenseOf(target);
         if (remaining < defense) break;
+        defenses.push(defense);
         remaining -= defense;
         damage += 1;
         target.level = target.troopKind === 'artillery' ? 0 : target.level - 1;
     }
-    return { units: next, damage };
+    return { units: next, damage, defenses };
 }
 
 export const applyQidahenBattleMoraleToStacks = (

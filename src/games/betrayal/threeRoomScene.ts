@@ -213,8 +213,13 @@ export function resolveAttackSpritePose(
     const distance = Math.hypot(dx, dy) || 1;
     const ux = dx / distance;
     const uz = dy / distance;
-    const hitStart = combat.projectile ? 0.66 : 0.36;
+    const hitStart = combat.projectile === 'bullet' ? .19 : combat.projectile ? .66 : .36;
 
+    if (spriteId === combat.sourceId && combat.projectile === 'bullet') {
+        const kick = Math.min(1, combatProgress / .09) * Math.max(0, 1 - combatProgress / .48) ** 2;
+        return { offsetX: -ux * 13 * kick, offsetY: -uz * 13 * kick, elevation: kick * 3,
+            tiltX: -uz * .19 * kick, tiltZ: ux * .19 * kick, hitFlash: false };
+    }
     if (spriteId === combat.sourceId && !combat.projectile) {
         const reach = Math.min(Math.max(distance - 18, 28), Math.max(distance * 0.85, 58));
         let advance = 0;
@@ -272,6 +277,7 @@ export function createBetrayalThreeScene(
     onGirlTransferFrame?: () => void,
     onFigureError?: (id: string) => void,
     stage?: import('./manor/preparedStage').Stage,
+    onDraw?: () => void,
 ) {
     const scene = stage?.scene ?? new THREE.Scene();
     const thresholds = createThresholds(scene);
@@ -299,8 +305,8 @@ export function createBetrayalThreeScene(
     progressRing.visible = false;
     scene.add(progressRing);
     const projectile = new THREE.Mesh(
-        new THREE.SphereGeometry(4, 12, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffdf83 }),
+        new THREE.OctahedronGeometry(1),
+        new THREE.MeshBasicMaterial({ color: 0xffefbe, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
     );
     projectile.visible = false;
     scene.add(projectile);
@@ -716,25 +722,36 @@ export function createBetrayalThreeScene(
         projectileTrail.visible = false;
         bolt.visible = false;
         if (combat?.kind === 'attack' && combat.projectile && combatSource && combatTarget && combatProgress < .8) {
-            const t = Math.max(0, (combatProgress - .1) / .7);
+            const gun = combat.projectile === 'bullet';
+            const t = gun ? Math.min(1, .12 + combatProgress * .88 / .19) : Math.max(0, (combatProgress - .1) / .7);
             projectile.position.set(
                 THREE.MathUtils.lerp(combatSource.x + combatSource.width / 2, combatTarget.x + combatTarget.width / 2, t),
                 35,
                 THREE.MathUtils.lerp(combatSource.y + combatSource.height / 2, combatTarget.y + combatTarget.height / 2, t),
             );
-            projectile.visible = combat.projectile === 'bullet' && combatProgress >= .1;
+
             const sx = combatSource.x + combatSource.width / 2;
             const sz = combatSource.y + combatSource.height / 2;
             const dx = projectile.position.x - sx;
             const dz = projectile.position.z - sz;
             const distance = Math.hypot(dx, dz);
-            const length = Math.min(75, distance);
+            const length = gun ? distance * .88 : Math.min(75, distance);
             if (length > 1) {
                 const direction = new THREE.Vector3(dx / distance, 0, dz / distance);
                 projectileTrail.position.copy(projectile.position).addScaledVector(direction, -length / 2);
                 projectileTrail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
                 projectileTrail.scale.set(1, length, 1);
-                projectileTrail.visible = combat.projectile === 'bullet';
+                if (gun && combatProgress < .32) {
+                    projectileTrail.visible = true;
+                    projectileTrail.scale.set(.42, length, .42);
+                    projectileTrail.material.opacity = .95 * Math.min(1, (.32 - combatProgress) / .15);
+                    const flash = Math.max(0, 1 - combatProgress / .17);
+                    projectile.visible = flash > 0;
+                    projectile.position.set(sx, 35, sz).addScaledVector(direction, Math.min(23, distance));
+                    projectile.quaternion.copy(projectileTrail.quaternion);
+                    projectile.scale.set(8 * flash, 19 * flash, 8 * flash);
+                    projectile.material.opacity = Math.sqrt(flash);
+                }
                 if (combat.projectile === 'bolt') {
                     bolt.position.copy(projectile.position);
                     bolt.quaternion.copy(projectileTrail.quaternion);
@@ -754,7 +771,7 @@ export function createBetrayalThreeScene(
         thresholds.draw(camera, highlights, hovered, interactionBlocked || !!combat || sprites.some(s => !!s.motion));
         let combatHitTargetFlash = false;
         if (combat?.kind === 'attack' && combatProgress < 1 && combatSource && combatTarget) {
-            const hitStart = combat.projectile ? 0.66 : 0.36;
+            const hitStart = combat.projectile === 'bullet' ? .19 : combat.projectile ? .66 : .36;
             if (combatProgress >= hitStart) {
                 const hitT = Math.min(1, (combatProgress - hitStart) / (1 - hitStart));
                 const contact = combat.contact === 'source' ? combatSource : combatTarget;
@@ -953,6 +970,7 @@ export function createBetrayalThreeScene(
         if (impactTarget && renderer.domElement.dataset.lastImpactTarget !== impactTarget) {
             renderer.domElement.dataset.lastImpactTarget = impactTarget;
         }
+        onDraw?.();
         if (drewGirlTransfer) onGirlTransferFrame?.();
         if (girlTransfer && !drewGirlTransfer && ready) afterDraw.push(() => finishGirlTransfer(girlTransfer));
         if (ready && detailChanged) reportReady();

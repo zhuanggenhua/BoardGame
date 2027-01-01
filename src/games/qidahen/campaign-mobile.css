@@ -11,7 +11,6 @@
     .qh-training-progress { font-size:24px; min-width:240px }
     .qh-korea { right:28px!important }
     .qh-wheel-actions small { font-size:19px }
-    [data-testid=qidahen-hand-zone] { width:calc(1310px + 2 * var(--qh-side-room))!important }
 
     [data-testid=qidahen-hand-interaction-tray] { width:1050px }
     .qh-payment > div:first-child :is(span, [data-testid]) { font-size:23px }

@@ -639,6 +639,8 @@ export interface BetrayalRoomTileAdjustmentOption extends BetrayalRoomTileAdjust
 }
 
 export interface BetrayalDiscoverySummary {
+    /** A chosen destination is already visible on the board. Mixed effects still need review. */
+    placementOnlyRoomId?: string;
     kind: BetrayalRoomDiscoverySymbol;
     title: string;
     summary: string;
@@ -3637,7 +3639,7 @@ function executeCommand(state: MatchState<BetrayalCore>, command: BetrayalComman
                 damageKind: pending.damageKind,
                 defeatedPlayerId: defenderDefeated ? defender.playerId : undefined,
                 deathPrevention,
-                logText: `${attacker.displayName}选择造成 ${pending.damageToDefender} 点 ${pending.damageKind} damage${deathPreventionLog}`,
+                logText: `${attacker.displayName}选择造成 ${pending.damageToDefender} 点 ${pending.damageKind === 'physical' ? '物理伤害' : '精神伤害'}${deathPreventionLog}`,
             }, timestamp)];
         }
         case BETRAYAL_COMMANDS.RESOLVE_MUMMY_ATTACK_REWARD: {
@@ -3673,7 +3675,7 @@ function executeCommand(state: MatchState<BetrayalCore>, command: BetrayalComman
                 choice: 'damage' as const,
                 damageToHero: pending.damageToHero,
                 damageKind: 'physical' as const,
-                logText: `${pending.monsterName}选择造成 ${pending.damageToHero} 点 physical damage`,
+                logText: `${pending.monsterName}选择造成 ${pending.damageToHero} 点 物理伤害`,
             }, timestamp)];
         }
         case BETRAYAL_COMMANDS.MOVE_HELPING_HANDS_TROLL_HAND: {
@@ -3727,7 +3729,7 @@ function executeCommand(state: MatchState<BetrayalCore>, command: BetrayalComman
                 damageToDefender: damageToDefender || undefined,
                 defenderTraitsBeforeDamage,
                 logText: damageToDefender > 0
-                    ? `${option.label}攻击${target.displayName}，造成 ${damageToDefender} 点 physical damage`
+                    ? `${option.label}攻击${target.displayName}，造成 ${damageToDefender} 点 物理伤害`
                     : `${option.label}攻击${target.displayName}，但没有造成伤害`,
             }, timestamp)];
         }

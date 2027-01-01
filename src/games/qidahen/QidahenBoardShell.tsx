@@ -104,7 +104,7 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
     const hudStyle = {
         '--qh-caption-size': Math.min(32, Math.max(17, 12 / metrics.hud.scale)) + 'px',
         '--qh-bar-height': Math.min(88, Math.max(56, 32 / metrics.hud.scale)) + 'px',
-        '--qh-wheel-scale': Math.min(1.38, Math.max(1, 121 / (242 * metrics.hud.scale))),
+        '--qh-wheel-scale': Math.min(1.55, Math.max(1, 224 / (266 * metrics.hud.scale))),
         width: metrics.hudWidth,
         height: metrics.hudHeight,
         left: metrics.hud.left,
@@ -131,7 +131,7 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
     return (
         <div
             ref={containerRef}
-            className="qh-campaign relative h-full min-h-0 w-full overflow-hidden"
+            className="qh-campaign relative h-full min-h-0 w-full overflow-clip"
             data-testid="qidahen-board"
             data-qidahen-touch-landscape={metrics.mobileLandscape || undefined}
             data-qidahen-layout-mode="desktop"
@@ -141,7 +141,7 @@ export const QidahenBoardShell: React.FC<QidahenBoardShellProps> = ({
             } as React.CSSProperties}
         >
             <div
-                className="absolute inset-0 overflow-hidden"
+                className="absolute inset-0 overflow-clip"
                 data-testid="qidahen-scene-layer"
             >
                 <div

@@ -5041,8 +5041,11 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
         expect((await readCurrentCore(page)).currentExplorer.traitTracks.might.position).toBe(beforeMight - 1);
       } else {
         await expect.poll(async () => (await readCurrentCore(page)).currentExplorer.roomId).toBe(eventCase.target);
+        expect((await readCurrentCore(page)).pendingCardResolutionQueue).toEqual([]);
+        await expect(page.getByTestId("betrayal-discovery-panel")).toBeHidden();
+        await expect(page.getByTestId("betrayal-action-endTurn")).toBeEnabled();
       }
-      await saveScreenshot(page, `temp/betrayal-p3-event-target-${eventCase.name}.jpg`);
+      await saveScreenshot(page, `${process.env.CODEX_ARTIFACT_DIR ?? test.info().outputDir}/betrayal-p3-event-target-${eventCase.name}.jpg`);
     });
   }
 

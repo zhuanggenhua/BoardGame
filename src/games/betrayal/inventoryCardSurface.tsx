@@ -119,11 +119,14 @@ export function BetrayalInventoryCardSurface({
   const inspectFront = (element: HTMLElement) => {
     if (!isCompact || !frontVisual) return;
     const rect = element.getBoundingClientRect();
-    const width = Math.min(260, window.innerHeight * .34, window.innerWidth * .4);
+    const ratio = BETRAYAL_POSSESSION_CARD_SHELL_ASPECT_RATIO;
+    const width = Math.min(260, (window.innerHeight - 24) * ratio, window.innerWidth * .4);
+    const height = width / ratio;
+    const side = rect.right + width + 24 <= window.innerWidth ? rect.right + 12 : rect.left - width - 12;
     setReading({
-      width, aspectRatio: BETRAYAL_POSSESSION_CARD_SHELL_ASPECT_RATIO,
-      left: Math.min(window.innerWidth - width - 12, Math.max(12, rect.left)),
-      bottom: Math.max(12, window.innerHeight - rect.top + 10),
+      width, height,
+      left: Math.max(12, Math.min(side, window.innerWidth - width - 12)),
+      top: Math.max(12, Math.min(rect.top + (rect.height - height) / 2, window.innerHeight - height - 12)),
     });
   };
   const backAsset = resolveInventoryCardBackAsset(item, deckAssets);
@@ -571,7 +574,7 @@ export function BetrayalInventoryCardSurface({
           )}
         </div>
       </button>
-      {!isPreview && resolvedDisabledReason && testId ? (
+      {!isPreview && resolvedDisabledReason && testId && !(isCompact && (isUsedThisTurn || isUnavailableThisTurn)) ? (
         <div
           data-testid={`${testId}-disabled-reason`}
           className={`pointer-events-none mt-1 rounded-[4px] border border-[rgba(196,112,78,0.42)] bg-[rgba(58,31,24,0.72)] px-1.5 py-1 text-center font-semibold leading-tight text-[#f0c1a2] shadow-[0_4px_10px_rgba(0,0,0,0.20)] ${

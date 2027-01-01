@@ -1,3 +1,4 @@
+import { scenarioFilm } from "./scenarioFilms";
 import type { BetrayalCore } from "./game";
 import { isHauntScenarioOpeningDiscovery } from "./latestDiscoveryPresentation";
 import { getBetrayalScenarioCardCandidate, type BetrayalScenarioCardCandidate } from "./scenarioConfig";
@@ -331,6 +332,12 @@ export function resolveScenarioReaderScope(
     : "heroes";
 }
 
+/** Only a publicly revealed, single-traitor haunt exposes sides on the table. */
+export function publicTraitorId(core: BetrayalCore): string | null {
+  const id = core.scenarioRuntime.traitorPlayerId;
+  return id && resolveScenarioReaderScope(core, id) === "traitor" ? id : null;
+}
+
 export function resolveScenarioReaderOpenPlan(
   core: BetrayalCore,
   viewerPlayerId: string,
@@ -345,10 +352,14 @@ export function resolveScenarioReaderOpenPlan(
     core.phase === "haunt" &&
     scope === "all" &&
     isHauntScenarioOpeningDiscovery(core);
+  const dossier = resolveActiveHauntDossier(core);
+  const opening = scenarioFilm(dossier.id, "opening");
+  const narration = findScenarioOpeningNarrationSection(dossier, scope);
   const includeOpeningStage =
     core.phase === "haunt" &&
     options.hasOpeningSection &&
-    options.mode === "hauntReveal";
+    options.mode === "hauntReveal" &&
+    (!opening || (narration != null && scenarioFilm(dossier.id, narration.id) !== opening));
   return {
     scope,
     bookSpreadCount: Math.max(1, options.bookSpreadCount),

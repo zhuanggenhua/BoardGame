@@ -67,3 +67,23 @@ it('近战攻击驱动攻击者前冲腾跃与受击者后仰击退', () => {
     expect(resolveAttackSpritePose(source.id, counter, .45, source, target)?.hitFlash).toBe(true);
     expect(resolveAttackSpritePose(target.id, { ...combat, contact: 'none' }, .45, source, target)).toBeNull();
 });
+
+it('枪击只在掷骰结束时响一次，射手后坐后目标受击', () => {
+    const fire = vi.fn();
+    const entry: EventStreamEntry = { id: 8, event: { type: 'HAUNT_ATTACK_RESOLVED',
+        payload: { attackerPlayerId: '0', defenderMonsterId: 'mummy', weaponCardId: 'gun-armory-1-2' }, timestamp: 8 } };
+    const {result, rerender} = renderHook(({events, ready}) => useSceneCombatMotion(events, false, 0, ready, fire),
+        { initialProps: {events: [] as EventStreamEntry[], ready: false} });
+    rerender({events: [entry], ready: false});
+    expect(fire).not.toHaveBeenCalled();
+    rerender({events: [entry], ready: true});
+    rerender({events: [entry], ready: true});
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({projectile: 'bullet', durationMs: 620});
+    const shot = result.current!;
+    const source = { id: shot.sourceId, x: 0, y: 0, width: 60, height: 60, textureUrls: [] };
+    const target = { ...source, id: shot.targetId, x: 280 };
+    expect(resolveAttackSpritePose(source.id, shot, .09, source, target)?.offsetX).toBeLessThan(0);
+    expect(resolveAttackSpritePose(target.id, shot, .1, source, target)).toBeNull();
+    expect(resolveAttackSpritePose(target.id, shot, .24, source, target)?.hitFlash).toBe(true);
+});

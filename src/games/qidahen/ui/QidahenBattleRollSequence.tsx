@@ -1,3 +1,4 @@
+import { defenseCalculation } from './battleCalculation';
 import React from 'react';
 import { fieldLevel, strikeKind, type Engagement } from './campaignBattle';
 import { battleCue } from '../audio.config';
@@ -209,6 +210,7 @@ export function QidahenBattleRollSequence({
                         total: side === 'attacker' ? stage.attackerTotal : stage.defenderTotal,
                     })}
                 </div>
+                {defenseCalculation(stage, side) && <div className="text-[#ffe1a0]">{defenseCalculation(stage, side)}</div>}
                 <div
                     data-qidahen-battle-label={`${side}-damage`}
                     className="text-[14px] leading-5 sm:text-[16px] sm:leading-6"
