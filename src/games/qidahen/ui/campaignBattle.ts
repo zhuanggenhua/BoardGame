@@ -48,7 +48,8 @@ export function lossFrame(from: number, to: number, elapsed: number, guided: boo
 }
 
 // 画布逐帧读取同一个战斗对象。切换阶段时清空上一阶段的两个时间戳。
-export function beginFieldStage(field: Engagement, index: number) {
+export function beginFieldStage(field: Engagement, index: number, guided: boolean) {
+    field.guided = guided;
     field.index = index;
     field.movingAt = field.impactAt = 0;
 }

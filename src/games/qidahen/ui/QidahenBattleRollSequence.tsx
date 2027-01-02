@@ -8,7 +8,7 @@ import { battleCue } from '../audio.config';
 import { useTranslation } from 'react-i18next';
 import { DiceBoxPhysicsSource } from '../../../lib/dice-physics/DiceBoxPhysicsSource';
 import type { DiceBoxDieType, DiceBoxDieSkin } from '../../../lib/dice-box-threejs/engine';
-import type { QidahenBattleRoll, QidahenBattleRolls, QidahenMapToken, QidahenTroopKind } from '../domain/types';
+import type { QidahenBattleRoll, QidahenBattleRolls, QidahenMapToken } from '../domain/types';
 import { createQidahenD6Skin, QIDAHEN_BATTLE_DICE_STYLES } from './battleDiceAppearance';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { QidahenBattleRoster } from './QidahenBattleRoster';
@@ -80,8 +80,7 @@ export function QidahenBattleRollSequence({
     );
     React.useLayoutEffect(() => {
         if (!field) return;
-        field.guided = guided;
-        beginFieldStage(field, index);
+        beginFieldStage(field, index, guided);
     }, [field, index, guided]);
     React.useEffect(() => {
         if (showDamage) playCue('strike');
