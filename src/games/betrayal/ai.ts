@@ -8,6 +8,7 @@ import {
 import type { Command, MatchState, PlayerId } from '../../engine/types';
 import type { BetrayalCore, BetrayalExplorerSummary } from './game';
 import { BETRAYAL_COMMANDS } from './commands';
+import { resolvePendingTurnEndRoll } from './acknowledgementReadModel';
 import {
     BETRAYAL_EXPLORER_CATALOG,
     isBetrayalOptionalHauntRollRuntimeSupported,
@@ -113,6 +114,7 @@ interface BetrayalAiRecentRoll {
     };
     deathPrevention?: {
         minTotal: number;
+        nextPlayerId?: string;
     };
     roomEndTurn?: {
         nextPlayerId?: string;
@@ -2136,12 +2138,8 @@ function buildTurnEndRollAcknowledgementActions(
     state: BetrayalState,
     playerId: PlayerId,
 ): AiLegalAction[] {
-    const recentRoll = state.core.recentRoll;
-    if (
-        recentRoll?.kind !== 'roomEndTurnTraitCheck'
-        || recentRoll.playerId !== playerId
-        || !recentRoll.roomEndTurn?.nextPlayerId
-    ) {
+    const recentRoll = resolvePendingTurnEndRoll(state.core);
+    if (!recentRoll || recentRoll.playerId !== playerId) {
         return [];
     }
     const action = createValidatedAction({
@@ -2334,6 +2332,11 @@ function buildBetrayalAiLegalActions(
         return eventRollFinalizationActions;
     }
 
+    // 伤害骰复核会遮住后续结算，先确认当前可见的骰盘，再处理房间奖励。
+    if (state.core.recentRoll?.kind === 'eventRolledDamage') {
+        const review = buildRecentRollAcknowledgementActions(validate, state, args.playerId);
+        if (review.length) return review;
+    }
     const cardResolutionAcknowledgementActions = buildCardResolutionAcknowledgementActions(validate, state, args.playerId);
     if (cardResolutionAcknowledgementActions.length > 0) {
         return cardResolutionAcknowledgementActions;

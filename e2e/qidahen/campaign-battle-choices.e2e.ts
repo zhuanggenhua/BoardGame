@@ -44,6 +44,7 @@ test('叶赫 · 暗置不翻、撤军与两种劫掠',async ({page,browser},info
             }
             await click('resolve-pending-action-tactic-'+reveal);
             await click('resolve-pending-action');
+            for (const phase of ['artillery','cavalry','infantry']) await click('battle-lesson-'+phase);
             await step('occupy');
             const before=await read(resumed);
             await click('post-battle-mode-'+mode);

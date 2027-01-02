@@ -5,7 +5,7 @@ import type { QidahenCore } from '../domain/types';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { QIDAHEN_MAP_HEIGHT as H, QIDAHEN_MAP_WIDTH as W } from './mapRegions';
 import { initialOrbit, pickGround, projectGround, type CampaignLens } from './campaignTerrain';
-import type { FieldFigure, mountCampaignScene } from './campaignScene';
+import { type FieldFigure, mountCampaignScene } from './campaignScene';
 
 import type { BlockOrder } from './opponentPlayback';
 
@@ -325,9 +325,8 @@ export function CampaignMap({
         frame = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(frame);
     }, [engagement, unavailable, requestDraw]);
-    React.useEffect(() => {
+    React.useLayoutEffect(() => {
         const canvas = ref.current!;
-        let disposed = false;
         const fallback = (lost: boolean) => {
             canvas.dataset.rendered = String(!lost);
             setUnavailable(lost);
@@ -337,10 +336,9 @@ export function CampaignMap({
             event.preventDefault();
             fallback(true);
         };
-        const start = async () => {
+        // 首次提交在浏览器绘制地名之前完成，席位轮换不重建这张画布。
+        const start = () => {
             try {
-                const { mountCampaignScene } = await import('./campaignScene');
-                if (disposed) return;
                 scene.current?.dispose();
                 scene.current = mountCampaignScene(canvas, latestRuins.current);
                 if (!scene.current) {
@@ -357,7 +355,6 @@ export function CampaignMap({
                 scene.current.draw(liveLens.current ?? latest.current.lens);
                 fallback(false);
             } catch (error) {
-                if (disposed) return;
                 console.error('七大恨三维战场初始化失败', error);
                 fallback(true);
             }
@@ -368,9 +365,8 @@ export function CampaignMap({
         window.addEventListener('pageshow', requestDraw);
         canvas.addEventListener('webglcontextlost', lost);
         canvas.addEventListener('webglcontextrestored', start);
-        void start();
+        start();
         return () => {
-            disposed = true;
             resize.disconnect();
             document.removeEventListener('visibilitychange', requestDraw);
             window.removeEventListener('pageshow', requestDraw);

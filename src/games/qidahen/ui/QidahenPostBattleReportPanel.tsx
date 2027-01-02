@@ -77,7 +77,17 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                             : t('board.actions.postBattle.attackerBreakthrough')}
                     </h2>
                     <div className="qh-outcome" data-testid="qidahen-post-battle-result-summary">
-                        {selection.summary}
+                        {rolls && selection.battleMode !== 'city' && !relief
+                            ? t('board.battleRoll.losses', {lost:selection.attackerLosses, total:selection.survivingTroops})
+                            : selection.summary}
+                        {rolls && selection.battleMode !== 'city' && (
+                            <div data-testid="qidahen-field-verdict" className="mt-1 text-[#ffe2a0]">
+                                <strong>{t('board.battleRoll.verdict', {
+                                    attack: rolls.attackerMorale.survivingCombatTroops,
+                                    defense: rolls.defenderMorale.survivingCombatTroops,
+                                })}</strong>
+                            </div>
+                        )}
                     </div>
                 </header>
 
@@ -172,7 +182,9 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                                 data-testid={`qidahen-post-battle-mode-${item}`}
                                 data-tutorial-id={item === 'besiege' ? 'qidahen-post-battle-choice-entry' : undefined}
                                 onClick={() => {
+                                    const variants = selection.choices.filter(c => c.mode === item);
                                     setMode(item);
+                                    setChoiceId(variants.length === 1 ? variants[0].id : null);
                                     setDetails(false);
                                 }}
                             >
@@ -183,8 +195,8 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                     </div>
                 ) : (
                     <div className="qh-resolutions" data-testid={`qidahen-post-battle-mode-options-${mode}`}>
-                        <h3>{modeLabels[mode]}</h3>
-                        <div className="qh-resolution-list" data-testid="qidahen-post-battle-choice-list">
+                        <h3>{options.length === 1 ? options[0].label : modeLabels[mode]}</h3>
+                        {options.length > 1 && <div className="qh-resolution-list" data-testid="qidahen-post-battle-choice-list">
                             {options.map((item) => (
                                 <button
                                     key={item.id}
@@ -200,7 +212,7 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                                     {choiceId===item.id && <span aria-hidden="true"> ✓</span>}
                                 </button>
                             ))}
-                        </div>
+                        </div>}
                         <p className="qh-consequence" aria-live="polite">{choice?.detail ?? descriptions[mode]}</p>
                         <footer>
                             <button

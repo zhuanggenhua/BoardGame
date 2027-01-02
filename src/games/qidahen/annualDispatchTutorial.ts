@@ -7,7 +7,7 @@ import { QIDAHEN_PENDING_TARGET_INTERACTION_SOURCE_ID } from './domain/interacti
 import { buildPendingTargetChoiceOptions } from './domain/pendingTargetChoiceOptions';
 import { buildQidahenTurnChoice } from './domain/turnResolutionChoices';
 import { getQidahenTurnResolutionFrame } from './domain/turnResolutionOpportunities';
-import { getQidahenDispatchDraftTargets } from './domain/wheelDispatchDraft';
+import { getQidahenDispatchSourcePieces } from './domain/wheelDispatchDraft';
 import type { QidahenCore, QidahenPendingTargetAction } from './domain/types';
 
 const RESPONSE = 'SYS_INTERACTION_RESPOND';
@@ -122,12 +122,18 @@ export function resolveAnnualDispatchTutorialStep(state: MatchState<QidahenCore>
         }
         if (frame.step === 'dispatch-troops') {
             const regionId = frame.sourceRegionId;
-            const piece = candidates.find(candidate => regionId && getQidahenDispatchDraftTargets(state.core, frame.factionId, regionId, [candidate.id]).length > 0);
-            return { ...step, content: `${TEXT}dispatch-troops-dynamic`, allowedTargets: undefined, recommendedTargets: piece ? [piece.id] : undefined,
-                highlightTarget: QIDAHEN_DISPATCH_ROSTER_ID, highlightFrame: 'none', position: 'top', tooltipArrow: 'anchor',
+            const available = new Set(candidates.map(c => c.id));
+            const force = regionId ? getQidahenDispatchSourcePieces(state.core, frame.factionId, regionId)
+                .filter(piece => available.has(piece.id)) : [];
+            const recommend = (kind: 'infantry' | 'artillery', count: number) => force
+                .filter(piece => piece.troopKind === kind).sort((a,b) => b.level - a.level)
+                .slice(0,count).map(piece => piece.id);
+            return { ...step, content: `${TEXT}dispatch-troops-dynamic`, allowedTargets: undefined,
+                recommendedTargets: [...recommend('infantry',2), ...recommend('artillery',1)],
+                highlightTarget: QIDAHEN_DISPATCH_ROSTER_ID, highlightFrame: 'none', position: 'left', tooltipArrow: 'anchor',
                 tooltipAnchorTarget: QIDAHEN_DISPATCH_QUANTITY_ANCHOR_ID, tooltipMaxWidth: 156,
                 avoidOverlapSelectors: [...(step.avoidOverlapSelectors ?? []),
-                    '.qh-place-order', '[data-qidahen-dispatch-source="true"]',
+                    '.qh-dispatch', '.qh-place-order', '[data-qidahen-dispatch-source="true"]',
                     '[data-testid^="qidahen-map-guide-route-foreground-"]',
                     ...[regionId, frame.targetRegionId].filter(Boolean).map(id => '[data-qh-label="' + id + '"]')],
                 compactAvoidOverlapSelectors: [...(step.compactAvoidOverlapSelectors ?? []), '.qh-hand', '.qh-bar', ...BATTLE_HUD],

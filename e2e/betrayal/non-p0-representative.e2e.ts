@@ -19,6 +19,8 @@ import {
     attachPageDiagnostics,
 } from '../helpers/common';
 import {
+    activateE2EExplorer,
+    createGunLineOfSightAttackCore,
     clickBetrayalSceneFigure,
     clickDiscoveryBackdropAndExpectStillVisible,
     expectVisiblePhysicalDiceBox,
@@ -296,28 +298,6 @@ const removeMagicCameraFromE2EExplorer = (
     inventory: explorer.inventory.filter((card) => !isMagicCameraTestCard(card)),
 });
 
-const activateE2EExplorer = (core: BetrayalCore, playerId: string) => {
-    const explorers = [core.currentExplorer, ...core.otherExplorers].map((explorer) => ({
-        ...explorer,
-        inventory: explorer.inventory.map((card) => ({ ...card })),
-    }));
-    const actor = explorers.find((explorer) => explorer.playerId === playerId);
-    if (!actor) {
-        throw new Error(`山屋 E2E 夹具缺少玩家 ${playerId}`);
-    }
-    core.currentExplorer = { ...actor };
-    core.otherExplorers = explorers.filter((explorer) => explorer.playerId !== playerId);
-    core.currentPlayer = actor.playerId;
-    core.activeRoomId = actor.roomId;
-    core.currentExplorerInventory = [...actor.inventory];
-    core.currentExplorerTraits = { ...actor.traits };
-    core.turnStartInventoryCardIds = actor.inventory.map((card) => card.id);
-    core.usedCardIdsThisTurn = [];
-    core.latestDiscovery = null;
-    core.latestDiscoveryOwnerPlayerId = null;
-    core.recentRoll = null;
-};
-
 const createUnarmedAttackCore = () => {
     const core = createFirstScenarioHauntCore();
     activateE2EExplorer(core, '0');
@@ -546,56 +526,6 @@ const createCrossbowAdjacentAttackCore = () => {
     core.currentExplorerInventory = [...core.currentExplorer.inventory];
     core.currentExplorerTraits = { ...core.currentExplorer.traits };
     core.turnStartInventoryCardIds = ['crossbow'];
-    core.usedCardIdsThisTurn = [];
-    core.activityLog = [];
-    core.latestDiscovery = null;
-    core.latestDiscoveryOwnerPlayerId = null;
-    core.recentRoll = null;
-    return core;
-};
-
-const createGunLineOfSightAttackCore = () => {
-    const core = createFirstScenarioHauntCore();
-    activateE2EExplorer(core, '0');
-    const traitor = core.otherExplorers.find((explorer) => explorer.playerId === core.scenarioRuntime.traitorPlayerId);
-    const helper = core.otherExplorers.find((explorer) => explorer.playerId !== traitor?.playerId);
-    if (!helper || !traitor) {
-        throw new Error('山屋首剧本枪视线攻击夹具缺少英雄或叛徒');
-    }
-
-    core.currentExplorer = {
-        ...core.currentExplorer,
-        roomId: 'grand-staircase',
-        traits: {
-            might: 4,
-            speed: 4,
-            knowledge: 4,
-            sanity: 4,
-        },
-        inventory: [{ id: 'gun', name: '枪', kind: 'item' }],
-    };
-    if (core.scenarioRuntime.mummy?.girlRoomId === 'grand-staircase' || core.scenarioRuntime.mummy?.girlRoomId === 'entrance-hall') {
-        core.scenarioRuntime.mummy.girlRoomId = 'upper-landing';
-    }
-    core.otherExplorers = [
-        { ...helper, roomId: 'hallway' },
-        {
-            ...traitor,
-            roomId: 'entrance-hall',
-            inventory: [],
-            traits: {
-                might: 8,
-                speed: 2,
-                knowledge: 4,
-                sanity: 4,
-            },
-        },
-    ];
-    core.currentPlayer = core.currentExplorer.playerId;
-    core.activeRoomId = 'grand-staircase';
-    core.currentExplorerInventory = [...core.currentExplorer.inventory];
-    core.currentExplorerTraits = { ...core.currentExplorer.traits };
-    core.turnStartInventoryCardIds = ['gun'];
     core.usedCardIdsThisTurn = [];
     core.activityLog = [];
     core.latestDiscovery = null;

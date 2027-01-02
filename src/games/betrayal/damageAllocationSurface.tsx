@@ -96,7 +96,7 @@ export function BetrayalDamageAllocationSurface({
             data-testid="betrayal-damage-allocation-amount"
             className="text-[#ffd8d1]"
           >
-            {t("board.status.damageAllocationRailGuide", {
+            {t(allocation.forcedTraitSequence ? "board.status.damageAllocationForcedGuide" : "board.status.damageAllocationRailGuide", {
               amount: allocation.amount,
               kind: damageKindLabel,
             })}
@@ -175,7 +175,7 @@ export function BetrayalDamageAllocationSurface({
           </div>
         ) : null}
         <div data-ui-role="shared-action-dock" className="flex items-center gap-4">
-          {canAct && onUndo && (
+          {canAct && onUndo && !allocation.forcedTraitSequence && (
             <button type="button" className="manor-rewind"
               aria-label={t("board.status.undoDamage")}
               title={t("board.status.undoDamage")}

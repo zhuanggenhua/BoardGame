@@ -1,3 +1,4 @@
+import {getQidahenTroopDieSides} from '../domain/attackRules';
 import { playSound } from '../../../lib/audio/useGameAudio';
 import { QIDAHEN_SOUNDS } from '../audio.config';
 import { useTranslation } from 'react-i18next';
@@ -46,7 +47,10 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                     {targeting ? !constraint ? t('board.turnChoice.chooseDispatchDestination') : constraint.friendly ? t('board.turnChoice.friendlyDispatch') :
                         [constraint.boundaryLabel === '河流' ? '渡河' : constraint.boundaryLabel, '步骑上限 ' + constraint.battleWidth,
                          constraint.unitCap != null ? '总上限 ' + constraint.unitCap : '炮兵不占宽度', constraint.cavalryOnly && '仅骑兵'].filter(Boolean).join(' · ') : constraint
-                        ? `${constraint.friendly ? t('board.turnChoice.friendlyDispatch') : t('board.turnChoice.dispatchWidth', { boundary: constraint.boundaryLabel, width: constraint.battleWidth })} · ${selectedCount}/${totalLimit}`
+                        ? [!constraint.friendly && t('board.turnChoice.dispatchWidth', {
+                            boundary: constraint.boundaryLabel, width: constraint.battleWidth, used: selectedNonArtillery,
+                            guns: selectedCount - selectedNonArtillery,
+                        }), t('board.turnChoice.dispatchTotal', { units: selectedCount, limit: totalLimit })].filter(Boolean).join(' · ')
                         : t('board.turnChoice.dispatchSelectionCount', { units: selectedCount, limit: totalLimit })}
                 </p>
             </header>
@@ -104,7 +108,7 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                                     />
                                     <span>
                                         {token.imageSrc ? kind : unit} <b>×{pieceIds.length}</b>
-                                        {token.imageSrc && traits && <small>{traits}</small>}
+                                        {token.imageSrc && <small>D{getQidahenTroopDieSides(piece.level)}{traits && ' · ' + traits}</small>}
                                     </span>
                                 </button>
                                 <div className="qh-quantity">

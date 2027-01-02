@@ -18,6 +18,13 @@ const dynamicKeys = [
 describe('年度教程动态文案', () => {
     it.each(['zh-CN', 'en'])('%s 包含每个运行时提示', locale => {
         const resource = JSON.parse(readFileSync(`public/locales/${locale}/game-qidahen.json`, 'utf8'));
+        const dice = resource.board.battleRoll;
+        expect(dice.scale).toBeTruthy();
+        expect(dice.scale).not.toMatch(/D\d+/);
+        expect(dice.rank).toContain('{{level}}');
+        expect(dice.chart.level).toContain('{{level}}');
+        expect(dice.chart.type).toBeTruthy();
+        expect(dice.chart.die).toContain('{{sides}}');
         for (const key of dynamicKeys) expect(resource.tutorial.annual.steps[key], `${locale}: ${key}`).toBeTruthy();
     });
 });

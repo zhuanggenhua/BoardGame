@@ -40,7 +40,7 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
         id, name, level, ...getQidahenArmamentInspectView(id),
     }));
     const people = faction.characters.filter(c => c.inPlay).map(({id,name,number,defeatMarkers: count}) => ({
-        id, name: count ? t('board.player.characterDefeatMarkers', { name, number, count }) : name,
+        id, number, count, name: count ? t('board.player.characterDefeatMarkers', { name, number, count }) : name,
         previewRef: getQidahenSetupCharacterPreview(faction.id,id),
     }));
     const events = core.activeEventCards.filter(c=>c.ownerFactionId===faction.id).map(c=>{
@@ -77,10 +77,12 @@ export const QidahenInspectPanel: React.FC<QidahenInspectPanelProps> = ({
         const level = 'level' in item ? item.level : undefined;
         return <button key={item.id} type="button"
             data-testid={'qidahen-inspect-' + (level ? 'armament-' : 'event' in item ? 'event-' : 'character-') + item.id}
-            data-armament-level={level} disabled={!item.previewRef}
+            aria-label={item.name} data-armament-level={level} disabled={!item.previewRef}
             aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? null : item.id)}>
-            {item.previewRef && <CardPreview previewRef={item.previewRef} locale={locale} alt="" style={{width:65}} />}
-            <span>{item.name}{level != null && <small>Lv.{level}</small>}</span>
+            {item.previewRef && <CardPreview previewRef={item.previewRef} locale={locale} alt="" style={{width:118}} />}
+            {!item.previewRef && item.name}
+            {level != null && <small>Lv.{level}</small>}
+            {'count' in item && !!item.count && <small>{t('board.player.characterDefeatMarkers', {name:'',number:item.number, count:item.count})}</small>}
         </button>;
     };
     return (

@@ -210,12 +210,16 @@ export interface QidahenBattleRoll {
     troopKind: QidahenTroopKind;
     level: number;
     dieSides: number;
+    /** 骰档修正前的棋子等级与本次实际加点来源，旧战报可缺。 */
+    baseLevel?: number;
+    modifiers?: { armament: number; character: number; tactic: number; melee: number; divisor: number };
     raw: number;
     value: number;
 }
 
 interface QidahenBattleRollStage {
     /** 按受击顺序公开每次消耗的防御值，旧战报没有该字段。 */
+    blockedBy?: { attacker?: number; defender?: number };
     defensesPaid?: { attacker: number[]; defender: number[] };
     priorityNote?: string | null;
     /** 当段实际降级的公开棋子，零表示本段溃散。 */

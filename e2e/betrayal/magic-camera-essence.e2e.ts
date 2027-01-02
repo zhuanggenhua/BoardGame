@@ -1,3 +1,4 @@
+import { createCameraCaptureCore } from './betrayalTestHelpers';
 import { expect, test } from '@playwright/test';
 import { assertNoFatalFrontendErrors, attachPageDiagnostics } from '../helpers/common';
 import { createMagicCameraHauntRuntimeCore, initBetrayalContext, warmBetrayalFrontend } from './betrayalTestHelpers';
@@ -91,21 +92,7 @@ test('segment：魔法相机本质跟随英雄且拍走后从场景消失', asyn
     await warmBetrayalFrontend(context);
     const room = await openBetrayalOnlineRepresentative(page, context, '1');
     // 作祟已触发的代表态：叛徒与目标同房间，接下来用真实页面操作拍照。
-    const core = createMagicCameraHauntRuntimeCore('1');
-    const actors = [core.currentExplorer, ...core.otherExplorers];
-    const traitor = actors.find(actor => actor.playerId === '1')!;
-    const active = { ...traitor, roomId: 'hallway', traits: { ...traitor.traits, speed: 6 } };
-    core.currentPlayer = '1';
-    core.currentExplorer = active;
-    core.otherExplorers = actors.filter(actor => actor.playerId !== '1').map(actor => actor.playerId === '0' ? { ...actor, roomId: 'hallway' } : actor);
-    core.activeRoomId = 'hallway';
-    core.currentExplorerRoomId = 'hallway';
-    core.currentExplorerTraits = { ...active.traits };
-    core.currentExplorerInventory = [...active.inventory];
-    core.turnStartInventoryCardIds = active.inventory.map(card => card.id);
-    core.recommendedAction = 'use';
-    core.scenarioRuntime.magicCamera!.heroEssencePlayerIds = ['0'];
-    core.scenarioRuntime.magicCamera!.capturedEssencePlayerIds = ['2'];
+    const core = createCameraCaptureCore();
     await room.setCore(core, true);
     await expect(page.getByTestId('betrayal-board')).toBeVisible({ timeout: 30000 });
     const essence = page.getByTestId('betrayal-room-haunt-token-hallway-magic-camera-essence-hero-0');

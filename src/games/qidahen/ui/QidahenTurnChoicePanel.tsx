@@ -92,24 +92,25 @@ export function QidahenTurnChoicePanel({ input, dock, inline = false, locale, on
         {input.pieceIds.length > 0 ? <p className="mt-1.5 text-[14px] text-[#e6cf9f]" data-testid="qidahen-turn-selected-count">{input.step === 'upkeep' ? t('board.turnChoice.selectedSupport', { cards: input.selectedCardIds.length, units: input.selectedPieceIds.length }) : t('board.turnChoice.selectedTroops', { units: input.selectedPieceIds.length })}</p> : null}
         {input.cardIds.length > 0 ? <p className="mt-1.5 text-[14px] text-[#e6cf9f]">{input.step === 'upkeep' ? t('board.turnChoice.supportOrRemove') : t('board.turnChoice.selectHand')}</p> : null}
         {spatial && input.selectedRegionId && input.step !== 'dispatch-source' ? <p className="mt-1.5 text-[14px] text-[#e6cf9f]">{input.options.find(option => option.id === input.selectedRegionId)?.label}</p> : null}
-        {buttonOptions.length > 0 ? <div className={inline ? 'mt-2 grid grid-cols-2 gap-2' : 'mt-3 flex flex-col gap-2'}>
+        {buttonOptions.length > 0 ? <div className={input.step === 'year-characters' ? 'qh-person-cards' : inline ? 'mt-2 grid grid-cols-2 gap-2' : 'mt-3 flex flex-col gap-2'}>
             {buttonOptions.map(option => {
                 const factionId = option.id.split('-')[0] as QidahenFactionId;
                 const preview = ['ming', 'mongol', 'jin'].includes(factionId) ? getQidahenSetupCharacterPreview(factionId, option.id) : null;
                 const selected = input.selectedIds.includes(option.id);
                 return <div key={option.id} className="relative flex gap-2">
-                {preview ? <div className="relative w-[72px] shrink-0">
-                    <CardPreview previewRef={preview} locale={locale} className="aspect-[487/672] w-full" />
-                    <CardInspectButton ariaLabel={option.label} alwaysVisible buttonSize="30px" onInspect={() => onInspect(preview, option.label)} testId={`qidahen-turn-inspect-${option.id}`} />
-                </div> : null}
                 <button type="button" data-testid={`qidahen-turn-option-${option.id}`} data-tutorial-id={`qidahen-turn-option-${option.id}`} disabled={!input.canAct || option.disabled}
                 data-qidahen-direct-choice={input.isDirectChoice(option.id) ? 'true' : undefined}
                 aria-pressed={input.isDirectChoice(option.id) ? undefined : selected}
                 onClick={() => input.isDirectChoice(option.id) ? input.choose(option.id) : input.toggle(option.id)}
-                className="qh-alternative flex-1">
-                <strong>{option.label}</strong>
-                {option.description && <span>{option.description}</span>}
-            </button></div>; })}
+                aria-label={preview ? option.label : undefined}
+                className={preview ? 'qh-person-card' : 'qh-alternative flex-1'}>
+                {preview ? <CardPreview previewRef={preview} locale={locale} className="aspect-[487/672] w-full" />
+                    : <strong>{option.label}</strong>}
+                {option.description && !preview && <span>{option.description}</span>}
+            </button>
+            {preview && <CardInspectButton ariaLabel={option.label} alwaysVisible buttonSize="34px"
+                onInspect={() => onInspect(preview, option.label)} testId={'qidahen-turn-inspect-' + option.id} />}
+            </div>; })}
         </div> : null}
         {showConfirm && <footer>
             {input.selectedIds.length > 0 && <button type="button" onClick={input.clear}>{t('board.turnChoice.clear')}</button>}

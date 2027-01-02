@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import type { MatchState } from '../../../engine/types';
-import { BetrayalDomain, betrayalAiRuntime, type BetrayalCore } from '../game';
+import { BetrayalDomain, betrayalAiRuntime, engineConfig, type BetrayalCore } from '../game';
 import type { BetrayalCommandMap } from '../commandTypes';
 import { BETRAYAL_DISCOVERY_POOLS, isBetrayalOptionalHauntRollRuntimeSupported, type BetrayalTraitKey, type BetrayalUseEffectSeed } from '../scenarioConfig';
 import { createBetrayalCommand, createBetrayalScriptedRandom, createStartedFirstScenarioCore } from '../testing/firstScenarioTestUtils';
-import { discoverTestRoom, setNextEventSymbolRoomForTarget, setTestExplorerInventory, setTestOmenInventoryForHauntRoll } from './helpers/firstScenarioRuntimeHarness';
+import { discoverTestRoom, findTestRoomByVisualId, setTestRoomDiscoveryDeck, setNextEventSymbolRoomForTarget, setTestExplorerInventory, setTestOmenInventoryForHauntRoll } from './helpers/firstScenarioRuntimeHarness';
 import { buildLatestDiscoveryDisplayEntry, resolveBetrayalLatestDiscoverySelectionPresentation, resolveBetrayalLatestDiscoveryPanelPresentation } from '../latestDiscoveryPresentation';
 import { resolveEventRollConfirmationPresentation, resolveRecentRollAcknowledgementPresentation } from '../recentRollPresentation';
 
@@ -93,7 +93,7 @@ function step(core: BetrayalCore, type: keyof BetrayalCommandMap, payload: Betra
     return events.reduce((draft, event) => BetrayalDomain.reduce(draft, event), core);
 }
 
-function panelFor(core: BetrayalCore, closed: boolean) {
+function panelFor(core: BetrayalCore, closed: boolean, viewer = '0', readable = true) {
     const entry = buildLatestDiscoveryDisplayEntry(core);
     const dismissedLatestDiscoveryKey = closed && entry ? entry.key : null;
     const selection = resolveBetrayalLatestDiscoverySelectionPresentation({
@@ -102,12 +102,12 @@ function panelFor(core: BetrayalCore, closed: boolean) {
     });
     return resolveBetrayalLatestDiscoveryPanelPresentation({
         core, selection, dismissedLatestDiscoveryKey, dismissedRecentRollId: null,
-        viewerPlayerId: '0', inventoryActionPlayerId: '0', hasRecentRollModifier: false,
+        viewerPlayerId: viewer, inventoryActionPlayerId: viewer, hasRecentRollModifier: false,
         isConfirmedExorciseRoll: false, pendingEventChoice: core.pendingEventChoice,
         shouldShowHauntRevealCue: false, shouldPauseHauntBoardActions: false, scenarioReaderOpen: false,
         shouldShowScenarioStartOpening: false, latestDiscoverySearchRevealIndex: 0,
-        eventRollConfirmation: resolveEventRollConfirmationPresentation(core, '0'),
-        isRecentRollReadable: true, t: key => key,
+        eventRollConfirmation: resolveEventRollConfirmationPresentation(core, viewer),
+        isRecentRollReadable: readable, t: key => key,
     });
 }
 
@@ -118,7 +118,8 @@ const matrix = BETRAYAL_DISCOVERY_POOLS.events.flatMap(routes).map(route => ({
 it('事件池每张牌都生成可推进路径', () => {
     expect(new Set(matrix.map(route => route.card.name)).size).toBe(BETRAYAL_DISCOVERY_POOLS.events.length);
 });
-it.each(matrix)('$label', route => {
+const cases = matrix.flatMap(route => (route.floor ? [false] : [false, true]).map(chapel => ({ ...route, chapel })));
+it.each(cases)('$label chapel=$chapel', route => {
     const { card, total, trait, damage, accept, checks } = route;
     let core = createStartedFirstScenarioCore();
     // Keep the actual explorer tracks for the normal run, including the low-stat boundary.
@@ -128,7 +129,9 @@ it.each(matrix)('$label', route => {
     core.eventOrder = [card];
     core.deckCounts.event = 1;
     const roomId = route.floor === 'basement' ? 'basement-east' : route.floor === 'upper' ? 'upper-north' : 'ground-north';
-    setNextEventSymbolRoomForTarget(core, roomId);
+    if (route.chapel) {
+        setTestRoomDiscoveryDeck(core, [{ floor: 'ground', room: findTestRoomByVisualId('ground', 'chapel') }]);
+    } else setNextEventSymbolRoomForTarget(core, roomId);
     if (route.floor) {
         core.currentExplorer.roomId = core.activeRoomId = route.floor + '-landing';
         if (route.blockedPassage) core.rooms.find(room => room.id === core.activeRoomId)!.markerTokens = ['secretPassage'];
@@ -147,6 +150,14 @@ it.each(matrix)('$label', route => {
     for (let tick = 3; tick < 30; tick++) {
         if (core.phase === 'haunt' || core.phase === 'endgame' || core.currentPlayer !== '0') break;
         const roll = core.recentRoll;
+        const observer = panelFor(core, false, '1', false);
+        if (observer.shouldShow) {
+            // 旁观者只有在看到骰盘时才能发出可读信号，后续房间奖励不能再等待上一次骰盘。
+            if (observer.shouldShowRoll) expect(observer.continueButton.eventRollReadable).toBe(false);
+            else if (!core.pendingEventRollResolution && core.pendingCardResolutionQueue?.length) {
+                expect(observer.continueButton.eventRollReadable).toBeUndefined();
+            }
+        }
         if (roll?.kind === 'eventRolledDamage') {
             damageRollSeen = true;
             expect(roll.dice).toEqual(damage);
@@ -164,8 +175,12 @@ it.each(matrix)('$label', route => {
         const actor = core.pendingDamageAllocation?.playerId ?? '0';
         const commands = betrayalAiRuntime.buildLegalActions({ state: state(core), playerId: actor })
             .map(action => action.commands[0]);
-        const next = (roll?.kind === 'eventRolledDamage' ? { type: 'ACKNOWLEDGE_RECENT_ROLL', payload: {} } : undefined)
-            ?? commands.find(c => c.type === 'END_TURN')
+        if (roll?.kind === 'eventRolledDamage') {
+            expect(commands[0]?.type).toBe('ACKNOWLEDGE_RECENT_ROLL');
+            const recovery = engineConfig.onlineAiRecovery.resolveSeatLegalOnlyRecovery({ state: state(core), phase: core.phase });
+            expect(recovery).toMatchObject({ playerId: actor, command: { type: 'ACKNOWLEDGE_RECENT_ROLL' } });
+        }
+        const next = commands.find(c => c.type === 'END_TURN')
             ?? commands.find(c => !chose && accept !== undefined && c.type === 'RESOLVE_EVENT_CHOICE' && (c.payload as BetrayalCommandMap['RESOLVE_EVENT_CHOICE']).accept === accept)
             ?? commands.find(c => c.type === 'RESOLVE_EVENT_CHOICE' && (!trait || chose || (c.payload as BetrayalCommandMap['RESOLVE_EVENT_CHOICE']).trait === trait))
             ?? commands[0];
@@ -201,5 +216,10 @@ it.each(matrix)('$label', route => {
     if (accept !== undefined) expect(chose).toBe(true);
     if (checks !== undefined) expect(check).toBe(4);
     if (route.haunt !== undefined) expect(core.scenarioRuntime.hauntTriggered).toBe(route.haunt);
-    if (!route.haunt) expect(core.currentPlayer, path.join(' → ')).toBe('1');
+    if (!route.haunt) {
+        expect(core.currentPlayer, path.join(' → ')).toBe('1');
+        const first = betrayalAiRuntime.buildLegalActions({ state: state(core), playerId: '1' })[0]?.commands[0];
+        if (!first) throw Error('交接后下一位没有合法动作 ' + path.join(' → '));
+        step(core, first.type as keyof BetrayalCommandMap, first.payload as BetrayalCommandMap[keyof BetrayalCommandMap], [], 31, '1');
+    }
 });

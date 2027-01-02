@@ -23,7 +23,7 @@ import {
     cloneMagicCameraRuntimeState,
 } from './hauntRuntimeSetupModel';
 import { findFeverishMonster, isBetrayalPlayerControllingMonster, shouldDeadPlayerControlFeverish } from './hauntScenarioReadModel';
-import { resolveDustTraitorVictoryResult } from './hauntVictoryModel';
+import { clearPendingDefeatChecks, resolveDustTraitorVictoryResult, resolveEventHauntDefeat } from './hauntVictoryModel';
 import {
     createBloodFromStoneTurnStartVisibility,
     createInitialMonsterTurnRuntimeState,
@@ -557,9 +557,11 @@ export function applyBetrayalTurnEndRollAcknowledgedState(
         buryDustDeadTraitorPossessions(core, pendingDeathPreventionRecentRoll.playerId, {
             deferForRabbitFoot: false,
         });
-        const scenarioCompletedResult = resolveDustTraitorVictoryResult(core, {
-            deferForRabbitFoot: false,
-        });
+        // 回合末免死骰走独立确认命令。先结束重投窗口并结算死亡，再决定能否交接。
+        core.recentRoll = null;
+        core.scenarioRuntime.pendingQueuedDamageOutcome = false;
+        clearPendingDefeatChecks(core);
+        const scenarioCompletedResult = resolveEventHauntDefeat(core);
         if (scenarioCompletedResult) {
             return { core, scenarioCompletedResult };
         }

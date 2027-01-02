@@ -2157,7 +2157,7 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-character-confirm')).toHaveTextContent('已确认');
     });
 
-    it('点击开始剧本后先显示开局电影字幕，再进入牌桌', async () => {
+    it('点击开始剧本后直接进入牌桌，隐藏作祟读本和序章', async () => {
         let openingCore = createBetrayalCharacterSelectCore(['0', '1', '2']);
         openingCore = applyBetrayalCommand(openingCore, BETRAYAL_COMMANDS.SELECT_EXPLORER, '1', { explorerId: 'anita-hernandez' });
         openingCore = applyBetrayalCommand(openingCore, BETRAYAL_COMMANDS.CONFIRM_EXPLORER, '1', {});
@@ -2189,20 +2189,10 @@ describe('Betrayal Board foundation', () => {
 
         fireEvent.click(screen.getByTestId('betrayal-character-confirm'));
         await waitFor(() => {
-            expect(screen.getByTestId('betrayal-start-scenario-opening-stage')).toBeInTheDocument();
+            expect(screen.getByTestId('betrayal-room-grid')).toBeInTheDocument();
         });
-        const startOpening = screen.getByTestId('betrayal-start-scenario-opening-cinematic');
-        expect(startOpening).toHaveTextContent('英雄序章');
-        expect(startOpening).not.toHaveTextContent('木乃伊横行');
-        expect(screen.queryByTestId('betrayal-start-scenario-opening-source-status')).not.toBeInTheDocument();
-        expect(startOpening).not.toHaveTextContent('本地规则源正文');
-        expect(startOpening).not.toHaveTextContent('正式中文转写');
-
-        fireEvent.click(screen.getByTestId('betrayal-start-scenario-opening-continue'));
-        await waitFor(() => {
-            expect(screen.queryByTestId('betrayal-start-scenario-opening-stage')).not.toBeInTheDocument();
-        });
-        expect(screen.getByTestId('betrayal-room-grid')).toBeInTheDocument();
+        expect(screen.queryByTestId('betrayal-open-scenario')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('betrayal-start-scenario-opening-stage')).not.toBeInTheDocument();
     });
 
     it('直接注入恶兆前牌桌时不强制弹开局电影字幕', async () => {
@@ -2283,7 +2273,7 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-board')).toBeInTheDocument();
         expect(screen.getByTestId('betrayal-room-grid')).toBeInTheDocument();
         expect(screen.queryByTestId('betrayal-action-explore')).not.toBeInTheDocument();
-        expect(screen.getByTestId('betrayal-open-scenario')).toBeInTheDocument();
+        expect(screen.queryByTestId('betrayal-open-scenario')).not.toBeInTheDocument();
         const focusSelfRoomButton = screen.getByTestId('betrayal-focus-self-room');
         expect(focusSelfRoomButton).toBeInTheDocument();
         expect(focusSelfRoomButton).toHaveAttribute('data-room-focus-action', 'self-room');
@@ -2775,8 +2765,9 @@ describe('Betrayal Board foundation', () => {
         await waitFor(() => {
             expect(screen.getByTestId('betrayal-scenario-reader-dialog')).toBeInTheDocument();
         });
-        expect(screen.queryByTestId('betrayal-scenario-opening-stage')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('betrayal-scenario-opening-cinematic')).not.toBeInTheDocument();
+        expect(screen.getByTestId('betrayal-scenario-opening-cinematic')).toHaveAttribute('data-film','waking');
+        fireEvent.click(screen.getByTestId('betrayal-scenario-reader-next-zone'));
+        await waitFor(() => expect(screen.getByTestId('betrayal-scenario-objective-page')).toBeInTheDocument());
         expect(screen.getByTestId('betrayal-scenario-objective-page')).toHaveTextContent('剧本1');
         expect(screen.getByTestId('betrayal-scenario-objective-page')).not.toHaveTextContent('木乃伊横行');
         fireEvent.click(screen.getByTestId('betrayal-scenario-reader-close'));
@@ -3145,7 +3136,8 @@ describe('Betrayal Board foundation', () => {
             fireEvent.click(screen.getByTestId('betrayal-exorcise-roll-continue'));
         }
         await waitFor(() => {
-            expect(screen.getByTestId('betrayal-endgame-ending-narration')).toHaveTextContent('木乃伊犹如细砂随风飞散');
+            fireEvent.playing(screen.getByTestId('betrayal-endgame-ending-narration').querySelector('video')!);
+            expect(screen.getByTestId('betrayal-endgame-ending-narration')).toHaveTextContent('木乃伊化作细砂，随风飞散');
         });
     });
 
@@ -6588,16 +6580,19 @@ describe('Betrayal Board foundation', () => {
 
         expect(screen.getByTestId('betrayal-discovery-panel')).toHaveAttribute(
             'aria-label',
-            expect.stringContaining('事件牌 外星几何'),
+            '房间效果 礼拜堂 · 神志 +1',
         );
+        expect(screen.queryByTestId('betrayal-discovery-card-bounds')).not.toBeInTheDocument();
         const steps = expectDiscoveryResolutionLedgerTraceOnly(2);
         expect(steps[0]).toHaveTextContent('房间效果：礼拜堂，神志 +1');
         expect(steps[1]).toHaveTextContent('事件效果');
         expect(steps[1]).toHaveTextContent('知识 +1');
         expect(screen.getByTestId('betrayal-discovery-panel')).toHaveAttribute('data-backdrop-dismiss', 'disabled');
-        expect(screen.getByTestId('betrayal-discovery-continue')).toHaveTextContent('返回牌桌');
+        expect(screen.getByTestId('betrayal-discovery-continue')).toHaveTextContent('下一步');
         expect(screen.getByTestId('betrayal-discovery-continue')).toHaveAttribute('data-pending-card-resolution-step', '1/2');
         fireEvent.click(screen.getByTestId('betrayal-discovery-continue'));
+        expect(screen.getByTestId('betrayal-discovery-panel')).toHaveAttribute('aria-label', '事件牌 外星几何');
+        expect(screen.queryByTestId('betrayal-room-reward')).not.toBeInTheDocument();
         expect(screen.getByTestId('betrayal-discovery-continue')).toHaveAttribute('data-pending-card-resolution-step', '2/2');
         fireEvent.click(screen.getByTestId('betrayal-discovery-continue'));
         expect(screen.queryByTestId('betrayal-discovery-panel')).not.toBeInTheDocument();
@@ -8982,7 +8977,8 @@ describe('Betrayal Board foundation', () => {
 
         const narration = screen.getByTestId('betrayal-endgame-ending-narration');
         expect(screen.getByTestId('betrayal-endgame-ending-stage')).toBeInTheDocument();
-        expect(narration).toHaveTextContent('木乃伊犹如细砂随风飞散');
+        fireEvent.playing(narration.querySelector('video')!);
+        expect(narration).toHaveTextContent('木乃伊化作细砂，随风飞散');
         expect(narration).not.toHaveTextContent('board.haunts.mummyRampage.reader.endingSurvivors');
         expect(screen.queryByTestId('betrayal-endgame-ending-source-status')).not.toBeInTheDocument();
         expect(narration).not.toHaveTextContent('官方 If You Win 原文');
@@ -8997,7 +8993,8 @@ describe('Betrayal Board foundation', () => {
 
         const narration = screen.getByTestId('betrayal-endgame-ending-narration');
         expect(screen.getByTestId('betrayal-endgame-ending-stage')).toBeInTheDocument();
-        expect(narration).toHaveTextContent('整个世界不久都将臣服于我俩脚下');
+        fireEvent.playing(narration.querySelector('video')!);
+        expect(narration).toHaveTextContent('全世界都将臣服于我们');
         expect(narration).not.toHaveTextContent('board.haunts.mummyRampage.reader.endingTraitor');
         expect(screen.queryByTestId('betrayal-endgame-ending-source-status')).not.toBeInTheDocument();
         expect(narration).not.toHaveTextContent('官方 If You Win 原文');

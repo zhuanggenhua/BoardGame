@@ -1,4 +1,3 @@
-import { scenarioFilm } from "./scenarioFilms";
 import type { BetrayalCore } from "./game";
 import { isHauntScenarioOpeningDiscovery } from "./latestDiscoveryPresentation";
 import { getBetrayalScenarioCardCandidate, type BetrayalScenarioCardCandidate } from "./scenarioConfig";
@@ -352,14 +351,11 @@ export function resolveScenarioReaderOpenPlan(
     core.phase === "haunt" &&
     scope === "all" &&
     isHauntScenarioOpeningDiscovery(core);
-  const dossier = resolveActiveHauntDossier(core);
-  const opening = scenarioFilm(dossier.id, "opening");
-  const narration = findScenarioOpeningNarrationSection(dossier, scope);
   const includeOpeningStage =
     core.phase === "haunt" &&
     options.hasOpeningSection &&
-    options.mode === "hauntReveal" &&
-    (!opening || (narration != null && scenarioFilm(dossier.id, narration.id) !== opening));
+    core.scenarioRuntime.hauntTriggered &&
+    options.mode === "hauntReveal";
   return {
     scope,
     bookSpreadCount: Math.max(1, options.bookSpreadCount),

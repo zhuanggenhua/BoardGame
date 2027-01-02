@@ -11,21 +11,23 @@ import { buildFactionTroopStack, buildRegularTroopStack } from '../../src/games/
 import {campaignPoint} from './raidTestHelpers';
 import {openBattleRoom} from './battleRoom';
 import {createTrackedRandom} from '../../src/engine/transport/trackedRandom';
+import {resolveQidahenPendingActionFromPayload} from '../../src/games/qidahen/domain/pendingBattleFlow';
+import {applyQidahenBattlePieceSelection,getQidahenBattleSelectablePieces} from '../../src/games/qidahen/domain/battlePieceSelection';
 import {createQidahenStructuredBattleRolls} from '../../src/games/qidahen/domain/battleRollMath';
 
 type State = MatchState<QidahenCore>;
 if (process.platform === 'win32') test.use({launchOptions:{args:['--enable-gpu','--use-angle=d3d11']}});
 
-function deployment(base:State, from:string, to:string, attacker:QidahenFactionId, defender:QidahenFactionId, cavalry?:QidahenFactionId) {
+function deployment(base:State, from:string, to:string, attacker:QidahenFactionId, defender:QidahenFactionId, cavalry?:QidahenFactionId, siegeBreakthrough=false) {
     const {core}=base;
     Object.assign(core,buildQidahenActionWindowEntryState(attacker,{selectedRegionId:to}),{
         currentPlayer:core.factions[attacker].playerId,selectedActionId:'raid',confirmedActionId:'raid',explicitRegionId:to,
     });
     core.regionFocusState={...core.regionFocusState,lockedSourceRegionId:from};
-    for(const [site,faction,amount] of [[from,attacker,3],[to,defender,2]] as const) {
+    for(const [site,faction,amount] of [[from,attacker,3],[to,defender,siegeBreakthrough ? 1 : 2]] as const) {
         const land=core.regions.find(r=>r.id===site)!;
         Object.assign(land,{diplomacyMarkerFaction:null,controller:faction,controlLabel:core.factions[faction].name,cityState:null,siegeState:null,
-            troops:amount,specialTroops:[faction===cavalry?buildFactionTroopStack(faction,site,'cavalry',amount):buildRegularTroopStack(faction,site,amount)]});
+            troops:amount,specialTroops:[faction===cavalry?buildFactionTroopStack(faction,site,'cavalry',amount):buildRegularTroopStack(faction,site,amount,siegeBreakthrough ? (site === from ? 4 : 1) : 2)]});
     }
     const synced=syncQidahenCorePieceCollections(core);
     const pending=buildPendingTargetAction(synced,attacker,'raid',synced.regions.find(r=>r.id===to),to);
@@ -56,6 +58,7 @@ for(const [label,branches] of [
     ['出城野战与骑兵劫掠',cases.slice(6,8)],
     ['攻方退兵',cases.slice(8)],
     ['攻城后围城、占领与撤回',cases.slice(0,3)],
+    ['城战未突破',[['后金攻城未突破','jin','ming','defender-hold-city','held']]],
 ] as const) test('三方联机 · 战前代表态 · '+label,async({browser,baseURL},info)=>{
     test.setTimeout(660000);
     const {read,players,opening,seed,inject}=await openBattleRoom(browser,baseURL);
@@ -78,7 +81,8 @@ for(const [label,branches] of [
     for (const [title,attacker,defender,choice,outcome] of branches) await test.step(title,async()=>{
         const city=choice==='defender-hold-city'||choice==='defender-sortie';
         const [from,to]=city?['city-region-24','city-region-25']:attacker==='mongol'?['city-region-7','city-region-15']:['city-region-15','city-region-7'];
-        const start=deployment(structuredClone(base),from,to,attacker,defender,choice.startsWith('cavalry-evasion:') ? defender : undefined);
+        // 城战宽度仅一支，用四级攻兵对一级守兵构造可突破局面。仍由正式掷骰决定结果。
+        const start=deployment(structuredClone(base),from,to,attacker,defender,choice.startsWith('cavalry-evasion:') ? defender : undefined,choice==='defender-hold-city' && outcome!=='held');
         const shot=async(name:string)=>{
             const path=getEvidenceScreenshotPath(info,title+'-'+name,{requireChineseName:true,format:'png'});
             mkdirSync(dirname(path),{recursive:true});
@@ -91,14 +95,27 @@ for(const [label,branches] of [
         let cursor=0;
         if (retreat||city) {
             // 仅挑选现成随机序列，守方宣告、出兵、战损与战后归属仍由服务端重新结算。
+            const defenderHoldCity = choice === 'defender-hold-city';
+            const declared = resolveQidahenPendingActionFromPayload(start.core,{
+                playerId:start.core.factions[defender].playerId!,pendingTargetAction:start.core.pendingTargetAction!,
+                defenderHoldCity, defenderSortieBattle:outcome==='sortie',
+            },0);
+            const pending = declared.pendingTargetAction!;
+            const army = getQidahenBattleSelectablePieces(declared,pending);
+            const ids = [1,0,2].slice(0,pending.battleWidth).map(index=>army[index].id);
+            const committed = applyQidahenBattlePieceSelection(declared,pending,ids);
             for(;cursor<1000;cursor++) {
-                const rolls=createQidahenStructuredBattleRolls(start.core,start.core.pendingTargetAction!,createTrackedRandom(seed,cursor).random,{
-                    defenderHoldCity:false,defenderSortieBattle:outcome==='sortie',defenderCavalryEvasion:false,attackerCavalryPlunder:false,
+                const rolls=createQidahenStructuredBattleRolls(declared,committed,createTrackedRandom(seed,cursor).random,{
+                    defenderHoldCity:pending.defenderDeclaration?.defenderHoldCity === true,
+                    defenderSortieBattle:pending.defenderDeclaration?.defenderSortieBattle === true,defenderCavalryEvasion:false,attackerCavalryPlunder:false,
                 });
                 if(!rolls||rolls.damageChoice)continue;
                 const own=rolls.attackerMorale.survivingCombatTroops;
                 const other=rolls.defenderMorale.survivingCombatTroops;
-                if(attackRetreat?own>0&&own<=other:retreat?own>other&&other>0:outcome==='sortie'?own===0:own>0&&other===0)break;
+                if(outcome==='held'?rolls.cityBattle && own<=other && other>0:attackRetreat?own>0&&own<=other:retreat?own>other&&other>0:outcome==='sortie'?own===0:own>0&&other===0){
+                    console.log(title,cursor,rolls.summary);
+                    break;
+                }
             }
             expect(cursor).toBeLessThan(1000);
         }
@@ -134,11 +151,16 @@ for(const [label,branches] of [
             await omitTactics(); page=seat(attacker);
             const available = page.locator('[data-pending-committed-selectable=true]');
             await expect(available).toHaveCount(3);
-            const width = start.core.pendingTargetAction!.battleWidth;
+            const width = (await current()).pendingTargetAction!.battleWidth;
+            if (choice === 'defender-hold-city') expect(width).toBe(1);
             const allowed = Math.min(width, 3);
             for (const i of [1, 0, 2].slice(0, allowed)) {
-                await available.nth(i).click({timeout:10000});
-                await expect(available.nth(i)).toHaveAttribute('data-pending-committed-selected', 'true');
+                // 到达宽度上限后，未选棋子退出候选集。按部队编号核对同一枚棋子。
+                const index = await available.nth(i).getAttribute('data-pending-committed-index',{timeout:5000});
+                expect(index).toBeTruthy();
+                const piece = page.locator('[data-pending-committed-index="' + index + '"]');
+                await piece.click({timeout:10000});
+                await expect(piece).toHaveAttribute('data-pending-committed-selected', 'true');
             }
             await expect(page.locator('[data-pending-committed-selected=true]')).toHaveCount(allowed);
             if (allowed < 3) await expect(available).toHaveCount(allowed);
@@ -181,13 +203,20 @@ for(const [label,branches] of [
                 expect((await current()).factions[attacker].discardPile.at(-1)?.id).toBe(pair[0]);
             }
             expect(region(await current(),from).troops).toBe(3);
+        }else if(outcome==='held'){
+            expect(region(after,to).controller).toBe(defender);
+            expect(after.postBattleSelection).toBeFalsy();
+            expect(after.turnPhase).toBe('action-window');
         }else if(outcome==='sortie'&&!after.postBattleSelection){
             expect(region(after,to).controller).toBe(defender);
             expect(after.turnPhase).toBe('action-window');
         }else{
             const mode=outcome==='besiege'||outcome==='withdraw'?outcome:'occupy';
+            expect(after.postBattleSelection?.choices.map(c=>c.mode), JSON.stringify(after.lastSeasonSummary?.lines)).toContain(mode);
             await ui('post-battle-mode-'+mode).click({timeout:45000});
-            await click('post-battle-choice-'+(mode==='withdraw'?'withdraw:'+from:mode));
+            if (after.postBattleSelection?.choices.filter(c => c.mode === mode).length === 1)
+                await expect(ui('post-battle-confirm')).toBeEnabled();
+            else await click('post-battle-choice-'+(mode==='withdraw'?'withdraw:'+from:mode));
             await shot('决定');
             await click('post-battle-confirm');
             await expect.poll(async()=>(await current()).postBattleSelection).toBeFalsy();

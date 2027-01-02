@@ -1020,7 +1020,11 @@ body:has(.qh-wheel g[data-wheel-primary=true]) [data-testid=tutorial-highlight-r
 .qh-tally > div:first-child > div {display:flex;justify-content:space-between;align-items:center}
 .qh-tally > div:first-child > div > div:first-child {font-size:16px!important;letter-spacing:0}
 .qh-register h3 {grid-column:1/-1;font:bold 23px SimSun,serif;letter-spacing:.2em;padding:10px 0;border-bottom:1px solid #be975a85;color:#e6bf77}
-.qh-register section button {display:flex;align-items:center;gap:14px;padding:8px;text-align:left;background:linear-gradient(90deg,#ffffff10,transparent)}
+.qh-person-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.qh-person-card {width:100%;cursor:pointer;transition:transform .15s}
+.qh-person-card:enabled:is(:hover,:focus-visible,[aria-pressed=true]) {outline:3px solid #ffda88;transform:translateY(-3px)}
+.qh-person-cards > div:has(.qh-alternative) {align-self:center}
+.qh-register section button {display:flex;justify-content:center;align-items:center;gap:14px;padding:8px;text-align:left;background:linear-gradient(90deg,#ffffff10,transparent)}
 .qh-register small {display:block;color:#dfb76e;font-weight:bold;margin-top:4px}
 .qh-register figure {position:absolute;left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:390px;filter:drop-shadow(0 8px 18px #0009)}
 .qh-register figcaption {background:#13211f;padding:18px;color:#ffecc6}

@@ -36,7 +36,6 @@ import {
 import { resolveEventHauntDefeat } from './hauntVictoryModel';
 import {
     cloneUseEffect,
-    type UseEffectProfile,
 } from './possessionEffects';
 import {
     isIntermediateAllTraitCheckEventRollResolution,
@@ -87,39 +86,6 @@ function cloneEventRollBranchThresholds(
         ...branch,
         effect: cloneUseEffect(branch.effect),
     }));
-}
-
-function eventEffectHasDeferredRandomResult(effect: UseEffectProfile | undefined): boolean {
-    if (!effect) {
-        return false;
-    }
-    if (effect.mode === 'rolledDamage') {
-        return !effect.rolls;
-    }
-    if (effect.mode === 'allTraitChecks') {
-        return !effect.results;
-    }
-    if (effect.mode === 'compound') {
-        return effect.effects.some(eventEffectHasDeferredRandomResult);
-    }
-    if (effect.mode === 'optionalEffect') {
-        return eventEffectHasDeferredRandomResult(effect.acceptEffect);
-    }
-    if (effect.mode === 'optionalItemEffect') {
-        return eventEffectHasDeferredRandomResult(effect.acceptEffect)
-            || eventEffectHasDeferredRandomResult(effect.declineEffect);
-    }
-    if (effect.mode === 'optionalHauntRoll') {
-        return eventEffectHasDeferredRandomResult(effect.failureEffect)
-            || eventEffectHasDeferredRandomResult(effect.skippedOrStartedEffect);
-    }
-    if (effect.mode === 'optionalEventRoll') {
-        return effect.roll.branches.some((branch) => eventEffectHasDeferredRandomResult(branch.effect));
-    }
-    if (effect.mode === 'traitRoll' || effect.mode === 'chooseTraitRoll') {
-        return effect.branches.some((branch) => eventEffectHasDeferredRandomResult(branch.effect));
-    }
-    return false;
 }
 
 function createEventRecentRoll(
@@ -520,46 +486,7 @@ export function applyBetrayalEventRolledState(
     mergePreviousDiscoveryResolutionSteps(previousDiscovery, eventDiscovery);
     core.latestDiscovery = eventDiscovery;
     core.latestDiscoveryOwnerPlayerId = event.payload.playerId;
-    const eventCardResolutionQueue = !event.payload.nextPendingEventChoice
-        && (eventDiscovery.resolutionSteps?.length ?? 0) > 1
-        ? createPendingCardResolutionQueue({
-            playerId: event.payload.playerId,
-            requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, event.payload.playerId),
-            roomId: core.currentExplorer.roomId,
-            timestamp: event.timestamp,
-            deckKind: 'event',
-            discovery: eventDiscovery,
-        })
-        : [];
-    if (
-        event.payload.eventEffect
-        && eventCardResolutionQueue.length > 0
-        && !eventEffectHasDeferredRandomResult(event.payload.eventEffect)
-    ) {
-        applyEventEffectAndPendingDamageState(
-            core,
-            event.payload.eventEffect,
-            event.payload.sourceTitle,
-            event.timestamp,
-            event.payload.deathPrevention,
-        );
-        core.pendingEventRollResolution = null;
-        core.pendingCardResolutionQueue = eventCardResolutionQueue;
-        core.turnEndedByDiscovery = true;
-        const pendingDamageAllocationAfterEventRoll = core.pendingDamageAllocation;
-        const synced = syncCurrentExplorerProjection(core);
-        const scenarioCompletedResult = pendingDamageAllocationAfterEventRoll
-            ? null : resolveEventHauntDefeat(synced);
-        return {
-            core: {
-                ...synced,
-                recommendedAction: pendingDamageAllocationAfterEventRoll ? 'endTurn' : resolveRecommendedAction(synced),
-                activePlayerId: pendingDamageAllocationAfterEventRoll?.playerId ?? synced.activePlayerId,
-                activityLog: appendActivity(synced, event.payload.logText, event.payload.discovery.tone),
-            },
-            scenarioCompletedResult: scenarioCompletedResult ?? undefined,
-        };
-    }
+    // 房间附带奖励也必须先完成检定。确认检定后再生成剩余结算队列。
     if (event.payload.eventEffect || event.payload.nextPendingEventChoice) {
         core.pendingEventRollResolution = createPendingEventRollResolution(core, {
             rollId: event.payload.rollId,

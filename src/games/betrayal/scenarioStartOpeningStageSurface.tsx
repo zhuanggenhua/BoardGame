@@ -2,20 +2,10 @@ import type { HauntDossierId } from "./scenarioReader";
 import { scenarioFilm } from "./scenarioFilms";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react";
-import { HudPortal } from "../../core";
+import { BookOpen, Pause, Play, RotateCcw, X } from "lucide-react";
 import { createPrologue } from "./manor/prologueShot";
 import { useFilmControls } from "./manor/useFilmControls";
 import { ScenarioProjection } from "./MummyProjection";
-
-type Props = {
-  label: string;
-  text: string;
-  dossierId: HauntDossierId;
-  continueLabel: string;
-  onContinue: () => void;
-  onPlaybackProgress?: (seconds: number) => void;
-};
 
 export function narrationCues(text: string) {
   const chinese = /[\u3400-\u9fff]/u.test(text);
@@ -31,18 +21,16 @@ export function narrationCues(text: string) {
 }
 
 type ProjectionProps = {
-  section?: string;
-  onArrival?: () => void;
-  onPlaybackProgress?: (seconds: number) => void;
+  section: string;
   label:string; text:string; dossierId: HauntDossierId; actionSlot:React.ReactNode; testId:string;
 };
 
 export function StoryProjection(props: ProjectionProps) {
-  const film = scenarioFilm(props.dossierId, props.section ?? "opening");
+  const film = scenarioFilm(props.dossierId, props.section);
   return film ? <ScenarioProjection key={film} {...props} film={film}/> : <ManorProjection {...props}/>;
 }
 
-function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: ProjectionProps) {
+function ManorProjection({label,text,actionSlot,testId}: ProjectionProps) {
   const {t}=useTranslation("game-betrayal");
   const cues=React.useMemo(()=>narrationCues(text),[text]);
   const duration=Math.max(11600,cues.length*4300);
@@ -53,7 +41,6 @@ function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: Proj
   const [paused,setPaused]=React.useState(false);
   const [unavailable,setUnavailable]=React.useState(false);
   const [reduced,setReduced]=React.useState(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
-  React.useEffect(() => { onPlaybackProgress?.(time * duration / 1000); }, [time, duration, onPlaybackProgress]);
   const run=React.useRef(false);
   const full=reading || reduced || unavailable;
   const ended=time>=1;
@@ -133,22 +120,5 @@ function ManorProjection({label,text,actionSlot,testId,onPlaybackProgress}: Proj
       </div>
       <div className="crypt-enter">{actionSlot}</div>
     </div>
-  );
-}
-
-export function BetrayalScenarioStartOpeningStageSurface({
-  label,text,continueLabel,dossierId,onContinue,onPlaybackProgress,
-}:Props) {
-  const {t} = useTranslation("game-betrayal");
-  return (
-    <HudPortal>
-      <div className="crypt-stage" data-testid="betrayal-start-scenario-opening-stage"
-        role="dialog" aria-modal="true" aria-label={label}>
-        <StoryProjection onArrival={onContinue} testId="betrayal-start-scenario-opening-cinematic" onPlaybackProgress={onPlaybackProgress} {...{label,text,dossierId}}
-          actionSlot={<button type="button" data-testid="betrayal-start-scenario-opening-continue"
-            onClick={onContinue}>{scenarioFilm(dossierId, "opening") ? t("study.filmSkip") : continueLabel}<ChevronRight size={16} aria-hidden="true"/></button>}
-        />
-      </div>
-    </HudPortal>
   );
 }

@@ -89,6 +89,11 @@ export function resolveDisplayedDiscoveryDetail(
       currentDetail.replace(roomResolutionText, ""),
     discovery.detail,
   )
+    // 零预兆时没有骰盘，保留这次检定的实际结果和后续效果。
+    .replace(
+      /(?:选择进行|进行)?作祟检定[:：]\s*总点数\s*0\s*[（(]\s*0\s*颗骰子[，,]\s*([^）)]+)[）)]/g,
+      "没有预兆牌，作祟检定为 0 点。$1",
+    )
     .replace(
       /((?:抽到预兆后进行|选择进行|进行)?\s*作祟检定\s*[:：]\s*)总点数\s*[-+]?\d+\s*[（(]\s*(\d+)\s*颗骰子[^）)]*[）)]/g,
       "$1投 $2 颗骰子",
@@ -110,6 +115,8 @@ export function resolveDisplayedDiscoveryDetail(
       "$1：",
     );
   return detail
+    .replace(/获得\s*(\d+)\s*点(力量|速度|知识|神志)\s*[；;]\s*\2\s*\+\1(?!\d)/g, "$2 +$1")
+    .replace(/失去\s*(\d+)\s*点(力量|速度|知识|神志)\s*[；;]\s*\2\s*-\1(?!\d)/g, "$2 -$1")
     .replace(/[；;]\s*[；;]/g, "；")
     .replace(/^[；;]\s*|[；;]\s*$/g, "")
     .trim();
@@ -193,11 +200,12 @@ export function BetrayalLatestDiscoverySurface({
     suppressExternalActionDock ||
     hasRollModifierActionSlot;
   const waitingForRoll = Boolean(shouldShowRoll && recentRoll && continueButton.eventRollReadable === false);
-  const shouldRenderCardFace = Boolean(
+  const roomOnly = Boolean(continueButton.roomEffectText);
+  const shouldRenderCardFace = !roomOnly && Boolean(
     shouldShowCardFace ||
       (discovery.kind === "event" && panelVisual),
   );
-  const displayedDiscoveryDetail = continueButton.roomEffectText ?? resolveDisplayedDiscoveryDetail(
+  const displayedDiscoveryDetail = roomOnly ? "" : resolveDisplayedDiscoveryDetail(
     discovery,
     resolutionSteps,
   )
@@ -226,20 +234,20 @@ export function BetrayalLatestDiscoverySurface({
     <div
       ref={panelRef}
       data-testid="betrayal-discovery-panel"
-      data-card-testid="betrayal-discovery-card-reveal"
+      data-card-testid={roomOnly ? undefined : "betrayal-discovery-card-reveal"}
       data-tutorial-id="betrayal-latest-discovery"
       aria-label={`${displayedKindLabel} ${displayedTitle}`}
       data-allows-inventory-roll-modifiers={canModifyRoll ? "true" : "false"}
       data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
       onClick={canDismissByBackdrop ? onDismiss : undefined}
-      data-reveal-placement={soloCard ? "card" : "center"}
-      data-card-deck={cardDeck}
+      data-reveal-placement={roomOnly ? "room" : soloCard ? "card" : "center"}
+      data-card-deck={roomOnly ? undefined : cardDeck}
       data-read-roll={Boolean(shouldRenderCardFace && panelVisual && shouldShowRoll && recentRoll) || undefined}
       data-read-effect={soloCard && shouldShowVisibleDiscoveryDetail || undefined}
       data-outcome={visibleProcessCard?.outcome}
       className="pointer-events-auto absolute inset-0 z-[120] flex cursor-default items-center justify-center bg-[rgba(3,7,6,0.76)] px-4 py-16"
     >
-      {panelVisual ? null : (
+      {roomOnly || panelVisual ? null : (
         <div
           data-testid="betrayal-discovery-top-banner"
           data-prompt-placement="top"
@@ -282,6 +290,9 @@ export function BetrayalLatestDiscoverySurface({
           {displayedKindLabel} {displayedTitle} {displaySummary}{" "}
           {displayedDiscoveryDetail}
         </span>
+        {roomOnly && (
+          <strong role="status" data-testid="betrayal-room-reward">{displayedTitle}</strong>
+        )}
         {soloCard && (
           <div className="discovery-caption" aria-live="polite">
             {noWeaponFound ? t("study.noWeapon") : visibleProcessCard

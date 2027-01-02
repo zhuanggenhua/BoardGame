@@ -49,6 +49,16 @@ export function createBetrayalCrimsonJackTraitorVictoryResult(core: BetrayalCore
     };
 }
 
+export function clearPendingDefeatChecks(core: BetrayalCore): void {
+    const runtime = core.scenarioRuntime;
+    runtime.pendingMirrorDefeat = false;
+    runtime.pendingStoneDefeat = false;
+    runtime.pendingJackDefeat = false;
+    runtime.pendingMummyDefeat = false;
+    runtime.pendingHelpingHandsDefeat = false;
+    runtime.pendingEventDeathOutcome = false;
+}
+
 export function resolveEventHauntDefeat(core: BetrayalCore): BetrayalEndgameResult | null {
     if (core.phase !== 'haunt') return null;
     if (core.recentRoll?.kind === 'deathPrevention') {

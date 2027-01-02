@@ -70,7 +70,7 @@ test('respect retention periods, ownership, pins and changes', () => {
         const ok = start(), fail = start(), edited = start(), pin = start(), running = start();
         const video = start({ PW_RECORD_VIDEO: 'true' }), custom = start({}, false);
         const keep = start({ PW_KEEP_ARTIFACTS: 'true' }), linked = start();
-        assert.equal(video.done, undefined);
+        video.done(0);
         assert.equal(custom.done, undefined);
         assert.equal(keep.done, undefined);
         for (const item of [ok, edited, pin, linked]) item.done(0);
@@ -83,11 +83,12 @@ test('respect retention periods, ownership, pins and changes', () => {
         Date.now = () => base + 2 * 86400000;
         start();
         assert.ok(!fs.existsSync(ok.dir));
+        assert.ok(!fs.existsSync(video.dir));
         assert.ok(fs.existsSync(fail.file));
         Date.now = () => base + 8 * 86400000;
         start();
         assert.ok(!fs.existsSync(fail.dir));
-        for (const row of [edited, pin, running, video, custom, linked, keep]) assert.ok(fs.existsSync(row.file));
+        for (const row of [edited, pin, running, custom, linked, keep]) assert.ok(fs.existsSync(row.file));
     } finally {
         Date.now = clock;
         process.chdir(cwd);
@@ -187,5 +188,47 @@ test('既有截图目录只回收本轮增量，并保护正式引用、修改�
         active.finish(1);
     } finally {
         Date.now=clock;process.chdir(cwd);fs.rmSync(tmp,{recursive:true});
+    }
+});
+
+test('回收混合测试中登记的视频与截图，保留自定义文件、基线及未登记目录', () => {
+    const cwd = process.cwd(), clock = Date.now, base = clock();
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mixed-session-'));
+    try {
+        process.chdir(fs.realpathSync.native(tmp));
+        const parent = path.resolve('test-results/playwright-artifacts');
+        function run(id) {
+            const dir = path.join(parent, id);
+            const close = startRetention({PW_E2E_SESSION_ID:id, PW_E2E_OUTPUT_DIR:dir}, true);
+            fs.mkdirSync(dir, {recursive:true});
+            for (const name of ['source-identity.json', '自定义.png', 'baseline.png', 'work.ts', 'video.webm']) {
+                fs.writeFileSync(path.join(dir,name), 'generated');
+            }
+            return {dir,close};
+        }
+        const closed = run('e2e-'+base+'-abcdef');
+        const pending = run('e2e-'+base+'-abcd11');
+        const partial = run('e2e-'+base+'-aaaa22');
+        const edited = run('e2e-'+base+'-aaaa33');
+        closed.close(0);
+        partial.close(0);
+        edited.close(0);
+        fs.unlinkSync(path.join(partial.dir,'video.webm'));
+        fs.unlinkSync(path.join(edited.dir,'video.webm'));
+        fs.writeFileSync(path.join(edited.dir,'自定义.png'),'new user data');
+        Date.now = () => base + 86410000;
+        run('e2e-'+base+'-aaaa11');
+        for (const name of ['source-identity.json', '自定义.png', 'video.webm']) {
+            assert.ok(!fs.existsSync(path.join(closed.dir,name)));
+            assert.ok(fs.existsSync(path.join(pending.dir,name)));
+        }
+        for (const name of ['work.ts','baseline.png']) assert.ok(fs.existsSync(path.join(closed.dir,name)));
+        assert.ok(!fs.existsSync(path.join(partial.dir,'自定义.png')));
+        assert.ok(fs.existsSync(path.join(partial.dir,'baseline.png')));
+        assert.ok(fs.existsSync(path.join(edited.dir,'自定义.png')));
+    } finally {
+        Date.now = clock;
+        process.chdir(cwd);
+        fs.rmSync(tmp,{recursive:true});
     }
 });

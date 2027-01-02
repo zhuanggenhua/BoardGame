@@ -563,9 +563,8 @@ const rollCombatUnit = (
             && pendingTargetAction.tacticModifiers?.some(m=>m.side===side && m.label.includes('步兵') && isTacticModifierActive(pendingTargetAction,m));
         const characterBonus = getBattleRollCharacterBonus(state, unit) + (infantryTactic ? 1 : 0);
         const armoredValue = Math.max(0,raw + armamentBonus + characterBonus + tacticValueBonus);
-        const adjustedValue = cityBattle && phase === 'melee' && unit.troopKind === 'cavalry'
-            ? Math.max(0, armoredValue - 1)
-            : armoredValue;
+        const melee = cityBattle && phase === 'melee' && unit.troopKind === 'cavalry' ? -1 : 0;
+        const adjustedValue = Math.max(0, armoredValue + melee);
         const tacticValueDivisor = getBattleRollTacticValueDivisor(pendingTargetAction, unit, side);
         const value = tacticValueDivisor > 1
             ? Math.floor(adjustedValue / tacticValueDivisor)
@@ -574,6 +573,10 @@ const rollCombatUnit = (
             ...(unit.pieceIds[0] ? { pieceId: unit.pieceIds[0] } : {}),
             troopKind: unit.troopKind,
             level: effectiveLevel,
+            ...(unit.level !== effectiveLevel ? { baseLevel: unit.level } : {}),
+            ...(armamentBonus || characterBonus || tacticValueBonus || melee || tacticValueDivisor > 1 ? {
+                modifiers: { armament: armamentBonus, character: characterBonus, tactic: tacticValueBonus, melee, divisor: tacticValueDivisor },
+            } : {}),
             dieSides,
             raw,
             value,
@@ -979,6 +982,7 @@ const rollBattleStage = (
         attackerTotal,
         defenderTotal,
         hitDefenders, hitAttackers,
+        blockedBy: { attacker: hitDefenders.blockedBy, defender: hitAttackers.blockedBy },
         defensesPaid: { attacker: hitDefenders.defenses, defender: hitAttackers.defenses },
         attackerDamage: hitDefenders.damage,
         defenderDamage: hitAttackers.damage,

@@ -14,5 +14,5 @@ else if(op==='close') {
     finishTaskArtifacts(directory,Number(code));
     console.log(JSON.stringify({closed:warnings.length===0,warnings}));
 }
-else if(op==='sweep') {sweepRegisteredArtifacts();console.log(JSON.stringify({status:'swept',warnings}));}
+else if(op==='sweep') {const sessions=sweepRegisteredArtifacts();console.log(JSON.stringify({status:'swept',sessions,warnings}));}
 else throw new Error('begin ROOT | close ROOT DIRECTORY EXIT_CODE | sweep ROOT');

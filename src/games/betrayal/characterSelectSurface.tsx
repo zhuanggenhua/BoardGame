@@ -7,20 +7,14 @@ import { useTranslation } from "react-i18next";
 import { HudPortal, UI_Z_INDEX } from "../../core";
 import { ManorImage } from "./atlasFrameSurface";
 import type { MatchPlayerInfo } from "../../engine/transport/protocol";
-import { playSound } from "../../lib/audio/useGameAudio";
 import {
   EXPLORER_CATALOG,
   type BetrayalCore,
   type BetrayalTraitKey,
 } from "./game";
-import { BETRAYAL_SCENARIO_PAGE_TURN_KEY } from "./audio.config";
 import {
-  buildScenarioReaderPages,
-  formatScenarioCardSummary,
   formatScenarioCardTitle,
   resolveScenarioCardDossier,
-  resolveScenarioBookSpreadPages,
-  type ScenarioBookTurnSnapshot,
 } from "./scenarioReader";
 import {
   OPENING_SCENARIO_CARDS,
@@ -28,7 +22,6 @@ import {
   resolveImplementedScenarioIdForCard,
   type BetrayalScenarioCardId,
 } from "./scenarioConfig";
-import { BetrayalReferenceOverlaySurface } from "./referenceOverlaySurface";
 import { TRAIT_LABEL_LOCAL, TRAIT_TONE_CLASS } from "./traitTrackSurface";
 import { BETRAYAL_TRAIT_MARKER_ASSETS } from "./traitAssets";
 import { resolvePlayerName } from "./playerPresentation";
@@ -203,23 +196,10 @@ export function CharacterSelectScreen({
   }, [awaitingProposal]);
   const [scenarioSelectionOpen, setScenarioSelectionOpen] =
     React.useState(false);
-  const [scenarioDetailsOpen, setScenarioDetailsOpen] = React.useState(false);
-  const [
-    scenarioReaderBookSpreadIndex,
-    setScenarioReaderBookSpreadIndex,
-  ] = React.useState(0);
-  const [scenarioReaderTurnDirection, setScenarioReaderTurnDirection] =
-    React.useState<"back" | "forward" | null>(null);
-  const [scenarioReaderTurnSnapshot, setScenarioReaderTurnSnapshot] =
-    React.useState<ScenarioBookTurnSnapshot | null>(null);
 
   React.useEffect(() => {
     if (!isReady) {
       setScenarioSelectionOpen(false);
-      setScenarioDetailsOpen(false);
-      setScenarioReaderBookSpreadIndex(0);
-      setScenarioReaderTurnDirection(null);
-      setScenarioReaderTurnSnapshot(null);
     }
   }, [isReady]);
   React.useEffect(
@@ -301,10 +281,6 @@ export function CharacterSelectScreen({
     (candidateId: BetrayalScenarioCardId) => {
       setPendingProposal(candidateId);
       onProposeScenarioCard(candidateId);
-      setScenarioDetailsOpen(false);
-      setScenarioReaderBookSpreadIndex(0);
-      setScenarioReaderTurnDirection(null);
-      setScenarioReaderTurnSnapshot(null);
     },
     [onProposeScenarioCard],
   );
@@ -315,98 +291,25 @@ export function CharacterSelectScreen({
       setPendingProposal(null);
       window.setTimeout(() => {
         setScenarioSelectionOpen(false);
-        setScenarioDetailsOpen(false);
-        setScenarioReaderBookSpreadIndex(0);
-      setScenarioReaderTurnDirection(null);
-        setScenarioReaderTurnSnapshot(null);
       }, 0);
     },
     [
-      setScenarioDetailsOpen,
-      setScenarioReaderBookSpreadIndex,
       setScenarioSelectionOpen,
     ],
-  );
-  const handleScenarioReaderClose = React.useCallback(
-    (event?: React.SyntheticEvent) => {
-      event?.stopPropagation();
-      setScenarioDetailsOpen(false);
-      setScenarioReaderBookSpreadIndex(0);
-      setScenarioReaderTurnDirection(null);
-      setScenarioReaderTurnSnapshot(null);
-    },
-    [],
   );
   React.useEffect(() => {
     if (!scenarioSelectionOpen) return;
     const dismiss = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape" || event.repeat) return;
       event.preventDefault();
-      if (scenarioDetailsOpen) handleScenarioReaderClose();
-      else handleScenarioDialogClose();
+      handleScenarioDialogClose();
     };
     document.addEventListener("keydown", dismiss);
     return () => document.removeEventListener("keydown", dismiss);
-  }, [scenarioSelectionOpen, scenarioDetailsOpen, handleScenarioReaderClose, handleScenarioDialogClose]);
+  }, [scenarioSelectionOpen, handleScenarioDialogClose]);
 
-  const handleScenarioDetailsOpen = React.useCallback(
-    (event: React.SyntheticEvent) => {
-      event.stopPropagation();
-      setScenarioDetailsOpen(true);
-    },
-    [],
-  );
   const scenarioReaderDossier =
     resolveScenarioCardDossier(proposedScenarioCard);
-  const scenarioReaderTitle = t(scenarioReaderDossier.titleKey);
-  // 角色选择阶段只是阅读剧本预览，不属于进入游戏后的开局剧情幕。
-  // 开局黑幕只由 preHaunt 的真实开始流程负责展示。
-  const scenarioReaderOpeningSection = null;
-  const scenarioReaderPages = buildScenarioReaderPages(
-    scenarioReaderDossier,
-    "all",
-  );
-  const scenarioReaderBookSpreadCount = Math.max(
-    1,
-    Math.ceil(scenarioReaderPages.length / 2),
-  );
-  const scenarioReaderLeftPage =
-    scenarioReaderPages[scenarioReaderBookSpreadIndex * 2] ?? null;
-  const scenarioReaderRightPage =
-    scenarioReaderPages[scenarioReaderBookSpreadIndex * 2 + 1] ?? null;
-  const canTurnScenarioReaderBack = scenarioReaderBookSpreadIndex > 0;
-  const canTurnScenarioReaderForward =
-    scenarioReaderBookSpreadIndex < scenarioReaderBookSpreadCount - 1;
-  const handleScenarioReaderTurn = (direction: "back" | "forward") => {
-    if (scenarioReaderTurnDirection) return;
-    const nextBookSpreadIndex =
-      direction === "back"
-        ? Math.max(0, scenarioReaderBookSpreadIndex - 1)
-        : Math.min(
-            scenarioReaderBookSpreadCount - 1,
-            scenarioReaderBookSpreadIndex + 1,
-          );
-    const didTurn =
-      nextBookSpreadIndex !== scenarioReaderBookSpreadIndex;
-    if (!didTurn) return;
-    setScenarioReaderTurnSnapshot({
-      fromPages: resolveScenarioBookSpreadPages(
-        scenarioReaderPages,
-        scenarioReaderBookSpreadIndex,
-      ),
-      toPages: resolveScenarioBookSpreadPages(
-        scenarioReaderPages,
-        nextBookSpreadIndex,
-      ),
-    });
-    playSound(BETRAYAL_SCENARIO_PAGE_TURN_KEY);
-    setScenarioReaderTurnDirection(direction);
-    setScenarioReaderBookSpreadIndex(nextBookSpreadIndex);
-  };
-  const completeReaderTurn = React.useCallback(() => {
-    setScenarioReaderTurnDirection(null);
-    setScenarioReaderTurnSnapshot(null);
-  }, []);
 
   return (
     <div
@@ -709,7 +612,6 @@ export function CharacterSelectScreen({
                 backgroundImage: `linear-gradient(0deg,#040a11fa 2%,#040b12b0 24%,transparent 60%),url("${scenarioArt(scenarioReaderDossier.id)}")`,
               }}>
                 <strong>{proposedScenarioCardTitle}</strong>
-                <p>{formatScenarioCardSummary(proposedScenarioCard, effectiveLocale)}</p>
               </aside>
               <div className="case-file relative flex min-h-0 flex-1 flex-col">
                 <div className="flex items-start justify-between gap-3">
@@ -754,7 +656,6 @@ export function CharacterSelectScreen({
                         onClick={() => { if (!isProposed) handleScenarioCardPropose(candidate.id); else setPendingProposal(null); }}>
                         <span>{t("board.characterSelect.scenarioHauntNumber", { number: candidate.hauntNumber })}</span>
                         <strong>{formatScenarioCardTitle(candidate, effectiveLocale)}</strong>
-                        <span className="case-synopsis">{formatScenarioCardSummary(candidate, effectiveLocale)}</span>
                         {isProposed && <small>{t(isConfirmed ? "board.characterSelect.scenarioConfirmed" : "board.characterSelect.scenarioProposed")}</small>}
                       </button>
                     );
@@ -762,24 +663,8 @@ export function CharacterSelectScreen({
                 </div>
                 <div
                   data-testid="betrayal-scenario-select-actions"
-                  className="mt-3 shrink-0 grid grid-cols-3 items-stretch gap-2 border-t border-[rgba(214,191,129,0.16)] pt-3"
+                  className="mt-3 shrink-0 grid grid-cols-2 items-stretch gap-2 border-t border-[rgba(214,191,129,0.16)] pt-3"
                 >
-                  <button
-                    type="button"
-                    data-testid="betrayal-scenario-detail-toggle"
-                    aria-haspopup="dialog"
-                    aria-expanded={scenarioDetailsOpen}
-                    disabled={!proposedScenarioIsPlayable}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={handleScenarioDetailsOpen}
-                    className={`inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap border px-3 py-2 text-[16px] font-semibold leading-tight tracking-[0.04em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e2c57e] ${
-                      proposedScenarioIsPlayable
-                        ? "cursor-pointer border-[rgba(214,191,129,0.42)] bg-[rgba(18,23,18,0.78)] text-[#e2c57e] hover:border-[#e2c57e]"
-                        : "cursor-not-allowed border-[rgba(114,101,78,0.28)] bg-[rgba(18,18,16,0.58)] text-[#8f8065]"
-                    }`}
-                  >
-                    {t("board.characterSelect.viewScenarioDetails")}
-                  </button>
                   <button
                     type="button"
                     data-testid="betrayal-scenario-select-current"
@@ -812,36 +697,6 @@ export function CharacterSelectScreen({
                 </div>
               </div>
             </div>
-            {scenarioDetailsOpen ? (
-              <BetrayalReferenceOverlaySurface
-                referenceOpen={false}
-                scenarioReaderOpen
-                isReferenceScenarioOpeningStage={false}
-                effectiveLocale={effectiveLocale}
-                scenarioReaderScope="all"
-                scenarioReaderScopeLabel={t(
-                  "board.scenario.readerStatusPublicBook",
-                )}
-                activeHauntCaseLabel={t(
-                  "board.characterSelect.scenarioCaseNo",
-                )}
-                activeHauntTitle={scenarioReaderTitle}
-                referenceScenarioReaderProgressLabel={`${scenarioReaderBookSpreadIndex + 1}/${scenarioReaderBookSpreadCount}`}
-                referenceScenarioBookSpreadCount={scenarioReaderBookSpreadCount}
-                dossierId={scenarioReaderDossier.id}
-                referenceScenarioOpeningSection={scenarioReaderOpeningSection}
-                referenceScenarioTurnDirection={scenarioReaderTurnDirection}
-                referenceScenarioTurnSnapshot={scenarioReaderTurnSnapshot}
-                pages={scenarioReaderPages}
-                onScenarioTurnComplete={completeReaderTurn}
-                referenceScenarioLeftPage={scenarioReaderLeftPage}
-                referenceScenarioRightPage={scenarioReaderRightPage}
-                canTurnReferenceScenarioBack={canTurnScenarioReaderBack}
-                canTurnReferenceScenarioForward={canTurnScenarioReaderForward}
-                onClose={handleScenarioReaderClose}
-                onReferenceScenarioTurn={handleScenarioReaderTurn}
-              />
-            ) : null}
           </div>
         </HudPortal>
       ) : null}

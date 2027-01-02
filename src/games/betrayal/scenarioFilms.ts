@@ -5,9 +5,9 @@ import type { HauntDossierId } from "./scenarioReader";
 import { wakingShots, type Caption, type Shot } from "./manor/wakingCaptions";
 
 const films = {
-  mummyRampage: { opening: "waking", prologueHeroes: "waking", prologueTraitor: "traitor", prologue: "common", endingHeroes: "sand-freed", endingTraitor: "sand-lost", endingRing: "sand-ring", endingAlone: "sand-fall" },
-  bloodFromStone: { opening: "stone-awakens", endingSurvivors: "stone-freed", endingHaunt: "stone-lost" },
-  uponReflection: { opening: "mirror-awakens", endingSurvivors: "mirror-freed", endingHaunt: "mirror-lost" },
+  mummyRampage: { prologueHeroes: "waking", prologueTraitor: "traitor", prologue: "common", endingHeroes: "sand-freed", endingTraitor: "sand-lost", endingRing: "sand-ring", endingAlone: "sand-fall" },
+  bloodFromStone: { prologue: "stone-awakens", endingSurvivors: "stone-freed", endingHaunt: "stone-lost" },
+  uponReflection: { prologue: "mirror-awakens", endingSurvivors: "mirror-freed", endingHaunt: "mirror-lost" },
 } as const satisfies Partial<Record<HauntDossierId, Record<string, string>>>;
 
 type Values<T> = T extends unknown ? T[keyof T] : never;

@@ -121,6 +121,7 @@ export async function playToTacticReveal(page:Page, mobile:boolean, capture:(nam
     await region('7');
     await expect(ui('turn-confirm')).toHaveText('选择部队');
     await expect(ui('crossing')).toBeVisible();
+    await expect(page.getByTestId('tutorial-overlay-content')).toContainText('选择部队');
     await capture('02c-渡河');
     await confirm(); await step('dispatch-troops');
     await expect(page.locator('.qh-dispatch h2')).toContainText('叶赫');
@@ -139,9 +140,12 @@ export async function playToTacticReveal(page:Page, mobile:boolean, capture:(nam
     for(const unit of ['步兵','步兵','炮兵']) {
         await press(page.locator('.qh-muster-unit').filter({hasText:unit}).getByText('+',{exact:true}));
     }
+    await expect(page.locator('.qh-dispatch header')).toContainText('步骑 2/2');
+    await expect(page.locator('.qh-dispatch header')).toContainText('炮兵 1');
     await confirm(); await step('defender-response'); await next();
     await card('hand-2'); await click('confirm-tactic-card');
     await expect(ui('resolve-pending-action-tactic-conceal')).toBeEnabled();
     await expect(page.getByTestId('tutorial-overlay-content')).toContainText('决定是否翻开');
+    await expect(page.getByTestId('tutorial-overlay-content')).toContainText('鸳鸯阵');
     await capture('04-战术牌');
 }

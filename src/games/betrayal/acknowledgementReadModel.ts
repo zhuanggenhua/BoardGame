@@ -213,9 +213,12 @@ export function isRecentRollFullyAcknowledged(
     return requiredPlayerIds.every((playerId) => acknowledgedPlayerIds.includes(playerId));
 }
 
-export function resolvePendingTurnEndRoll(
-    core: Pick<BetrayalCore, 'currentPlayer' | 'recentRoll'>,
-): BetrayalRecentRollState | null {
+export function resolvePendingTurnEndRoll<T extends {
+    playerId: string;
+    kind: BetrayalRecentRollState['kind'];
+    roomEndTurn?: { nextPlayerId?: string };
+    deathPrevention?: { nextPlayerId?: string };
+}>(core: { currentPlayer: string; recentRoll?: T | null }): T | null {
     const recentRoll = core.recentRoll;
     if (
         !recentRoll

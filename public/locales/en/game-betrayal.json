@@ -567,6 +567,7 @@
       "observedDamageModeTag": "Damage Allocation",
       "observedResetToSelf": "View Self",
       "damageAllocationRailGuide": "Assign {{amount}} {{kind}} on the left trait tracks",
+      "damageAllocationForcedGuide": "The Mummy deals {{amount}} {{kind}}. Confirm the loss to Speed first, then Might.",
       "damageAllocationAssignedProgress": "Assigned {{assigned}} / {{total}}",
       "damageAllocationCriticalTag": "Critical",
       "damageAllocationDeathTag": "Death",

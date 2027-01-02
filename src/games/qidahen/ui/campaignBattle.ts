@@ -22,6 +22,7 @@ export type Engagement = {
     index: number;
     movingAt: number;
     impactAt: number;
+    holdForInput?: boolean;
     reduced: boolean;
 };
 

@@ -40,7 +40,7 @@ const repeatedOthers = (id: string, aiActions: TutorialAiAction[], equivalentSte
 
 /** 正式萨尔浒开局的一局连续课程。固定合法洗牌与骰序，所有中途变化都走正式命令。 */
 export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
-    id: 'basic-opening', revision: 31, numPlayers: 3,
+    id: 'basic-opening', revision: 31, numPlayers: 3, playerId: '0',
     canCheckpoint: state => getQidahenTurnResolutionFrame(state as import('../../engine/types').MatchState<QidahenCore>)?.metadata.qidahenTurn.step !== 'await-fact',
     stepValidator: (state, step) => validateAnnualFarmTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? validateAnnualDiplomacyTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? validateAnnualDispatchTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step) ?? (['upgrade-card','upgrade-payment','upgrade-confirm'].includes(step.id)
         ? step.id === 'upgrade-card'
@@ -55,7 +55,7 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
                 resolveAnnualDiplomacyTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, resolveAnnualFarmTutorialStep(state as import('../../engine/types').MatchState<QidahenCore>, step)))))),
     selectBranch: (state, step) => step.id === 'year-character'
         ? ((state.core as QidahenCore).factions.ming.handCount === 0 ? 'recovery' : 'normal') : undefined,
-    stayOnMatchAfterCompletion: true,
+    stayOnMatchAfterCompletion: true, continueWithLocalAiAfterCompletion: true,
     randomPolicy: { mode: 'sequence', values: [1, 1, 1, 10] },
     steps: ([
         { id: 'opening-opponents', content: '', aiActions: [...emptyTurn('1'), ...emptyTurn('2')],

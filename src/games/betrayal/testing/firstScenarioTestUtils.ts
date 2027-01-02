@@ -4,6 +4,7 @@ import type {
   RandomFn,
 } from "../../../engine/types";
 import { resolvePendingEventRollResolutionRequiredPlayerIds } from "../acknowledgementReadModel";
+import { applyTraitLoss } from "../traitTrackModel";
 import {
   BetrayalDomain,
   EXPLORER_CATALOG,
@@ -2069,18 +2070,13 @@ export function createMedicalKitUseReadyCore(): BetrayalCore {
     roomId: "hallway",
     inventory: [{ id: "medical-kit", name: "急救包", kind: "item" }],
   };
+  // Use the actual track floor. Assigning a literal 1 can rebuild the track
+  // with a starting value of 1, leaving the kit nothing to restore.
+  for (const trait of ["might", "speed", "knowledge", "sanity"] as const) {
+    applyTraitLoss(teammate, [trait], teammate.traitTracks[trait].position);
+  }
   core.otherExplorers = [
-    {
-      ...teammate,
-      roomId: "hallway",
-      traits: {
-        ...teammate.traits,
-        might: 1,
-        speed: 1,
-        knowledge: 1,
-        sanity: 1,
-      },
-    },
+    { ...teammate, roomId: "hallway" },
     {
       ...traitor,
       roomId: "entrance-hall",

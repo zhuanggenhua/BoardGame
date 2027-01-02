@@ -62,6 +62,10 @@ describe('latest discovery presentation', () => {
     const panel = resolveBetrayalLatestDiscoveryPanelPresentation(options);
     expect(panel.shouldShowRoll).toBe(false);
     expect(panel.continueButton.pendingCardResolutionId).toBe('chapel');
+    expect(panel.shouldShowCardFace).toBe(false);
+    expect(panel.displayedTitle).toBe('礼拜堂 · 神志 +1');
+    expect(panel.displayedKindLabel).toBe('board.discovery.roomEffect');
+    expect(panel.displaySummary).toBe('');
     expect(panel.continueButton.eventRollReadable).toBeUndefined();
   });
 

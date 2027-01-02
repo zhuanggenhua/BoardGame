@@ -1,5 +1,4 @@
 import { attachGoldenSound, recordGoldenPage } from './goldenRecording';
-import { measureMummyOpening } from './measureMummyOpening';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -262,14 +261,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await page.bringToFront();
         mark('剧本选择', page);
         await page.getByTestId('betrayal-character-scenario-button').click();
-        if (filming) {
-            await page.waitForTimeout(2300);
-            await page.getByTestId('betrayal-scenario-detail-toggle').click();
-            await page.getByTestId('betrayal-scenario-reader-next-zone').click();
-            await expect(page.getByTestId('betrayal-scenario-reader-prev-zone')).toBeEnabled();
-            await page.waitForTimeout(1400);
-            await page.getByTestId('betrayal-scenario-reader-close').click();
-        }
+        await expect(page.getByTestId('betrayal-scenario-detail-toggle')).toHaveCount(0);
         await page.getByTestId('betrayal-scenario-option-mummy-rampage').click();
         await page.getByTestId('betrayal-scenario-select-current').click();
         for (const player of [second, third]) {
@@ -288,26 +280,13 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
             await start.click();
         }
         for (const player of players) {
-            const opening = player.page.getByTestId('betrayal-start-scenario-opening-continue');
-            const canvas = player.page.getByTestId('betrayal-three-map-canvas');
-            await expect.poll(async () => await opening.isVisible() || await canvas.isVisible(), { timeout: 30000 }).toBe(true);
-            if (filming && player === host) {
-                const playback = await measureMummyOpening(page);
-                expect(playback.loaded, '影片结束前应加载三名探索者').toBeGreaterThan(0);
-                mark('片尾', page);
-                const grid = page.getByTestId('betrayal-room-grid');
-                console.log('TABLE_AT_CREDITS', await grid.getAttribute('data-visible-explorer-models', { timeout: 3000 }),
-                    [playback.drops.reduce((sum, row) => sum + row[1], 0), playback.total]);
-                await expect(grid).toHaveAttribute('data-visible-explorer-models', '3', { timeout: 1000 });
-                await expect(page.getByTestId('betrayal-board')).toHaveAttribute('inert', '');
-            }
-            if (await opening.isVisible()) await clickFilmControl(opening);
+            await expect(player.page.getByTestId('betrayal-scenario-opening-cinematic')).toHaveCount(0);
             await expect(player.page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-visible-explorer-models', '3', { timeout: 30000 });
         }
         await expect.poll(async () => (await read()).core.currentPlayer).toBe('0');
         await page.bringToFront();
         await expect(page.getByTestId('betrayal-turn-intro-skip')).toHaveCount(0);
-        await snapshot('01a-剧本开场结束进入棋桌', page);
+        await snapshot('01a-选角结束进入棋桌', page);
         await clickBetrayalSceneFigure(page.locator('button[data-scene-figure-id="player:0"]'));
         await expect(page.getByTestId('betrayal-room-grid'))
             .toHaveAttribute('data-map-figure-highlights', /"player:0":"selected"/);
@@ -599,9 +578,8 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await snapshot('23-受伤席打开伤害分配', page);
         const allocation = (await read()).core.pendingDamageAllocation;
         expect(allocation).toMatchObject({ playerId: host.id, amount: 2, forcedTraitSequence: ['speed', 'speed'] });
-        for (const trait of ['speed', 'speed']) {
-            await page.getByTestId(`betrayal-damage-allocation-trait-${trait}-increase`).click();
-        }
+        await expect(page.getByTestId('betrayal-damage-allocation-trait-speed')).toHaveAttribute('data-damage-selected-count', '2');
+        await expect(page.locator('[data-testid^="betrayal-damage-allocation-trait-"]:is([data-testid$="-increase"],[data-testid$="-decrease"]):enabled')).toHaveCount(0);
         await expect(page.getByTestId('betrayal-damage-allocation-confirm')).toBeEnabled();
         await snapshot('23a-已分配两点速度伤害待确认', page);
         await page.getByTestId('betrayal-damage-allocation-confirm').click();

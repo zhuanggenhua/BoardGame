@@ -169,19 +169,17 @@ import {
     type BetrayalHauntTraitorResolution,
 } from './hauntTraitorResolutionModel';
 import {
-    createMummyEndgameResult,
     findMummyWeddingOmenCard,
 } from './mummyHauntRules';
 import {
     createBetrayalCrimsonJackHeroVictoryResult,
-    createBetrayalCrimsonJackTraitorVictoryResult,
     createDustSurvivorVictoryResult,
     createUponReflectionEndgameResult,
     resolveBloodFromStoneHauntVictoryResult,
     resolveBloodFromStoneHeroVictoryResult,
+    clearPendingDefeatChecks,
     resolveEventHauntDefeat,
     resolveDustTraitorVictoryResult,
-    resolveHelpingHandsSoloVictoryResult,
     resolveMagicCameraHeroVictoryResult,
     resolveMagicCameraTraitorVictoryResult,
     resolveMummyTraitorVictoryResult,
@@ -4543,14 +4541,13 @@ function reduceEvent(state: BetrayalCore, event: BetrayalEvent): BetrayalCore {
             const completesDustVictory = event.payload.isFullyAcknowledged
                 ? core.scenarioRuntime.dust?.pendingRerollVictory : undefined;
             const completesPeekabooVictory = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingPeekabooVictory;
-            const completesJackDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingJackDefeat;
-            const completesMummyDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingMummyDefeat;
-            const completesMirrorDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingMirrorDefeat;
-            const completesStoneDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingStoneDefeat;
-            const completesHelpingHandsDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingHelpingHandsDefeat;
-            const completesQueuedDamageOutcome = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingQueuedDamageOutcome;
+            const runtime = core.scenarioRuntime;
+            const completesDefeatCheck = event.payload.isFullyAcknowledged && (
+                runtime.pendingJackDefeat || runtime.pendingMummyDefeat || runtime.pendingMirrorDefeat
+                || runtime.pendingStoneDefeat || runtime.pendingHelpingHandsDefeat
+                || runtime.pendingQueuedDamageOutcome || runtime.pendingEventDeathOutcome
+            );
             const completesJackExorcism = event.payload.isFullyAcknowledged ? core.scenarioRuntime.pendingJackExorcism : undefined;
-            const completesEventDeath = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingEventDeathOutcome;
             core.recentRoll = event.payload.isFullyAcknowledged
                 ? null
                 : {
@@ -4560,69 +4557,18 @@ function reduceEvent(state: BetrayalCore, event: BetrayalEvent): BetrayalCore {
                 };
             const synced = syncCurrentExplorerProjection(core);
             if (queuedDamageAllocation) {
-                synced.scenarioRuntime.pendingHelpingHandsDefeat = false;
-                synced.scenarioRuntime.pendingStoneDefeat = false;
-                synced.scenarioRuntime.pendingMirrorDefeat = false;
-                synced.scenarioRuntime.pendingMummyDefeat = false;
-                synced.scenarioRuntime.pendingJackDefeat = false;
-                synced.scenarioRuntime.pendingEventDeathOutcome = false;
+                clearPendingDefeatChecks(synced);
                 if (synced.scenarioRuntime.magicCamera) synced.scenarioRuntime.magicCamera.pendingCameraDefeat = false;
                 synced.pendingDamageAllocation = clonePendingDamageAllocation(queuedDamageAllocation);
                 synced.activePlayerId = queuedDamageAllocation.playerId;
                 return synced;
             }
             if (completesDeathPrevention) synced.activePlayerId = null;
-            if (completesQueuedDamageOutcome) {
+            if (completesDefeatCheck) {
                 synced.scenarioRuntime.pendingQueuedDamageOutcome = false;
+                clearPendingDefeatChecks(synced);
                 const scenarioCompletedResult = resolveEventHauntDefeat(synced);
                 if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
-            }
-            if (completesHelpingHandsDefeat) {
-                synced.scenarioRuntime.pendingHelpingHandsDefeat = false;
-                synced.activePlayerId = null;
-                const scenarioCompletedResult = resolveHelpingHandsSoloVictoryResult(synced);
-                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
-            }
-            if (completesStoneDefeat) {
-                synced.scenarioRuntime.pendingStoneDefeat = false;
-                synced.activePlayerId = null;
-                const scenarioCompletedResult = resolveBloodFromStoneHauntVictoryResult(synced);
-                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
-            }
-            if (completesMirrorDefeat && synced.scenarioRuntime.uponReflection) {
-                synced.scenarioRuntime.pendingMirrorDefeat = false;
-                synced.activePlayerId = null;
-                const revealerId = synced.scenarioRuntime.uponReflection.revealerPlayerId;
-                const hasLivingHero = getAllExplorers(synced).some((explorer) => explorer.playerId !== revealerId
-                    && !synced.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId));
-                if (!hasLivingHero) return reduceScenarioCompletionStateResolution({
-                    core: synced, scenarioCompletedResult: createUponReflectionEndgameResult(synced, 'haunt'),
-                }, event.timestamp);
-            }
-            if (completesMummyDefeat) {
-                synced.scenarioRuntime.pendingMummyDefeat = false;
-                const hasLivingHero = getAllExplorers(synced).some((explorer) => (
-                    explorer.playerId !== synced.scenarioRuntime.traitorPlayerId
-                    && !synced.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
-                ));
-                if (!hasLivingHero) return reduceScenarioCompletionStateResolution({
-                    core: synced, scenarioCompletedResult: createMummyEndgameResult(synced, 'traitor'),
-                }, event.timestamp);
-            }
-            if (completesEventDeath) {
-                synced.scenarioRuntime.pendingEventDeathOutcome = false;
-                const scenarioCompletedResult = resolveEventHauntDefeat(synced);
-                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
-            }
-            if (completesJackDefeat) {
-                synced.scenarioRuntime.pendingJackDefeat = false;
-                const hasLivingHero = getAllExplorers(synced).some((explorer) => (
-                    explorer.playerId !== synced.scenarioRuntime.traitorPlayerId
-                    && !synced.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
-                ));
-                if (!hasLivingHero) return reduceScenarioCompletionStateResolution({
-                    core: synced, scenarioCompletedResult: createBetrayalCrimsonJackTraitorVictoryResult(synced),
-                }, event.timestamp);
             }
             if (completesJackExorcism) {
                 synced.scenarioRuntime.pendingJackExorcism = undefined;
@@ -4830,7 +4776,16 @@ const resolveBetrayalPendingCardResolutionRecovery = (args: {
     state: MatchState<unknown>;
     phase: string;
 }) => {
-    const core = args.state.core as Partial<Pick<BetrayalCore, 'pendingCardResolutionQueue'>> | undefined;
+    const core = args.state.core as BetrayalCore | undefined;
+    const roll = core?.recentRoll;
+    if (core && roll?.kind === 'eventRolledDamage' && canPlayerAcknowledgeRecentRoll(core, roll.playerId)) {
+        return {
+            playerId: roll.playerId,
+            fingerprintHint: `event-damage:${roll.playerId}:${args.phase}:${roll.id}`,
+            attemptSuffix: `event-damage:${roll.playerId}:${roll.id}`,
+            command: { type: BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, payload: {} },
+        };
+    }
     const pendingResolution = core?.pendingCardResolutionQueue?.[0];
     if (!pendingResolution) {
         return null;

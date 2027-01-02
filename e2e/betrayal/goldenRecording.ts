@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { recordPointer } from '../framework/recordPointer';
 
 // Record only the page's own mix. Never access a microphone or desktop output.
 export async function attachGoldenSound(page: Page, dir: string, id: string) {
@@ -28,7 +29,18 @@ export async function attachGoldenSound(page: Page, dir: string, id: string) {
                 if (!sinks.has(this.context)) {
                     const sink = this.context.createMediaStreamDestination();
                     sinks.set(this.context, sink);
-                    mix.createMediaStreamSource(sink.stream).connect(out);
+                    const ctx = this.context;
+                    let source = mix.createMediaStreamSource(sink.stream);
+                    source.connect(out);
+                    // Howler suspends idle contexts during long cinematics. Reopen
+                    // the recording bridge when the game resumes its own context.
+                    ctx.addEventListener('statechange', () => {
+                        source.disconnect();
+                        if (ctx.state === 'running') {
+                            source = mix.createMediaStreamSource(sink.stream);
+                            source.connect(out);
+                        }
+                    });
                 }
                 Reflect.apply(connect, this, [sinks.get(this.context), ...args]);
             }
@@ -54,6 +66,7 @@ export async function attachGoldenSound(page: Page, dir: string, id: string) {
 
 export async function recordGoldenPage(page: Page, dir: string, id: string) {
     const session = await page.context().newCDPSession(page);
+    const stopPointer = await recordPointer(page);
     const start = await page.evaluate(() => (window as Window & { startGolden(): Promise<number> }).startGolden());
     writeFileSync(join(dir, id + '-start.txt'), String(start));
     let index = 0;
@@ -72,7 +85,10 @@ export async function recordGoldenPage(page: Page, dir: string, id: string) {
     await session.send('Page.startScreencast', {format: 'jpeg', quality: 89, maxWidth: 1600, maxHeight: 900});
     return async () => {
         await session.send('Page.stopScreencast');
+        const inputs = await stopPointer();
+        writeFileSync(join(dir, id + '-inputs.json'), JSON.stringify(inputs));
         await page.evaluate(() => (window as Window & { stopGolden(): Promise<void> }).stopGolden());
         await session.detach();
+        return inputs;
     };
 }

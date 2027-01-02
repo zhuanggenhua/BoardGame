@@ -64,18 +64,23 @@ const ROOM_IDENTITY_TONE: Record<RoomIdentityKey, RoomIdentityTone> = {
 
 export function roomHoverText(room: BetrayalRoomNode, t: BetrayalTranslation) {
   if (room.state !== "discovered") return undefined;
-  const lines = [room.name];
-  if (room.discoveryEffect) lines.push(t("board.rooms." + room.discoveryEffect));
-  if (room.enterEffect) lines.push(t("board.rooms." + room.enterEffect));
-  const end = resolveRoomEndTurnEffectHint(room, t);
-  if (end) lines.push(end.detail);
+  const lines = [room.name, ...roomEffectLines(room, t)];
   const keys = { blessing: "blessingMarker", obstacle: "obstacleMarker", secretPassage: "secretPassage" };
   for (const token of room.markerTokens ?? []) lines.push(t("board.rooms." + keys[token]));
   return lines.join("\n");
 }
 
+export function roomEffectLines(room: Pick<BetrayalRoomNode, "discoveryEffect" | "enterEffect" | "endTurnEffect" | "name">, t: BetrayalTranslation) {
+  const lines: string[] = [];
+  if (room.discoveryEffect) lines.push(t("board.rooms." + room.discoveryEffect));
+  if (room.enterEffect) lines.push(t("board.rooms." + room.enterEffect));
+  const end = resolveRoomEndTurnEffectHint({ ...room, state: "discovered" }, t);
+  if (end) lines.push(end.detail);
+  return lines;
+}
+
 export function resolveRoomEndTurnEffectHint(
-  room: BetrayalRoomNode | null | undefined,
+  room: Pick<BetrayalRoomNode, "name" | "state" | "endTurnEffect"> | null | undefined,
   t: BetrayalTranslation,
 ): RoomEndTurnEffectHint | null {
   if (!room?.endTurnEffect || room.state !== "discovered") {

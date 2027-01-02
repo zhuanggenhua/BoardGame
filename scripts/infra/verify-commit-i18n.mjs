@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { pipeline } from 'node:stream/promises';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { extract } from 'tar';
@@ -21,12 +22,21 @@ function run(command, args, cwd = root) {
 for (const commit of commits) {
   const snapshot = mkdtempSync(path.join(tempRoot, 'i18n-commit-'));
   try {
-    const archive = path.join(snapshot, 'source.tar');
     console.log(`[i18n] 检查提交 ${commit}`);
-    run('git', ['archive', '--format=tar', `--output=${archive}`, commit,
+    const producer = spawn('git', ['archive', '--format=tar', commit,
       'src', 'apps', 'public/locales', 'scripts/verify/i18n-check.ts',
-      'scripts/verify/i18n-warning-baseline.json', 'package.json', 'tsconfig.json']);
-    await extract({ file: archive, cwd: snapshot });
+      'scripts/verify/i18n-warning-baseline.json', 'package.json', 'tsconfig.json'], { cwd: root, stdio: ['ignore','pipe','inherit'], windowsHide: true });
+    const closed = new Promise((resolve, reject) => {
+      producer.once('error', reject);
+      producer.once('close', resolve);
+    });
+    // 归档直接流入本次提交的独占快照。解包失败时先等 Git 关闭输出再清理快照。
+    const [unpacked, git] = await Promise.allSettled([
+      pipeline(producer.stdout, extract({ cwd: snapshot })), closed,
+    ]);
+    if (git.status === 'rejected') throw git.reason;
+    if (unpacked.status === 'rejected') throw unpacked.reason;
+    if (git.value !== 0) throw new Error('git archive 失败，退出码 ' + git.value);
     symlinkSync(path.join(root, 'node_modules'), path.join(snapshot, 'node_modules'), 'junction');
     run(process.execPath, [path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
       path.join(snapshot, 'scripts', 'verify', 'i18n-check.ts')], snapshot);
@@ -35,6 +45,6 @@ for (const commit of commits) {
     if (path.dirname(resolved) !== realpathSync(tempRoot) || !path.basename(resolved).startsWith('i18n-commit-')) {
       throw new Error('临时快照路径无效，拒绝清理');
     }
-    rmSync(resolved, { recursive: true, force: true });
+    rmSync(resolved, { recursive: true });
   }
 }

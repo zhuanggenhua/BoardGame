@@ -47,25 +47,34 @@ export async function openBetrayalOnlineRepresentative(page: Page, context: Brow
     await waitForBetrayalPageReady(page);
     const access = { playerId, credentials: credentials[playerId] };
     return {
+        async joinSeat(other: Page, id: string) {
+            await other.context().addInitScript(guest => {
+                localStorage.setItem('guest_id', guest);
+                sessionStorage.setItem('guest_id', guest);
+            }, guests[id]);
+            await seedMatchCredentials(other.context(), 'betrayal', matchID, id, credentials[id]);
+            await other.goto(new URL(`/play/betrayal/match/${matchID}?playerID=${id}`, page.url()).href);
+            await waitForBetrayalPageReady(other);
+        },
         async readCore() {
             return (await getMatchState(matchID, page, access) as MatchState<BetrayalCore>).core;
         },
-        async setCore(core: BetrayalCore, successfulSpeedRoll: boolean | ((pips: number[]) => boolean) = false) {
+        async setCore(core: BetrayalCore, successfulSpeedRoll: boolean | ((pips: number[]) => boolean) = false, sampleCount?: number) {
             let randomCursor: number | undefined;
             if (successfulSpeedRoll) {
                 await expect.poll(() => seed, { timeout: 15000 }).not.toBe('');
-                for (let cursor = 0; cursor < 1000; cursor++) {
+                for (let cursor = 0; cursor < 20000; cursor++) {
                     const { random } = createTrackedRandom(seed, cursor);
                     const count = core.currentExplorer.traits.speed;
                     const matches = typeof successfulSpeedRoll === 'function'
-                        ? successfulSpeedRoll(rollBetrayalDicePips(random, count + 1))
+                        ? successfulSpeedRoll(rollBetrayalDicePips(random, sampleCount ?? count + 1))
                         : rollBetrayalDicePips(random, count).reduce((sum, pip) => sum + pip, 0) >= 6;
                     if (matches) {
                         randomCursor = cursor;
                         break;
                     }
                 }
-                if (randomCursor === undefined) throw new Error('未找到满足拍摄检定的随机段');
+                if (randomCursor === undefined) throw new Error('未找到满足指定检定的随机段');
             }
             const state = await getMatchState(matchID, page, access) as MatchState<BetrayalCore>;
             await injectMatchState(matchID, {

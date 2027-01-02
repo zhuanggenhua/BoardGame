@@ -181,6 +181,7 @@ for(const {name,width,height} of [{name:'desktop',width:1920,height:1080},{name:
                     await expect(ui('battle-roll-sequence')).toBeVisible();
                     await expect(ui('battle-roll-context')).toHaveText('辽北 → 叶赫部');
                     await expect(ui('battle-table')).toHaveAttribute('data-table-renderer','miniatures');
+                    for (const phase of ['artillery','cavalry','infantry']) await click('battle-lesson-'+phase);
                     await expect(ui('battle-roll-sequence')).toBeHidden({timeout:90000});
                     const recording=await finish();
                     for(const item of recording.pictures)media(item.id,item.path,'battle-roll',{change:'animation-phase'});

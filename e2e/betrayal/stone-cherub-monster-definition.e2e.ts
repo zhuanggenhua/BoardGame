@@ -1,3 +1,16 @@
+import {
+    PEEKABOO_SAME_ROOM_CHERUB_ID,
+    PEEKABOO_LINE_OF_SIGHT_CHERUB_ID,
+    PEEKABOO_SPARED_CHERUB_ID,
+    HERO_LINE_OF_SIGHT_ROOM_ID,
+    STONE_CHERUB_STOP_ROOM_ID,
+    activateExplorer,
+    placeExplorersInRoom,
+    createStoneCherubBaseCore,
+    seedBloodFromStoneSetupTrigger,
+    createBloodFromStoneSetupManualChoiceCore,
+    createStoneCherubPeekabooCore
+} from './stoneCherubFixture';
 import { expect, test, type Page } from '@playwright/test';
 import {
     createBetrayalMonsterFromDefinition,
@@ -20,7 +33,6 @@ import {
 } from '../helpers/common';
 import {
     clickBetrayalSceneFigure,
-    createFirstScenarioHauntRuntimeCore,
     initBetrayalContext,
     injectCore,
     saveScreenshot,
@@ -63,12 +75,7 @@ const humanPlayerTestUrl = (playerId: string): string => (
     `/play/betrayal?players=3&playerID=${playerId}&seat0=human&seat1=human&seat2=human`
 );
 const STONE_CHERUB_ID = 'stone-cherub-1';
-const PEEKABOO_SAME_ROOM_CHERUB_ID = 'stone-cherub-same-room';
-const PEEKABOO_LINE_OF_SIGHT_CHERUB_ID = 'stone-cherub-in-sight';
-const PEEKABOO_SPARED_CHERUB_ID = 'stone-cherub-spared';
-const HERO_LINE_OF_SIGHT_ROOM_ID = 'entrance-hall';
 const STONE_CHERUB_APPROACH_ROOM_ID = 'ground-north';
-const STONE_CHERUB_STOP_ROOM_ID = 'hallway';
 const STONE_CHERUB_GROUP_ID = '石像小天使:4';
 
 type StoneCherubFixture = {
@@ -123,33 +130,6 @@ type StoneCherubSetupState = {
     }>;
 };
 
-const activateExplorer = (core: BetrayalCore, playerId: string): BetrayalCore => {
-    const explorers = [core.currentExplorer, ...core.otherExplorers].map((explorer) => ({
-        ...explorer,
-        traits: { ...explorer.traits },
-        traitTracks: Object.fromEntries(
-            Object.entries(explorer.traitTracks).map(([trait, track]) => [
-                trait,
-                { ...track, values: [...track.values] },
-            ]),
-        ) as BetrayalCore['currentExplorer']['traitTracks'],
-        inventory: explorer.inventory.map((card) => ({ ...card })),
-    }));
-    const active = explorers.find((explorer) => explorer.playerId === playerId);
-    if (!active) {
-        throw new Error(`山屋石像小天使 E2E 夹具缺少玩家 ${playerId}`);
-    }
-    core.currentPlayer = playerId;
-    core.currentExplorer = active;
-    core.otherExplorers = explorers.filter((explorer) => explorer.playerId !== playerId);
-    core.activeRoomId = active.roomId;
-    core.currentExplorerRoomId = active.roomId;
-    core.currentExplorerTraits = { ...active.traits };
-    core.currentExplorerInventory = active.inventory.map((card) => ({ ...card }));
-    core.turnStartInventoryCardIds = active.inventory.map((card) => card.id);
-    return core;
-};
-
 const activateBloodFromStoneMonsterTurn = (core: BetrayalCore, controllerPlayerId = '0'): BetrayalCore => {
     activateExplorer(core, controllerPlayerId);
     core.scenarioRuntime.hauntCardNumber = 5;
@@ -184,35 +164,6 @@ const setHighCapacityGeneralDamageTracks = (core: BetrayalCore, playerId: string
         explorer.traits[trait] = 4;
     }
     core.currentExplorerTraits = { ...core.currentExplorer.traits };
-};
-const placeExplorersInRoom = (core: BetrayalCore, roomId: string): void => {
-    core.currentExplorer = {
-        ...core.currentExplorer,
-        roomId,
-    };
-    core.otherExplorers = core.otherExplorers.map((explorer) => ({
-        ...explorer,
-        roomId,
-    }));
-    core.activeRoomId = roomId;
-    core.currentExplorerRoomId = roomId;
-    core.currentExplorerTraits = { ...core.currentExplorer.traits };
-    core.currentExplorerInventory = core.currentExplorer.inventory.map((card) => ({ ...card }));
-    core.turnStartInventoryCardIds = core.currentExplorer.inventory.map((card) => card.id);
-};
-
-const createStoneCherubBaseCore = (): BetrayalCore => {
-    let core = createFirstScenarioHauntRuntimeCore();
-    core.scenarioRuntime.hauntCardNumber = 5;
-    core.scenarioRuntime.traitorPlayerId = null;
-    core.scenarioRuntime.deadExplorerPlayerIds = [];
-    core = activateExplorer(core, '0');
-    core.pendingDamageAllocation = null;
-    core.recommendedAction = 'use';
-    core.recentRoll = null;
-    core.latestDiscovery = null;
-    core.latestDiscoveryOwnerPlayerId = null;
-    return core;
 };
 
 const createStoneCherubInLineOfSightCore = (): BetrayalCore => {
@@ -354,22 +305,6 @@ const setDiscoveredBloodFromStoneSetupRoom = (
     ));
 };
 
-const seedBloodFromStoneSetupTrigger = (core: BetrayalCore): void => {
-    core.proposedScenarioCardId = 'blood-from-a-stone';
-    core.drawOrder = ['omen'];
-    core.possessionOrderByKind.omen = [
-        { id: 'mask', name: 'Mask', kind: 'omen' },
-    ];
-    core.currentExplorer.inventory = [
-        { id: 'omen-book', name: '书本', kind: 'omen' },
-        { id: 'dog', name: '狗', kind: 'omen' },
-        { id: 'skull', name: '头骨', kind: 'omen' },
-        { id: 'ring', name: '指环', kind: 'omen' },
-    ];
-    core.currentExplorerInventory = [...core.currentExplorer.inventory];
-    core.currentExplorerTraits = { ...core.currentExplorer.traits };
-};
-
 const createBloodFromStoneSetupPlacementCore = (): BetrayalCore => {
     let core = createStartedFirstScenarioCore(['0', '1', '2']);
     setDiscoveredBloodFromStoneSetupRoom(core, 'ground-north', {
@@ -414,34 +349,6 @@ const createBloodFromStoneNaturalMonsterTurnCore = (): BetrayalCore => {
     return core;
 };
 
-const createBloodFromStoneSetupManualChoiceCore = (): BetrayalCore => {
-    let core = createStartedFirstScenarioCore(['0', '1', '2']);
-    seedBloodFromStoneSetupTrigger(core);
-    core.rooms = core.rooms.map((room) => (
-        room.id === 'upper-west'
-            ? {
-                ...room,
-                state: 'unexplored',
-                name: '未探索',
-            }
-            : room
-    ));
-
-    core = applyBetrayalCommand(
-        core,
-        BETRAYAL_COMMANDS.EXPLORE_ROOM,
-        '0',
-        { roomId: 'ground-east' },
-        100,
-        createBetrayalScriptedRandom(3, 3, 3, 3, 3),
-    );
-    core.latestDiscovery = null;
-    core.latestDiscoveryOwnerPlayerId = null;
-    core.pendingCardResolutionQueue = [];
-    core.recentRoll = null;
-    return core;
-};
-
 const createBloodFromStoneSetupMultiGapManualChoiceCore = (): BetrayalCore => {
     let core = createStartedFirstScenarioCore(['0', '1', '2']);
     seedBloodFromStoneSetupTrigger(core);
@@ -467,43 +374,6 @@ const createBloodFromStoneSetupMultiGapManualChoiceCore = (): BetrayalCore => {
     core.latestDiscoveryOwnerPlayerId = null;
     core.pendingCardResolutionQueue = [];
     core.recentRoll = null;
-    return core;
-};
-
-const createStoneCherubPeekabooCore = (): BetrayalCore => {
-    const core = createStoneCherubBaseCore();
-    placeExplorersInRoom(core, HERO_LINE_OF_SIGHT_ROOM_ID);
-    core.currentExplorer.inventory = [{ id: 'mirror', name: 'Mirror', kind: 'item' }];
-    core.currentExplorer.traitTracks.knowledge = {
-        trackId: 'stone-cherub-e2e-peekaboo-knowledge',
-        values: [1, 1, 1],
-        position: 1,
-        startPosition: 1,
-        criticalPosition: 0,
-        skullPosition: -1,
-        maxPosition: 2,
-    };
-    core.currentExplorer.traits.knowledge = 1;
-    core.currentExplorerInventory = core.currentExplorer.inventory.map((card) => ({ ...card }));
-    core.currentExplorerTraits = { ...core.currentExplorer.traits };
-    core.turnStartInventoryCardIds = core.currentExplorer.inventory.map((card) => card.id);
-    core.monsters = [
-        createBetrayalMonsterFromDefinition(
-            'blood-from-stone-stone-cherub',
-            PEEKABOO_SAME_ROOM_CHERUB_ID,
-            HERO_LINE_OF_SIGHT_ROOM_ID,
-        ),
-        createBetrayalMonsterFromDefinition(
-            'blood-from-stone-stone-cherub',
-            PEEKABOO_LINE_OF_SIGHT_CHERUB_ID,
-            STONE_CHERUB_STOP_ROOM_ID,
-        ),
-        createBetrayalMonsterFromDefinition(
-            'blood-from-stone-stone-cherub',
-            PEEKABOO_SPARED_CHERUB_ID,
-            'basement-landing',
-        ),
-    ];
     return core;
 };
 

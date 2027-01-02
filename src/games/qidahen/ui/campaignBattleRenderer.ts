@@ -147,7 +147,7 @@ export function mountCampaignBattle(
         const still = field.reduced;
         const moving = field.movingAt ? (now - field.movingAt) / 1000 : 0;
         const impact = field.impactAt ? (now - field.impactAt) / 1000 : -1;
-        const exit = field.index === field.stages.length - 1 ? ease((impact - 1.19) / 0.335) : 0;
+        const exit = !field.holdForInput && field.index === field.stages.length - 1 ? ease((impact - 1.19) / 0.335) : 0;
         const focus = still ? 1 : ease((now - startAt) / 655) * (1 - exit);
         const hit = impact >= 0;
         const fire = stage.phase === 'artillery';

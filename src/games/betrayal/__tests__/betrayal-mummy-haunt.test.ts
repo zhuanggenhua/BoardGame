@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+    canIncrementBetrayalDamageAllocationTrait,
+    resolveBetrayalDamageAllocationCommandPayload,
+    resolveBetrayalDamageAllocationReadModel,
+    resolveBetrayalDamageAllocationTraitAdjustment,
+} from '../damageAllocationReadModel';
+import {
     resolveExplorableRoomSlots,
     resolveRoomPlacementPreview,
 } from '../roomDiscoveryModel';
@@ -1236,9 +1242,19 @@ it('木乃伊选择造成伤害后必须先扣速度，最后一名英雄死亡�
             error: '木乃伊伤害必须先扣速度，速度降到底后才扣力量。',
         });
 
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, targetHeroId!, {
-            traits: core.pendingDamageAllocation!.forcedTraitSequence!,
+        // 从真人界面的预览和确认生成命令，不能直接把规则字段塞进测试命令。
+        const readModel = resolveBetrayalDamageAllocationReadModel({
+            core, allExplorers: [core.currentExplorer, ...core.otherExplorers],
+            viewerPlayerId: targetHeroId!, selectedDamageAllocationTraits: ['might'],
+            useBroochForDamageAllocation: false, resolvePlayerName: (_, name) => name, text: key => key,
         });
+        expect(readModel.ready).toBe(true);
+        expect(readModel.selectedTraits).toEqual(['speed', 'speed', 'speed', 'might', 'might', 'might']);
+        const adjustment = { readModel, selectedDamageAllocationTraits: [], trait: 'might' as const };
+        expect(canIncrementBetrayalDamageAllocationTrait(adjustment)).toBe(false);
+        expect(resolveBetrayalDamageAllocationTraitAdjustment({ ...adjustment, delta: -1 })).toBeNull();
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, targetHeroId!,
+            resolveBetrayalDamageAllocationCommandPayload(readModel)!);
 
         expect(core.phase).toBe('endgame');
         expect(core.endgameResult).toMatchObject({

@@ -1,3 +1,22 @@
+[data-reveal-placement="room"][data-testid="betrayal-discovery-panel"] {
+  padding: 0 3vw max(3vh, env(safe-area-inset-bottom));
+  align-items: flex-end;
+  background: linear-gradient(transparent 66%, #03090bde 98%);
+}
+[data-reveal-placement="room"] [data-testid="betrayal-discovery-panel-content"] {
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 1rem 2rem;
+  max-width: 94vw;
+  background: none;
+  color: #ffe5af;
+  font: 600 clamp(18px, 2.8vh, 28px)/1.4 "Songti SC", "STSong", SimSun, serif;
+  text-shadow: 0 2px 5px #000;
+}
+[data-reveal-placement="room"] [data-testid="betrayal-discovery-card-external-action-dock"] {
+  margin: 0;
+  width: auto;
+}
 /* The room remains visible through the shadow around the printed card. */
 [data-reveal-placement="card"] {
   container-type: size;

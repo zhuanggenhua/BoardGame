@@ -42,14 +42,21 @@ describe("Betrayal scenario reader open plan", () => {
       expect(publicTraitorId(core)).toBeNull();
     }
   });
-  it("木乃伊揭示时英雄直接读目标，叛徒保留独立剧情", () => {
+  it("三个剧本均不把作祟介绍分配给入宅阶段", () => {
+    for (const id of ["mummyRampage","bloodFromStone","uponReflection"] as const) {
+      expect(scenarioFilm(id,"opening")).toBeUndefined();
+    }
+    expect(scenarioFilm("bloodFromStone","prologue")).toBe("stone-awakens");
+    expect(scenarioFilm("uponReflection","prologue")).toBe("mirror-awakens");
+  });
+  it("木乃伊揭示时双方分别进入自己的序章", () => {
     const core = createHauntCore();
     Object.assign(core.scenarioRuntime, { hauntCardNumber: 1, hauntScenarioCardId: "mummy-rampage" });
     const options = { mode: "hauntReveal" as const, hasOpeningSection: true, bookSpreadCount: 1 };
-    expect(resolveScenarioReaderOpenPlan(core, "0", options).includeOpeningStage).toBe(false);
+    expect(resolveScenarioReaderOpenPlan(core, "0", options).includeOpeningStage).toBe(true);
     expect(resolveScenarioReaderOpenPlan(core, "1", options).includeOpeningStage).toBe(true);
   });
-  it("默认剧本揭晓后直接进入英雄目标页", () => {
+  it("默认剧本揭晓后先播放英雄序章", () => {
     const plan = resolveScenarioReaderOpenPlan(createHauntCore(), "0", {
       mode: "hauntReveal",
       hasOpeningSection: true,
@@ -58,7 +65,7 @@ describe("Betrayal scenario reader open plan", () => {
 
     expect(plan).toMatchObject({
       scope: "heroes",
-      includeOpeningStage: false,
+      includeOpeningStage: true,
       initialBookSpreadIndex: 0,
       bookSpreadCount: 1,
     });

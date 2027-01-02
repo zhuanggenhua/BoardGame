@@ -858,7 +858,7 @@ export async function runE2ECommand({ mode, extraArgs = [], envOverrides = {}, e
 
         if (globalBudgetHandle) await globalBudgetHandle.waitForResources();
         const finishRetention = startRetention(modeEnv, ownsOutput);
-        const keep = modeEnv.PW_KEEP_ARTIFACTS === 'true' || modeEnv.PW_RECORD_VIDEO === 'true';
+        const keep = modeEnv.PW_KEEP_ARTIFACTS === 'true';
         const managed = !keep && ownsOutput && process.env.CODEX_ARTIFACT_DIR;
         const task = managed || modeEnv.PW_E2E_LIST_ONLY === 'true' ? undefined : startTaskArtifacts({keep});
         if (task || managed) {

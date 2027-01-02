@@ -24,10 +24,6 @@ export type BetrayalScenarioReaderPresentation = {
   scenarioReferenceButtonLabel: string;
   scenarioReferenceAccessibleLabel: string;
   referenceScenarioOpeningSection: ScenarioReaderSection | null;
-  scenarioStartOpeningScope: ScenarioReaderScope;
-  scenarioStartOpeningSection: ScenarioReaderSection | null;
-  scenarioStartOpeningKey: string | null;
-  shouldShowScenarioStartOpening: boolean;
   referenceScenarioPages: ScenarioReaderPage[];
   referenceScenarioBookSpreadCount: number;
   isReferenceScenarioOpeningStage: boolean;
@@ -45,8 +41,6 @@ export function resolveBetrayalScenarioReaderPresentation({
   referenceScenarioOpeningStageActive,
   referenceScenarioOpeningStageIncluded,
   referenceScenarioBookSpreadIndex,
-  scenarioStartOpeningCinematicKey,
-  dismissedScenarioStartOpeningCinematicKey,
   text,
 }: {
   core: BetrayalCore;
@@ -54,8 +48,6 @@ export function resolveBetrayalScenarioReaderPresentation({
   referenceScenarioOpeningStageActive: boolean;
   referenceScenarioOpeningStageIncluded: boolean;
   referenceScenarioBookSpreadIndex: number;
-  scenarioStartOpeningCinematicKey: string | null;
-  dismissedScenarioStartOpeningCinematicKey: string | null;
   text: ScenarioReaderText;
 }): BetrayalScenarioReaderPresentation {
   const activeHauntDossier = resolveActiveHauntDossier(core);
@@ -72,27 +64,11 @@ export function resolveBetrayalScenarioReaderPresentation({
         : text("board.scenario.readerStatusPublicBook");
   const scenarioReferenceButtonLabel = text("board.scenario.button");
   const scenarioReferenceAccessibleLabel = `${activeHauntCaseLabel} / ${activeHauntTitle}`;
-  const referenceScenarioOpeningSection = findScenarioOpeningNarrationSection(
+  const referenceScenarioOpeningSection = core.phase !== "haunt" ? null : findScenarioOpeningNarrationSection(
     activeHauntDossier,
     scenarioReaderScope,
   );
-  const scenarioStartOpeningScope =
-    core.phase === "characterSelect" || core.phase === "preHaunt"
-      ? "heroes"
-      : scenarioReaderScope;
-  const scenarioStartOpeningSection = findScenarioOpeningNarrationSection(
-    activeHauntDossier,
-    scenarioStartOpeningScope,
-  );
-  const scenarioStartOpeningKey = scenarioStartOpeningSection
-    ? `${activeHauntDossier.id}:${scenarioStartOpeningScope}:${scenarioStartOpeningSection.id}`
-    : null;
-  const shouldShowScenarioStartOpening =
-    core.phase === "preHaunt" &&
-    Boolean(scenarioStartOpeningSection) &&
-    scenarioStartOpeningCinematicKey === scenarioStartOpeningKey &&
-    dismissedScenarioStartOpeningCinematicKey !== scenarioStartOpeningKey;
-  const referenceScenarioPages = buildScenarioReaderPages(
+  const referenceScenarioPages = core.phase !== "haunt" ? [] : buildScenarioReaderPages(
     activeHauntDossier,
     scenarioReaderScope,
   );
@@ -129,10 +105,6 @@ export function resolveBetrayalScenarioReaderPresentation({
     scenarioReferenceButtonLabel,
     scenarioReferenceAccessibleLabel,
     referenceScenarioOpeningSection,
-    scenarioStartOpeningScope,
-    scenarioStartOpeningSection,
-    scenarioStartOpeningKey,
-    shouldShowScenarioStartOpening,
     referenceScenarioPages,
     referenceScenarioBookSpreadCount,
     isReferenceScenarioOpeningStage,

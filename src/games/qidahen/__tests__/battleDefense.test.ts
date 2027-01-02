@@ -5,7 +5,7 @@ describe('骰点、防御与士气分别结算', () => {
     it('基础防御3与铁甲防御4消费不同骰点，均只降低士气一级', () => {
         const army = [{ level: 2, troopKind: 'infantry' as const }];
         expect(consumeQidahenBattleRollTotal(army, 3, () => 3)).toMatchObject({ damage: 1, units: [{ level: 1 }] });
-        expect(consumeQidahenBattleRollTotal(army, 3, () => 4)).toMatchObject({ damage: 0, units: [{ level: 2 }] });
+        expect(consumeQidahenBattleRollTotal(army, 3, () => 4)).toMatchObject({ damage: 0, blockedBy: 4, units: [{ level: 2 }] });
         expect(consumeQidahenBattleRollTotal(army, 4, () => 4)).toMatchObject({ damage: 1, units: [{ level: 1 }] });
     });
 

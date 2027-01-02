@@ -3742,9 +3742,9 @@ const ActionsZone: React.FC<{
         && pendingTargetAction.actionId !== 'marriage-subjugation'
         && pendingTargetAction.battleStep !== 'retreat'
         && !pendingTargetAction.resolvedBattleRolls;
-    const needsRaidTroopSelection = showBattlePreparation
-        && pendingTargetAction?.actionId === 'raid'
-        && pendingCommittedTroops == null;
+    // 首次选兵只改变能否提交。选满前后都需要在原位置点选、撤选棋子。
+    const preparingRaid = showBattlePreparation && pendingTargetAction?.actionId === 'raid';
+    const needsRaidTroopSelection = preparingRaid && pendingCommittedTroops == null;
     const pendingTargetPreview = pendingTargetAction
         ? applyRequestedCommittedTroops(core, pendingTargetAction, pendingCommittedTroops)
         : null;
@@ -3809,7 +3809,7 @@ const ActionsZone: React.FC<{
     const source = field && pointFor(field.sourceRegionId);
     const width = showBattleLineup || postBattleSelection || field && 'resolvedBattleRolls' in field && field.resolvedBattleRolls ? BATTLE_DOCK_WIDTH : 422;
     const above = target && target.y > 499;
-    const fieldStyle = hasRetreat || (needsRaidTroopSelection && pendingTargetAction.battleStep!=='defender-declaration')
+    const fieldStyle = hasRetreat || (preparingRaid && pendingTargetAction.battleStep!=='defender-declaration')
         ? {left:(STAGE_WIDTH-514)/2,top:82,width:514,maxHeight:310}
         : postBattleSelection && !battlePresentation.active
         ? { right: 86, top: 184, width: 455, maxHeight: STAGE_HEIGHT-409 }
@@ -4060,7 +4060,7 @@ const ActionsZone: React.FC<{
                         <div data-testid="qidahen-tactic-order" className="qh-tactic-order">
                             <strong>{pendingTargetAction.targetRegionName} · {pendingTargetAction.tacticWindow.phase === 'commit' ? t('board.actions.pendingTarget.sealedTactics') : t('board.actions.pendingTarget.revealTogether')}</strong>
                             <span>{sealedLabel ? t('board.actions.pendingTarget.ownSealedCard', { card: sealedLabel }) : ''}</span>
-                            <div>{!canRespondToBattle ? t('board.actions.pendingTarget.waitDecision') : pendingTargetAction.tacticWindow.phase === 'commit'
+                            <div>{selectedTacticCard ? null : !canRespondToBattle ? t('board.actions.pendingTarget.waitDecision') : pendingTargetAction.tacticWindow.phase === 'commit'
                                 ? t('board.actions.pendingTarget.selectTactic') : t('board.actions.pendingTarget.resolveTactics')}</div>
                         </div>
                     ) : pendingTargetAction.damageChoice ? (
@@ -4123,13 +4123,13 @@ const ActionsZone: React.FC<{
                                 boxShadow: 'inset 0 1px 0 rgba(255,236,196,0.12)',
                             }}
                         >
-                            <div className="min-w-0 flex-1 truncate text-[13px] font-black" data-testid="qidahen-selected-tactic-card-label" style={{ color: '#ffeab8' }}>
+                            <div className="sr-only" data-testid="qidahen-selected-tactic-card-label" style={{ color: '#ffeab8' }}>
                                 {t('board.handInteraction.selectedTacticCard', {
                                     card: selectedTacticCard.label,
                                     defaultValue: '已选战术牌「{{card}}」',
                                 })}
                             </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
+                            <div className="qh-seal-actions">
                                 <button
                                     type="button"
                                     data-testid="qidahen-confirm-tactic-card"
@@ -4951,7 +4951,9 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
     // 用同一份引擎快照约束地图和轮盘，不能只看已经轮到谁。
     const automatedTurn = G.sys.tutorial.active && Boolean(G.sys.tutorial.step?.hiddenAutomation);
     const turnInput = useQidahenTurnInput(G, playerID, runtimeDispatch, battlePresentation.active || !!watching || automatedTurn);
-    const tutorialPresentation = G.sys.tutorial.pendingAnimationAdvance && G.sys.tutorial.step
+    const [detailInspectTarget, setDetailInspectTarget] = React.useState<QidahenInspectTarget | null>(null);
+    const [magnifyTarget, setMagnifyTarget] = React.useState<QidahenMagnifyTarget | null>(null);
+    const tutorialPresentation = (G.sys.tutorial.pendingAnimationAdvance || detailInspectTarget || magnifyTarget) && G.sys.tutorial.step
         ? { ...G.sys.tutorial, step: { ...G.sys.tutorial.step, hideOverlay: true } } : G.sys.tutorial;
     useTutorialBridge(tutorialPresentation, runtimeDispatch, undefined, undefined, G);
     const { overlayProps: endgameProps } = useEndgame({
@@ -5133,7 +5135,6 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
         handInteractionTrayVisible,
         gaoDiDiscardPending,
     });
-    const [detailInspectTarget, setDetailInspectTarget] = React.useState<QidahenInspectTarget | null>(null);
     // 无固定席位时，旁观镜头不能随着当前行动方切换。
     const cameraFaction = learnerFaction ?? (playerID != null ? viewerFactionId : null);
     const { orbit: userOrbit, turnCamera, dragCamera, resetCamera } = useCampaignOrbit(cameraFaction);
@@ -5146,7 +5147,6 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
     }, [userOrbit, mapViewport.zoom]);
     const [mapFocusBounds, setMapFocusBounds] = React.useState<(QidahenRuntimeRegionBounds & { focusKey: string }) | null>(null);
     const activeAutoFocusKeyRef = React.useRef<string | null>(null);
-    const [magnifyTarget, setMagnifyTarget] = React.useState<QidahenMagnifyTarget | null>(null);
     const [selectedHandLimitCardIds, setSelectedHandLimitCardIds] = React.useState<string[]>(handLimitDiscardSelection?.selectedCardIds ?? []);
     const [selectedTacticCardId, setSelectedTacticCardId] = React.useState<string | null>(null);
     const gaoDiSelectionKey = core.gaoDiDispatchSelection
@@ -6131,7 +6131,8 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
 
     const dispatchRosterActive = turnInput.canAct && (turnInput.step === 'dispatch-troops' || turnInput.step === 'dispatch-target');
     const chronologyChoiceActive = turnInput.active && turnInput.step === 'chronology';
-    const turnChoicePanel = turnInput.active ? <QidahenTurnChoicePanel input={turnInput}
+    const readingYear = isTutorialActive && tutorialStep?.infoStep && !turnInput.canAct;
+    const turnChoicePanel = turnInput.active && !readingYear ? <QidahenTurnChoicePanel input={turnInput}
         inline={chronologyChoiceActive}
         dock={{ right: ACTIONS_DOCK_RIGHT, bottom: ACTIONS_DOCK_BOTTOM, width: ACTIONS_DOCK_WIDTH }} locale={locale}
         onInspect={(previewRef, title) => setMagnifyTarget({ previewRef, title, rawWidth: CARD_DIMENSIONS.hand.rawWidth, rawHeight: CARD_DIMENSIONS.hand.rawHeight })} /> : null;
@@ -6145,7 +6146,9 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
     const engagement = React.useMemo(() => battlePresentation.active && battlePresentation.rolls
         ? makeEngagement(battlePresentation.rolls,battleRoster,window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         : undefined,[battlePresentation.identity,battlePresentation.active]);
-    const arena = battlePresentation.active && battlePresentation.rolls ? <QidahenBattleArena
+    const arena = battlePresentation.active && battlePresentation.rolls ? <QidahenBattleArena guided={isTutorialActive}
+                nextDecision={core.postBattleSelection ? 'orders' : core.pendingTargetAction?.damageChoice ? 'damage'
+                    : core.pendingTargetAction?.battleStep === 'retreat' ? 'retreat' : undefined}
                 key={battlePresentation.identity}
                 rolls={battlePresentation.rolls}
                 field={engagement}

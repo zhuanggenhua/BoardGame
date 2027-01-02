@@ -11,7 +11,7 @@ const capacity = process.platform === 'win32' && fs.existsSync(capacityHost)
 
 const DAY = 86400000;
 const session = /^e2e-\d{13}-[a-z0-9]{6}$/;
-const disposable = /^(?:trace\.zip|video\.webm|test-(?:failed|finished)-\d+\.(?:png|jpe?g)|error-context\.md|\.last-run\.json)$/;
+const disposable = /^(?:trace\.zip|(?:video|[a-f0-9]{32})\.webm|source-identity\.json|test-(?:failed|finished)-\d+\.(?:png|jpe?g)|error-context\.md|\.last-run\.json)$/;
 const stamp = '.pw-retention-v1.json';
 
 function ordinary(dir) {
@@ -34,6 +34,8 @@ function fingerprint(file) {
 // Enumerate the current tree again. Never accept a deletion path from a manifest.
 const taskFile = /\.(?:png|webp|jpe?g|gif|mp4|webm|wav|json|jsonl|log|txt|csv|zip|html|md)$/i;
 
+// Only the freshly allocated session owns automatic screenshots. Extra reports
+// stay outside the receipt and must not strand the generated trace or recording.
 function inventory(root, allowed = disposable, dirs) {
     const rows = [];
     function visit(dir) {
@@ -46,8 +48,13 @@ function inventory(root, allowed = disposable, dirs) {
                 dirs?.add(file);
                 visit(file);
             }
-            else if (allowed.test(name)) rows.push([path.relative(root, file), ...fingerprint(file)]);
-            else throw new Error('Pinned or custom output');
+            else if (s.isSymbolicLink() || !s.isFile() || s.nlink !== 1 ||
+                /^(?:\.active|\.lock|\.git|\.keep)$|\.keep$/i.test(name)) throw new Error('Pinned or linked output');
+            else if (/(?:^|[\\/_. -])(?:baseline|golden|reference|expected|fixture|input|current|基线|基准|对照|参考)(?:[\\/_. -]|$)/i.test(path.relative(root,file))) continue;
+            else if (allowed.test(name) || (allowed === disposable && /\.(?:png|jpe?g|webp)$/i.test(name))) {
+                rows.push([path.relative(root,file), ...fingerprint(file)]);
+            }
+            // Unowned names are never returned as deletion candidates.
         }
     }
     visit(root);
@@ -71,13 +78,42 @@ function canRelease(dir, rows, marker = path.join(dir, stamp)) {
     return check.status === 0;
 }
 
+// Consumer paths may be built from the session ID. Avoid a repository scan at
+// startup when there are no expired receipts, and share it within one pass.
+function liveSessions() {
+    let ids;
+    function scan(dir) {
+        for (const item of fs.readdirSync(dir,{withFileTypes:true})) {
+            if (item.isSymbolicLink()) continue;
+            const file = path.join(dir,item.name);
+            if (item.isDirectory()) {
+                if (!['.git','node_modules','temp','.tmp','test-results','artifacts','dist','build','coverage',
+                    'public','.next','.cache','vendor','android','ios'].includes(item.name)) scan(file);
+            } else if (/\.(?:tsx?|jsx?|[mc]js|ps1|py|html|json|ya?ml)$/i.test(item.name)) {
+                const contents = fs.readFileSync(file,'utf8');
+                for (const match of contents.matchAll(/e2e-\d{13}-[a-z0-9]{6}/gi)) ids.add(match[0].toLowerCase());
+            }
+        }
+    }
+    return dir => {
+        if (!ids) {
+            ids = new Set();
+            try { scan(process.cwd()); } catch (error) { ids = undefined; throw error; }
+        }
+        return ids.has(path.basename(dir).toLowerCase());
+    };
+}
+
 function sweep(parent, now, allowed = disposable) {
+    const hasLiveUse = liveSessions();
+    let removed = 0, bytes = 0;
     for (const name of fs.readdirSync(parent)) {
         if (!session.test(name)) continue;
         const dir = path.join(parent, name);
         const marker = path.join(dir, stamp);
         try {
-            if (!ordinary(dir) || !fs.existsSync(marker)) continue;
+            // The producer may finish or discard an empty session during discovery.
+            if (!fs.existsSync(marker) || !ordinary(dir)) continue;
             const st = fs.lstatSync(marker);
             if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1 || st.size > 16 * 1024 * 1024) continue;
             const saved = JSON.parse(fs.readFileSync(marker, 'utf8'));
@@ -85,27 +121,38 @@ function sweep(parent, now, allowed = disposable) {
                 saved.closed < Number(name.split('-')[1]) ||
                 now - Math.max(st.mtimeMs, saved.closed) < (saved.success === true ? DAY : 7 * DAY)) continue;
             const rows = inventory(dir, allowed);
-            if (JSON.stringify(rows) !== JSON.stringify(saved.rows)) continue;
+            // A previous sweep can be interrupted between two unlinks. Each surviving
+            // artifact still needs its own original signature. Never accept additions.
+            if (!Array.isArray(saved.rows)) continue;
+            const expected = new Map(saved.rows.map(([rel,...sig]) => [rel,JSON.stringify(sig)]));
+            if (expected.size !== saved.rows.length ||
+                rows.some(([rel,...sig]) => expected.get(rel) !== JSON.stringify(sig))) continue;
+            if (rows.length && hasLiveUse(dir)) continue;
             if (!canRelease(dir, rows)) continue;
             const dirs = new Set();
             if (JSON.stringify(inventory(dir, allowed, dirs)) !== JSON.stringify(rows)) continue;
-            for (const [rel] of rows) {
+            for (const [rel,...sig] of rows) {
                 const file = path.join(dir, rel);
                 const sub = path.dirname(file);
                 if (!ordinary(sub) || fs.existsSync(path.join(dir, '.keep'))) break;
+                if (JSON.stringify(fingerprint(file)) !== JSON.stringify(sig)) break;
                 fs.unlinkSync(file);
+                removed++;
+                bytes += sig[0];
             }
             for (const d of [...dirs].sort((a,b) => b.length - a.length)) {
                 if (ordinary(d) && !fs.readdirSync(d).length) fs.rmdirSync(d);
             }
-            if (fs.readdirSync(dir).length === 1 && fs.existsSync(marker)) {
+            if (fs.existsSync(marker) && !fs.existsSync(path.join(dir,'.keep')) && !inventory(dir, allowed).length) {
                 fs.unlinkSync(marker);
-                fs.rmdirSync(dir);
+                if (!fs.readdirSync(dir).length) fs.rmdirSync(dir);
             }
         } catch (error) {
+            if (error.code === 'ENOENT' && !fs.existsSync(dir)) continue;
             console.warn('[retention] Kept remaining artifacts:', name, error.message);
         }
     }
+    return {removed, bytes};
 }
 
 function onClose(dir, allowed) {
@@ -113,6 +160,7 @@ function onClose(dir, allowed) {
         try {
             if (!fs.existsSync(dir) || !ordinary(dir) || fs.existsSync(path.join(dir, '.keep'))) return;
             const rows = inventory(dir, allowed);
+            if (!rows.length) return;
             const meta = { id: path.basename(dir), closed: Date.now(), success: exitCode === 0, rows };
             fs.writeFileSync(path.join(dir, stamp), JSON.stringify(meta), { flag: 'wx' });
         } catch (error) {
@@ -151,7 +199,7 @@ export function startRetention(env, generated) {
     const dir = path.join(parent, id);
     try {
         if (!generated || !session.test(id) || env.PW_E2E_OUTPUT_DIR !== dir ||
-            env.PW_RECORD_VIDEO === 'true' || env.PW_KEEP_ARTIFACTS === 'true' ||
+            env.PW_KEEP_ARTIFACTS === 'true' ||
             env.PW_E2E_LIST_ONLY === 'true' || fs.existsSync(dir)) return;
         if (fs.existsSync(parent)) {
             if (!ordinary(parent)) return;
@@ -268,7 +316,10 @@ export function sweepExistingOutputs() {
     for(const name of markers){
         const marker=path.join(registry,name);
         try {
-            const rec=JSON.parse(fs.readFileSync(marker,'utf8'));
+            const originalTime = fs.statSync(marker).mtime;
+            const original = fs.readFileSync(marker,'utf8');
+            const rec = JSON.parse(original);
+            const originalCount = rec.rows?.length;
             if(rec.ownership!=='exclusive-directory-v1'||rec.status!=='closed'||typeof rec.success!=='boolean')continue;
             if([...active].some(root=>overlappingRoots(root,path.resolve(rec.root))))continue;
             if(Date.now()-Math.max(rec.closed,fs.statSync(marker).mtimeMs)<(rec.success?DAY:7*DAY))continue;
@@ -289,7 +340,15 @@ export function sweepExistingOutputs() {
                 }
             }
             rec.rows=rec.rows.filter(([rel])=>fs.existsSync(path.join(root,rel)));
-            if(!rec.rows.length)fs.unlinkSync(marker);
+            if (!rec.rows.length) fs.unlinkSync(marker);
+            else if (rec.rows.length !== originalCount) {
+                const temporary = marker + '.' + randomBytes(6).toString('hex') + '.tmp';
+                const updated = JSON.stringify(rec);
+                fs.writeFileSync(temporary, updated, {flag:'wx'});
+                fs.utimesSync(temporary, new Date(), originalTime);
+                if (fs.readFileSync(marker,'utf8') === original) fs.renameSync(temporary, marker);
+                else fs.unlinkSync(temporary);
+            }
         } catch(error){console.warn('[retention] 保留既有输出:',name,error.message);}
     }
 }
@@ -337,16 +396,18 @@ export function startExistingOutputs({roots=[],keep=false}={}) {
 
 export function registerProcessOutputs(moduleUrl, options) {
     if(!process.argv[1]||path.resolve(process.argv[1])!==fileURLToPath(moduleUrl))return;
-    const keep=process.env.PW_KEEP_ARTIFACTS==='true'||process.env.PW_RECORD_VIDEO==='true';
+    const keep=process.env.PW_KEEP_ARTIFACTS==='true';
     const session=options?.roots ? startExistingOutputs({...options,keep}) : startTaskArtifacts({keep});
     process.once('exit',code=>session.finish(code));
     return session;
 }
 
 export function sweepRegisteredArtifacts() {
+    const sessions = {};
     for(const [directory,allowed] of [['test-results/playwright-artifacts',disposable],['test-results/task-artifacts',taskFile]]) {
         const parent=path.resolve(directory);
-        if(fs.existsSync(parent)&&ordinary(parent))sweep(parent,Date.now(),allowed);
+        if(fs.existsSync(parent)&&ordinary(parent))sessions[directory] = sweep(parent,Date.now(),allowed);
     }
     sweepExistingOutputs();
+    return sessions;
 }

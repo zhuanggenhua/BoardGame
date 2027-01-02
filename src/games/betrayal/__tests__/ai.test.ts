@@ -2060,13 +2060,20 @@ describe('小黑屋本地 AI', () => {
         expect(state.core.currentPlayer).not.toBe(initialPlayerId);
     });
 
-    test('全 AI 对局会真实分配 AI 叛徒并通过合法阵营动作推进到有胜者的终局', async () => {
+    test.each(['mummy-rampage', 'blood-from-a-stone', 'upon-reflection'] as const)('全 AI 对局从选角推进到阵营胜负结算 %s', async candidateId => {
         const playerIds = ['0', '1', '2'];
         const random = createSeededRandom('betrayal-ai-full-audit');
         let state: MatchState<BetrayalCore> = {
             core: engineConfig.domain.setup(playerIds, random),
             sys: createInitialSystemState(playerIds, engineConfig.systems, engineConfig.systemsConfig),
         };
+        if (state.core.proposedScenarioCardId !== candidateId) {
+            const proposal = executePipeline(engineConfig, state, {
+                type: BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, playerId: '0', payload: { candidateId }, timestamp: 1,
+            } as BetrayalCommand, random, playerIds);
+            expect(proposal.success).toBe(true);
+            state = proposal.state;
+        }
         const seatControllers = Object.fromEntries(playerIds.map((playerId) => [
             playerId,
             { type: 'local-ai' as const, minimumActionDelayMs: 0 },
@@ -2085,8 +2092,13 @@ describe('小黑屋本地 AI', () => {
                 seatControllers,
             });
 
-            expect(resolution).not.toBeNull();
-            if (!resolution) break;
+            if (!resolution) {
+                const { phase, currentPlayer, recentRoll, scenarioRuntime } = state.core;
+                throw new Error('AI 无合法动作 ' + JSON.stringify({
+                    executedSteps, phase, currentPlayer, roll: recentRoll?.kind,
+                    dead: scenarioRuntime.deadExplorerPlayerIds,
+                }));
+            }
 
             const traitorPlayerId = state.core.scenarioRuntime.traitorPlayerId;
             if (traitorPlayerId) {
@@ -2117,14 +2129,20 @@ describe('小黑屋本地 AI', () => {
 
         expect(new Set(Object.values(state.core.selectedExplorerByPlayerId))).toHaveLength(playerIds.length);
         expect(state.core.readyPlayerIds).toHaveLength(playerIds.length);
-        expect(sawAiTraitor).toBe(true);
-        expect(state.core.scenarioRuntime.traitorPlayerId).toBe(state.core.scenarioRuntime.hauntRevealerPlayerId);
-        expect(state.core.scenarioRuntime.hauntScenarioCardId).toBe('mummy-rampage');
-        expect(sawMummyTraitorObjective).toBe(true);
-        expect(sawMummyMonsterAction).toBe(true);
+        expect(state.core.scenarioRuntime.hauntScenarioCardId).toBe(candidateId);
+        if (candidateId === 'mummy-rampage') {
+            expect(sawAiTraitor).toBe(true);
+            expect(state.core.scenarioRuntime.traitorPlayerId).toBe(state.core.scenarioRuntime.hauntRevealerPlayerId);
+            expect(sawMummyTraitorObjective).toBe(true);
+            expect(sawMummyMonsterAction).toBe(true);
+        }
         expect(sawOldJackAction).toBe(false);
-        expect(executedSteps).toBeLessThan(260);
+        expect(executedSteps, JSON.stringify({ phase: state.core.phase, turn: state.core.currentPlayer, roll: state.core.recentRoll?.kind })).toBeLessThan(260);
         expect(state.core.phase).toBe('endgame');
-        expect(state.core.endgameResult?.winners.length).toBeGreaterThan(0);
-    });
+        expect(state.core.endgameResult?.hauntId).toBe(candidateId);
+        if (state.core.endgameResult?.outcome === 'haunt') {
+            expect(candidateId).not.toBe('mummy-rampage');
+            expect(state.core.endgameResult.winners).toEqual([]);
+        } else expect(state.core.endgameResult?.winners.length).toBeGreaterThan(0);
+    }, 60000);
 });

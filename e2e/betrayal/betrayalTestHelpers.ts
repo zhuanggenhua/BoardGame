@@ -68,11 +68,11 @@ export async function getBetrayalSceneFigurePoint(figure: Locator) {
   return { x: bounds.x + u * bounds.width, y: bounds.y + v * bounds.height };
 }
 
-export async function clickBetrayalSceneFigure(figure: Locator) {
+export async function clickBetrayalSceneFigure(figure: Locator, delay = 0) {
   const page = figure.page();
   const grid = page.getByTestId("betrayal-room-grid");
   if ((await grid.getAttribute("data-map-renderer")) !== "three") {
-    await figure.click();
+    await figure.click({ delay });
     return;
   }
   const point = await getBetrayalSceneFigurePoint(figure);
@@ -82,7 +82,7 @@ export async function clickBetrayalSceneFigure(figure: Locator) {
   const hitStack = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).slice(0, 6)
     .map(element => ({ tag: element.tagName, testId: element.getAttribute("data-testid"),
       control: element.closest("button, a, [role=button]")?.getAttribute("data-testid") })), point);
-  await page.mouse.click(point.x, point.y);
+  await page.mouse.click(point.x, point.y, { delay });
   await expect(grid, `Three 拾取未收到真实指针，目标 ${id}，坐标及页面命中 ${JSON.stringify({ point, hitStack })}`)
     .toHaveAttribute("data-scene-pick-sequence", String(previousPick + 1));
   await expect(grid).toHaveAttribute("data-last-scene-pick", id);
@@ -3182,6 +3182,78 @@ function command<Type extends keyof BetrayalCommandMap>(
   } as Command<Type & string, BetrayalCommandMap[Type]> as BetrayalCommand;
 }
 
+export const activateE2EExplorer = (core: BetrayalCore, playerId: string) => {
+    const explorers = [core.currentExplorer, ...core.otherExplorers].map((explorer) => ({
+        ...explorer,
+        inventory: explorer.inventory.map((card) => ({ ...card })),
+    }));
+    const actor = explorers.find((explorer) => explorer.playerId === playerId);
+    if (!actor) {
+        throw new Error(`山屋 E2E 夹具缺少玩家 ${playerId}`);
+    }
+    core.currentExplorer = { ...actor };
+    core.otherExplorers = explorers.filter((explorer) => explorer.playerId !== playerId);
+    core.currentPlayer = actor.playerId;
+    core.activeRoomId = actor.roomId;
+    core.currentExplorerInventory = [...actor.inventory];
+    core.currentExplorerTraits = { ...actor.traits };
+    core.turnStartInventoryCardIds = actor.inventory.map((card) => card.id);
+    core.usedCardIdsThisTurn = [];
+    core.latestDiscovery = null;
+    core.latestDiscoveryOwnerPlayerId = null;
+    core.recentRoll = null;
+};
+
+export const createGunLineOfSightAttackCore = () => {
+    const core = createFirstScenarioHauntCore();
+    activateE2EExplorer(core, '0');
+    const traitor = core.otherExplorers.find((explorer) => explorer.playerId === core.scenarioRuntime.traitorPlayerId);
+    const helper = core.otherExplorers.find((explorer) => explorer.playerId !== traitor?.playerId);
+    if (!helper || !traitor) {
+        throw new Error('山屋首剧本枪视线攻击夹具缺少英雄或叛徒');
+    }
+
+    core.currentExplorer = {
+        ...core.currentExplorer,
+        roomId: 'grand-staircase',
+        traits: {
+            might: 4,
+            speed: 4,
+            knowledge: 4,
+            sanity: 4,
+        },
+        inventory: [{ id: 'gun', name: '枪', kind: 'item' }],
+    };
+    if (core.scenarioRuntime.mummy?.girlRoomId === 'grand-staircase' || core.scenarioRuntime.mummy?.girlRoomId === 'entrance-hall') {
+        core.scenarioRuntime.mummy.girlRoomId = 'upper-landing';
+    }
+    core.otherExplorers = [
+        { ...helper, roomId: 'hallway' },
+        {
+            ...traitor,
+            roomId: 'entrance-hall',
+            inventory: [],
+            traits: {
+                might: 8,
+                speed: 2,
+                knowledge: 4,
+                sanity: 4,
+            },
+        },
+    ];
+    core.currentPlayer = core.currentExplorer.playerId;
+    core.activeRoomId = 'grand-staircase';
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.currentExplorerTraits = { ...core.currentExplorer.traits };
+    core.turnStartInventoryCardIds = ['gun'];
+    core.usedCardIdsThisTurn = [];
+    core.activityLog = [];
+    core.latestDiscovery = null;
+    core.latestDiscoveryOwnerPlayerId = null;
+    core.recentRoll = null;
+    return core;
+};
+
 export function createRuntimeCore(): BetrayalCore {
   return createStartedFirstScenarioCore(["0", "1", "2"]);
 }
@@ -4541,3 +4613,22 @@ export const setHarnessRandomQueue = async (page: Page, values: number[]) => {
     harness.random.setQueue(queueValues);
   }, values);
 };
+
+export function createCameraCaptureCore() {
+    const core = createMagicCameraHauntRuntimeCore('1');
+    const actors = [core.currentExplorer, ...core.otherExplorers];
+    const traitor = actors.find(actor => actor.playerId === '1')!;
+    const active = { ...traitor, roomId: 'hallway', traits: { ...traitor.traits, speed: 6 } };
+    core.currentPlayer = '1';
+    core.currentExplorer = active;
+    core.otherExplorers = actors.filter(actor => actor.playerId !== '1').map(actor => actor.playerId === '0' ? { ...actor, roomId: 'hallway' } : actor);
+    core.activeRoomId = 'hallway';
+    core.currentExplorerRoomId = 'hallway';
+    core.currentExplorerTraits = { ...active.traits };
+    core.currentExplorerInventory = [...active.inventory];
+    core.turnStartInventoryCardIds = active.inventory.map(card => card.id);
+    core.recommendedAction = 'use';
+    core.scenarioRuntime.magicCamera!.heroEssencePlayerIds = ['0'];
+    core.scenarioRuntime.magicCamera!.capturedEssencePlayerIds = ['2'];
+    return core;
+}

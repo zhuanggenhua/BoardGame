@@ -38,6 +38,7 @@ test('独立视频交叉检查战斗画面', async ({ browser }) => {
     await expect(fight).toBeEnabled({ timeout:15000 });
     await fight.click({ timeout:15000 });
     const map = page.getByTestId('qidahen-campaign-relief');
+    await page.getByTestId('qidahen-battle-lesson-artillery').click();
     await expect(map).toHaveAttribute('data-clash', 'cavalry', { timeout: 30000 });
     await expect(map).toHaveAttribute('data-clash-state', 'advance');
     await expect(page.locator('[data-strike="cavalry"][data-rendered="true"]').first()).toBeVisible();
@@ -45,6 +46,7 @@ test('独立视频交叉检查战斗画面', async ({ browser }) => {
     await expect(map).toHaveAttribute('data-clash', 'cavalry');
     await expect(map).toHaveAttribute('data-clash-state', 'impact', { timeout: 15000 });
     await expect(map).toHaveAttribute('data-clash', 'cavalry');
+    await page.getByTestId('qidahen-battle-lesson-cavalry').click();
     await page
         .locator('[data-battle-roll-phase="infantry"][data-battle-roll-state="damage"]')
         .waitFor({ timeout: 60_000 });
@@ -59,6 +61,7 @@ test('独立视频交叉检查战斗画面', async ({ browser }) => {
         await profiler.send('Profiler.setSamplingInterval', { interval: 3000 });
         await profiler.send('Profiler.start');
     }
+    await page.getByTestId('qidahen-battle-lesson-infantry').click();
     await expect(page.getByTestId('qidahen-battle-roll-sequence')).toHaveCount(0, { timeout: 60_000 });
     const damageEnd = Date.now();
     const orders = page.getByTestId('qidahen-post-battle-selection');

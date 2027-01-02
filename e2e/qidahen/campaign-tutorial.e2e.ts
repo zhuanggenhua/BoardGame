@@ -1,3 +1,5 @@
+import {recordPointer} from '../framework/recordPointer';
+import {writeFileSync} from 'node:fs';
 import {test, expect} from '@playwright/test';
 import {join} from 'node:path';
 import {campaignTutorialActions,playThroughDiscard,playToTacticReveal} from './campaignTutorialActions';
@@ -99,7 +101,25 @@ test('七大恨 · 从大明开局打到次年训练并接管原局', async ({pa
     await setChineseLocale(page);
     await disableAudio(page);
     const {press,ui,click,next,step,option,confirm,pay,move,region} = campaignTutorialActions(page, mobile);
+    let originalMap: Awaited<ReturnType<import('@playwright/test').Locator['elementHandle']>> | undefined;
+    let stopPointer: Awaited<ReturnType<typeof recordPointer>> | undefined;
     const capture = async (name:string) => {
+        if (name === '01-开局' && process.env.PW_RECORD_VIDEO_FULL === 'true') stopPointer = await recordPointer(page);
+        const relief = ui('campaign-relief');
+        await expect(relief).toHaveAttribute('data-rendered', 'true');
+        await expect(relief).toBeInViewport();
+        originalMap ??= await relief.elementHandle();
+        expect(await relief.evaluate((canvas, original) => canvas === original, originalMap), '换手不能重建棋盘').toBe(true);
+        await expect(ui('draw-anchor')).toContainText('大明');
+        if (name === '03-出兵') {
+            await expect.poll(() => page.locator('.qh-muster-unit button').evaluateAll(buttons => {
+                const tip = document.querySelector('[data-testid="tutorial-overlay-card"]')!.getBoundingClientRect();
+                return buttons.some(button => {
+                    const b = button.getBoundingClientRect();
+                    return b.left < tip.right && b.right > tip.left && b.top < tip.bottom && b.bottom > tip.top;
+                });
+            }), '教程气泡不能遮挡兵种增减').toBe(false);
+        }
         await page.evaluate(async () => {
             await Promise.allSettled(document.getAnimations()
                 .filter(a => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity))
@@ -109,7 +129,7 @@ test('七大恨 · 从大明开局打到次年训练并接管原局', async ({pa
         const scratch = process.env.CODEX_ARTIFACT_DIR;
         const path = scratch ? join(scratch,'qidahen-campaign', label, name+'.png') : info.outputPath(name+'.png');
         const surface = await page.screenshot({path});
-        if (['07-新年','07c-锦州'].includes(name)) await expectCampaignSurface(surface);
+        await expectCampaignSurface(surface);
         const wheel = ui('action-wheel-asset');
         const labels = wheel.locator('[data-testid^="qidahen-wheel-sector-label-"]');
         await expect(labels).toHaveCount(10);
@@ -170,7 +190,88 @@ test('七大恨 · 从大明开局打到次年训练并接管原局', async ({pa
     const diagnostics = attachPageDiagnostics(page);
     await playToTacticReveal(page,mobile,capture);
     await click('resolve-pending-action-tactic-reveal'); await click('resolve-pending-action');
-    await step('occupy'); await capture('05-战后处置'); await click('post-battle-mode-occupy');
+    for (const phase of ['artillery','cavalry','infantry']) {
+        const proceed = ui('battle-lesson-' + phase);
+        await expect(proceed).toBeVisible({timeout:45000});
+        const guide = ui('dice-guide');
+        const table = ui('battle-arena').getByRole('table', {name:'战力表'});
+        await expect(guide).toHaveAttribute('aria-expanded','false');
+        await expect(table).toHaveCount(0);
+        await press(guide);
+        await expect(table.getByRole('rowheader')).toHaveText('擲骰種類');
+        await expect(table.getByRole('columnheader')).toHaveText(['等級 1','等級 2','等級 3','等級 4']);
+        await expect(table.locator('td')).toHaveText(['6 面骰','8 面骰','10 面骰','12 面骰']);
+        await expect(table.locator('td[data-active]').first()).toBeVisible();
+        await expect(table).toBeInViewport({ratio:1});
+        if (phase === 'infantry') {
+            await expect(table.locator('td[data-active]')).toHaveText('10 面骰');
+            const overlap = await ui('battle-arena').evaluate(arena => {
+                const sheet = arena.querySelector('.qh-dice-sheet')!.getBoundingClientRect();
+                return Array.from(arena.querySelectorAll('.qh-throw, .qh-field-rank, .qh-roll-lesson button')).some(node => {
+                    const box = node.getBoundingClientRect();
+                    return box.left < sheet.right && box.right > sheet.left && box.top < sheet.bottom && box.bottom > sheet.top;
+                });
+            });
+            expect(overlap, '查表不能遮挡骰子、等级或继续操作').toBe(false);
+            await page.screenshot({path:join(process.env.CODEX_ARTIFACT_DIR ?? info.outputDir,'qidahen-campaign',label,'04-table.png')});
+        }
+        await press(guide);
+        await expect(table).toHaveCount(0);
+        await expect(ui('battle-arena').locator('.qh-throw canvas').first()).toBeVisible();
+        await expect(ui('battle-arena').locator('.qh-throw')).toHaveCount(phase === 'infantry' ? 2 : 1);
+        const diceFit = await ui('battle-arena').locator('.qh-physical canvas').evaluateAll(nodes =>
+            nodes.map(canvas => {
+                const slot = canvas.closest('.qh-physical')!.getBoundingClientRect();
+                const view = canvas.getBoundingClientRect();
+                const value = canvas.closest('.qh-throw')!.querySelector('[data-qidahen-battle-label]')?.getBoundingClientRect();
+                return (!value || value.top >= view.bottom)
+                    && Math.min(canvas.clientWidth, canvas.clientHeight) >= 160
+                    && Math.abs(view.width - slot.width) < 1 && Math.abs(view.height - slot.height) < 1;
+            }));
+        expect(diceFit, '物理骰盒保留投掷空间，缩放后的画布与棋子旁的显示区对齐')
+            .toEqual(phase === 'infantry' ? [true,true] : [true]);
+        await expect(ui('battle-arena').locator('.qh-wait')).toHaveCount(0);
+        if (phase === 'infantry') {
+            await expect(proceed).toContainText('选择战后行动');
+            await expect(ui('field-win')).toContainText('幸存步骑');
+            const result = ui('battle-result-attacker');
+            const toggle = result.getByRole('button');
+            await expect(result.locator('.qh-arithmetic')).toHaveCount(0);
+            await expect(toggle.locator('strong')).toHaveText('11');
+            await expect(toggle.locator('[data-spent=true]')).toHaveText(['4','4']);
+            await expect(toggle.locator('.qh-balance')).toHaveText('→ 3');
+            const actionBox = await proceed.boundingBox();
+            await press(toggle);
+            expect(await proceed.boundingBox()).toEqual(actionBox);
+            await expect(result.locator('.qh-arithmetic')).toContainText('1 + 10 = 11');
+            await expect(result.locator('.qh-arithmetic')).toContainText('2→3级 D10');
+            await page.screenshot({path:join(process.env.CODEX_ARTIFACT_DIR ?? info.outputDir,'qidahen-campaign',label,'04-detail.png')});
+            await press(toggle);
+            await expect(result.locator('.qh-arithmetic')).toHaveCount(0);
+        }
+        if (process.env.PW_RECORD_VIDEO_FULL === 'true') await page.waitForTimeout(3400);
+        await expect(ui('battle-arena').locator('.qh-throw canvas').first()).toBeInViewport();
+        await expect(ui('battle-arena').locator('.qh-throw').first()).toBeVisible();
+        await expect(ui('skip-clash')).toHaveCount(0);
+        if (phase === 'artillery') {
+            await expect(ui('battle-arena')).toContainText('军备+');
+            await expect(ui('battle-result-attacker').getByRole('button')).toHaveText(/3\s*<\s*4/);
+        }
+
+        const scratch = process.env.CODEX_ARTIFACT_DIR;
+        await page.screenshot({path:join(scratch ?? info.outputDir,'qidahen-campaign',label,'04-'+phase+'.png')});
+        await press(proceed);
+    }
+    await step('occupy');
+    await expect(ui('field-verdict')).toContainText('幸存步骑');
+    await expect(ui('field-verdict')).not.toContainText('防御');
+    await expect(ui('post-battle-dice-summary')).toHaveCount(0);
+    await click('review-battle');
+    await expect(ui('post-battle-dice-summary')).toContainText('防御');
+    await click('review-battle');
+    await expect(ui('post-battle-dice-summary')).toHaveCount(0);
+    if (process.env.PW_RECORD_VIDEO_FULL === 'true') await page.waitForTimeout(950);
+    await capture('05-战后处置'); await click('post-battle-mode-occupy');
     await click('post-battle-choice-occupy');
     await expect(ui('post-battle-choice-occupy')).toHaveAttribute('aria-pressed','true');
     await click('post-battle-confirm'); await option('finish-slot');
@@ -211,11 +312,20 @@ test('七大恨 · 从大明开局打到次年训练并接管原局', async ({pa
     }
     await step('new-order');
     await expect(page.getByTestId('tutorial-next-button')).toBeEnabled({timeout:30_000});
+    await expect(ui('turn-option-ming-yang-gao')).toHaveCount(0);
     await capture('07a-新顺位');
     await next(); await step('year-character');
+    await expect(ui('turn-option-ming-yang-gao')).toHaveText('');
     await capture('07b-选将');
     await option('ming-yang-gao');
     await step('training-move'); await expect(ui('imperial-year-badge')).toContainText('1620');
+    await click('player-ming');
+    await click('inspect-character-ming-yang-gao');
+    await expect(ui('inspect-original')).toBeVisible();
+    await expect(page.getByTestId('tutorial-overlay-card')).toBeHidden();
+    await capture('07c-查看在场人物');
+    await click('inspect-close');
+    await step('training-move');
     await move(); await option('recruit-train');
     await press(ui('hand-row').locator('.qidahen-hand-card').first().locator('button').first());
     await click('wheel-recruit-train-payment-confirm');
@@ -251,9 +361,29 @@ test('七大恨 · 从大明开局打到次年训练并接管原局', async ({pa
     await step('finish'); await next();
     await expect(page.locator('[data-tutorial-step]')).toHaveCount(0);
     await expect(ui('imperial-year-badge')).toContainText('1620');
+    // 自由对局里后金可能先攻辽东。只响应大明席位真实出现的战斗决策，不能替后金走轮盘。
+    const wheel = ui('wheel-move-target-move-1-free');
+    const responses = ['defender-fight', 'tactic-pass', 'absorb-0', 'rout'].map(id => ui('resolve-pending-action-' + id));
+    for (let i = 0; i < 12; i++) {
+        await expect.poll(async () => {
+            if (await wheel.isVisible() && await wheel.isEnabled()) return true;
+            for (const action of responses) if (await action.isVisible() && await action.isEnabled()) return true;
+            return false;
+        }, {timeout: 90000}).toBe(true);
+        if (await wheel.isVisible() && await wheel.isEnabled()) break;
+        await expect(ui('draw-anchor')).toContainText('大明');
+        for (const action of responses) {
+            if (!await action.isVisible() || !await action.isEnabled()) continue;
+            if (action === responses[0]) await capture('08b-接管应战');
+            await press(action);
+            break;
+        }
+    }
+    await expect(wheel).toBeEnabled();
     await move();
     await expect(ui('turn-option-finish-slot')).toBeEnabled();
     await capture('09-继续游戏');
+    if (stopPointer) writeFileSync(join(process.env.CODEX_ARTIFACT_DIR ?? info.outputDir, label+'-clicks.json'),JSON.stringify(await stopPointer()));
     assertNoFatalFrontendErrors([{label:'七大恨连续教程',diagnostics}]);
 });
 });

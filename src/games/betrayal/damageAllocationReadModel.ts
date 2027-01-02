@@ -82,7 +82,7 @@ export function resolveBetrayalDamageAllocationReadModel({
     : (allocation?.allowedTraits ?? []);
   const selectedTraits =
     allocation && explorer
-      ? pruneSelectedDamageTraits(
+      ? allocation.forcedTraitSequence ?? pruneSelectedDamageTraits(
           selectedDamageAllocationTraits,
           allowedTraits,
           allocation.amount,
@@ -159,7 +159,7 @@ export function resolveBetrayalDamageAllocationTraitAdjustment({
   delta: -1 | 1;
 }): BetrayalTraitKey[] | null {
   const { allocation, explorer } = readModel;
-  if (!allocation || !explorer) {
+  if (!allocation || !explorer || allocation.forcedTraitSequence) {
     return null;
   }
   return adjustSelectedDamageTrait({
@@ -183,7 +183,7 @@ export function canIncrementBetrayalDamageAllocationTrait({
   trait: BetrayalTraitKey;
 }): boolean {
   const { allocation, explorer } = readModel;
-  if (!allocation || !explorer) {
+  if (!allocation || !explorer || allocation.forcedTraitSequence) {
     return false;
   }
   const selected = pruneSelectedDamageTraits(

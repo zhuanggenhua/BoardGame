@@ -1023,7 +1023,7 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
   const eventChoiceDiscoveryForVisual =
     pendingEventChoice && pendingEventChoice.sourceKind !== "event-symbol-skip"
       ? {
-          kind: "event" as const,
+          kind: pendingEventChoice.sourceKind ?? "event" as const,
           title: pendingEventChoice.sourceTitle,
           summary: "",
           detail: "",
@@ -1233,14 +1233,20 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
     core.pendingEventRollResolution &&
       core.pendingEventRollResolution.requiresAcknowledgement !== false,
   );
-  const displayedKindLabel = pendingPossessionCard
+  // A queued room reward can coexist with a roll that still needs a decision.
+  const roomEffectText = pendingCardResolution?.stepKind === "room-effect" &&
+    !shouldShowRoll && !pendingEventRollStart && !core.pendingEventRollResolution
+    ? pendingCardResolution.text : undefined;
+  const displayedKindLabel = roomEffectText ? t("board.discovery.roomEffect") : pendingPossessionCard
     ? pendingPossessionCard.kind === "item"
       ? t("board.discovery.itemCard")
       : t("board.discovery.omenCard")
     : discovery?.kind === "none" && pendingCardResolution
       ? t("board.discovery.roomEffect")
       : displayKindLabel;
-  const displayedTitle = pendingPossessionCard?.name ?? discovery?.title ?? "";
+  const displayedTitle = roomEffectText
+    ? roomEffectText.replace(/^房间效果：/, "").replace("，", " · ")
+    : pendingPossessionCard?.name ?? discovery?.title ?? "";
 
   return {
     hasDisplayEntry,
@@ -1261,8 +1267,8 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
     ),
     eventChoiceDiscoveryForVisual,
     displayKindLabel,
-    displaySummary,
-    shouldShowCardFace,
+    displaySummary: roomEffectText ? "" : displaySummary,
+    shouldShowCardFace: !roomEffectText && shouldShowCardFace,
     pendingCardResolution,
     cardResolutionRequiredPlayerIds: [...cardResolutionRequiredPlayerIds],
     cardResolutionAcknowledgedPlayerIds: [
@@ -1300,7 +1306,7 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
       ),
       // 后续房间结算没有骰盘，不能等待上一条事件的骰子动画。
       eventRollReadable: shouldShowRoll || core.pendingEventRollResolution ? isRecentRollReadable : undefined,
-      roomEffectText: pendingCardResolution?.stepKind === "room-effect" ? pendingCardResolution.text : undefined,
+      roomEffectText,
       pendingCardResolutionId: pendingCardResolution?.id ?? undefined,
       pendingCardResolutionStep:
         pendingCardResolution && !isSearchFinalAcknowledgement

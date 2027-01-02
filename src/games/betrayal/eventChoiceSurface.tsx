@@ -6,7 +6,7 @@ import {
   resolveDiscoveryAtlasVisual,
   type BetrayalDiscoveryAtlasVisual,
 } from "./discoveryAtlas";
-import type { BetrayalPossessionAtlasVisual } from "./possessionAtlas";
+import { resolvePossessionAtlasVisual, type BetrayalPossessionAtlasVisual } from "./possessionAtlas";
 import type {
   BetrayalCore,
   BetrayalExplorerSummary,
@@ -79,7 +79,7 @@ export function BetrayalEventChoiceSurface({
   canIncrementDamageTrait,
   onResolve,
 }: {
-  choice: Pick<BetrayalPendingEventChoice, "sourceTitle" | "effect" | "eventSymbolSkip" | "declineLabel" | "acceptLabel" | "allTraitCheckProgress"> & Partial<Pick<BetrayalPendingEventChoice, "id">>;
+  choice: Pick<BetrayalPendingEventChoice, "sourceTitle" | "effect" | "eventSymbolSkip" | "declineLabel" | "acceptLabel" | "allTraitCheckProgress"> & Partial<Pick<BetrayalPendingEventChoice, "id" | "sourceKind" | "itemCardId">>;
   isMobileViewport: boolean;
   isResolvingTraitRoll?: boolean;
   disableTraitChoices?: boolean;
@@ -137,7 +137,8 @@ export function BetrayalEventChoiceSurface({
         (trait) => traitChoices.includes(trait) || allTraitCheck?.results.some((result) => result.trait === trait),
       )
     : traitChoices;
-  const sourceEventVisual = !isEventSymbolSkip
+  const isItemChoice = choice.sourceKind === "item";
+  const sourceEventVisual = !isEventSymbolSkip && !isItemChoice
     ? resolveDiscoveryAtlasVisual(
         {
           kind: "event",
@@ -151,7 +152,9 @@ export function BetrayalEventChoiceSurface({
     : null;
   const eventChoiceCardVisual = isEventSymbolSkip
     ? null
-    : sourceEventVisual ?? latestDiscoveryVisual;
+    : isItemChoice && choice.itemCardId
+      ? resolvePossessionAtlasVisual({ kind: "item", id: choice.itemCardId, name: choice.sourceTitle })
+      : sourceEventVisual ?? latestDiscoveryVisual;
   return (
     <div
       data-testid="betrayal-event-choice-backdrop"
@@ -210,7 +213,7 @@ export function BetrayalEventChoiceSurface({
           >
             {!isEventSymbolSkip && (
               <header className="manor-event-heading">
-                <span>{t("board.discovery.eventCard")}</span>
+                <span>{t(isItemChoice ? "board.discovery.itemCard" : "board.discovery.eventCard")}</span>
                 <h2>{choice.sourceTitle}</h2>
               </header>
             )}

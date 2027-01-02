@@ -568,6 +568,7 @@
       "observedDamageModeTag": "受伤分配",
       "observedResetToSelf": "回到我",
       "damageAllocationRailGuide": "请在左侧属性轨分配 {{amount}} 点{{kind}}",
+      "damageAllocationForcedGuide": "木乃伊造成 {{amount}} 点{{kind}}，先扣速度，再扣力量。请确认。",
       "damageAllocationAssignedProgress": "已分配 {{assigned}} / {{total}}",
       "damageAllocationCriticalTag": "临界",
       "damageAllocationDeathTag": "死亡",
