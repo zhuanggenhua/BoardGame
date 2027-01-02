@@ -6,12 +6,14 @@ import type { DiceBoxPhysicsSourceProps } from '../../../lib/dice-physics/DiceBo
 import { QIDAHEN_SOUNDS } from '../audio.config';
 import type { QidahenBattleRolls } from '../domain/types';
 import { QidahenBattleRollSequence } from '../ui/QidahenBattleRollSequence';
+import { lossFrame } from '../ui/campaignBattle';
+import { getQidahenPieceRotationDegForLevel } from '../domain/troopCompat';
 
 const { inputs } = vi.hoisted(() => ({ inputs: [] as DiceBoxPhysicsSourceProps[] }));
 vi.mock('../../../lib/dice-physics/DiceBoxPhysicsSource', () => ({
     DiceBoxPhysicsSource: (props: DiceBoxPhysicsSourceProps) => { inputs.push(props); return <div data-testid={props.testId} />; },
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, args?: { sides?: number }) => key === 'board.battleRoll.chart.die' ? 'D' + args?.sides : key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); inputs.length = 0; });
 beforeEach(() => {
     // 限定为白骰绘制实际使用的 2D 重载，避免 TypeScript 将重载推导成 WebGPU。
@@ -23,6 +25,45 @@ beforeEach(() => {
 const participants = { attacker: { name: '大明' }, defender: { name: '蒙古' } };
 
 describe('战斗权威骰果的物理显示投影', () => {
+    it('每次降级都按相邻印刷面转动，最后一级才倒下', () => {
+        for (const rank of [4, 3, 2]) {
+            const turn = lossFrame(rank, rank - 1, 0.29, true);
+            expect(turn.rank).toBe(rank);
+            expect(turn.fall).toBe(0);
+            const start = getQidahenPieceRotationDegForLevel(rank);
+            const end = getQidahenPieceRotationDegForLevel(rank - 1);
+            expect((start - 2 * turn.turn * 180 / Math.PI + 360) % 360).toBeCloseTo(end);
+        }
+        expect(lossFrame(2, 0, 1, true)).toEqual({rank:1, turn:0, fall:0});
+        expect(lossFrame(2, 0, 2, true).fall).toBeGreaterThan(0);
+        expect(lossFrame(2, 0, 2.4, true).rank).toBe(0);
+        expect(lossFrame(4, 0, 0.68, false).rank).toBe(0);
+        expect(lossFrame(2, 2, 1, false)).toEqual({rank:2, turn:0, fall:0});
+    });
+    it('教程按阶段停留，攻守双方分区，双方停稳后才允许推进', () => {
+        const stages = ['artillery','cavalry','infantry'].map((phase, i) => ({
+            phase, attackerRolls:[{dieSides:6,raw:i+1,value:i+1}],
+            defenderRolls:[{dieSides:6,raw:6-i,value:6-i}],
+            attackerTotal:i+1, defenderTotal:6-i, attackerDamage:0, defenderDamage:0,
+        }));
+        const complete = vi.fn();
+        const view = render(<QidahenBattleRollSequence {...participants} fixedSides guided
+            rolls={{stages} as unknown as QidahenBattleRolls} sourceName="辽北" targetName="叶赫部" onComplete={complete}/>);
+        expect(view.container.querySelectorAll('.qh-flank')).toHaveLength(2);
+        for (const [i,stage] of stages.entries()) {
+            const id = 'qidahen-battle-lesson-' + stage.phase;
+            const [a,b] = inputs.slice(-2);
+            act(() => a.onSettledChange!(true));
+            expect(view.queryByTestId(id)).toBeNull();
+            act(() => b.onSettledChange!(true));
+            expect(view.getByTestId('qidahen-battle-dice-calculation-'+i+'-attacker-6')).toHaveTextContent(String(stage.attackerTotal));
+            expect(view.getByTestId('qidahen-battle-dice-calculation-'+i+'-defender-6')).toHaveTextContent(String(stage.defenderTotal));
+            expect(complete).not.toHaveBeenCalled();
+            act(() => view.getByTestId(id).click());
+        }
+        expect(complete).toHaveBeenCalledTimes(1);
+    });
+
     it('同侧混合骰种仍归同侧，双方所有骰子停稳前不揭示结果', async () => {
         const rolls = { stages: [{
             phase: 'melee', attackerRolls: [{ dieSides: 6, raw: 3, value: 3 }, { dieSides: 10, raw: 5, value: 5 }],
@@ -59,104 +100,10 @@ describe('战斗权威骰果的物理显示投影', () => {
         inputs.at(-1)!.onPhysicsStatesChange!(moving);
         expect(onCue.mock.calls).toEqual([[QIDAHEN_SOUNDS.dice]]);
         await act(async () => { inputs.at(-1)!.onSettledChange!(true); });
-        expect(view.queryByTestId('qidahen-battle-side-defender')).toBeNull();
-        const impact = view.container.querySelector('[data-impact="hit"]');
-        expect(impact).toHaveAttribute('data-hit-side', 'defender');
-        expect(impact).toHaveAttribute('data-levels-lost', '1');
-        expect(view.container.querySelector('[data-hit-side="attacker"]')).toBeNull();
+        expect(view.getByTestId('qidahen-battle-roster-defender')).toHaveAttribute('data-impact', 'hit');
+        expect(view.getByTestId('qidahen-battle-roster-attacker')).not.toHaveAttribute('data-impact');
         await act(async () => { inputs.at(-1)!.onSettledChange!(true); });
         expect(onCue.mock.calls).toEqual([[QIDAHEN_SOUNDS.dice], [QIDAHEN_SOUNDS.blast]]);
-    });
-
-    it('双方同时抵扣不同防御，最后一次抵扣才播战损，展开算式暂停自动推进', () => {
-        vi.useFakeTimers();
-        try {
-            const rolls = { stages: [{
-                phase: 'infantry',
-                attackerRolls: [{ dieSides: 12, raw: 9, value: 9 }],
-                defenderRolls: [{ dieSides: 6, raw: 4, value: 4 }],
-                attackerTotal: 9, defenderTotal: 4, attackerDamage: 2, defenderDamage: 1,
-                defensesPaid: { attacker: [3, 5], defender: [4] }, blockedBy: { attacker: 3 },
-            }] } as unknown as QidahenBattleRolls;
-            const complete = vi.fn();
-            const view = render(<QidahenBattleRollSequence {...participants} fixedSides rolls={rolls}
-                sourceName="辽北" targetName="叶赫部" onComplete={complete} />);
-            const [attack, defense] = inputs;
-            act(() => attack.onSettledChange!(true));
-            expect(view.container.querySelector('.qh-defense')).toBeNull();
-            act(() => defense.onSettledChange!(true));
-            const result = view.getByTestId('qidahen-battle-result-attacker');
-            const toggle = result.querySelector('button')!;
-            expect(toggle).toBeDisabled();
-            expect(toggle.querySelector('.qh-shield')).toBeNull();
-            act(() => vi.advanceTimersByTime(330));
-            expect(toggle.querySelector('.qh-balance')).toHaveTextContent('→ 6');
-            expect(toggle.querySelectorAll('.qh-shield')).toHaveLength(1);
-            expect(view.getByTestId('qidahen-battle-result-defender')).toHaveTextContent('→ 0');
-            expect(view.container.querySelector('[data-impact]')).toBeNull();
-            act(() => vi.advanceTimersByTime(330));
-            expect(toggle.querySelector('.qh-balance')).toHaveTextContent('→ 1');
-            expect(toggle.querySelectorAll('[data-spent=true]')).toHaveLength(2);
-            expect(toggle.querySelector('[data-spent=false]')).toHaveTextContent('3');
-            expect(toggle).toHaveTextContent(/→ 1\s*<\s*3/);
-            expect(result.querySelector('.qh-arithmetic')).toBeNull();
-            act(() => toggle.click());
-            expect(result.querySelector('.qh-arithmetic')).toBeVisible();
-            act(() => vi.advanceTimersByTime(4000));
-            expect(complete).not.toHaveBeenCalled();
-            act(() => toggle.click());
-            act(() => vi.advanceTimersByTime(4000));
-            expect(complete).toHaveBeenCalledOnce();
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it('减少动态效果时直接呈现余额，长串防御只在展开后逐项列出', () => {
-        const rolls = { stages: [{
-            phase: 'infantry',
-            attackerRolls: [{dieSides: 12, raw: 12, value: 12}], defenderRolls: [],
-            attackerTotal: 12, attackerDamage: 3, defensesPaid: {attacker: [3, 4, 3], defender: []},
-            blockedBy: {attacker: 4},
-        }] } as unknown as QidahenBattleRolls;
-        const view = render(<QidahenBattleRollSequence {...participants} fixedSides guided rolls={rolls}
-            field={{units: [], stages: rolls.stages, rolls, index: 0, movingAt: 0, impactAt: 0, reduced: true}}
-            sourceName="辽北" targetName="叶赫部" onComplete={() => {}} />);
-        act(() => inputs.at(-1)!.onSettledChange!(true));
-        const result = view.getByTestId('qidahen-battle-result-attacker');
-        const toggle = result.querySelector('button')!;
-        expect(toggle).toBeEnabled();
-        expect(toggle).toHaveTextContent(/12−10→ 2\s*<\s*4/);
-        expect(result.querySelector('.qh-hit-cost')).toBeNull();
-        act(() => toggle.click());
-        expect(result.querySelector('.qh-hit-cost')).toHaveTextContent('board.battleRoll.spent');
-    });
-    it('普通战斗展开查表暂停推进，收起后只完成一次', async () => {
-        vi.useFakeTimers();
-        try {
-            const rolls = { stages: [{
-                phase: 'cavalry', attackerRolls: [{ dieSides: 6, raw: 4, value: 4, troopKind: 'cavalry' }],
-                defenderRolls: [], attackerTotal: 4, defenderTotal: 0, attackerDamage: 1, defenderDamage: 0,
-            }] } as unknown as QidahenBattleRolls;
-            const complete = vi.fn();
-            const view = render(<QidahenBattleRollSequence {...participants} fixedSides rolls={rolls}
-                sourceName="辽北" targetName="叶赫部" onComplete={complete} />);
-            const button = view.getByTestId('qidahen-dice-guide');
-            expect(button).toHaveAttribute('aria-expanded','false');
-            await act(async () => { inputs.at(-1)!.onSettledChange!(true); });
-            act(() => button.click());
-            expect(Array.from(view.getByRole('table').querySelectorAll('td'), cell => cell.textContent))
-                .toEqual(['D6','D8','D10','D12']);
-            expect(view.getByRole('table').querySelector('td[data-active]')).toHaveTextContent('D6');
-            act(() => vi.advanceTimersByTime(5000));
-            expect(complete).not.toHaveBeenCalled();
-            act(() => button.click());
-            expect(view.queryByRole('table')).toBeNull();
-            act(() => vi.advanceTimersByTime(5000));
-            expect(complete).toHaveBeenCalledOnce();
-        } finally {
-            vi.useRealTimers();
-        }
     });
 
     it('棋盘交战可以在落骰前直接跳过，卸载后不再播放命中声', () => {

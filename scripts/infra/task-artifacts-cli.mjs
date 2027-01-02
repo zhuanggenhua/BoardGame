@@ -1,5 +1,6 @@
 // PowerShell 等跨语言入口沿用同一个产物 owner，不另写一套保留策略。
 import process from 'node:process';
+import { sweepIdleSourceSlots } from './e2e-runtime-source-snapshot.mjs';
 import path from 'node:path';
 import { startTaskArtifacts, finishTaskArtifacts, sweepRegisteredArtifacts } from './pw-retention.mjs';
 
@@ -14,5 +15,7 @@ else if(op==='close') {
     finishTaskArtifacts(directory,Number(code));
     console.log(JSON.stringify({closed:warnings.length===0,warnings}));
 }
-else if(op==='sweep') {const sessions=sweepRegisteredArtifacts();console.log(JSON.stringify({status:'swept',sessions,warnings}));}
+else if(op==='sweep') {const sessions=sweepRegisteredArtifacts();
+    const slots=await sweepIdleSourceSlots();
+    console.log(JSON.stringify({status:'swept',sessions,slots,warnings}));}
 else throw new Error('begin ROOT | close ROOT DIRECTORY EXIT_CODE | sweep ROOT');

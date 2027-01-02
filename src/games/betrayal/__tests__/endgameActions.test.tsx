@@ -41,7 +41,7 @@ function renderScreen(options?: {
 }
 
 describe('山屋惊魂终局操作', () => {
-    it('结局播放不展示时间轴，点按唤出操作，暂停和片尾保留操作', () => {
+    it('结局播放不展示时间轴，点按唤出操作，暂停保留操作，播完自动进入战报', () => {
         vi.useFakeTimers();
         try {
             const { container } = render(<EndgameScreen core={playMummyScenarioToTraitorVictory()} viewerPlayerId="0" effectiveLocale="zh-CN" />);
@@ -60,7 +60,7 @@ describe('山屋惊魂终局操作', () => {
             fireEvent.play(video);
             Object.defineProperty(video, 'ended', { value: true, configurable: true });
             fireEvent.ended(video);
-            expect(stage.dataset.controls).toBe('shown');
+            expect(screen.getByTestId('betrayal-endgame-result-report')).toBeInTheDocument();
         } finally {
             vi.useRealTimers();
         }

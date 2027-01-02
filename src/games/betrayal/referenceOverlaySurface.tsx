@@ -203,6 +203,7 @@ export function BetrayalReferenceOverlaySurface({
                     {referenceScenarioReaderProgressLabel}
                   </span>
                   <StoryProjection section={referenceScenarioOpeningSection.id}
+                    onComplete={canTurnReferenceScenarioForward ? () => onReferenceScenarioTurn("forward") : undefined}
                     testId="betrayal-scenario-opening-cinematic"
                     label={t(referenceScenarioOpeningSection.labelKey)}
                     text={t(referenceScenarioOpeningSection.bodyKey)}

@@ -36,3 +36,19 @@ export async function expectCampaignSurface(image: Buffer) {
     }
     expect(textured / (180 * 90), '中部地图应有连续地形细节，不能只剩地名').toBeGreaterThan(0.12);
 }
+
+/** 只统计教程原版骰子的实色部分，透明投掷画布面积不计入可见骰面。 */
+export async function expectBattleDiePixels(tray: Locator, phase: string) {
+    const image = await tray.screenshot({scale: 'css'});
+    const pixels = await sharp(image).removeAlpha().raw().toBuffer();
+    let ink = 0;
+    for (let i = 0; i < pixels.length; i += 3) {
+        const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+        const die = phase === 'artillery' ? r > 168 && g > 160 && b > 130
+            : phase === 'cavalry' ? r > 67 && r > 3*g && r > 3*b
+            : g > 40 && g > 2*r && g > 1.55*b;
+        if (die) ink++;
+    }
+    const count = phase === 'infantry' ? 2 : 1;
+    expect(ink / count, phase + ' 每颗骰子平均可见像素不足').toBeGreaterThan(1000);
+}

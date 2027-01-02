@@ -23,8 +23,29 @@ export type Engagement = {
     movingAt: number;
     impactAt: number;
     holdForInput?: boolean;
+    guided?: boolean;
     reduced: boolean;
 };
+
+// 秒。镜头、棋子和教学用同一个落弹时刻，普通对局在阶段停留时间内完成。
+export const flightSeconds = (stage: Stage) => stage.phase === 'artillery' ? 0.36 : 0;
+export const lessonBeat = 1.65;
+export function guidedDuration(field: Engagement) {
+    const stage = field.stages[field.index];
+    return 1000 * (flightSeconds(stage) + Math.max(1, stage.attackerDamage, stage.defenderDamage) * lessonBeat);
+}
+export function lossFrame(from: number, to: number, elapsed: number, guided: boolean) {
+    const count = from - to;
+    if (elapsed < 0 || count <= 0) return { rank: from, turn: 0, fall: 0 };
+    const duration = guided ? lessonBeat : 0.68 / count;
+    const step = Math.min(count - 1, Math.floor(elapsed / duration));
+    const progress = Math.min(1, (elapsed - step * duration) / Math.min(0.58, duration * 0.83));
+    const smooth = progress * progress * (3 - 2 * progress);
+    const rank = from - step;
+    return { rank: progress === 1 ? rank - 1 : rank,
+        turn: rank > 1 && progress < 1 ? -smooth * Math.PI / 2 : 0,
+        fall: rank === 1 ? smooth : 0 };
+}
 
 // 画布逐帧读取同一个战斗对象。切换阶段时清空上一阶段的两个时间戳。
 export function beginFieldStage(field: Engagement, index: number) {

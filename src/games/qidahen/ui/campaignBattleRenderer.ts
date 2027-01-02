@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { type Engagement, type FieldUnit, fieldLevel, strikeKind } from './campaignBattle';
+import { type Engagement, type FieldUnit, fieldLevel, strikeKind, flightSeconds, lossFrame } from './campaignBattle';
 import { campaignTerrain, type CampaignLens, type GroundPoint, pickGround, projectGround } from './campaignTerrain';
 import { createBattleFX } from './campaignBattleFX';
 
@@ -97,7 +97,6 @@ export function mountCampaignBattle(
             column,
             aim: new T.Vector3(),
             tip: new T.Vector3(),
-            miss: new T.Vector3(),
         };
     });
     // 出手的部队和实际承伤的守军先占同一条接战线。未轮到的预备队留在后面。
@@ -170,8 +169,7 @@ export function mountCampaignBattle(
             const contact = actor.contacts[field.index] ?? home;
             const last = fieldLevel(field, unit, field.index - 1);
             const next = fieldLevel(field, unit, field.index);
-            const hitTime = impact - (fire ? 0.27 : 0);
-            const fell = next === 0 && hitTime >= 0;
+            const hitTime = still && hit ? Infinity : impact - flightSeconds(stage);
             const kind = strikeKind(stage, unit);
             const hurt = hitTime >= 0 && next != null && last != null && next < last;
             const gun = kind === 'artillery';
@@ -194,19 +192,21 @@ export function mountCampaignBattle(
             const x = mix(from.x, mix(home.x, contact.x, step) + ux * advance, focus);
             const y = mix(from.y, mix(home.y, contact.y, step) + uy * advance, focus);
             const z = altitude(x, y) + 0.42;
-            const fall = fell ? (still ? 1 : ease((hitTime - 0.18) / 0.36)) : 0;
+            const frame = hurt ? lossFrame(last, next, hitTime, !!field.guided) : undefined;
+            const fall = frame?.fall ?? 0;
             const s = mix(11.5, unitSize, focus) * (1 - 0.36 * fall);
             const hop = approaching * Math.abs(Math.sin(time * (horse ? 23 : 15))) * (horse ? 0.24 : 0.08);
             model.visible = shadow.visible = live;
             model.scale.setScalar(s);
-            model.position.set(x, -y, z + (hop + recoil * 0.13 + 1 - fall * 0.76) * s);
+            model.position.set(x, -y, z + (hop + recoil * 0.13 + 0.55) * s);
             // 兵牌保持正面朝向玩家，前冲和受击时整块倾转。
             model.rotation.set(
-                Math.PI / 2 + kick * 0.18 - fall * Math.PI / 2,
+                lens.tilt - 0.41 + kick * 0.18 - fall * 1.18,
                 sign * (thrust * 0.28 - recoil * 0.43 + hop * 0.28),
-                lens.yaw + sign * (0.22 + step * (actor.turns[field.index] ?? 0) * 0.22 + fall * 0.32),
+                lens.yaw + sign * (step * (actor.turns[field.index] ?? 0) * 0.22 + fall * 0.32),
                 'ZXY',
             );
+            if (frame?.turn) model.rotateZ(frame.turn);
             shadow.position.set(x + s * 0.12, -y - s * 0.14, z - 0.15);
             shadow.scale.set(s * 3.22, s * 2.62, 1);
             if (!live) {
@@ -214,10 +214,16 @@ export function mountCampaignBattle(
                 continue;
             }
             // 炮弹飞行途中仍显示原士气，落地才让战损浮现。
-            if (unit.tag && next != null && last != null && next < last)
-                unit.tag.toggleAttribute('data-in-flight', fire && hitTime < 0 && !still);
-            model.geometry = shape(unit, hurt && next > 0 ? next : last);
-            actor.aim.set(x, -y, z + s * 1.07);
+            if (unit.tag) {
+                unit.tag.toggleAttribute('data-in-flight', hitTime < 0 && !still && next !== last);
+                const rank = unit.tag.querySelector('b');
+                if (rank && frame && last != null) {
+                    const text = Array.from({length:last - frame.rank + 1}, (_,i)=>last-i).join(' → ');
+                    if (rank.textContent !== text) rank.textContent = text;
+                }
+            }
+            model.geometry = shape(unit, frame ? Math.max(1, frame.rank) : last);
+            model.localToWorld(actor.aim.set(0, 0, 0.39));
             if (approaching > 0.1)
                 for (let i = 0; i < 6; i++) {
                     const t = (moving * 3 + i / 6) % 1;
@@ -252,21 +258,17 @@ export function mountCampaignBattle(
                         (o) => fieldLevel(field, o.unit, field.index) !== fieldLevel(field, o.unit, field.index - 1),
                     );
                     const target = targets.length ? targets[actor.column % targets.length] : undefined;
-                    const near = enemies.length ? enemies[actor.column % enemies.length] : undefined;
+                    const line = enemies.filter(o => !isGun(o.unit));
+                    const near = target ?? line[actor.column % line.length];
                     fx.burst(tip, impact / 1.04, unitSize, true, actor.sign * ux, -actor.sign * uy);
                     light.position.copy(tip);
                     light.intensity = unitSize * unitSize * 5 * (1 - clamp(impact / 0.23));
                     if (near) {
-                        // 没有实际降级就让炮弹落在阵前，避免误报命中。
-                        const end = target?.aim ?? actor.miss.copy(near.aim);
-                        if (!target) {
-                            end.x -= actor.sign * ux * unitSize * 2;
-                            end.y += actor.sign * uy * unitSize * 2;
-                            end.z = altitude(end.x, -end.y) + 0.4;
-                        }
-                        fx.shot(tip, end, impact / 0.27, unitSize);
-                        if (impact >= 0.27)
-                            fx.burst(end, (impact - 0.27) / 0.58, unitSize * (target ? 0.8 : 0.43), false);
+                        const flight = flightSeconds(stage);
+                        const end = near.aim;
+                        fx.shot(tip, end, impact / flight, unitSize);
+                        if (impact >= flight)
+                            fx.burst(end, (impact - flight) / 0.58, unitSize * (target ? 1 : 0.78), true);
                     }
                 }
                 if (last != null && next != null && next < last && !fire) {

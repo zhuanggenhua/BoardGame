@@ -206,13 +206,13 @@ for (const [name, create] of Object.entries(scenes)) test('交互实录 '+name, 
         const hero=peer.getByTestId('betrayal-scenario-opening-cinematic');
         await expect(hero).toHaveAttribute('data-film','waking');
         await expect(hero).toHaveAttribute('data-film-stage','started',{timeout:30000});
-        await expect.poll(()=>hero.locator('video').evaluate(v=>(v as HTMLVideoElement).ended),{timeout:50000}).toBe(true);
-        await reply('scenario-reader-next-zone');
+        await expect(hero).toHaveCount(0,{timeout:50000});
+        await expect(peer.getByTestId('betrayal-scenario-book-section-heroes')).toBeVisible();
         await expect(peer.getByTestId('betrayal-scenario-objective-page')).toHaveAttribute('data-scenario-reader-scope','heroes');
         await reply('scenario-reader-close');
       }
-      await expect.poll(()=>film.locator('video').evaluate(v=>(v as HTMLVideoElement).ended),{timeout:75000}).toBe(true);
-      await click('scenario-reader-next-zone');
+      await expect(film).toHaveCount(0,{timeout:75000});
+      await expect(ui('scenario-reader-close')).toBeVisible();
       await expect(ui('scenario-objective-page')).toHaveAttribute('data-scenario-reader-scope',peer?'traitor':'all');
       await click('scenario-reader-close');
       await expect(ui('scenario-reader-dialog')).toBeHidden();
@@ -280,8 +280,9 @@ for (const [name, create] of Object.entries(scenes)) test('交互实录 '+name, 
         await expect(ui('recent-roll-panel')).toContainText('破咒成功');
         await click('exorcise-roll-continue');
         await expect(ui('endgame-screen')).toBeVisible({timeout:30000});
-        await click('endgame-ending-continue');
-        await expect(ui('endgame-result-report')).toBeVisible();
+        await expect(ui('endgame-ending-narration').locator('video')).toBeVisible();
+        await expect(ui('endgame-result-report')).toBeVisible({timeout:75000});
+        await expect(ui('endgame-ending-narration')).toHaveCount(0);
       }else{
         await expect(ui('recent-roll-panel')).toContainText('组合不正确');
         await click('roll-continue');

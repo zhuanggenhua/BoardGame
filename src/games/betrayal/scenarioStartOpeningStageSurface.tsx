@@ -21,6 +21,7 @@ export function narrationCues(text: string) {
 }
 
 type ProjectionProps = {
+  onComplete: (() => void) | undefined;
   section: string;
   label:string; text:string; dossierId: HauntDossierId; actionSlot:React.ReactNode; testId:string;
 };
@@ -30,7 +31,7 @@ export function StoryProjection(props: ProjectionProps) {
   return film ? <ScenarioProjection key={film} {...props} film={film}/> : <ManorProjection {...props}/>;
 }
 
-function ManorProjection({label,text,actionSlot,testId}: ProjectionProps) {
+function ManorProjection({label,text,actionSlot,testId,onComplete}: ProjectionProps) {
   const {t}=useTranslation("game-betrayal");
   const cues=React.useMemo(()=>narrationCues(text),[text]);
   const duration=Math.max(11600,cues.length*4300);
@@ -44,6 +45,9 @@ function ManorProjection({label,text,actionSlot,testId}: ProjectionProps) {
   const run=React.useRef(false);
   const full=reading || reduced || unavailable;
   const ended=time>=1;
+  React.useEffect(() => {
+    if (ended && !full) onComplete?.();
+  }, [ended, full, onComplete]);
   const controls = useFilmControls(full || paused || ended);
   const line=Math.min(cues.length-1,Math.floor(time*cues.length));
   React.useLayoutEffect(()=>{run.current=!paused && !full && !ended;},[paused,full,ended]);

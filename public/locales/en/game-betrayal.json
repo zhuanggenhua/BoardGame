@@ -1404,7 +1404,7 @@
         "handOffToTeammateSecondCycle": "Two other explorers gained public Omens on their own turns; the haunt roll still has not reached 5+, so it is your turn again. Haunt risk comes from the number of public Omens; end your own turn so turn order can continue.",
         "watchTeammateHauntTrigger": "The next explorer takes their own turn, draws a new Omen, and makes the haunt roll. When it reaches 5+, the haunt is revealed and your Hero Scenario Book opens.",
         "heroReaderOpened": "Another explorer drew a new Omen on their own turn, and this haunt roll reached 5+. After the public haunt reveal, you are still a hero; the game first shows the hero opening cutscene, not the goal page of the Scenario Book. Read this one-time opening.",
-        "heroReaderTurnPage": "After the opening cutscene, choose Enter Scenario Book to open the Hero Scenario Book goal page; that page explains finding the true name, learning the spell, and banishing the Mummy.",
+        "heroReaderTurnPage": "The Hero Scenario Book goal page opens automatically when the prologue ends. You can also skip ahead.",
         "heroReaderGoal": "The Hero Scenario Book goal page says the hero can find the true name in the Sarcophagus room, Study, or Library. You are beside the Library now, so after reading you should move into it.",
         "heroReaderGoalOverview": "The Hero Scenario Book lists three places to search for the true name: the Sarcophagus room, the Study, or the Library. Return to the table and check which rooms you can reach on your turn.",
         "heroReaderClose": "After reading the Hero Scenario Book goal page, close it and return to the table; the next hero turn follows this goal.",

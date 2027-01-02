@@ -152,79 +152,10 @@
     display: inline-block;
     margin: 0 0.25em;
 }
-.qh-throw {
-    position:absolute;bottom:110%;left:50%;transform:translateX(-50%);
-    display:flex;align-items:center;flex-direction:column;white-space:nowrap;
-    filter:drop-shadow(0 2px 3px #16100aab);
-}
-/* 骰盒按布局尺寸构建相机和物理边界。保持独立投掷空间，投影到棋子旁时再缩放。 */
-.qh-physical {width:clamp(80px,13vh,156px);aspect-ratio:1;position:relative}
-.qh-physical > div {position:absolute;inset:0 auto auto 0;width:200%;height:200%;transform:scale(.5);transform-origin:top left}
-@media(min-height:830px) {
-    .qh-physical > div {width:150%;height:150%;transform:scale(.66666667)}
-}
-/* 修正值紧邻等级，整颗骰子的投影范围留给画布。 */
-.qh-throw > div {position:absolute;top:calc(100% + 2px);left:calc(50% + 1.1em);background:#15211ef5;line-height:1.45;
-    font-size:clamp(15px,2.2vh,22px);padding:1px 5px;color:#ffe4a5;border-bottom:1px solid #d4aa64}
-.qh-field-rank[data-qidahen-arena-active='true'] {z-index:1}
-.qh-field-readings[data-attached] .qh-flank {gap:1.2vh}
-.qh-field-readings[data-attached] .qh-roll-values {line-height:1.55}
-.qh-unit-die {
-    display:grid; place-items:center; position:absolute; left:50%; bottom:calc(100% + 7px);
-    transform:translateX(-50%); min-width:1.65em; padding:0 .3em;
-    font:bold clamp(15px,2.3vh,24px)/1.55 Georgia,serif;
-    background:#fff2ce; color:#381d11; border-radius:4px; text-shadow:none; box-shadow:0 2px 5px #160d07;
-}
-.qh-field-readings[data-solo] .qh-flank {top:48%;height:auto;transform:translateY(-50%)}
-.qh-field-readings[data-solo][data-verdict] .qh-flank {top:40%}
-.qh-field-readings[data-solo] .qh-rolls {height:clamp(76px,21vh,204px)}
-.qh-flank .qh-hit-cost,.qh-die-profile {color:#f3d397}
-.qh-field-win {
-    position:absolute;right:1.4%;width:27%;bottom:9%;text-align:center;
-    font:bold clamp(15px,2vh,23px)/1.55 SimSun,serif;
-}
-.qh-field-win strong {display:block;color:#ffda88;font-size:1.6em;letter-spacing:.15em}
-.qh-field-readings[data-verdict]:not([data-solo]) .qh-flank {height:39%}
-.qh-field-readings[data-verdict]:not([data-solo]) .qh-flank[data-testid$='attacker'] {top:45%}
-.qh-field-readings[data-verdict]:not([data-solo]) .qh-field-win {bottom:1%}
-.qh-field-readings:not([data-solo]) .qh-roll-values {line-height:1.15;font-size:clamp(13px,1.95vh,20px)}
-.qh-field-readings:not([data-solo]) .qh-rolls {height:12vh}
-.qh-seal-actions {display:flex;justify-content:center;gap:10px;width:100%}
-.qh-seal-actions button {flex:1;min-height:46px;font-size:18px}
 .qh-wait {
     color: #e3d5bc;
     font-size: clamp(14px, 2vh, 19px);
 }
-.qh-dice-guide, .qh-roll-lesson {
-    position:absolute; left:2%; z-index:5;
-    color:#fff4db; font:clamp(15px,2vh,20px)/1.45 serif;
-}
-.qh-roll-lesson { bottom:3%; }
-.qh-dice-guide { top:3%; pointer-events:auto; }
-.qh-dice-guide button {
-    cursor:pointer; padding:0 1em; min-height:44px; font-weight:700;
-    background:#102021ed; color:#ffe3a5; border-bottom:2px solid #bd9458;
-}
-.qh-dice-guide button:is(:hover,:focus-visible,[aria-expanded=true]) {background:#284343;color:#fff4d6}
-.qh-dice-sheet {
-    position:absolute;top:100%;left:0;width:min(26em,65vw);
-    background:#f5ebd1;color:#302416;padding:.32em;box-shadow:0 4px 12px #0005;
-}
-.qh-dice-sheet table {width:100%;border-collapse:collapse;text-align:center;white-space:nowrap}
-.qh-dice-sheet :is(th,td) {font-weight:normal;border:1px solid #78674f;padding:.2em}
-.qh-dice-sheet td[data-active] {background:#883821;color:#fff4cf;font-weight:bold}
-@media(max-height:540px) {
-    .qh-dice-guide {top:1%;font-size:14px}
-    .qh-dice-sheet {top:0;left:100%;width:min(24em,43vw);padding:.18em;line-height:1.2}
-    .qh-battle:has(.qh-dice-sheet) .qh-battle-title {left:auto;right:2%;transform:none;max-width:40%;gap:.4em}
-    .qh-battle:has(.qh-dice-sheet) .qh-battle-title > [data-qidahen-battle-label='phase'] {font-size:18px}
-}
-.qh-roll-lesson button {
-    pointer-events:auto; cursor:pointer; flex:none; padding:.65em 1em; min-height:44px;
-    background:#95351f; border:1px solid #e1b675; font-weight:700;
-}
-.qh-roll-lesson button:is(:hover,:focus-visible) {background:#bb4c2a;outline:2px solid #ffe098}
-.qh-battle:has(.qh-roll-lesson) .qh-rolls {height:clamp(45px,13vh,150px)}
 .qh-skip {
     pointer-events: auto;
     position: absolute;
@@ -246,7 +177,7 @@
     text-shadow: 0 0 8px #ffd688;
 }
 @media (prefers-reduced-motion: no-preference) {
-    .qh-shield[data-spent=true],
+    .qh-battle [data-impact] strong,
     .qh-battle [data-lost]:not([data-in-flight]) b {
         display: inline-block;
         animation: qh-loss 0.42s ease-out;
@@ -284,30 +215,76 @@
         bottom: 0;
     }
 }
-.qh-defense {
-    pointer-events:auto; display:inline-flex; justify-content:center; align-items:center; gap:.22em;
-    flex-wrap:wrap; min-height:44px; max-width:100%; padding:0 .25em;
-    font:bold clamp(17px,2.65vh,30px)/1 Georgia,serif; color:#ffe3a8; text-shadow:0 2px 4px #150a04;
+
+.qh-dice-guide {
+    position:absolute; left:2%; z-index:5;
+    color:#fff4db; font:clamp(15px,2vh,20px)/1.45 serif;
 }
-.qh-defense:enabled {cursor:pointer;border-bottom:1px solid #bb975c99}
-.qh-defense:enabled:is(:hover,:focus-visible) {color:white;border-color:currentColor}
-.qh-defense strong {font-size:1.35em}
-.qh-shield {position:relative;display:grid;place-items:center;width:1.6em;height:1.85em;color:#fff1c2}
-.qh-shield svg {position:absolute;width:100%;height:100%;stroke-width:1.4;filter:drop-shadow(0 2px 1px #180e06)}
-.qh-shield span {position:relative}
-.qh-shield[data-spent=true],.qh-spent {color:#ffad87}
-.qh-shield[data-spent=true]::before {content:"−";position:absolute;right:100%;font-size:.8em}
-.qh-shield[data-spent=true] {margin-left:.25em}
-.qh-shield[data-spent=true] svg {fill:#87351d;stroke-dasharray:12 3}
-.qh-balance {white-space:nowrap;color:#fff6de}
-.qh-expand {width:1em;height:1em}
-.qh-defense[aria-expanded=true] .qh-expand {transform:rotate(180deg)}
-.qh-arithmetic {font-size:clamp(14px,2vh,20px);line-height:1.35;overflow-wrap:anywhere}
-.qh-flank:has(.qh-arithmetic) {height:auto!important;top:50%!important;transform:translateY(-50%);max-height:76%;overflow:auto;pointer-events:auto}
-.qh-field-readings:has(.qh-arithmetic) :is(.qh-flank:not(:has(.qh-arithmetic)),.qh-field-win) {visibility:hidden}
-.qh-roll-lesson {display:flex;gap:1em;align-items:center;max-width:66%}
-.qh-roll-lesson span {max-width:30em;text-shadow:0 1px 3px black,0 1px 6px black;font-weight:bold}
-@media (prefers-reduced-motion:no-preference) {
-    .qh-balance {animation:qh-loss .25s ease-out}
-    .qh-shield {transition:color .2s}
+
+.qh-dice-guide { top:3%; pointer-events:auto; }
+.qh-dice-guide button {
+    cursor:pointer; padding:0 1em; min-height:44px; font-weight:700;
+    background:none;color:#ffe3a5;text-shadow:0 1px 3px black;
+}
+.qh-dice-guide button:is(:hover,:focus-visible,[aria-expanded=true]) {background:#284343;color:#fff4d6}
+.qh-dice-sheet {
+    position:absolute;top:100%;left:0;width:min(26em,65vw);
+    background:#f5ebd1;color:#302416;padding:.32em;box-shadow:0 4px 12px #0005;
+}
+.qh-dice-sheet table {width:100%;border-collapse:collapse;text-align:center;white-space:nowrap}
+.qh-dice-sheet :is(th,td) {font-weight:normal;border:1px solid #78674f;padding:.2em}
+.qh-dice-sheet td[data-active] {background:#883821;color:#fff4cf;font-weight:bold}
+@media(max-height:540px) {
+    .qh-dice-guide {top:1%;font-size:14px;display:grid}
+    .qh-dice-sheet {top:0;left:100%;width:min(24em,43vw);padding:.18em;line-height:1.2}
+}
+.qh-roll-lesson button {
+    pointer-events:auto; cursor:pointer; flex:none; padding:.65em 1em; min-height:44px;
+    background:#95351f; border:1px solid #e1b675; font-weight:700;
+}
+.qh-roll-lesson button:is(:hover,:focus-visible) {background:#bb4c2a;outline:2px solid #ffe098}
+
+
+.qh-roll-lesson {
+    position:absolute; left:2%; bottom:2%; display:flex; align-items:center;
+    max-width:62%; gap:1em; padding:6px 12px; background:#0a1515e6;
+    color:#fff4db; font:clamp(14px,2vh,20px)/1.4 serif;
+}
+
+/* 教程单方掷骰时，利用另一方的空位，保留查表和手动推进。 */
+@media (max-height: 600px) {
+    .qh-field-readings[data-guided]:has(.qh-wait) .qh-flank:has(.qh-rolls) {height:70%}
+    .qh-field-readings[data-guided]:has(.qh-wait) .qh-flank:has(.qh-wait) {height:23%}
+    .qh-field-readings[data-guided] .qh-flank[data-testid$='attacker'] {top:auto;bottom:2%}
+    .qh-field-readings[data-guided]:has(.qh-wait) .qh-rolls {height:34vh}
+}
+
+.qh-dice-guide button:disabled {opacity:.5;cursor:default}
+.qh-results-table {width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+.qh-results-table :is(th,td) {border-bottom:1px solid #ae905a66;padding:.28em;line-height:1.35}
+.qh-results-table tr > :first-child {width:21%}
+.qh-results-table td span {white-space:nowrap}
+.qh-dice-guide .qh-results-sheet {width:min(33em,62vw);max-height:64vh;overflow:auto}
+.qh-dice-sheet .qh-results-table {white-space:normal}
+@media(max-height:540px) {
+    .qh-dice-guide .qh-results-sheet {width:53vw;max-height:78vh}
+    .qh-dice-guide button {padding:0 .6em}
+}
+
+.qh-dice-guide .qh-rule-excerpt {
+    width:min(31em,55vw);max-height:69vh;overflow:auto;padding:.8em 1em;
+    text-shadow:none;line-height:1.5;overscroll-behavior:contain
+}
+.qh-rule-excerpt p {margin-top:.5em}
+.qh-dice-sheet {text-shadow:none}
+@media(max-height:540px) {
+    .qh-dice-guide .qh-rule-excerpt {width:56vw;max-height:72vh;font-size:13px;padding:.5em}
+    .qh-roll-lesson {font-size:13px;line-height:1.3;gap:.6em}
+}
+
+.qh-rule-card { color:#842b18; border-left:3px solid currentColor; padding-left:.5em }
+@media(max-height:540px) {
+    .qh-roll-lesson {max-width:67%;padding:5px 8px;bottom:1%}
+    .qh-roll-lesson button {padding-inline:.6em}
+    .qh-rule-excerpt p {margin-top:.3em}
 }

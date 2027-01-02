@@ -1474,8 +1474,8 @@ describe('Betrayal 教程配置', () => {
         expect(hauntTriggerSteps.heroReaderOpened).toContain('不是剧本书目标页');
         expect(hauntTriggerSteps.heroReaderOpened).toContain('一次性开场');
         expect(hauntTriggerSteps.heroReaderOpened).not.toContain('再合上档案');
-        expect(hauntTriggerSteps.heroReaderTurnPage).toContain('开场过场读完后');
-        expect(hauntTriggerSteps.heroReaderTurnPage).toContain('底部“进入剧本书”');
+        expect(hauntTriggerSteps.heroReaderTurnPage).toContain('序章播放完毕后');
+        expect(hauntTriggerSteps.heroReaderTurnPage).toContain('自动进入');
         expect(hauntTriggerSteps.heroReaderTurnPage).toContain('英雄剧本书目标页');
         expect(hauntTriggerSteps.heroReaderGoal).toContain('英雄剧本书目标页写明');
         expect(hauntTriggerSteps.heroReaderGoal).toContain('石棺房、研究室或图书馆');

@@ -239,6 +239,7 @@ export function EndgameScreen({
             testId="betrayal-endgame-ending-narration"
             label={t("board.endgame.endingNarrationLabel")}
             text={t(endgameNarrationKey)} variant={endgameNarrationVariant}
+            onComplete={leavingFilm ? undefined : () => setLeavingFilm(true)}
             actionSlot={endingActions}
           /> : <CinematicNarrationPanel
             testId="betrayal-endgame-ending-narration"

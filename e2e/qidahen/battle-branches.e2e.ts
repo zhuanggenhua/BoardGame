@@ -6,7 +6,9 @@ import { buildQidahenActionWindowEntryState } from '../../src/games/qidahen/doma
 import { buildPendingTargetAction } from '../../src/games/qidahen/domain/pendingTargetActionBuilder';
 import { syncQidahenRuntimeInteractionState } from '../../src/games/qidahen/domain/runtimeInteractions';
 import { syncQidahenCorePieceCollections } from '../../src/games/qidahen/domain/coreDerivedState';
-import { buildFactionTroopStack, buildRegularTroopStack } from '../../src/games/qidahen/domain/troopStacks';
+import { buildArtilleryTroopStack, buildFactionTroopStack, buildRegularTroopStack } from '../../src/games/qidahen/domain/troopStacks';
+import {recordPointer} from '../framework/recordPointer';
+import {writeFileSync} from 'node:fs';
 
 import {campaignPoint} from './raidTestHelpers';
 import {openBattleRoom} from './battleRoom';
@@ -18,7 +20,7 @@ import {createQidahenStructuredBattleRolls} from '../../src/games/qidahen/domain
 type State = MatchState<QidahenCore>;
 if (process.platform === 'win32') test.use({launchOptions:{args:['--enable-gpu','--use-angle=d3d11']}});
 
-function deployment(base:State, from:string, to:string, attacker:QidahenFactionId, defender:QidahenFactionId, cavalry?:QidahenFactionId, siegeBreakthrough=false) {
+function deployment(base:State, from:string, to:string, attacker:QidahenFactionId, defender:QidahenFactionId, cavalry?:QidahenFactionId, siegeBreakthrough=false, mixed=false) {
     const {core}=base;
     Object.assign(core,buildQidahenActionWindowEntryState(attacker,{selectedRegionId:to}),{
         currentPlayer:core.factions[attacker].playerId,selectedActionId:'raid',confirmedActionId:'raid',explicitRegionId:to,
@@ -28,6 +30,10 @@ function deployment(base:State, from:string, to:string, attacker:QidahenFactionI
         const land=core.regions.find(r=>r.id===site)!;
         Object.assign(land,{diplomacyMarkerFaction:null,controller:faction,controlLabel:core.factions[faction].name,cityState:null,siegeState:null,
             troops:amount,specialTroops:[faction===cavalry?buildFactionTroopStack(faction,site,'cavalry',amount):buildRegularTroopStack(faction,site,amount,siegeBreakthrough ? (site === from ? 4 : 1) : 2)]});
+        if(mixed) {
+            land.specialTroops=[buildArtilleryTroopStack(faction,site,2),buildFactionTroopStack(faction,site,'cavalry',1,site===from?3:1),buildFactionTroopStack(faction,site,'infantry',1,site===from?4:2)];
+            land.troops=4;
+        }
     }
     const synced=syncQidahenCorePieceCollections(core);
     const pending=buildPendingTargetAction(synced,attacker,'raid',synced.regions.find(r=>r.id===to),to);
@@ -38,6 +44,118 @@ function deployment(base:State, from:string, to:string, attacker:QidahenFactionI
     synced.confirmedActionId=null;
     return syncQidahenRuntimeInteractionState({...base,core:synced});
 }
+
+test('三方联机 · 双方炮骑步交战', async({browser,baseURL},info)=>{
+    test.skip(process.env.PW_RECORD_VIDEO_FULL !== 'true', '仅在完整录屏时采集双方混编野战');
+    test.setTimeout(200000);
+    const dir=process.env.CODEX_ARTIFACT_DIR??info.outputDir;
+    console.log('media',dir);
+    const room=await openBattleRoom(browser,baseURL,dir);
+    const {players,opening,read,seed}=room;
+    const page=players[0].page;
+    const seat=(id:QidahenFactionId)=>players[Number(opening.factions[id].playerId)].page;
+    const ui=(p:Page,id:string)=>p.getByTestId('qidahen-'+id);
+    try {
+        expect(opening.factions.ming.playerId).toBe('0');
+        const start=deployment({...await read(),core:structuredClone(opening)},'city-region-15','city-region-7','ming','mongol',undefined,false,true);
+        const declared=resolveQidahenPendingActionFromPayload(start.core,{
+            playerId:opening.factions.mongol.playerId!,pendingTargetAction:start.core.pendingTargetAction!,
+            defenderHoldCity:false,defenderSortieBattle:false
+        },0);
+        const pending=declared.pendingTargetAction!;
+        const army=getQidahenBattleSelectablePieces(declared,pending);
+        expect(army).toHaveLength(4);
+        const committed=applyQidahenBattlePieceSelection(declared,pending,army.map(a=>a.id));
+        // 选择能展示三阶段互掷与一次同级承伤的随机序列。实际骰值及战损由在线房间结算。
+        let cursor=0;
+        for(;cursor<20000;cursor++){
+            const r=createQidahenStructuredBattleRolls(declared,committed,createTrackedRandom(seed,cursor).random,{
+                defenderHoldCity:false,defenderSortieBattle:false,defenderCavalryEvasion:false,attackerCavalryPlunder:false
+            });
+            if(r?.damageChoice?.phase!=='infantry'||r.damageChoice.factionId!=='mongol')continue;
+            const final=createQidahenStructuredBattleRolls(declared,{...committed,damageChoice:r.damageChoice},createTrackedRandom(seed,cursor).random,{
+                defenderHoldCity:false,defenderSortieBattle:false,defenderCavalryEvasion:false,attackerCavalryPlunder:false,
+                casualtyPieceId:r.damageChoice.candidates[0].pieceId,
+            });
+            if(final&&!final.damageChoice&&final.stages.length===3&&final.stages.every(s=>s.attackerRolls.length&&s.defenderRolls.length)
+                &&final.attackerMorale.survivingCombatTroops>final.defenderMorale.survivingCombatTroops)break;
+        }
+        console.log('cursor',cursor);
+        expect(cursor).toBeLessThan(20000);
+        await room.inject(start,cursor);
+        await ui(seat('mongol'),'resolve-pending-action-defender-fight').click({timeout:25000});
+        await expect.poll(async()=> (await read()).core.pendingTargetAction?.battleStep).not.toBe('defender-declaration');
+        const stop=await recordPointer(page);
+        for(let i=0;i<2;i++){
+            const w=(await read()).core.pendingTargetAction?.tacticWindow;
+            if(w?.phase!=='commit')break;
+            await ui(seat(w.actor),'resolve-pending-action-tactic-pass').click({timeout:20000});
+            await expect.poll(async()=> (await read()).core.pendingTargetAction?.tacticWindow).not.toEqual(w);
+        }
+        await page.bringToFront();
+        const available=page.locator('[data-pending-committed-selectable=true]');
+        await expect(available).toHaveCount(4);
+        for(const i of [0,1,2,3]){
+            await page.waitForTimeout(1050);
+            await available.nth(i).click({timeout:6000});
+            await expect(page.locator('[data-pending-committed-selected=true]')).toHaveCount(i+1);
+        }
+        await page.waitForTimeout(1200);
+        await ui(page,'resolve-pending-action').click({timeout:6000});
+        await expect.poll(async()=> (await read()).core.pendingTargetAction?.damageChoice?.phase).toBe('infantry');
+        await ui(seat('mongol'),'resolve-pending-action-absorb-0').click({timeout:12000});
+        await expect.poll(async()=> (await read()).core.pendingTargetAction?.battleStep).not.toBe('tactics');
+        const core=(await read()).core;
+        const rolls=core.postBattleSelection?.battleRolls??core.pendingTargetAction?.resolvedBattleRolls;
+        console.log('results',core.pendingTargetAction?.battleStep,JSON.stringify(rolls?.stages.map(s=>[s.phase,s.attackerRolls.map(d=>d.value),s.defenderRolls.map(d=>d.value)])));
+        expect(rolls?.stages).toHaveLength(3);
+        for(const s of rolls!.stages) expect(Math.min(s.attackerRolls.length,s.defenderRolls.length)).toBeGreaterThan(0);
+        const sequence = ui(page, 'battle-roll-sequence');
+        await expect(sequence.locator('.qh-flank')).toHaveCount(2);
+        for (const stage of rolls!.stages) {
+            await expect(sequence).toHaveAttribute('data-battle-roll-phase', stage.phase, { timeout: 15000 });
+            await expect(sequence).toHaveAttribute('data-battle-roll-state', 'damage', { timeout: 15000 });
+            if (stage.phase === 'artillery') {
+                await ui(page, 'dice-guide').click();
+                await expect(sequence.getByRole('table', { name:'战力表' })).toBeVisible();
+                await page.waitForTimeout(1700);
+                await expect(sequence).toHaveAttribute('data-battle-roll-phase', 'artillery');
+                await ui(page, 'dice-guide').click();
+            }
+            if (stage.phase === 'infantry') {
+                await ui(page, 'dice-results').click();
+                await expect(sequence.getByRole('table', { name:'骰果' }).locator('tbody tr')).toHaveCount(3);
+                await page.waitForTimeout(2100);
+                await ui(page, 'dice-results').click();
+            }
+            for (const side of ['attacker', 'defender'] as const) {
+                const flank = ui(page, 'battle-side-' + side);
+                await expect(flank.locator('.qh-rolls canvas').first()).toBeVisible();
+                await expect(flank.locator('[data-qidahen-battle-label="' + side + '-total"]'))
+                    .toHaveText('合计 ' + stage[side === 'attacker' ? 'attackerTotal' : 'defenderTotal']);
+                const dice = side === 'attacker' ? stage.attackerRolls : stage.defenderRolls;
+                await expect(flank.locator('[data-testid^="qidahen-battle-dice-calculation-"] > span')).toHaveCount(dice.length);
+            }
+        }
+        // 守方可以选择断后时，等待按钮会跨过整场演出，必须先核对场上骰果。
+        if(core.pendingTargetAction?.retreatFactionId)await ui(seat('mongol'),'resolve-pending-action').click({timeout:45000});
+        await expect(ui(page,'post-battle-selection')).toBeVisible({timeout:20000});
+        await page.waitForTimeout(1600);
+        await ui(page,'post-battle-mode-occupy').click({timeout:45000});
+        await page.waitForTimeout(1100);
+        if(!await ui(page,'post-battle-confirm').isEnabled()){
+            await ui(page,'post-battle-choice-occupy').click({timeout:6000});
+            await page.waitForTimeout(1100);
+        }
+        await ui(page,'post-battle-confirm').click({timeout:6000});
+        await expect.poll(async()=> (await read()).core.regions.find(r=>r.id==='city-region-7')?.controller).toBe('ming');
+        await page.waitForTimeout(2500);
+        writeFileSync(dir+'/inputs.json',JSON.stringify(await stop()));
+    }finally{
+        await Promise.all(players.map(p=>p.context.close()));
+        console.log(await page.video()?.path());
+    }
+});
 
 // 同一开局的独立战前分支。只注入宣告前状态，每条战斗都由各在线席位通过正式交互结算。
 const cases = [

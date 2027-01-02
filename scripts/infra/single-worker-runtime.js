@@ -321,9 +321,15 @@ export async function startSingleWorkerRuntime(options = {}) {
       if (!ownedBundleRoot && !sourceSnapshotLease) return;
       try {
         if (!await waitForPortsFree(Object.values(ports), 2500)) return;
-        sourceSnapshotLease?.release();
-        if (ownedBundleRoot && fs.existsSync(ownedBundleRoot) && fs.realpathSync.native(ownedBundleRoot) === ownedBundleRoot) {
-          await fs.promises.rm(ownedBundleRoot, { recursive: true, force: true, maxRetries: 3 });
+        // Keep ownership until the private bundle has been removed. A concurrent
+        // launch must never observe the previous owner's teardown.
+        try {
+          if (ownedBundleRoot && fs.existsSync(ownedBundleRoot) && fs.realpathSync.native(ownedBundleRoot) === ownedBundleRoot
+              && !fs.existsSync(path.join(ownedBundleRoot, '.keep'))) {
+            await fs.promises.rm(ownedBundleRoot, { recursive: true, maxRetries: 3 });
+          }
+        } finally {
+          sourceSnapshotLease?.release();
         }
       } catch (error) {
         logger.warn('未能回收 E2E 运行目录 %s：%s', ownedBundleRoot ?? sourceRoot, error.message);

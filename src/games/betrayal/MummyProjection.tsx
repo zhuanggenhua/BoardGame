@@ -26,7 +26,8 @@ async function prepareOpening(src: string, signal: AbortSignal) {
   return { file, seconds: audio.duration };
 }
 
-export function ScenarioProjection({ film, dossierId, variant = "opening", label, text, actionSlot, testId }: {
+export function ScenarioProjection({ film, dossierId, variant = "opening", label, text, actionSlot, testId, onComplete }: {
+  onComplete: (() => void) | undefined;
   film: Film; dossierId: HauntDossierId; variant?: string;
   label: string; text: string; actionSlot: React.ReactNode; testId: string;
 }) {
@@ -106,8 +107,10 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
     if (opening) setAttempt(n => n + 1);
     else screen.current!.load();
   }
-  // Only the initial screening hands control to the table. The book and
-  // ending screens keep their own navigation and replay controls.
+  // A tutorial may unlock navigation after the video has already ended.
+  React.useEffect(() => {
+    if (ended && !reading) onComplete?.();
+  }, [ended, reading, onComplete]);
   const transcriptText = captions.map(c => c.line).join(" ");
   const cue = captions[index] ?? captions[0]!;
   const sync = React.useCallback((video: HTMLVideoElement) => {
@@ -223,10 +226,6 @@ export function ScenarioProjection({ film, dossierId, variant = "opening", label
         <button type="button" onClick={retry} data-testid="betrayal-film-retry">{t("study.filmRetry")}</button>
       </div>}
       <div className="crypt-rule"><i/><b>{label}</b></div>
-      {ended && !reading && <div className="waking-title">
-        <i aria-hidden="true" />
-        {t(`board.haunts.${dossierId}.title`)}
-      </div>}
       {((started && !ended) || reading) && <div className="crypt-lines">
         {!reading && <span className="sr-only">{transcriptText}</span>}
         <p aria-hidden={!reading} key={reading ? "reading" + page : index} className="betrayal-cinematic-narration__line">

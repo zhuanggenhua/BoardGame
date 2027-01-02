@@ -53,6 +53,7 @@ import { CardInspectButton } from '../../components/common/overlays/CardInspectB
 import { QidahenBattlePreparation } from './ui/QidahenBattlePreparation';
 import { buildRevealedBattlePieces } from './domain/armyVisibility';
 import { makeEngagement, type Engagement } from './ui/campaignBattle';
+import { getArmamentLevel } from './domain/armamentStateAccessors';
 import { QidahenBattleArena } from './ui/QidahenBattleArena';
 import { QidahenDispatchRoster } from './ui/QidahenDispatchRoster';
 import { QidahenArmyBlock } from './ui/QidahenArmyBlock';
@@ -6147,6 +6148,8 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
         ? makeEngagement(battlePresentation.rolls,battleRoster,window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         : undefined,[battlePresentation.identity,battlePresentation.active]);
     const arena = battlePresentation.active && battlePresentation.rolls ? <QidahenBattleArena guided={isTutorialActive}
+                defenderArmor={isTutorialActive && battleParticipants && battleParticipants.defenderFactionId !== 'neutral'
+                    ? getArmamentLevel(core, battleParticipants.defenderFactionId, 'cavalry-armor') : undefined}
                 nextDecision={core.postBattleSelection ? 'orders' : core.pendingTargetAction?.damageChoice ? 'damage'
                     : core.pendingTargetAction?.battleStep === 'retreat' ? 'retreat' : undefined}
                 key={battlePresentation.identity}

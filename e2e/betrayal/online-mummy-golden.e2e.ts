@@ -489,7 +489,14 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
             if (await cue.isVisible()) await cue.click();
             if (!await reader.isVisible()) await openReader.click();
             const next = reader.getByTestId('betrayal-scenario-reader-next-zone');
-            if (await reader.getByTestId('betrayal-scenario-opening-stage').isVisible()) await clickFilmControl(next);
+            const opening = reader.getByTestId('betrayal-scenario-opening-cinematic');
+            if (player.id === third.id) {
+                await expect(opening).toHaveAttribute('data-film', 'traitor');
+                await expect(opening).toHaveAttribute('data-film-stage', 'started', { timeout: 30000 });
+                await expect(opening).toHaveCount(0, { timeout: 75000 });
+            } else if (await opening.isVisible()) {
+                await clickFilmControl(next);
+            }
             const role = player.id === third.id ? 'traitor' : 'heroes';
             await expect(reader.getByTestId('betrayal-scenario-objective-page')).toHaveAttribute('data-scenario-reader-scope', role);
             await expect(reader.getByTestId('betrayal-scenario-book-turning-sheet')).toHaveCount(0);
@@ -656,29 +663,29 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         expect(terminal.core.endgameResult?.stats.eventsDrawn).toBe(1);
         await expect(page.getByTestId('betrayal-endgame-ending-narration')).toBeVisible();
         await snapshot('29-返棺触发正式结局朗读', page);
-        if (filming) {
-            const ending = page.getByTestId('betrayal-endgame-ending-narration').locator('video');
-            await expect(ending).toBeVisible();
-            await expect(ending).toHaveAttribute('src', /narrated\/sand-lost\.mp4/);
-            // One seat watches the film. The other two read along via the same control as a player.
-            await Promise.all([second.page, third.page].map(async other => {
-                const film = other.getByTestId('betrayal-endgame-ending-narration');
+        const ending = page.getByTestId('betrayal-endgame-ending-narration');
+        await expect(ending.locator('video')).toHaveAttribute('src', /narrated\/sand-lost\.mp4/);
+        // The host watches to completion. The other seats independently read or skip.
+        await Promise.all([second.page, third.page].map(async other => {
+            const film = other.getByTestId('betrayal-endgame-ending-narration');
+            if (filming) {
                 await clickFilmControl(film.getByTestId('betrayal-prologue-transcript'));
                 await expect(film).toHaveAttribute('data-reading', 'true');
-            }));
-            await page.bringToFront();
-            await expect.poll(() => ending.evaluate((video: HTMLVideoElement) => video.ended), { timeout: 60000 }).toBe(true);
-            console.log('ENDING_PROFILE', await ending.evaluate((video: HTMLVideoElement) => ({
-                seconds: video.currentTime,
-                dropped: video.getVideoPlaybackQuality().droppedVideoFrames,
-                total: video.getVideoPlaybackQuality().totalVideoFrames,
-            })));
-            mark('结局播放完毕', page);
-        }
+            } else {
+                await clickFilmControl(other.getByTestId('betrayal-endgame-ending-continue'));
+            }
+        }));
+        await page.bringToFront();
+        await expect(ending).toHaveAttribute('data-film-stage', 'started', { timeout: 30000 });
+        await expect(ending).toHaveCount(0, { timeout: 75000 });
+        await expect(page.getByTestId('betrayal-endgame-result-report')).toBeVisible();
+        mark('结局播放完毕', page);
         const seatOutcomes: Record<string, string> = {};
         for (const player of players) {
             await expect(player.page.getByTestId(end)).toBeVisible();
-            await clickFilmControl(player.page.getByTestId('betrayal-endgame-ending-continue'));
+            if (filming && player.id !== host.id) {
+                await clickFilmControl(player.page.getByTestId('betrayal-endgame-ending-continue'));
+            }
             await expect(player.page.getByTestId('betrayal-endgame-result-report')).toBeVisible();
             await expect(player.page.getByTestId('betrayal-endgame-survivor-0')).toBeVisible();
             await expect(player.page.getByTestId('betrayal-endgame-survivor-1')).toBeVisible();

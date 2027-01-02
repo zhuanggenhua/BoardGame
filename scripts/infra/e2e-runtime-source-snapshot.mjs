@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -191,6 +193,7 @@ async function claimSlot(slot) {
     fs.writeFileSync(file, '{"phase":"preparing"}', { flag: 'wx' });
     let armed = false;
     return {
+        marker,
         arm() {
             fs.writeFileSync(file, '{"phase":"spawning"}');
             armed = true;
@@ -199,6 +202,38 @@ async function claimSlot(slot) {
         release: () => dropLease(directory, marker),
         releaseBeforeSpawn: () => { if (!armed) dropLease(directory, marker); },
     };
+}
+
+// Reuse the launcher's atomic claim, including its PID and port checks. The adapter
+// cannot race an incremental rebuild or inspect a half-published service tree.
+export async function sweepIdleSourceSlots(cwd = process.cwd(), { includeRecent = false } = {}) {
+    const parent = path.join(cwd, '.tmp', 'e2e-source-slots');
+    const results = [];
+    // Leave the rest of the shared adapter deadline to Playwright and other owners.
+    const deadline = includeRecent ? 0 : Date.now() + 45000;
+    if (process.platform !== 'win32' || !optionalStat(parent)) return results;
+    if (!optionalStat(parent).isDirectory() || fs.realpathSync.native(parent) !== parent) {
+        throw new Error('E2E 镜像根目录发生重定向');
+    }
+    for (const name of fs.readdirSync(parent)) {
+        if (deadline && Date.now() >= deadline) break;
+        if (!/^\d+$/.test(name)) continue;
+        const slot = path.join(parent, name);
+        if (!optionalStat(slot)?.isDirectory() || optionalStat(path.join(slot, '.keep'))
+            || !optionalStat(path.join(slot, 'root'))?.isDirectory()) continue;
+        const lease = await claimSlot(slot);
+        if (!lease) continue;
+        try {
+            const result = spawnSync('python', ['-I', '-B', '-X', 'utf8',
+                fileURLToPath(new URL('./e2e-slot-retention.py', import.meta.url)), name, lease.marker, String(deadline)],
+                { cwd, encoding: 'utf8', windowsHide: true });
+            if (result.error || result.status !== 0) throw result.error ?? new Error(result.stderr);
+            if (result.stdout.trim()) results.push(JSON.parse(result.stdout));
+        } finally {
+            lease.release();
+        }
+    }
+    return results;
 }
 
 async function prepareSlot(cwd, root, sealFile) {

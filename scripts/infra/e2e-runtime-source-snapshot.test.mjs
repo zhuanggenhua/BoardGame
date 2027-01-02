@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { captureSourceIdentity, hashSourceIdentity, sourceIdentityMatches } from './e2e-source-identity.mjs';
-import { acquireRuntimeSourceSnapshot, findUnsealedRuntimeInputs, snapshotMatchesWorkspace } from './e2e-runtime-source-snapshot.mjs';
+import { sweepIdleSourceSlots, acquireRuntimeSourceSnapshot, findUnsealedRuntimeInputs, snapshotMatchesWorkspace } from './e2e-runtime-source-snapshot.mjs';
 import { resolveFrozenAssetMetadata } from './e2e-runtime-asset-metadata.mjs';
 
 async function createProject(t) {
@@ -123,3 +123,41 @@ test('an idle mirror refreshes case-only renames and file-to-directory changes',
     assert.deepEqual(await fs.readdir(path.join(restarted.root, 'src')), ['Probe']);
     assert.equal(await fs.readFile(path.join(restarted.root, 'src', 'Probe', 'index.ts'), 'utf8'), 'export {};');
 });
+
+test('slot sweep shares the runtime lease, verifies regenerability and refreshes evicted inputs',
+    { skip: process.platform !== 'win32' }, async t => {
+        const cwd = await fs.realpath(await createProject(t));
+        const source = path.join(cwd, 'src', 'repeat.ts');
+        await fs.writeFile(source, 'export const answer = 42;');
+        const first = await acquireRuntimeSourceSnapshot(cwd);
+        const slot = path.dirname(first.root);
+        const copy = path.join(first.root, 'src', 'repeat.ts');
+        const changed = path.join(first.root, 'src', 'entry.ts');
+        const parent = path.join(first.root, 'temp/dev-bundles/e2e-single/isolated-single-example-Abc123/game');
+        await fs.mkdir(parent, { recursive: true });
+        const bundle = path.join(parent, 'server.mjs');
+        await fs.writeFile(bundle, 'export {};');
+        await fs.writeFile(bundle + '.sources.json', JSON.stringify({ files:[{ path:source, hash:'a'.repeat(64) }] }));
+        const sweep = () => sweepIdleSourceSlots(cwd, { includeRecent: true });
+        assert.deepEqual(await sweep(), []);
+        first.release();
+        await fs.writeFile(changed, 'unique unsealed work');
+        await fs.writeFile(path.join(slot,'.keep'), 'manual hold');
+        assert.deepEqual(await sweep(), []);
+        await fs.unlink(path.join(slot,'.keep'));
+        await sweepIdleSourceSlots(cwd);
+        await fs.access(bundle);
+        await fs.access(copy);
+        await sweep();
+        await assert.rejects(fs.access(copy), {code:'ENOENT'});
+        await assert.rejects(fs.access(bundle), {code:'ENOENT'});
+        assert.equal(await fs.readFile(changed,'utf8'), 'unique unsealed work');
+        assert.equal(await fs.readFile(source,'utf8'), 'export const answer = 42;');
+        const next = await acquireRuntimeSourceSnapshot(cwd);
+        try {
+            assert.equal(next.root, first.root);
+            assert.equal(await fs.readFile(copy,'utf8'), 'export const answer = 42;');
+        } finally {
+            next.release();
+        }
+    });

@@ -2766,7 +2766,9 @@ describe('Betrayal Board foundation', () => {
             expect(screen.getByTestId('betrayal-scenario-reader-dialog')).toBeInTheDocument();
         });
         expect(screen.getByTestId('betrayal-scenario-opening-cinematic')).toHaveAttribute('data-film','waking');
-        fireEvent.click(screen.getByTestId('betrayal-scenario-reader-next-zone'));
+        fireEvent.ended(screen.getByTestId('betrayal-scenario-opening-cinematic').querySelector('video')!);
+        await waitFor(() => expect(screen.queryByTestId('betrayal-scenario-opening-cinematic')).not.toBeInTheDocument());
+        expect(screen.getByTestId('betrayal-scenario-book-section-heroes')).toBeInTheDocument();
         await waitFor(() => expect(screen.getByTestId('betrayal-scenario-objective-page')).toBeInTheDocument());
         expect(screen.getByTestId('betrayal-scenario-objective-page')).toHaveTextContent('剧本1');
         expect(screen.getByTestId('betrayal-scenario-objective-page')).not.toHaveTextContent('木乃伊横行');

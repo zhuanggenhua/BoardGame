@@ -1,4 +1,5 @@
 import React from 'react';
+import { guidedDuration } from './campaignBattle';
 import { districtField } from './campaignAtlas';
 import { useTranslation } from 'react-i18next';
 import type { QidahenCore } from '../domain/types';
@@ -309,7 +310,7 @@ export function CampaignMap({
                 !reduced &&
                 (now - start < 665 ||
                     (impactAt
-                        ? now - impactAt < (index === engagement.stages.length - 1 ? 1540 : 1060)
+                        ? now - impactAt < (engagement.guided ? guidedDuration(engagement) : index === engagement.stages.length - 1 ? 1540 : 1100)
                         : movingAt > 0 && now - movingAt < 1250));
             // 骰子仍在自己的画布上滚动时，静止地形与待命兵不必每帧重画。
             if ((changed || animating || wasAnimating) && now - last >= 1000 / 60 - 1) {

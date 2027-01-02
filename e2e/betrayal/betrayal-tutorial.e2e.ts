@@ -3011,7 +3011,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     ).toContainText("1/2");
     await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toBeVisible();
     await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toBeDisabled();
-    await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toContainText("进入剧本书");
+    await expect(page.getByTestId("betrayal-scenario-reader-next-zone")).toContainText("自动进入");
     await expect(tutorialOverlayCard).toContainText("另一名探索者");
     await expect(tutorialOverlayCard).toContainText("新的预兆");
     await expect(tutorialOverlayCard).toContainText("达到 5+");
@@ -3025,7 +3025,7 @@ test.describe("山屋惊魂教程最小真实链路", () => {
 
     await clickNext(page);
     await waitForStep(page, "haunt-hero-reader-turn-page", 10000);
-    await expect(tutorialOverlayCard).toContainText("开场过场读完后");
+    await expect(tutorialOverlayCard).toContainText("序章播放完毕后");
     await expect(tutorialOverlayCard).toContainText("进入剧本书");
     await expect(tutorialOverlayCard).toContainText("英雄剧本书目标页");
     await expect(

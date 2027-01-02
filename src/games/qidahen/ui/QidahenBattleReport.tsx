@@ -3,42 +3,50 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QidahenBattleRolls } from '../domain/types';
 
+type Stages = QidahenBattleRolls['stages'];
+
+/** 演出只传已停稳阶段，战后传完整记录。 */
+export function BattleResultsTable({ stages }: { stages: Stages }) {
+    const { t } = useTranslation('game-qidahen');
+    return (
+        <table className="qh-results-table" aria-label={t('board.battleRoll.report')}>
+            <thead><tr>
+                <th scope="col">{t('board.battleRoll.stage')}</th>
+                <th scope="col">{t('board.battleRoll.attacker')}</th>
+                <th scope="col">{t('board.battleRoll.defender')}</th>
+            </tr></thead>
+            <tbody>{stages.filter(s => s.attackerRolls.length || s.defenderRolls.length).map((stage, index) => (
+                <tr key={index}>
+                    <th scope="row">{t(`board.battleRoll.phase.${stage.phase}`)}</th>
+                    {(['attacker', 'defender'] as const).map(side => {
+                        const attack = side === 'attacker';
+                        const dice = attack ? stage.attackerRolls : stage.defenderRolls;
+                        if (!dice.length) return <td key={side}>—</td>;
+                        const total = attack ? stage.attackerTotal : stage.defenderTotal;
+                        const damage = attack ? stage.attackerDamage : stage.defenderDamage;
+                        return <td key={side}>
+                            <div>{dice.map((die, i) => (
+                                <React.Fragment key={i}>
+                                    {i > 0 && ' + '}
+                                    <span>D{die.dieSides}·{die.raw}{die.raw !== die.value && '→' + die.value}</span>
+                                </React.Fragment>
+                            ))}{dice.length > 1 && <b> = {total}</b>}</div>
+                            <div>{defenseCalculation(stage, side, t)}</div>
+                            <b>{t('board.battleRoll.inflictedDamage', { damage })}</b>
+                        </td>;
+                    })}
+                </tr>
+            ))}</tbody>
+        </table>
+    );
+}
+
 /** 历史骰果按需阅读，不在战后决策旁重复播放或常显骰盘。 */
 export function QidahenBattleReport({ battleRolls, compact = false }: { battleRolls: QidahenBattleRolls; compact?: boolean }) {
     const { t } = useTranslation('game-qidahen');
     const content = (
         <div data-testid="qidahen-post-battle-dice-summary" className={compact ? 'space-y-2 py-0.5' : 'max-h-[42vh] overflow-y-auto py-2'}>
-            {battleRolls.stages.filter(s => s.attackerRolls.length || s.defenderRolls.length).map((stage, index) => (
-                <section
-                    key={`${stage.phase}-${index}`}
-                    className={compact ? 'overflow-hidden rounded-[6px] border border-[#6e4633]/85 bg-[#102324]/85' : 'mb-3'}
-                >
-                    <h4 className={`px-2.5 py-1 text-[16px] font-black tracking-wide ${compact ? 'bg-[#29443f] text-[#ffe5ae]' : 'sticky top-0 z-10 bg-[#29443f] font-bold'}`}>
-                        {t(`board.battleRoll.phase.${stage.phase}`)}
-                    </h4>
-                    <div className={`grid grid-cols-2 gap-3 ${compact ? 'px-2.5 py-1.5 text-[12px]' : ''}`}>
-                        {(['attacker', 'defender'] as const).map(side => {
-                            const rolls = side === 'attacker' ? stage.attackerRolls : stage.defenderRolls;
-                            const total = side === 'attacker' ? stage.attackerTotal : stage.defenderTotal;
-                            const damage = side === 'attacker' ? stage.attackerDamage : stage.defenderDamage;
-                            if (!rolls.length) return null;
-                            const threshold = stage.blockedBy?.[side];
-                            return <div key={side} className="col-span-2 text-[15px] leading-6">
-                                <strong style={{ marginInlineEnd: "1em" }}>{t(`board.battleRoll.${side}`)}</strong>
-                                {rolls.map(roll => 'D' + roll.dieSides + '·' + roll.raw +
-                                    (roll.raw === roll.value ? '' : '→' + roll.value)).join(' + ')}
-                                {rolls.length > 1 && ' = ' + total}
-                                <div className="text-[#ead09d]">
-                                    {threshold && !stage.defensesPaid?.[side]?.length
-                                        ? t('board.battleRoll.short', {value:threshold})
-                                        : defenseCalculation(stage,side)}
-                                    {' · '}{t('board.battleRoll.inflictedDamage', { damage })}
-                                </div>
-                            </div>;
-                        })}
-                    </div>
-                </section>
-            ))}
+            <BattleResultsTable stages={battleRolls.stages} />
         </div>
     );
     if (compact) return <div data-testid="qidahen-battle-report" data-report-mode="expanded" className="text-[14px] leading-5" style={{ color: '#f6d5a8' }}>{content}</div>;
