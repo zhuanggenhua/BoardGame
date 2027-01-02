@@ -431,7 +431,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await trade.click();
         const tradeTarget = second.page.locator('button[data-scene-figure-id="player:0"]');
         await expect(tradeTarget).toHaveAttribute('data-direct-target', 'true');
-        await expect(second.page.getByTestId('betrayal-trade-banner-status')).toContainText('点同房间队友');
+        await expect(second.page.getByTestId('betrayal-trade-banner-status')).toContainText('选择同房间的队友');
         await snapshot('12a-开启交易并高亮同房对象', second.page);
         await clickBetrayalSceneFigure(tradeTarget);
         await expect(second.page.getByTestId('betrayal-trade-return-selector')).toBeVisible();

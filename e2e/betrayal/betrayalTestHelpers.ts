@@ -75,6 +75,19 @@ export async function clickBetrayalSceneFigure(figure: Locator, delay = 0) {
     await figure.click({ delay });
     return;
   }
+  // Wait for the camera to finish following the previous player before reading screen coordinates.
+  await figure.evaluate(async element => {
+      let last = '';
+      let stable = 0;
+      for (let frame = 0; frame < 120; frame++) {
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+          const point = element.getAttribute('data-three-hit-point');
+          if (point && point === last && ++stable >= 3) return;
+          if (point !== last) stable = 0;
+          last = point ?? '';
+      }
+      throw new Error('Scene projection did not settle');
+  });
   const point = await getBetrayalSceneFigurePoint(figure);
   const id = (await figure.getAttribute("data-scene-figure-id")) ?? (await figure.getAttribute("data-scene-room-id"));
   if (!id) throw new Error("场景目标缺少房间或角色标识。");
