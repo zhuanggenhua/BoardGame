@@ -213,7 +213,7 @@ export function QidahenBattleRollSequence({
                     const modifiers = die.modifiers;
                     const sources = modifiers ? (['armament','character','tactic','melee','divisor'] as const)
                         .filter(key => key === 'divisor' ? modifiers[key] > 1 : modifiers[key] !== 0)
-                        .map(key => t('board.battleRoll.adjust.' + key) +
+                        .map(key => t(`board.battleRoll.adjust.${key}`) +
                             (key === 'divisor' ? '÷' : modifiers[key] > 0 ? '+' : '') + modifiers[key]).join(' · ') : '';
                     return (
                         <span key={dieIndex} className="mx-1 inline-block">
@@ -254,7 +254,7 @@ export function QidahenBattleRollSequence({
                     ))}
                 {count > 0 && <span key={balance} className="qh-balance">→ {balance}</span>}
                 {count === costs.length && threshold != null && <>
-                    <span> &lt; </span>
+                    <span>{' < '}</span>
                     <span className="qh-shield" data-spent="false"><Shield aria-hidden="true" /><span>{threshold}</span></span>
                 </>}
                 {showDamage && <ChevronDown className="qh-expand" aria-hidden="true" />}
@@ -527,11 +527,11 @@ export function QidahenBattleRollSequence({
                         </div>}
                     </div>
                     {guided ? <div className="qh-roll-lesson" key={index} aria-live="polite">
-                        {stopped && <span>{t('board.battleRoll.tip.' + stage.phase)}</span>}
+                        {stopped && <span>{t(`board.battleRoll.tip.${stage.phase}`)}</span>}
                         {showDamage && <button type="button" data-testid={'qidahen-battle-lesson-' + stage.phase}
                             onClick={advance}>
-                            {stages[index + 1] ? t('board.battleRoll.phase.' + stages[index + 1].phase)
-                                : t('board.battleRoll.next.' + (nextDecision ?? 'continue'))} ›
+                            {stages[index + 1] ? t(`board.battleRoll.phase.${stages[index + 1].phase}`)
+                                : t(`board.battleRoll.next.${(nextDecision ?? 'continue')}`)} ›
                         </button>}
                     </div> : <button
                         type="button"

@@ -111,7 +111,7 @@ export function BetrayalRoomPlacementSurface({
         className="pointer-events-none flex flex-wrap items-center justify-center gap-2 rounded-full border border-[rgba(238,204,126,0.28)] bg-[rgba(10,12,10,0.78)] px-3.5 py-1 text-[13px] font-bold text-[#f2dfaa] shadow-[0_6px_18px_rgba(0,0,0,0.36)] backdrop-blur-sm"
       >
         <span className="text-[#fff1b8]">{preview.room.name}</span>
-        {preview.deckKind && <span>· {t(`board.discovery.${preview.deckKind}Card`)}</span>}
+        {preview.deckKind && <span>· {preview.deckKind === 'event' ? t('board.discovery.eventCard') : preview.deckKind === 'item' ? t('board.discovery.itemCard') : t('board.discovery.omenCard')}</span>}
         {roomEffectLines(preview.room, t).map(line => (
           <span key={line} className="text-[#cae6bb]">{line}</span>
         ))}

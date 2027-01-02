@@ -24,7 +24,7 @@ export function QidahenBattleReport({ battleRolls, compact = false }: { battleRo
                             if (!rolls.length) return null;
                             const threshold = stage.blockedBy?.[side];
                             return <div key={side} className="col-span-2 text-[15px] leading-6">
-                                <strong>{t('board.battleRoll.'+side)}&#x3000;</strong>
+                                <strong style={{ marginInlineEnd: "1em" }}>{t(`board.battleRoll.${side}`)}</strong>
                                 {rolls.map(roll => 'D' + roll.dieSides + '·' + roll.raw +
                                     (roll.raw === roll.value ? '' : '→' + roll.value)).join(' + ')}
                                 {rolls.length > 1 && ' = ' + total}
