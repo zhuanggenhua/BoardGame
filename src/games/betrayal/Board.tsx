@@ -3604,11 +3604,7 @@ export default function BetrayalBoard({
     setReferenceScenarioTurnSnapshot(null);
     setScenarioReaderOpen(true);
   }, [
-    core.scenarioRuntime.hauntCardNumber,
-    core.scenarioRuntime.hauntTriggered,
-    core.scenarioRuntime.triggeringOmenId,
-    core.recentRoll?.sourceTitle,
-    core.latestDiscovery?.title,
+    core,
     coreRecentRollDisplayKey,
     hauntRevealAutoOpenKey,
     hauntRevealDiscoveryKey,
@@ -4099,8 +4095,7 @@ export default function BetrayalBoard({
     }));
   }, [
     latestDiscoveryKey,
-    latestDiscoveryRecentRoll?.kind,
-    latestDiscoveryRecentRoll?.sourceTitle,
+    latestDiscoveryRecentRoll,
     latestDiscoveryRecentRollDisplayKey,
     latestDiscoveryEntry?.sourceKey,
     latestDiscoveryTitle,
@@ -4163,7 +4158,6 @@ export default function BetrayalBoard({
     }
     handleDismissLatestDiscovery();
   }, [
-    dispatch,
     core.pendingEventRollResolution,
     dispatchCommand,
     eventRollConfirmation.canViewerAcknowledge,
@@ -4824,7 +4818,6 @@ export default function BetrayalBoard({
       selectedRoomOrientationTurns,
       tutorialStep?.allowedCommands?.length,
       tutorialStep?.highlightTarget,
-      tutorialStep?.id,
       tutorialStep?.requireAction,
     ],
   );

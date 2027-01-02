@@ -26,6 +26,21 @@ export type Engagement = {
     reduced: boolean;
 };
 
+// 画布逐帧读取同一个战斗对象。切换阶段时清空上一阶段的两个时间戳。
+export function beginFieldStage(field: Engagement, index: number) {
+    field.index = index;
+    field.movingAt = field.impactAt = 0;
+}
+
+export function markFieldCue(field: Engagement, cue: 'roll' | 'strike') {
+    if (cue === 'roll') field.movingAt = performance.now();
+    else field.impactAt = performance.now();
+}
+
+export function setFieldHold(field: Engagement, hold: boolean) {
+    field.holdForInput = hold;
+}
+
 export function makeEngagement(
     rolls: QidahenBattleRolls,
     roster: Record<BattleSide, readonly QidahenMapToken[]> & { levels: ReadonlyMap<string, number> },

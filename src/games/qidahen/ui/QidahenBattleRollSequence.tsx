@@ -2,12 +2,12 @@ import { ChevronDown, Shield } from 'lucide-react';
 import { getQidahenTroopDieSides } from '../domain/attackRules';
 import { defenseCalculation } from './battleCalculation';
 import React from 'react';
-import { fieldLevel, strikeKind, type Engagement } from './campaignBattle';
+import { beginFieldStage, setFieldHold, markFieldCue, fieldLevel, strikeKind, type Engagement } from './campaignBattle';
 import { battleCue } from '../audio.config';
 import { useTranslation } from 'react-i18next';
 import { DiceBoxPhysicsSource } from '../../../lib/dice-physics/DiceBoxPhysicsSource';
 import type { DiceBoxDieType, DiceBoxDieSkin } from '../../../lib/dice-box-threejs/engine';
-import type { QidahenBattleRoll, QidahenBattleRolls, QidahenMapToken, QidahenTroopKind } from '../domain/types';
+import type { QidahenBattleRoll, QidahenBattleRolls, QidahenMapToken } from '../domain/types';
 import { createQidahenD6Skin, QIDAHEN_BATTLE_DICE_STYLES } from './battleDiceAppearance';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { QidahenBattleRoster } from './QidahenBattleRoster';
@@ -73,10 +73,7 @@ export function QidahenBattleRollSequence({
             const id = index + cue;
             if (played.current.has(id)) return;
             played.current.add(id);
-            if (field) {
-                if (cue === 'roll') field.movingAt = performance.now();
-                else field.impactAt = performance.now();
-            }
+            if (field) markFieldCue(field, cue);
             const sound = battleCue(stage, cue);
             if (sound) onCue?.(sound);
         },
@@ -84,12 +81,11 @@ export function QidahenBattleRollSequence({
     );
     React.useLayoutEffect(() => {
         if (!field) return;
-        field.holdForInput = hold;
+        setFieldHold(field, hold);
     }, [field, hold]);
     React.useLayoutEffect(() => {
         if (!field) return;
-        field.index = index;
-        field.movingAt = field.impactAt = 0;
+        beginFieldStage(field, index);
     }, [field, index]);
     // 每个实际出手者各有一颗骰时，直接用它在战场上的投影点。多骰、混合编队保留合掷区。
     const rollingDice = stage ? [...stage.attackerRolls, ...stage.defenderRolls] : [];
